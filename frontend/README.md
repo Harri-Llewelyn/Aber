@@ -1755,6 +1755,10 @@ apart within its kind, and what each kind's further ids are called.
   Administrator, who sees whose access was removed, and from `list_user_accounts()` for an Auditor. The
   pinned identities are `KNOWN_PRINCIPALS`. Nobody else asks for either. `useLocalEntities()` is the read, here
   and in the top bar's search.
+- **A quarantined device in service takes `requarantined_at` from its own row** (`withHeldAgain()` in
+  `api.js`), in `/api/v1/entities` and `find_entities()` alike: the view has no such column, and a view a
+  released file states inline cannot grow one. Its badge and warning then say, in the Devices panel's words,
+  whether it is registered and held again or new to Aber. Where that read fails, the words fit both.
 - **The search is `find_entities()`,** asked once typing rests. Each tab lists what it found and nothing
   else, so a tab and the search cannot disagree. `findRank()` applies the same rule to the rows the
   browser holds, and mirror check `159` holds the two to it.
