@@ -352,7 +352,8 @@ function run () {
     `  prefix: ${JSON.stringify(PREFIX)}\n` +
     `  credentialSecret: ${JSON.stringify(SECRET)}\n`);
 
-  const templates = ['templates/jobs/load-test-job.yaml', ...(policies ? ['templates/networkpolicy.yaml'] : [])];
+  // Rendered, and so applied, in this order: the policies exist before the Job's pod does.
+  const templates = [...(policies ? ['templates/networkpolicy.yaml'] : []), 'templates/jobs/load-test-job.yaml'];
   const rendered = spawnSync('helm', ['template', RELEASE, CHART, '-n', NAMESPACE,
     '-f', valuesPath, '-f', overridePath,
     ...templates.flatMap((t) => ['--show-only', t])], { encoding: 'utf8', maxBuffer: 1 << 28 });
