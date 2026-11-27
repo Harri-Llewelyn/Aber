@@ -10,8 +10,9 @@
  *
  * `up` writes rows straight into Supabase's database as the owner and issues one broker account per
  * synthetic gateway through the Dynamic Security plugin, the same commands
- * `scripts/mosquitto-provision-gateway.mjs` sends. `run` renders the chart's load-test Job and
- * applies it on its own, so no `helm upgrade` is involved and nothing is left enabled afterwards.
+ * `scripts/mosquitto-provision-gateway.mjs` sends. `run` renders the chart's load-test Job, with its
+ * NetworkPolicies when the release has the layer on, and applies them on its own, so no
+ * `helm upgrade` is involved. The policies are deleted when the run ends, and nothing is left enabled.
  *
  * The fleet is marked `is_simulated`, which is what that column means: telemetry generated rather
  * than observed. See test-harness/README.md for the method and what the run measures.
@@ -41,6 +42,9 @@ const DB_NAME = process.env.DB_NAME || 'postgres';
 const FULLNAME = RELEASE.includes('aber') ? RELEASE : `${RELEASE}-aber`;
 const SECRET = `${FULLNAME}-load-test`;
 const JOB = `${FULLNAME}-load-test`;
+// What `run` applies: the Job and, under the NetworkPolicy layer, the policies the chart labels as
+// the load test's. Selected by label, so no object the release owns is applied over.
+const OWN = `app.kubernetes.io/component=load-test,app.kubernetes.io/instance=${RELEASE}`;
 
 const argv = process.argv.slice(2);
 const command = argv.find((a) => !a.startsWith('-')) || '';
@@ -273,6 +277,35 @@ function releaseValues () {
   return values.stdout;
 }
 
+/**
+ * Deletes the load test's NetworkPolicies. Each ingress one selects a stack pod, and a pod that any
+ * ingress policy selects admits only what one allows: left behind after the release turns the layer
+ * off, they would admit the load test alone to the broker, ingestion, the historian and the gateway.
+ */
+function withdrawPolicies () {
+  const deleted = kubectl(['delete', 'networkpolicy', '-l', OWN, '--ignore-not-found']);
+  if (deleted.status !== 0) {
+    console.error(`  could not delete the load test's NetworkPolicies (${(deleted.stderr || '').trim()}); ` +
+      `delete them before the layer is turned off: kubectl -n ${NAMESPACE} delete networkpolicy -l ${OWN}`);
+  }
+}
+
+/**
+ * When the wait-for-ingestion init container is still waiting, or gave up, what it last said, which
+ * the Job's events do not carry, and the policies its probe needs.
+ */
+function explainWait (podName, policies) {
+  const said = (kubectl(['logs', `pod/${podName}`, '-c', 'wait-for-ingestion', '--tail=2']).stdout || '').trim();
+  if (!/waiting for/.test(said)) return;
+  console.error(`\n  wait-for-ingestion's last lines:\n${said.split('\n').map((l) => `    ${l}`).join('\n')}`);
+  console.error(policies
+    ? `  The NetworkPolicy layer is on, and the pod reaches ingestion only through ${FULLNAME}-egress-load-test ` +
+      `and ${FULLNAME}-ingress-ingestion-from-load-test. If the apply above did not list them, this ` +
+      'checkout\'s chart has no edges for the load test. If it did, see whether the daemon is subscribed: ' +
+      `kubectl -n ${NAMESPACE} logs deploy/ingestion`
+    : `  The daemon is not subscribed to spBv1.0/#: kubectl -n ${NAMESPACE} logs deploy/ingestion`);
+}
+
 function run () {
   const plan = option('plan', '100x90,250x90,500x90,1000x90,2000x90');
   const metrics = Number(option('metrics-per-message', '10'));
@@ -298,11 +331,16 @@ function run () {
   console.log(`Plan:  ${plan}${soak ? `, then a ${soak} s soak of the last step that held` : ''}` +
     `  (${Math.round(seconds / 60)} minutes of steps)${compress ? '; the run\'s chunks are compressed after it' : ''}`);
 
-  step('Rendering the load-test Job from the chart');
+  const released = releaseValues();
+  // Under the layer the Job's flows are dropped unless its policies go with it. With the layer off
+  // templates/networkpolicy.yaml has no load-test policy, and may render nothing, which
+  // `--show-only` refuses.
+  const policies = JSON.parse(released).networkPolicy?.enabled === true;
+  step(`Rendering the load-test Job${policies ? ' and its NetworkPolicies' : ''} from the chart`);
   const scratch = mkdtempSync(join(tmpdir(), 'aber-load-'));
   const valuesPath = join(scratch, 'release-values.json');
   const overridePath = join(scratch, 'load-test.yaml');
-  writeFileSync(valuesPath, releaseValues());
+  writeFileSync(valuesPath, released);
   writeFileSync(overridePath,
     'loadTest:\n' +
     '  enabled: true\n' +
@@ -314,17 +352,23 @@ function run () {
     `  prefix: ${JSON.stringify(PREFIX)}\n` +
     `  credentialSecret: ${JSON.stringify(SECRET)}\n`);
 
+  const templates = ['templates/jobs/load-test-job.yaml', ...(policies ? ['templates/networkpolicy.yaml'] : [])];
   const rendered = spawnSync('helm', ['template', RELEASE, CHART, '-n', NAMESPACE,
     '-f', valuesPath, '-f', overridePath,
-    '--show-only', 'templates/jobs/load-test-job.yaml'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    ...templates.flatMap((t) => ['--show-only', t])], { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (rendered.status !== 0) die(`helm template failed: ${(rendered.stderr || '').trim()}`);
 
   // A Job's pod template is immutable, so a previous run left in place refuses the apply with
-  // `field is immutable` rather than starting.
+  // `field is immutable` rather than starting. Its policies go too, in case the layer is off now.
   kubectl(['delete', 'job', JOB, '--ignore-not-found']);
-  const applied = kubectl(['apply', '-f', '-'], { input: rendered.stdout });
-  if (applied.status !== 0) die(`could not apply the Job: ${applied.stderr}`);
-  console.log(`  ${applied.stdout.trim()}`);
+  withdrawPolicies();
+  // The policy file renders the release's own policies as well; the selector applies none of them.
+  const applied = kubectl(['apply', '-l', OWN, '-f', '-'], { input: rendered.stdout });
+  if (applied.status !== 0) {
+    withdrawPolicies();
+    die(`could not apply the Job: ${applied.stderr}`);
+  }
+  console.log(applied.stdout.trim().split('\n').map((l) => `  ${l}`).join('\n'));
 
   step('Waiting for the generator to start');
   // `kubectl wait` on a LABEL SELECTOR exits non-zero the moment it matches nothing, rather than
@@ -343,6 +387,7 @@ function run () {
   if (!podName) {
     console.error(`  no pod was created for the Job within 120s; the Job's events:`);
     kubectl(['describe', 'job', JOB], { stdio: 'inherit' });
+    withdrawPolicies();
     process.exit(1);
   }
   const ready = kubectl(['wait', '--for=condition=ready', `pod/${podName}`, '--timeout=10m'],
@@ -350,6 +395,8 @@ function run () {
   if (ready.status !== 0) {
     console.error('  the pod did not become ready; the Job\'s events:');
     kubectl(['describe', 'job', JOB], { stdio: 'inherit' });
+    explainWait(podName, policies);
+    withdrawPolicies();
     process.exit(1);
   }
 
@@ -367,6 +414,9 @@ function run () {
 function finish (seconds) {
   const finished = kubectl(['wait', '--for=condition=complete', `job/${JOB}`,
     `--timeout=${Math.ceil(seconds / 60) + 20}m`]);
+  // The pod has stopped, or is past waiting for, so nothing needs its flows. Its logs are read
+  // through the kubelet, which no NetworkPolicy governs.
+  withdrawPolicies();
   if (finished.status !== 0) {
     console.error(`\nThe run did not complete. kubectl -n ${NAMESPACE} logs job/${JOB}`);
     process.exit(1);
@@ -550,6 +600,8 @@ function down () {
 
   kubectl(['delete', 'secret', SECRET, '--ignore-not-found']);
   kubectl(['delete', 'job', JOB, '--ignore-not-found']);
+  // What an interrupted run left.
+  withdrawPolicies();
   console.log('\nThe fixture is gone.');
 }
 
