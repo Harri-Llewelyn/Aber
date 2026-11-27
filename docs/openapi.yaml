@@ -7142,7 +7142,8 @@ paths:
         inlining more tempting, not less, and an unbounded submodel is no better for arriving
         over HTTP.
 
-        Append **`/$value`** for the ValueOnly form; collections nest as objects.
+        Append **`/$value`** for the ValueOnly form. A collection nests as an object, a list is the
+        array of its items' forms, and a reference element is its Reference (`type` and `keys`).
 
         **A schema's Submodels keep their id when a version is published.** The id is made from the
         name the schema's first version was built with, and `administration.version` says which

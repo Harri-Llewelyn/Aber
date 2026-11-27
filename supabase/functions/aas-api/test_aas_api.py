@@ -1,6 +1,6 @@
 # suite:
 #   lanes: unit, stack
-#   why: The IDTA-01002 (AAS Part 2) read surface. Nine of its forty-seven checks run offline and
+#   why: The IDTA-01002 (AAS Part 2) read surface. Nine of its forty-eight checks run offline and
 #     guard what is true of the SOURCE regardless of a stack -- above all that this function is
 #     never granted the service-role key, which is the entire security argument for it being a
 #     separate function. THE TEST THAT MATTERS MOST needs the stack: TestExportAgreement fetches the
@@ -657,6 +657,26 @@ class TestSubmodelRoutes(unittest.TestCase):
             f"/submodels/{b64url(self.nameplate)}/submodel-elements/SerialNumber/$value", TOKEN
         )
         self.assertEqual(value, full["value"])
+
+    def test_value_only_writes_a_list_as_its_items_values(self):
+        # The Asset Interfaces Description's security lists hold ReferenceElements: a list is the
+        # array of its items' forms, and a ReferenceElement's form is its Reference.
+        interfaces = next((i for i in self.ids if i.endswith("/AssetInterfacesDescription")), None)
+        if interfaces is None:
+            self.skipTest("the shell has no Asset Interfaces Description: i3X and the UNS bridge are both off")
+        encoded = b64url(interfaces)
+        _, submodel = get(f"/submodels/{encoded}", TOKEN)
+        first = submodel["submodelElements"][0]["idShort"]
+        path = f"{first}.EndpointMetadata.security"
+        _, full = get(f"/submodels/{encoded}/submodel-elements/{path}", TOKEN)
+        status, value = get(f"/submodels/{encoded}/submodel-elements/{path}/$value", TOKEN)
+        self.assertEqual(status, 200, value)
+        self.assertEqual(full["modelType"], "SubmodelElementList")
+        self.assertEqual(value, [item["value"] for item in full["value"]])
+        self.assertEqual(value[0]["type"], "ModelReference")
+        _, whole = get(f"/submodels/{encoded}/$value", TOKEN)
+        self.assertEqual(whole[first]["EndpointMetadata"]["security"], value)
+        self.assertNotIn("modelType", json.dumps(whole))
 
 
 @unittest.skipUnless(LIVE and SHELL_ID and HAVE_JSONSCHEMA, SKIP_REASON + ", or jsonschema is not installed")

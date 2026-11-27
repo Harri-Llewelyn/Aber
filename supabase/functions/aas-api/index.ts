@@ -27,40 +27,9 @@ import { discoveryRoute } from "./discovery.ts";
 import { ClientMistake, identifierIn, json, paged, pageSize, problem } from "./http.ts";
 import { registryRoute } from "./registry.ts";
 import { assetOf, devicePage, shellById, shellFor } from "./shells.ts";
+import { submodelValueOnly, valueOnly } from "./valueOnly.ts";
 
 const SERVICE_NAME = "aas-api";
-
-// ValueOnly serialisation ($value): IDTA-01002's form that strips the metamodel down to the values,
-// so reading a serial number is `body.SerialNumber`.
-
-// deno-lint-ignore no-explicit-any
-function valueOnly(element: any): unknown {
-  switch (element?.modelType) {
-    case "Property":
-      // `value` is absent, not null, for an unpublished metric -- see the rule in shell.ts. Null is
-      // the honest ValueOnly rendering of that: the element exists and has no value.
-      return element.value ?? null;
-    case "MultiLanguageProperty":
-      // One object for each language, such as { "en": "…" }, as the specification writes one.
-      return (element.value ?? []).map((held: { language: string; text: string }) => ({ [held.language]: held.text }));
-    case "File":
-      return { contentType: element.contentType, value: element.value };
-    case "SubmodelElementCollection": {
-      const out: Record<string, unknown> = {};
-      for (const child of element.value ?? []) out[child.idShort] = valueOnly(child);
-      return out;
-    }
-    default:
-      return element?.value ?? null;
-  }
-}
-
-// deno-lint-ignore no-explicit-any
-function submodelValueOnly(submodel: any): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const element of submodel?.submodelElements ?? []) out[element.idShort] = valueOnly(element);
-  return out;
-}
 
 /**
  * Walk an `idShortPath` in the specification's dotted form (`Metrics.Systems_TEMPERATURE`). Only
