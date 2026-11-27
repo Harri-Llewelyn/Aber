@@ -3,19 +3,21 @@ import { api } from '../../api'
 import { GRAFANA_URL, POLL_INTERVAL_MS } from '../../constants'
 import { usePolling } from '../../hooks/usePolling'
 import { Callout } from '../common/Callout'
-import { IconExternalLink, IconServer } from '../common/Icons'
+import { IconCopy, IconExternalLink, IconServer } from '../common/Icons'
 import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
 import { CardHeading } from '../common/CardHeading'
 import { TabStrip } from '../common/TabStrip'
-import { useUrlTab } from '../../hooks/useUrlState'
+import { useUrlState, useUrlTab } from '../../hooks/useUrlState'
 import { SYSTEM_LOGS_TAB, SYSTEM_TABS, tabIsVisible } from '../../navigation'
 import { useSortableRows } from '../../hooks/useTableSort'
 import { rankIn } from '../../utils/tableSort'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
 import CopyableId from '../common/CopyableId'
-import { formatDateTime } from '../../utils/format'
+import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
+import { breakAfterSeparators, formatDateTime } from '../../utils/format'
+import { copyText } from '../../utils/copyText'
 import { SystemFigures } from './SystemFigures'
 import { SystemLogs } from './SystemLogs'
 
@@ -238,14 +240,14 @@ function LivenessCell({ status, lastHeartbeat }) {
       <Tooltip text={lastHeartbeat
         ? `Prometheus scraped this successfully at ${new Date(lastHeartbeat).toLocaleTimeString()}`
         : 'Prometheus reports this target as up'}>
-        <span className="badge badge-success">ACTIVE</span>
+        <span className="badge badge-sm badge-success">ACTIVE</span>
       </Tooltip>
     )
   }
   if (status === 'DOWN') {
     return (
       <Tooltip text="Prometheus scraped this target and it did not answer">
-        <span className="badge badge-danger">DOWN</span>
+        <span className="badge badge-sm badge-danger">DOWN</span>
       </Tooltip>
     )
   }
@@ -265,27 +267,27 @@ function ExposureCell({ exposure }) {
   if (exposure === 'NETWORK') {
     return (
       <Tooltip text="Published through the Ingress or a LoadBalancer port. Another machine can reach it, if the firewall and DNS allow.">
-        <span className="badge badge-neutral">network</span>
+        <span className="badge badge-sm badge-neutral">network</span>
       </Tooltip>
     )
   }
   if (exposure === 'HOST') {
     return (
       <Tooltip text="Bound to 127.0.0.1 on the deployment host. Reach it there, or through an SSH tunnel from anywhere else.">
-        <span className="badge badge-warning">host only</span>
+        <span className="badge badge-sm badge-warning">host only</span>
       </Tooltip>
     )
   }
   if (exposure === 'INTERNAL') {
     return (
       <Tooltip text="Not published outside the cluster. Reach it by service name inside it, or from a workstation through kubectl port-forward.">
-        <span className="badge badge-neutral" style={{ opacity: 0.75 }}>internal</span>
+        <span className="badge badge-sm badge-neutral" style={{ opacity: 0.75 }}>internal</span>
       </Tooltip>
     )
   }
   return (
     <Tooltip text="Nothing records where this service can be reached from: what registered it does not set it.">
-      <span className="badge badge-neutral" style={{ opacity: 0.75 }}>not recorded</span>
+      <span className="badge badge-sm badge-neutral" style={{ opacity: 0.75 }}>not recorded</span>
     </Tooltip>
   )
 }
@@ -380,7 +382,7 @@ function VersionCell({ service }) {
   }
   return (
     <Tooltip text="No image recorded. The chart records one for each service it deploys; this one is disabled in this deployment, or the chart did not register it.">
-      <span className="badge badge-neutral" style={{ opacity: 0.75 }}>not recorded</span>
+      <span className="badge badge-sm badge-neutral" style={{ opacity: 0.75 }}>not recorded</span>
     </Tooltip>
   )
 }
@@ -399,37 +401,56 @@ const SERVICE_SORT = {
   liveness: { type: 'rank', value: s => rankIn(['DOWN', 'ACTIVE'], s.status) }
 }
 
+/** What each column holds, said by its header and by the drawer's field of the same name. */
+const SERVICE_HELP = {
+  version: 'The version this release deploys; point at it for the image. The badge counts fixable HIGH and CRITICAL vulnerabilities, dated.',
+  endpoint: 'Endpoints this browser can reach open in a new tab; everything else copies to the clipboard',
+  reach: 'Where the service can be reached from, as the chart publishes it, recorded at every install and upgrade.',
+  liveness: "Written every minute from Prometheus's up series. A service nothing scrapes, or one the last check did not report, reads as not observed.",
+}
+
+/** Whether this browser runs on the deployment host. `window` is guarded: tests render without a location. */
+const viewerOnThisHost = () => viewerIsOnDeploymentHost(typeof window === 'undefined' ? '' : window.location?.hostname)
+
 /**
- * One group's table. `.table-system` pins the column widths so the columns hold still when the
- * tab changes.
+ * One group's table, which fits its card (`table-fit`): Service Type goes below 700px, and Version and
+ * Reach below 520px, and the row's drawer has all three. `.table-system` keeps the column widths alike
+ * from tab to tab while the card has room. A row opens its drawer.
  */
-function ServiceTable({ rows, onNotify }) {
+function ServiceTable({ rows, selectedId, onSelect, onNotify }) {
   const [sorted, sort] = useSortableRows(rows, SERVICE_SORT)
-  // Read once per render rather than per row. `window` is guarded because this module is imported
-  // by tests that render without a location.
-  const viewerOnHost = viewerIsOnDeploymentHost(
-    typeof window === 'undefined' ? '' : window.location?.hostname
-  )
+  // Read once per render rather than per row.
+  const viewerOnHost = viewerOnThisHost()
 
   return (
     <div className="table-wrap">
-      <table className="table-system">
+      <table className="table-fit table-system">
         <thead>
           <tr>
             <SortHeader sort={sort} column="name">Service Name</SortHeader>
-            <SortHeader sort={sort} column="type">Service Type</SortHeader>
-            <SortHeader sort={sort} column="version" title="The version this release deploys; point at it for the image. The badge counts fixable HIGH and CRITICAL vulnerabilities, dated.">Version</SortHeader>
-            <SortHeader sort={sort} column="endpoint" title="Endpoints this browser can reach open in a new tab; everything else copies to the clipboard">Endpoint URL</SortHeader>
-            <SortHeader sort={sort} column="reach" title="Where the service can be reached from, as the chart publishes it, recorded at every install and upgrade.">Reach</SortHeader>
-            <SortHeader sort={sort} column="liveness" title="Written every minute from Prometheus's up series. A service nothing scrapes, or one the last check did not report, reads as not observed.">Liveness</SortHeader>
+            <SortHeader sort={sort} column="type" className="fit-700">Service Type</SortHeader>
+            <SortHeader sort={sort} column="version" className="fit-520" title={SERVICE_HELP.version}>Version</SortHeader>
+            <SortHeader sort={sort} column="endpoint" title={SERVICE_HELP.endpoint}>Endpoint URL</SortHeader>
+            <SortHeader sort={sort} column="reach" className="fit-520" title={SERVICE_HELP.reach}>Reach</SortHeader>
+            <SortHeader sort={sort} column="liveness" title={SERVICE_HELP.liveness}>Liveness</SortHeader>
           </tr>
         </thead>
         <tbody>
           {sorted.map(s => (
-            <tr key={s.service_uuid}>
-              <td><strong>{s.service_name}</strong></td>
-              <Tooltip text={`Registered as ${s.service_type}`}><td>{serviceTypeLabel(s.service_type)}</td></Tooltip>
-              <td className="cell-version">
+            <tr
+              key={s.service_uuid}
+              className={`row-selectable${s.service_uuid === selectedId ? ' row-selected' : ''}`}
+              tabIndex={0}
+              onClick={rowSelectHandler(() => onSelect(s))}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+                e.preventDefault()
+                onSelect(s)
+              }}
+            >
+              <td><strong>{breakAfterSeparators(s.service_name)}</strong></td>
+              <Tooltip text={`Registered as ${s.service_type}`}><td className="fit-700">{serviceTypeLabel(s.service_type)}</td></Tooltip>
+              <td className="cell-version fit-520">
                 <VersionCell service={s} />
               </td>
               <td className="cell-endpoint">
@@ -440,7 +461,7 @@ function ServiceTable({ rows, onNotify }) {
                   onNotify={onNotify}
                 />
               </td>
-              <td>
+              <td className="fit-520">
                 <ExposureCell exposure={s.exposure} />
               </td>
               <td>
@@ -451,6 +472,43 @@ function ServiceTable({ rows, onNotify }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+/**
+ * A service's drawer: every field its row has, the columns a narrow card hides among them, and what
+ * the row's endpoint offers, pinned: Open Endpoint where this browser can open it, Copy Endpoint URL
+ * where it cannot. `service` is null while closed.
+ */
+function ServiceDrawer({ service, onClose, onNotify }) {
+  const reach = service ? endpointReach(service.endpoint_url, service.exposure, viewerOnThisHost()) : null
+  const copy = async () => {
+    if (await copyText(service.endpoint_url)) onNotify?.('Copied endpoint address to clipboard', 'success')
+    else onNotify?.('Could not copy endpoint address — select and copy it manually', 'error')
+  }
+  return (
+    <ContextPanel
+      open={!!service}
+      onClose={onClose}
+      type="SERVICE"
+      subject="service"
+      onCopy={onNotify}
+      title={service?.service_name || ''}
+      icon={<IconServer size={16} />}
+      recordId={service && { label: 'Service UUID', value: service.service_uuid }}
+      fields={service ? [
+        { label: 'Service Type', value: serviceTypeLabel(service.service_type), help: `The category it is registered with: ${service.service_type}.` },
+        { label: 'Version', value: <VersionCell service={service} />, help: SERVICE_HELP.version },
+        { label: 'Image', value: service.image, mono: true, copyable: true, full: true, help: 'The full image reference, which a vulnerability scanner or a registry needs.' },
+        { label: 'Endpoint URL', value: service.endpoint_url, mono: true, copyable: true, full: true, help: reach.note },
+        { label: 'Reach', value: <ExposureCell exposure={service.exposure} />, help: SERVICE_HELP.reach },
+        { label: 'Liveness', value: <LivenessCell status={service.status} lastHeartbeat={service.last_heartbeat} />, help: SERVICE_HELP.liveness },
+      ] : []}
+      actions={service ? [reach.open
+        ? { label: 'Open Endpoint', icon: <IconExternalLink size={13} />, href: service.endpoint_url, primary: true, title: reach.note }
+        : { label: 'Copy Endpoint URL', icon: <IconCopy size={13} />, onClick: copy, primary: true, title: reach.note }
+      ] : []}
+    />
   )
 }
 
@@ -504,7 +562,11 @@ export function SystemTab({ showToast, userRole = null, rolePending = false }) {
     { ready: !loading && !rolePending })
   const active = tabs.find(t => t.id === tabId) || tabs[0]
   const group = groups.find(g => g.id === active?.id)
-  const viewerOnHost = viewerIsOnDeploymentHost(typeof window === 'undefined' ? '' : window.location?.hostname)
+  const viewerOnHost = viewerOnThisHost()
+  // The service whose drawer is open, by its uuid (`?service=`), on its own group's tab only. A tab
+  // change drops it, and a service gone from the list leaves the address.
+  const [serviceId, setServiceId] = useUrlState('service', '', { allowed: loading ? null : services.map(s => s.service_uuid) })
+  const selected = group?.rows.find(s => s.service_uuid === serviceId) || null
 
   return (
     <div className="page-layout page-fill">
@@ -548,11 +610,13 @@ export function SystemTab({ showToast, userRole = null, rolePending = false }) {
               {active.id === 'ingestion' && (
                 <SystemFigures grafanaOpen={grafanaReachable(services, viewerOnHost)} />
               )}
-              <ServiceTable rows={group.rows} onNotify={showToast} />
+              <ServiceTable rows={group.rows} selectedId={selected?.service_uuid} onSelect={s => setServiceId(id => (id === s.service_uuid ? '' : s.service_uuid))} onNotify={showToast} />
             </>)}
           </>)}
         </div>
       </div>
+
+      <ServiceDrawer service={selected} onClose={() => setServiceId('')} onNotify={showToast} />
     </div>
   )
 }

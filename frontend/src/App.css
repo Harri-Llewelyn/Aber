@@ -2099,6 +2099,14 @@ tbody tr.table-group-foot:hover { background: none; }
 /* Automations' Watches takes a share of the card, and its words are cut to that. */
 .table-automations .automation-summary { width: 35%; }
 .table-automations td.automation-summary { max-width: 0; }
+/* The System page's badges close up below 880px, as the Entities tables' do, and below 700px a
+   header may take two lines, so the five columns left fit a 600px window's card. */
+@container table (max-width: 879px) {
+  .table-system td .badge { padding: 3px 6px; letter-spacing: 0; }
+}
+@container table (max-width: 699px) {
+  .table-system th { white-space: normal; }
+}
 /* A gateway's name is often one long word: on a wide card it keeps a share rather than break mid-word. */
 @container table (min-width: 1100px) {
   .table-gateways th:first-child { width: 16%; }
@@ -2250,15 +2258,9 @@ td.row-actions, th.row-actions {
 
 .row-actions .btn + .btn { margin-left: 8px; }
 
-/* The System page's service tables: one per tab, so `table-layout: fixed` plus the widths below
-   keep every tab on the same column grid. Widths are set on the header cells only; under fixed
-   layout the first row decides every column. */
-.table-system {
-  table-layout: fixed;
-  /* Below this the fixed columns crush rather than wrap, so `.table-wrap` scrolls instead. */
-  min-width: 880px;
-}
-
+/* The System page's service tables, one per tab, which fit their card (`table-fit`). The widths below,
+   set on the header cells, keep every tab on the same column grid while the card has room; a badge
+   or a header that needs more takes it, so nothing runs past its cell. */
 .table-system th:nth-child(1) { width: 20%; }  /* Service name */
 .table-system th:nth-child(2) { width: 14%; }  /* Service type */
 .table-system th:nth-child(3) { width: 14%; }  /* Version */
@@ -2275,13 +2277,12 @@ td.row-actions, th.row-actions {
   font-size: 13px;
 }
 
-/* An endpoint is one unbroken token (`http://127.0.0.1:54321/functions/v1`), which a fixed
-   column cannot break at a space. Without this it overruns its cell into Reach. */
-.table-system .cell-endpoint { overflow-wrap: anywhere; }
-
-/* A tag is one token too, and some are long (`2026.07.07-sha-a6a04f2`). */
-.table-system .cell-version { overflow-wrap: anywhere; }
+/* A tag is one long token (`2026.07.07-sha-a6a04f2`), as an endpoint is: `table-fit` breaks either
+   anywhere rather than widen its column. */
 .table-system .cell-version .mono { font-size: 12px; }
+
+/* Liveness's "not observed" breaks between its words, never inside one, however narrow the column. */
+.table-system .system-unobserved { overflow-wrap: normal; }
 
 /* "not observed" in the Liveness column: words, not a badge, so its badges are only observations. */
 .system-unobserved { color: var(--text-dim); }

@@ -18,12 +18,10 @@ import { expectCardHeading } from '../test/cardHeading'
 import { queryTabLink, tabLink, tabLinks } from '../test/tabBar'
 import { getByTooltip, tooltipOf } from '../test/tooltips'
 
-vi.mock('../api', () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn()
-  }
-}))
+vi.mock('../api', async () => {
+  const actual = await vi.importActual('../api')
+  return { ...actual, api: { get: vi.fn(), post: vi.fn() } }
+})
 
 const HEARTBEAT = '2026-07-25T10:00:00Z'
 const svc = (name, type, url) => ({

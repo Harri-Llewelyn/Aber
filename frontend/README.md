@@ -3913,8 +3913,14 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Capture | Devices | Device, Stored capture | | | Gateway | Type | | Sparkplug ID |
   | Areas | areas | Area, Devices | | | | | Cells | Plan |
   | Vocabulary | Imported | Vocabulary | | | Imported by, Imported | Concepts, In use | What it is, Version | Definitions |
+  | System | services | Service Name, Endpoint URL, Liveness | | | | | Service Type | Version, Reach |
 
   Automations' rows open the automation's own page, which has every field.
+  A System row opens its service's drawer (`ServiceDrawer`), with the endpoint's Open or Copy pinned.
+  Service Type goes first, since the tab already names the group; Reach, which says why an endpoint
+  opens or copies, stays to 520px. Version goes there too: with the rail open, a 600px window's card
+  has no room for a Version that reads *not recorded* beside the name, the endpoint and Liveness. Below
+  880px the System tables' badges close up, and below 700px a header may take two lines.
 - **Every table header, group band and section band is one opaque colour, `--bg-base`**, sticky or
   not. A tint (`--bg-glass`, or the card colour mixed with text) was tried and either vanished on a
   white card or showed rows through a pinned header. A header never takes an inline background.
