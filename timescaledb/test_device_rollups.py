@@ -102,7 +102,7 @@ class DeviceRollups(unittest.TestCase):
     def test_the_backfill_walks_back_a_chunk_at_a_time_and_stops_at_its_source_s_oldest_bucket(self):
         week = "7 days"
         oldest = T0 - timedelta(days=17, hours=5, minutes=20)
-        # Its first chunk ends where the policies start; each next one ends where the last began.
+        # Its first chunk ends at the hour holding start_at; each next one ends where the last began.
         self.assertEqual(self.window(None, oldest, week), (T0 - timedelta(days=7), T0, False))
         self.assertEqual(self.window(T0 - timedelta(days=7), oldest, week), (T0 - timedelta(days=14), T0 - timedelta(days=7), False))
         # The last stops at the hour holding the oldest bucket, never past it, and says it is done.
