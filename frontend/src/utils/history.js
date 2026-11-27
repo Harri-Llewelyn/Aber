@@ -305,8 +305,8 @@ export function pickedAddress(deviceId, win, { metrics = [], bucket = 'auto', re
 // ------------------------------------------------------------------------------------------------
 
 /**
- * The devices History offers: every device but a quarantined one, whose readings are held until it
- * is approved. Each carries the names and ids of the cell and area it sits in, and they are sorted by name.
+ * The devices History offers: every device but a quarantined one, whose readings are dropped until
+ * it is approved. Each carries the names and ids of the cell and area it sits in, and they are sorted by name.
  */
 export function historyDevices(devices, cells, areas) {
   const cellById = new Map(cells.map(c => [c.cell_id ?? c.id, c]))

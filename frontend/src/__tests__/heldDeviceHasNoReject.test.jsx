@@ -68,7 +68,7 @@ describe('a device nobody registered', () => {
     expect(within(row).queryByText(HELD_AGAIN_ROW)).toBeNull()
     fireEvent.click(within(row).getByRole('button', { name: 'Reject' }))
     const dialog = await screen.findByRole('dialog', { name: /Reject Device/ })
-    expect(dialog).toHaveTextContent('This deletes the device and the readings held for it')
+    expect(dialog).toHaveTextContent('This deletes the device and the metrics its birth declared')
   })
 
   it('is told nothing of a registration in the approval dialog', async () => {
