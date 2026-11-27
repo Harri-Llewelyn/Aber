@@ -927,12 +927,14 @@ jobs:
 
       # templates/networkpolicy.yaml declares the flow graph once as edges and generates both
       # directions; this asserts the rendered output holds that property. An asymmetric policy drops
-      # packets at the destination and logs nothing.
+      # packets at the destination and logs nothing. The load test is on so its edges render, as
+      # `scripts/load-test.mjs run` renders them.
       - name: Verify NetworkPolicies Are Symmetric And Cover The Load-Bearing Flows
         run: |
           helm template aber deploy/helm/aber \
             -f deploy/helm/aber/values-dev.yaml \
             --set networkPolicy.enabled=true --set backup.enabled=true --set e2e.enabled=true \
+            --set loadTest.enabled=true \
             > /tmp/netpol.yaml
           python3 - <<'PY'
           import sys, yaml
@@ -1004,6 +1006,12 @@ jobs:
               # The hourly device-model sweep: blocked, a replaced model's file stays in a public bucket.
               ('device-model-sweep', 'supabase-envoy', 8000, 'the device-model sweep'),
               ('e2e-validate', 'i3x-service', 8090, 'validate.py checks 12-12f'),
+              # The load test: blocked, its wait-for-ingestion never ends, or it measures nothing.
+              ('load-test', 'ingestion', 9108, "the load test's wait for the daemon, and each step's sample"),
+              ('load-test', 'mosquitto', 1883, "the load test's synthetic fleet"),
+              ('load-test', 'mosquitto', 9234, "the load test's read of what the broker dropped"),
+              ('load-test', 'timescaledb', 5432, "the load test's storage figures"),
+              ('load-test', 'supabase-envoy', 8000, "the load test's fleet, read through PostgREST"),
               # Enrolment's repository, the sweep and the door's placement: blocked, each skips the forge.
               ('supabase-functions', 'supabase-envoy', 8003, "the forge's API through the forge-api listener"),
               # The System page's Logs tab: blocked, every read says the log store could not be read.
@@ -1033,6 +1041,26 @@ jobs:
               errors.append("MISSING e2e-validate -> the ingress controller's namespace (kube-system): check 7b signs in through it")
           else:
               print("  ok  e2e-validate -> the ingress controller's namespace  (validate.py check 7b)")
+
+          # `scripts/load-test.mjs run` applies the load test beside the release, and only what is
+          # labelled as the load test's, so a load-test rule in a policy labelled otherwise never
+          # reaches a cluster.
+          load_test = 0
+          for d in docs:
+              spec = d['spec']
+              peers = [p for r in spec.get('ingress') or [] for p in r.get('from') or []] + \
+                      [p for r in spec.get('egress') or [] for p in r.get('to') or []]
+              named = {(s.get('podSelector') or {}).get('matchLabels', {}).get(COMP) for s in [spec] + peers}
+              own = (d['metadata'].get('labels') or {}).get(COMP)
+              if 'load-test' in named:
+                  load_test += 1
+                  if own != 'load-test':
+                      errors.append(f"{d['metadata']['name']} names the load test and is labelled {own!r}; "
+                                    "load-test.mjs run applies only the policies labelled load-test")
+          if not load_test:
+              errors.append("no policy names the load test, with loadTest.enabled on")
+          else:
+              print(f"  ok  the load test's {load_test} policies are labelled as its own")
 
           if errors:
               for e in errors:
@@ -1266,13 +1294,13 @@ jobs:
 
       # The same property with broker TLS on: `mosquitto.tls.internalClients` moves every in-cluster
       # client to 8883 and must move their edges too. A second render because the port is a
-      # render-time choice. e2e is on because e2e-validate is one of the clients asserted, and its
-      # edges render only with the Job.
+      # render-time choice. e2e and the load test are on because e2e-validate and load-test are
+      # among the clients asserted, and their edges render only with their Jobs.
       - name: Verify NetworkPolicies Follow The Broker Onto TLS
         run: |
           helm template aber deploy/helm/aber \
             -f deploy/helm/aber/values-dev.yaml \
-            --set networkPolicy.enabled=true --set e2e.enabled=true \
+            --set networkPolicy.enabled=true --set e2e.enabled=true --set loadTest.enabled=true \
             --set mosquitto.tls.enabled=true --set mosquitto.tls.internalClients=true \
             --set 'mosquitto.tls.extraIpSans={10.0.0.9}' \
             > /tmp/netpol-tls.yaml
@@ -1302,7 +1330,7 @@ jobs:
               errors.append(f"egress allowed but ingress missing: {flow[0]} -> {flow[1]}:{flow[2]}")
           for flow in sorted(ingress - egress):
               errors.append(f"ingress allowed but egress missing: {flow[0]} -> {flow[1]}:{flow[2]}")
-          for src in ('ingestion', 'node-red', 'i3x-service', 'e2e-validate'):
+          for src in ('ingestion', 'node-red', 'i3x-service', 'e2e-validate', 'load-test'):
               if (src, 'mosquitto', 8883) not in egress:
                   errors.append(f"::error::{src} -> mosquitto:8883 missing with internalClients on")
               if (src, 'mosquitto', 1883) in egress:
