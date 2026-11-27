@@ -108,6 +108,11 @@ TWO ENVIRONMENT-SPECIFIC KNOBS, both in values, because neither can be inferred:
   (dict "from" "e2e-validate"       "to" "i3x-service"        "port" 8090 "why" "checks 12-12f; its wait-for-i3x initContainer probes the same port")
   (dict "from" "e2e-validate"       "to" "ingestion"          "port" 9108 "why" "its wait-for-ingestion initContainer reads aber_ingestion_mqtt_connected off the metrics endpoint -- without it the suite publishes before the daemon has subscribed and QoS 0 drops the fixtures")
   (dict "from" "e2e-aas-export"     "to" $gw      "port" 8000 "why" "invokes aas-export and signs in")
+  (dict "from" "load-test"          "to" "mosquitto"          "port" $brokerPort "why" "publishes the synthetic fleet's Sparkplug, one broker account per gateway, on the listener the in-cluster clients dial")
+  (dict "from" "load-test"          "to" "mosquitto"          "port" (int .Values.mosquitto.metrics.port) "why" "reads the broker's exporter: the messages it dropped rather than delivered")
+  (dict "from" "load-test"          "to" "ingestion"          "port" (int .Values.ingestion.metrics.port) "why" "its wait-for-ingestion initContainer reads aber_ingestion_mqtt_connected, and each step samples the daemon's queue and counters, off the metrics endpoint")
+  (dict "from" "load-test"          "to" "timescaledb"        "port" 5432 "why" "the telemetry hypertable's size and chunks, and compress_chunk() under --compress")
+  (dict "from" "load-test"          "to" $gw      "port" 8000 "why" "reads the fleet from the directory through PostgREST")
 
   (dict "from" "backup"             "to" "supabase-db"        "port" 5432 "why" "pg_dump")
   (dict "from" "backup"             "to" "timescaledb"        "port" 5432 "why" "pg_dump")
@@ -175,6 +180,7 @@ TWO ENVIRONMENT-SPECIFIC KNOBS, both in values, because neither can be inferred:
       "test-dashboard" .Values.frontend.enabled
       "e2e-validate" .Values.e2e.enabled
       "e2e-aas-export" .Values.e2e.enabled
+      "load-test" .Values.loadTest.enabled
       "backup" (and .Values.backup.enabled (not .Values.backupService.enabled))
       "backup-service" (and .Values.backup.enabled .Values.backupService.enabled)
       "prometheus" .Values.observability.enabled
@@ -190,9 +196,15 @@ TWO ENVIRONMENT-SPECIFIC KNOBS, both in values, because neither can be inferred:
 {{- /* Every component that is an endpoint of at least one live edge, plus those exposed publicly. */ -}}
 {{- $sources := dict -}}
 {{- $targets := dict -}}
+{{- /* The load test's ingress rules go in policies of its own, after the generated pairs. */ -}}
+{{- $loadTestTargets := dict -}}
 {{- range $live -}}
 {{- $_ := set $sources .from (append (index $sources .from | default list) .) -}}
+{{- if eq .from "load-test" -}}
+{{- $_ := set $loadTestTargets .to (append (index $loadTestTargets .to | default list) .) -}}
+{{- else -}}
 {{- $_ := set $targets .to (append (index $targets .to | default list) .) -}}
+{{- end -}}
 {{- end -}}
 {{- /* HTTP services the ingress controller must reach. Derived from the ingress route list so the
      policy and the Ingress cannot disagree about what is published. */ -}}
@@ -287,6 +299,40 @@ metadata:
   name: {{ printf "%s-ingress-%s" $fullname $component }}
   labels:
     {{- include "aber.componentLabels" (dict "ctx" $ "component" $component) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "aber.selectorLabels" (dict "ctx" $ "component" $component) | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    {{- range $edgesTo }}
+    # <- {{ .from }} on {{ .port }} — {{ .why }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "aber.selectorLabels" (dict "ctx" $ "component" .from) | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .port }}
+    {{- end }}
+{{- end }}
+{{- /* ---------------------------------------------------------------------------------------
+     THE LOAD TEST'S INGRESS, AS POLICIES OF ITS OWN. Its pod is never part of an install:
+     `scripts/load-test.mjs run` renders this file and the Job with `loadTest.enabled` and applies
+     what is labelled as the load test's, beside the release. Joined to `-ingress-<target>`, these
+     rules would be applied over a policy Helm owns, and the next `helm upgrade` would conflict with
+     the fields kubectl took. `load-test.mjs down` deletes them with the Job.
+--------------------------------------------------------------------------------------------- */ -}}
+{{- range $component, $edgesTo := $loadTestTargets }}
+---
+{{/* Ingress for {{ $component }} from the load test, generated from the same edges. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-ingress-%s-from-load-test" $fullname $component }}
+  labels:
+    {{- include "aber.componentLabels" (dict "ctx" $ "component" "load-test") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
