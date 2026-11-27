@@ -22,6 +22,8 @@ export default function config ({ js, react, hooks, globals }) {
     { ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', '.cache/**', '**/*.generated.*'] },
     { linterOptions: { reportUnusedDisableDirectives: 'error' } },
     js.configs.recommended,
+    // Semgrep reads a name `using` as the new using declaration and skips the file, so no rule reads it.
+    { rules: { 'id-denylist': ['error', 'using'] } },
     {
       files: ['frontend/**/*.{js,jsx}'],
       plugins: { react, 'react-hooks': hooks },
