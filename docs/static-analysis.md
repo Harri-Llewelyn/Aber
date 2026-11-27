@@ -41,7 +41,7 @@ Nothing is cached between runs: the pinned ESLint installs into `.cache/lint/esl
 | :--- | :--- | :--- | :--- | :--- |
 | `lint:db` | splinter, plpgsql_check | The chain migrated into the throwaway Postgres of `test:db` | Studio's Security and Performance Advisors, and every PL/pgSQL body | `scripts/lint/database-allowlist.json`, `splinter` and `plpgsql_check` |
 | `lint:historian` | splinter | A throwaway historian built the way the maintenance Job builds it | The same advisors. The TimescaleDB image does not ship plpgsql_check, so its PL/pgSQL is not checked | the same file, `historian_splinter` and `historian_plpgsql_check` |
-| `lint:js` | ESLint 9 with the React and Hooks plugins | `frontend/src`, `scripts`, `forge` | `eslint:recommended`, React's recommended rules and the rules of hooks. Missing effect dependencies are a warning. A `title` on an HTML element or an icon in `frontend/src` is an error: the browser's tooltip, which the dashboard replaces with its own (`frontend/README.md`, Tooltips) | none: an inline `eslint-disable-next-line RULE -- reason` |
+| `lint:js` | ESLint 9 with the React and Hooks plugins | `frontend/src`, `scripts`, `forge` | `eslint:recommended`, React's recommended rules and the rules of hooks. Missing effect dependencies are a warning. A `title` on an HTML element or an icon in `frontend/src` is an error: the browser's tooltip, which the dashboard replaces with its own (`frontend/README.md`, Tooltips). So is a name `using` in any file it reads: Semgrep reads it as a declaration and skips the file | none: an inline `eslint-disable-next-line RULE -- reason` |
 | `lint:py` | Ruff 0.14.0 | Every `.py` | Pyflakes and the pycodestyle errors (`ruff.toml`), not style | none: an inline `# noqa: CODE -- reason` |
 | `lint:sh` | ShellCheck 0.10.0 | Every tracked shell script (see *What `lint:sh` reads*) | ShellCheck's rules at every severity: quoting, `A && B || C`, unused variables, a parsed `ls` | none: an inline `# shellcheck disable=SCnnnn # reason`, or a `.shellcheckrc` beside a script the chart mounts |
 | `lint:deno` | deno lint 2.5.6, and deno check and deno test with the Deno the functions image builds with | `supabase/functions` | Deno's recommended rules except `no-import-prefix`, type errors, and failing `*_test.ts` | none: an inline `// deno-lint-ignore RULE -- reason` |
@@ -127,6 +127,12 @@ unseen. Rewrite the construct the parser stops at. A file left as it is, such as
 script that Semgrep's bash parser does not fully read, is named in
 [`scripts/scan-source.mjs`](../scripts/scan-source.mjs) with its reason and the number of places
 the parser stops. One more place fails the scan.
+
+Every other error Semgrep reports fails the scan as well. An error on a file, such as a rule that
+ran out of time, means no rule may have read all of it. An error that names no file, such as a rule
+Semgrep could not load, means the scan did not run as asked. The scan names each file it did not
+wholly read on a line of its own, with the reason. A file git does not track is named the same way,
+and fails nothing until it is tracked.
 
 Semgrep's bash parser stops at these forms of valid shell. Each has a form it reads, with the same
 behaviour:

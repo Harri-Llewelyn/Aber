@@ -7,7 +7,8 @@
  *
  * A tracked file Semgrep cannot parse, whole or in part, fails too. Semgrep only warns about one,
  * and no rule reads what it could not parse, so a finding there would pass unseen. UNPARSED below
- * names the exceptions, with their reasons.
+ * names the exceptions, with their reasons. Any other error Semgrep reports fails as well: one on a
+ * file, such as a timeout, and one that names no file it read, such as a rule it could not load.
  *
  * So does a tracked file Semgrep never read. What the scan leaves out is .semgrepignore's list,
  * which replaces Semgrep's own (that one leaves out every test/ directory), and every other tracked
@@ -31,6 +32,8 @@ export const IGNORE_FILE = '.semgrepignore'
 
 // Semgrep's error types for a file, or a stretch of one, that no parser read.
 const PARSE_ERRORS = new Set(['Lexical error', 'Syntax error', 'Other syntax error', 'AST builder error', 'PartialParsing'])
+// An error's type: PartialParsing comes as [name, spans].
+const typeOf = (e) => (Array.isArray(e.type) ? e.type[0] : e.type)
 
 // Tracked files Semgrep parses only in part: how many lines its parser stops at, why, and why the
 // lines stay as they are. Each stop is one character Semgrep's bash parser does not read, and it
@@ -57,7 +60,7 @@ export const keyOf = (ruleId, path, text) =>
 export function parseFailures (errors, tracked, excused = UNPARSED) {
   const byPath = new Map()
   for (const e of errors) {
-    const type = Array.isArray(e.type) ? e.type[0] : e.type
+    const type = typeOf(e)
     if (!e.path || !PARSE_ERRORS.has(type)) continue
     const starts = (e.spans ?? []).map((s) => s.start.line)
     if (!starts.length) starts.push(Number(/:(\d+):?$/.exec(e.message.split('\n')[0])?.[1]) || 1)
@@ -74,6 +77,49 @@ export function parseFailures (errors, tracked, excused = UNPARSED) {
     stale: Object.entries(excused)
       .map(([path, { stretches }]) => ({ path, stretches, now: byPath.get(path)?.lines.length ?? 0 }))
       .filter((x) => x.now < x.stretches),
+  }
+}
+
+/**
+ * Every error in a Semgrep JSON report, judged, as one line for each file it names and each error
+ * that names no file the scan read. `failing`: tracked files that parseFailures() fails, or that any
+ * other error names (a timeout, too many matches). `untracked`: files git does not track, reported
+ * but not failed. `general`: errors on no file in paths.scanned, such as a rule Semgrep could not
+ * load, which fail. `unread` counts the files not wholly read, the `accepted` ones in UNPARSED among
+ * them. `stale` and `tracked` are as parseFailures() has them.
+ */
+export function judgeErrors (report, tracked, excused = UNPARSED) {
+  const errors = report.errors ?? []
+  const scanned = new Set(report.paths?.scanned ?? [])
+  const isTracked = (p) => !tracked || tracked.has(p)
+  const rule = (e) => e.rule_id?.split('.').pop()
+  const files = new Map()
+  const note = (path, reason, fails) => {
+    const f = files.get(path) ?? { reasons: new Set(), fails: false }
+    f.reasons.add(reason)
+    f.fails ||= fails
+    files.set(path, f)
+  }
+  for (const f of parseFailures(errors, null, {}).failing) {
+    const allows = excused[f.path]?.stretches ?? 0
+    note(f.path, f.type === 'PartialParsing'
+      ? `line${f.lines.length > 1 ? 's' : ''} ${f.lines.join(', ')}, where Semgrep's parser stopped (PartialParsing${allows ? `; UNPARSED accepts ${allows}` : ''})`
+      : `Semgrep could not parse it (${f.type} at line ${f.lines.join(', ')})`, f.lines.length > allows)
+  }
+  const other = errors.filter((e) => !(e.path && PARSE_ERRORS.has(typeOf(e))))
+  for (const e of other.filter((e) => scanned.has(e.path))) {
+    note(e.path, `${rule(e) ?? 'Semgrep'} stopped on it (${typeOf(e)})`, true)
+  }
+  const entries = [...files].sort(([a], [b]) => a.localeCompare(b))
+  const line = ([path, f]) => `${path}: ${[...f.reasons].join('; ')}`
+  return {
+    failing: entries.filter(([p, f]) => f.fails && isTracked(p)).map(line),
+    untracked: entries.filter(([p]) => !isTracked(p)).map(line),
+    general: other.filter((e) => !scanned.has(e.path)).map((e) => `${typeOf(e)}${rule(e) ? ` in ${rule(e)}` : ''}: `
+      + `${String(e.message ?? '').split('\n')[0].slice(0, 160)}${e.path ? ` (on ${e.path}, which it did not scan)` : ''}`),
+    stale: parseFailures(errors, tracked, excused).stale,
+    unread: files.size,
+    accepted: entries.filter(([p, f]) => !f.fails && isTracked(p)).length,
   }
 }
 
@@ -188,17 +234,17 @@ function main () {
   // Git lists the tracked files on the host, where a worktree's .git resolves.
   const git = spawnSync('git', ['-C', REPO, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 1 << 26 })
   const tracked = git.status === 0 ? new Set(git.stdout.split('\0').filter(Boolean)) : null
-  const { failing, untracked, stale } = parseFailures(report.errors, tracked)
-  for (const f of failing) {
-    const allowed = UNPARSED[f.path] ? `; UNPARSED allows ${UNPARSED[f.path].stretches}` : ''
-    console.log(`  UNPARSED ${f.path}:${f.lines.join(',')} (${f.type}${allowed})\n`
-      + '        no rule reads what Semgrep cannot parse: rewrite the construct its parser stops at')
+  const { failing, untracked, general, stale, unread, accepted } = judgeErrors(report, tracked)
+  for (const line of failing) console.log(`  NOT SCANNED ${line}`)
+  if (failing.length) {
+    console.log('        no rule reads what Semgrep did not: rewrite the construct its parser stops at'
+      + ' (docs/static-analysis.md lists the forms it reads), or find why it stopped')
   }
-  for (const f of untracked) console.log(`  untracked file not wholly parsed: ${f.path}:${f.lines.join(',')}`)
+  for (const line of untracked) console.log(`  NOT SCANNED, UNTRACKED ${line}`)
+  if (untracked.length) console.log('        git does not track these, so they fail nothing until it does')
+  for (const line of general) console.log(`  SEMGREP ERROR ${line}`)
+  if (general.length) console.log('        Semgrep did not run as asked, so this scan is not a pass')
   for (const s of stale) console.log(`  stale UNPARSED entry, ${s.path} now stops ${s.now} time(s), not ${s.stretches}: lower or delete it`)
-  for (const e of report.errors.filter((e) => e.path && !PARSE_ERRORS.has(Array.isArray(e.type) ? e.type[0] : e.type))) {
-    console.log(`  note: ${e.type} on ${e.path}${e.rule_id ? ` (${e.rule_id.split('.').pop()})` : ''}`)
-  }
 
   // Every tracked file on disk, against what Semgrep read. One deleted from the checkout and not
   // yet from git is not there to read.
@@ -214,11 +260,10 @@ function main () {
   for (const p of ignoredButRead) {
     console.log(`  READ ANYWAY ${p}\n        ${IGNORE_FILE} leaves it out, yet Semgrep read it: this script reads the file differently`)
   }
-  const partial = parseFailures(report.errors, tracked, {}).failing.length
-  console.log(`\n${scanned} files, ${missing ? missing.length : 'unknown'} tracked not read, `
-    + `${partial + untracked.length} not wholly parsed (${partial - failing.length} accepted), `
+  console.log(`\n${scanned - unread} files read whole, ${unread} not (${accepted} accepted), `
+    + `${missing ? missing.length : 'unknown'} tracked not read, ${general.length} Semgrep error(s) on no file read, `
     + `${findings.length} findings: ${findings.length - fresh.length} reviewed, ${fresh.length} new.`)
-  process.exit(fresh.length || failing.length || !missing || missing.length || ignoredButRead.length ? 1 : 0)
+  process.exit(fresh.length || failing.length || general.length || !missing || missing.length || ignoredButRead.length ? 1 : 0)
 }
 
 const same = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b)
