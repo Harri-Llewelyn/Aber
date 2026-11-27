@@ -9,9 +9,9 @@ Node-RED in Docker, enrols itself on first boot, and publishes Sparkplug B over 
 - A network route from the appliance to the platform (HTTPS) **and** to the broker on **8883**.
 - A route to the forge's SSH, where `flow-sync` fetches approved flows: port **2222** on a platform
   set up with `npm run setup`, **22** on one that kept the chart's default.
-- **The enrolment token in `.env` expires 30 minutes after the bundle was generated, and is
-  single-use.** If it lapses, generate a new bundle from the gateway's page in the dashboard —
-  nothing here needs deleting first.
+- **The enrolment token in `.env` expires 30 minutes after the install command or the bundle was
+  issued, and is single-use.** If it lapses, issue a new install command, or a new bundle, from the
+  gateway's page in the dashboard — nothing here needs deleting first.
 - `platform-root.pem` is the root that issued the platform's certificate, which `bootstrap` trusts
   for its call to the platform. It is empty only when the platform serves no TLS. Keep it in
   this folder.
@@ -212,8 +212,9 @@ re-enrol. There is deliberately no option to skip that check.
 ## Troubleshooting
 
 **`bootstrap` exits with "the enrolment token was refused"** — the token is expired or already
-used. Tokens are single-use: if you have run this bundle before, even unsuccessfully at a later
-step, it is spent. Generate a new bundle.
+used. Tokens are single-use: if you have run this bundle or install command before, even
+unsuccessfully at a later step, it is spent. Issue a new install command, or a new bundle, from the
+gateway's page in the dashboard.
 
 **`bootstrap` retries and then gives up** — the appliance cannot reach the platform. The token was
 *not* consumed; fix the route and `docker compose up` again with this same bundle. A certificate code
