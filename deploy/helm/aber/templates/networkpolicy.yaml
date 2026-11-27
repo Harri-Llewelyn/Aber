@@ -322,7 +322,8 @@ spec:
      `scripts/load-test.mjs run` renders this file and the Job with `loadTest.enabled` and applies
      what is labelled as the load test's, beside the release. Joined to `-ingress-<target>`, these
      rules would be applied over a policy Helm owns, and the next `helm upgrade` would conflict with
-     the fields kubectl took. `load-test.mjs down` deletes them with the Job.
+     the fields kubectl took. The script deletes them when the run ends: each selects a stack pod,
+     which with the layer off would then admit the load test alone.
 --------------------------------------------------------------------------------------------- */ -}}
 {{- range $component, $edgesTo := $loadTestTargets }}
 ---
