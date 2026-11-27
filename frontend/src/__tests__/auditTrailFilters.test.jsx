@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  AuditTrailTab, tickFormatter, shortId, MARKERS, CLUSTER_GAP_PX
+  AuditTrailTab, shortId, MARKERS, CLUSTER_GAP_PX
 } from '../components/tabs/AuditTrailTab'
 import { api } from '../api'
 import { expectCardHeading, expectToolbarButton } from '../test/cardHeading'
@@ -604,56 +604,8 @@ describe('Audit Trail swimlanes', () => {
   })
 })
 
-/**
- * The time axis. One rule, asserted directly: two adjacent ticks must never print the same string.
- * Every band exists because the coarser format above it collapses at that span.
- */
-describe('Audit Trail time axis', () => {
-  const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR
-
-  /** The five labels the component would draw for a span ending now. */
-  const labels = (spanMs) => {
-    const format = tickFormatter(spanMs)
-    const end = new Date('2026-08-17T14:03:07Z').getTime()
-    return [0, 0.25, 0.5, 0.75, 1].map(f => format(new Date(end - spanMs + spanMs * f)))
-  }
-  const allDistinct = (spanMs) => new Set(labels(spanMs)).size === 5
-
-  it('shows seconds under an hour, where the minute alone repeats', () => {
-    expect(labels(5 * MIN)[0]).toMatch(/\d{1,2}:\d{2}:\d{2}/)
-    expect(allDistinct(5 * MIN)).toBe(true)
-  })
-
-  it('drops to minutes within a day', () => {
-    expect(labels(6 * HOUR)[0]).not.toMatch(/\d{1,2}:\d{2}:\d{2}/)
-    expect(allDistinct(6 * HOUR)).toBe(true)
-  })
-
-  it('brings in the date past a day, keeping the clock while it still separates ticks', () => {
-    expect(labels(2 * DAY)[0]).toMatch(/\d{1,2}:\d{2}/)
-    expect(allDistinct(2 * DAY)).toBe(true)
-  })
-
-  it('drops the clock once the date alone is enough', () => {
-    expect(labels(20 * DAY)[0]).not.toMatch(/\d{1,2}:\d{2}/)
-    expect(allDistinct(20 * DAY)).toBe(true)
-  })
-
-  /* The band that catches people out: `MMM YYYY` past thirty days repeats across five ticks over a
-     31-day span. An ISO date never repeats at any span this rule covers. */
-  it('never repeats a label at any span, including the ones just past a month', () => {
-    for (const span of [31 * DAY, 45 * DAY, 90 * DAY, 182 * DAY, 400 * DAY, 3 * 365 * DAY]) {
-      expect(allDistinct(span), `${span / DAY} days produced a repeated tick label`).toBe(true)
-    }
-  })
-
-  it('builds the long-span date from local parts, not toISOString', () => {
-    // toISOString() reports the previous day for anyone west of UTC, which would put a marker's
-    // tick label a day off its tooltip.
-    const d = new Date(2026, 0, 5, 23, 30)
-    expect(tickFormatter(200 * DAY)(d)).toBe('2026-01-05')
-  })
-
+/** A lane's short id. The time axis's labels are timelineTicks()'s (timelineAxis.test.js). */
+describe('Audit Trail lane ids', () => {
   it('shortens an id to something comparable between lanes', () => {
     expect(shortId('99999999-8888-7777-6666-555555555555')).toBe('99999999…5555')
     // Already short enough to read whole.

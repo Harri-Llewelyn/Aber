@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, afterAll } from 'vitest'
 import {
-  ALL_TIME, SPAN_IDS, TIME_PRESETS, ZOOM_FLOOR_MS, bandWindow, bandWords, calendarTicks, canStep,
+  ALL_TIME, SPAN_IDS, TIME_PRESETS, ZOOM_FLOOR_MS, bandWindow, bandWords, canStep,
   canZoomIn, canZoomOut, chooseSpan, holdsNow, jumpTo, lengthWords, parseLocal, rollingWindow, stepNames,
   overLimit, stepWindow, timeWindow, windowBounds, windowEndsWords, windowLength, windowFromQuery, windowToQuery, windowWords, zoomIn,
   zoomOut
@@ -71,15 +71,6 @@ describe('a day is a calendar day in local time', () => {
       until: '2026-03-29T22:59:59.999Z',
     })
   })
-
-  it('puts the axis ticks at local hours, so the clock change does not move them', () => {
-    const { start, end } = windowBounds(day('2026-03-29'), NOW)
-    const ticks = calendarTicks('day', start, end)
-    expect(ticks.map(t => t.label)).toEqual(['00:00', '06:00', '12:00', '18:00', '00:00'])
-    expect(ticks.map(t => t.at.getHours())).toEqual([0, 6, 12, 18, 0])
-    // 06:00 BST is five hours into a 23-hour day, not a quarter of it.
-    expect((ticks[1].at - start) / HOUR).toBe(5)
-  })
 })
 
 describe('weeks start on Monday, and a week steps by seven days', () => {
@@ -111,12 +102,6 @@ describe('weeks start on Monday, and a week steps by seven days', () => {
     expect(windowWords(next, later)).toBe('Mon 4 Jan – Sun 10 Jan')
     // In 2026 the same week is in the future, so there is no stepping into it.
     expect(stepWindow(turn, 1, NOW)).toBe(turn)
-  })
-
-  it('draws a tick at each midnight of the week', () => {
-    const { start, end } = windowBounds(span('week', '2026-11-02'), NOW)
-    expect(calendarTicks('week', start, end).map(t => t.label))
-      .toEqual(['Mon 2', 'Tue 3', 'Wed 4', 'Thu 5', 'Fri 6', 'Sat 7', 'Sun 8', 'Mon 9'])
   })
 })
 

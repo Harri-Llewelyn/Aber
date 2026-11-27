@@ -2104,9 +2104,12 @@ const { since, until } = timeWindow(win)   // at fetch time: ISO instants, '' fo
 - **The words** come from `windowWords`, in the browser's locale, as the axis ticks are, so a
   language setting can pass its own. No date library.
 - **The axis is the window.** On the Audit Trail, All time's axis is the events'; any other window's
-  is the window itself, with calendar ticks at local hours, days, weeks or quarters
-  (`calendarTicks`). A window that runs on past now draws "Now 15:20" there (`.trail-now`). The
-  part after it is hatched and says "Nothing recorded yet" (`.trail-shade`).
+  is the window itself. Its ticks are History's, `timelineTicks()` at the axis track's width less
+  its two 14px end paddings (`useTrackWidth()`), so a narrow page takes fewer and no two labels
+  touch; each says its full time on hover. A window that runs on past now gives "Now 15:20" a row of
+  its own under the labels (`AxisNowRow`, as History's axes do), and the axis is taller by it
+  (`.trail-swimlanes-future` sets `--trail-axis-height` to 44px), so the headings pin under it. The
+  part after now is hatched and says "Nothing recorded yet" (`.trail-shade`).
 - **A bounded window loads everything in it.** Under any window but All time the Audit Trail asks
   for page after page by itself, until no page is left or `WINDOW_EVENT_CAP` (2,000) events are
   loaded. Each page is a request that scans the whole match, and every event is a marker to lay out
@@ -2215,11 +2218,13 @@ Its arithmetic is `utils/history.js`, and `__tests__/history.test.js` holds each
     takes the finest step whose ticks are as far apart as the longest label needs (`labelPx()`, 7px
     a glyph, plus `COMFORT_GAP_PX`) and `MIN_TICK_SPACE_PX`, and where no two labels, as drawn, are
     closer than `TICK_GAP_PX` (14px). A label at an end is held inside the axis. The axis measures
-    its track with a `ResizeObserver`, so a narrower one takes fewer ticks: Day at 360px is 00:00,
-    12:00, 00:00. A span with no step that fits takes the coarsest, thinned from the left.
+    its track with `useTrackWidth()` (a `ResizeObserver`), so a narrower one takes fewer ticks: Day
+    at 360px is 00:00, 12:00, 00:00. A span with no step that fits takes the coarsest, thinned from
+    the left.
   - **Now and the future** have a row of their own under the labels, only while the window reaches
-    past now: the Now badge (`.trail-now`) at the start of the hatch and, when it is
-    `FUTURE_WORDS_PX` wide beyond the badge, "No readings yet" once. The badge never covers a label.
+    past now (`AxisNowRow`, `.axis-now-row`, which Overview and the Audit Trail draw too): the Now
+    badge (`.trail-now`) at the start of the hatch and, when it is `FUTURE_WORDS_PX` wide beyond
+    the badge, "No readings yet" once. The badge never covers a label.
   - **A chart under it** (`useChartTimeline()` is not null) draws no time labels: `axes[0]` is
     `size: 0`, with no tick marks and empty labels, and its `splits` read the page's ticks, so the
     gridlines are under every label, moved by `redraw()` when the ticks change and never by building
@@ -2279,11 +2284,11 @@ arrived over the window, a lane per device, before anything is charted. Its arit
   pin and the row above the lanes stays. Overview's axis follows the Audit Trail's, not the Device
   tab's charts: the tracks run from the label column to the card's edge, and no longer span the
   charts' plot gutters (`PLOT_LEFT_PX`, `PLOT_RIGHT_PX`). Its ticks are `axisTicks()`:
-  `timelineTicks()` at the axis track's width, measured as the axis mounts and by a
-  `ResizeObserver`, so no two labels touch at any span or width. A label at an end is held inside the
-  track (`TICK_SHIFT`). A calendar window takes them too, since `calendarTicks()` at a phone's 186px
-  track crowd. Overview's own rules (`.overview-*`) are only what it adds; the Audit Trail is
-  unchanged.
+  `timelineTicks()` at the axis track's width, measured by `useTrackWidth()`, so no two labels touch
+  at any span or width, a calendar window's included. A label at an end is held inside the track
+  (`TICK_SHIFT`). While the window reaches now, the Now badge has a row of its own under the labels
+  (`AxisNowRow`), as on the Device tab and the Audit Trail. Overview's own rules (`.overview-*`) are
+  only what it adds.
 - **The read** is `api.readCoverage()`, the RPC `telemetry_coverage()` (`0245`): one row per device,
   its readings in each block as an array, and the stretch the historian's device rollups have
   counted. It reads every device in parts of `COVERAGE_MAX_DEVICES` (1,000), again on Refresh and
@@ -3227,6 +3232,7 @@ The charts are History's alone so far, under [Used by one page](#used-by-one-pag
 
 | Component | What it is for | Not |
 | :--- | :--- | :--- |
+| `AxisNowRow` | Now's badge and the hatch after it, in a row under an axis's labels | |
 | `RefreshButton` | Refresh now, and how often it happens by itself | |
 | `TimeWindowControl` | The period a page shows: arrows, spans and a choice of range | |
 
@@ -3331,6 +3337,7 @@ mounts, what one page uses, and what a component above calls for you.
 | `useSettings` | `useSetting`: one runtime setting, or its default | |
 | `useTableSort` | A table's sort, in the address; `useLocalTableSort` in a dialog | |
 | `useTimeWindow` | A page's time window, in the address | |
+| `useTrackWidth` | A timeline track's width, as it mounts and as it changes | |
 | `useUrlState` | A filter, tab or open record in the address (`useUrlList`, `useUrlTab`) | |
 | `useYamlFile` | The YAML file a dialog reads, for its `DropZone` | |
 

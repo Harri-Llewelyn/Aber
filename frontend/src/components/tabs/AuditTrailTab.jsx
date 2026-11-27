@@ -36,10 +36,12 @@ import { useSetting } from '../../hooks/useSettings'
 import { useTimeWindow } from '../../hooks/useTimeWindow'
 import { useClockTick } from '../../hooks/useClockTick'
 import { useBandDrag } from '../../hooks/useBandDrag'
+import { useTrackWidth } from '../../hooks/useTrackWidth'
 import {
-  ALL_TIME, TIME_PRESETS, bandWindow, bandWords, calendarTicks, clockWords, timeWindow, windowBounds,
-  windowEndsWords
+  ALL_TIME, TIME_PRESETS, bandWindow, bandWords, timeWindow, windowBounds, windowEndsWords
 } from '../../utils/timeWindow'
+import { TICK_SHIFT, timelineTicks } from '../../utils/timelineAxis'
+import { AxisNowRow } from '../common/AxisNowRow'
 import CopyableId from '../common/CopyableId'
 import { RecordChip } from '../common/RecordChip'
 import { RouteLink } from '../common/RouteLink'
@@ -728,36 +730,6 @@ export function resolveLaneName(entityId, laneEvents, identities, { canTellDelet
     }
   }
   return { name: null, fromSnapshot: false, gone }
-}
-
-/**
- * The axis label format for a span. Adjacent ticks must never print the same string, so each band
- * is the coarsest format that still separates its own ticks.
- */
-export function tickFormatter(spanMs) {
-  const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR
-
-  // Under an hour the seconds are shown: within a burst the minute is constant across several
-  // ticks.
-  if (spanMs < HOUR) {
-    return (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-  }
-  if (spanMs < 24 * HOUR) {
-    return (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  }
-  // Past a day the date has to appear. Up to three days the clock still separates ticks that fall
-  // on the same date; beyond that it is noise on a label that is already unambiguous.
-  if (spanMs <= 3 * DAY) {
-    return (d) => `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ` +
-                  `${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-  }
-  if (spanMs <= 30 * DAY) {
-    return (d) => d.toLocaleDateString([], { month: 'short', day: 'numeric' })
-  }
-  /* Past thirty days, an ISO date built from local parts: `MMM YYYY` repeats across five ticks of
-     one month, and toISOString() reports the previous day west of UTC. */
-  return (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-` +
-                `${String(d.getDate()).padStart(2, '0')}`
 }
 
 /** A diff value as text. Objects are serialised; an absent value is stated, not left blank. */
@@ -1694,18 +1666,12 @@ export function AuditTrailTab({ userRole, showToast }) {
 
   /**
    * The x-axis extent: the time window's, so the axis reads as the control does and today runs on
-   * past now. All time has no bounds, so its extent is the events'. `calendar` is the span whose
-   * ticks it takes.
+   * past now. All time has no bounds, so its extent is the events'.
    */
   const domain = useMemo(() => {
     const { start, end } = windowBounds(timeWin, askedAt)
     if (start && end && end > start) {
-      return {
-        min: start.getTime(),
-        max: end.getTime(),
-        span: end.getTime() - start.getTime(),
-        calendar: timeWin.kind === 'calendar' ? timeWin.span : null,
-      }
+      return { min: start.getTime(), max: end.getTime(), span: end.getTime() - start.getTime() }
     }
     const stamps = events
       .map(e => new Date(e.timestamp).getTime())
@@ -1715,7 +1681,7 @@ export function AuditTrailTab({ userRole, showToast }) {
     let max = Math.max(...stamps)
     // A single instant has no extent; pad it by an hour so the marker lands mid-track.
     if (max === min) { min -= 30 * 60 * 1000; max += 30 * 60 * 1000 }
-    return { min, max, span: max - min, calendar: null }
+    return { min, max, span: max - min }
   }, [events, timeWin, askedAt])
 
   /** Fraction of the track, 0..1, for a timestamp. */
@@ -1733,24 +1699,10 @@ export function AuditTrailTab({ userRole, showToast }) {
   // apart.
   const offsetForFraction = (f) => `calc(14px + (100% - 28px) * ${f})`
 
-  /* The track's rendered width, needed to know which markers collide: the threshold is in pixels
-     and the track is `flex: 1`. The axis track always exists and every track shares its width.
-     jsdom reports 0, which disables clustering. */
-  const axisTrackNode = useRef(null)
-  const [trackWidth, setTrackWidth] = useState(0)
-
-  /* A callback ref rather than a mount effect: the timeline is absent until the fetch lands, so an
-     effect with `[]` deps would measure null once and never again. */
-  const axisTrackRef = useCallback((node) => {
-    axisTrackNode.current = node
-    if (node) setTrackWidth(node.offsetWidth || 0)
-  }, [])
-
-  useEffect(() => {
-    const measure = () => setTrackWidth(axisTrackNode.current?.offsetWidth || 0)
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [])
+  /* The track's rendered width, which the ticks are chosen for and which says which markers
+     collide: the threshold is in pixels and the track is `flex: 1`. Measured on the axis track, as
+     History's axes are; every track shares its width. jsdom reports 0, which disables clustering. */
+  const [axisTrackRef, trackWidth] = useTrackWidth()
 
   /**
    * lane.key to the items its track draws, for the lanes of open sections. Computed here because
@@ -1788,19 +1740,13 @@ export function AuditTrailTab({ userRole, showToast }) {
     [laneClusters, summaryClusters]
   )
 
+  // Round local times, as many as keep apart across the track less its two 14px end paddings, as
+  // History's axes take them. The full timestamp is always one hover away.
   const ticks = useMemo(() => {
     if (!domain) return []
-    // The full timestamp is always one hover away, whatever the axis had room to print.
-    if (domain.calendar) {
-      return calendarTicks(domain.calendar, new Date(domain.min), new Date(domain.max))
-        .map(({ at, label }) => ({ f: (at.getTime() - domain.min) / domain.span, label, title: at.toLocaleString() }))
-    }
-    const format = tickFormatter(domain.span)
-    return [0, 0.25, 0.5, 0.75, 1].map(f => {
-      const at = new Date(domain.min + domain.span * f)
-      return { f, label: format(at), title: at.toLocaleString() }
-    })
-  }, [domain])
+    return timelineTicks(domain.min, domain.max, Math.max(0, trackWidth - 28))
+      .map(({ at, f, label, align }) => ({ at, f, label, align, title: new Date(at).toLocaleString() }))
+  }, [domain, trackWidth])
 
   // Each minute while the axis runs on past now, so the now marker keeps up with the clock.
   const nowMs = Date.now()
@@ -2377,7 +2323,7 @@ export function AuditTrailTab({ userRole, showToast }) {
             <>
               <div className="trail-scroll">
                 {/* A press on the axis or an empty part of a track and a drag zooms (useBandDrag). */}
-                <div className="trail-swimlanes" onPointerDown={startBand}>
+                <div className={`trail-swimlanes${nowF !== null ? ' trail-swimlanes-future' : ''}`} onPointerDown={startBand}>
                   <div className="trail-lane trail-axis">
                     {/* The corner is a spacer now: it holds the lane labels' width so the ticks
                         line up with the tracks beside them, and nothing else. */}
@@ -2395,22 +2341,14 @@ export function AuditTrailTab({ userRole, showToast }) {
                         </div>
                       )}
                       {ticks.map(t => (
-                        <Tooltip key={t.f} text={t.title}>
-                          <span className="trail-tick" style={{ left: offsetForFraction(t.f) }}>
+                        <Tooltip key={t.at} text={t.title}>
+                          <span className="trail-tick" style={{ left: offsetForFraction(t.f), transform: TICK_SHIFT[t.align] }}>
                             {t.label}
                           </span>
                         </Tooltip>
                       ))}
-                      {/* A div among the ticks' spans, so `.trail-tick:first-of-type` still finds
-                          the end ticks. Kept inside the track near either end, as they are. */}
-                      {nowF !== null && (
-                        <div
-                          className={`trail-now${nowF > 0.85 ? ' trail-now-end' : nowF < 0.15 ? ' trail-now-start' : ''}`}
-                          style={{ left: offsetForFraction(nowF) }}
-                        >
-                          Now {clockWords(new Date(nowMs))}
-                        </div>
-                      )}
+                      {/* Under the labels, as on History: the badge never covers one. */}
+                      {nowF !== null && <AxisNowRow fraction={nowF} now={nowMs} left={offsetForFraction(nowF)} />}
                     </div>
                   </div>
 
@@ -2518,7 +2456,7 @@ export function AuditTrailTab({ userRole, showToast }) {
                         the window, and a band being dragged, are in the same layer. */}
                     <div className="trail-gridlines" aria-hidden="true">
                       {ticks.map(t => (
-                        <span key={t.f} className="trail-gridline" style={{ left: offsetForFraction(t.f) }} />
+                        <span key={t.at} className="trail-gridline" style={{ left: offsetForFraction(t.f) }} />
                       ))}
                       {unloadedF !== null && (
                         <span className="trail-shade trail-shade-unloaded" style={{ width: offsetForFraction(unloadedF) }} />

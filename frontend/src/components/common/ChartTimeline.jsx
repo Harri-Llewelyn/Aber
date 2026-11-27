@@ -1,7 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { clockWords } from '../../utils/timeWindow'
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { nowFraction } from '../../utils/history'
 import { FUTURE_WORDS_PX, PLOT_LEFT_PX, PLOT_RIGHT_PX, pointerWords, timelineTicks } from '../../utils/timelineAxis'
+import { useTrackWidth } from '../../hooks/useTrackWidth'
+import { AxisNowRow } from './AxisNowRow'
 
 const TimelineContext = createContext(null)
 
@@ -17,19 +18,19 @@ const same = (a, b) => a === b || (a && b && a.at === b.at && a.by === b.by)
 
 /**
  * The state every chart of a page shares: the window (`start` and `end` in milliseconds, `now`),
- * the axis's ticks at the width the axis measures (`setAxisPx`), the pointer, and the drag's
- * `band`. It draws nothing; ChartTimeline puts the axis over it, and a page with lanes of its own
- * can lay its own axis and provide this alone.
+ * the axis's ticks at the width of the track `axisRef` is put on (useTrackWidth()), the pointer,
+ * and the drag's `band`. It draws nothing; ChartTimeline puts the axis over it, and a page with
+ * lanes of its own can lay its own axis and provide this alone.
  */
 export function TimelineProvider({ start, end, now, band = null, children }) {
   const [pointer, setPointer] = useState(null)
-  const [axisPx, setAxisPx] = useState(0)
+  const [axisRef, axisPx] = useTrackWidth()
   const point = useCallback((next) => setPointer(prev => (same(prev, next) ? prev : next)), [])
   const clear = useCallback((by) => setPointer(prev => (prev && prev.by === by ? null : prev)), [])
   const ticks = useMemo(() => timelineTicks(start, end, axisPx), [start, end, axisPx])
   const value = useMemo(
-    () => ({ start, end, now, ticks, pointer, point, clear, band, axisPx, setAxisPx }),
-    [start, end, now, ticks, pointer, point, clear, band, axisPx]
+    () => ({ start, end, now, ticks, pointer, point, clear, band, axisPx, axisRef }),
+    [start, end, now, ticks, pointer, point, clear, band, axisPx, axisRef]
   )
   return <TimelineContext.Provider value={value}>{children}</TimelineContext.Provider>
 }
@@ -43,26 +44,16 @@ const heldBy = (f) => (f > 0.85 ? ' trail-band-words-end' : f < 0.15 ? ' trail-b
 /**
  * The one time axis over a page's charts: the time labels, then under them the future part hatched
  * and said once ("No readings yet") with the Now badge at its edge, the time under the pointer, and
- * the band a drag shades. The badge has the row of the hatch, so it never covers a label. It
- * takes its two gutters from `--plot-left` and `--plot-right` (ChartTimeline sets them to the
- * charts'), so a tick is above the same time in every plot area and strip. A press and a drag on
- * it zooms, as on a chart (`.chart-axis-track` is a track of useChartBand). Sticky, as the Audit
- * Trail's axis is; the group headings pin under it by `--chart-axis-height`. It is hidden from
- * assistive technology: each chart's summary names the window.
+ * the band a drag shades. The hatch and the badge are a row of their own (AxisNowRow), so the
+ * badge never covers a label. It takes its two gutters from `--plot-left` and `--plot-right`
+ * (ChartTimeline sets them to the charts'), so a tick is above the same time in every plot area
+ * and strip. A press and a drag on it zooms, as on a chart (`.chart-axis-track` is a track of
+ * useChartBand). Sticky, as the Audit Trail's axis is; the group headings pin under it by
+ * `--chart-axis-height`. It is hidden from assistive technology: each chart's summary names the
+ * window.
  */
 export function ChartAxis() {
-  const { start, end, now, ticks, pointer, point, clear, band, axisPx, setAxisPx } = useChartTimeline()
-  const trackRef = useRef(null)
-
-  useEffect(() => {
-    const track = trackRef.current
-    if (!track) return undefined
-    setAxisPx(track.clientWidth)
-    if (typeof ResizeObserver !== 'function') return undefined
-    const watcher = new ResizeObserver(() => setAxisPx(track.clientWidth))
-    watcher.observe(track)
-    return () => watcher.disconnect()
-  }, [setAxisPx])
+  const { start, end, now, ticks, pointer, point, clear, band, axisPx, axisRef } = useChartTimeline()
 
   const span = end - start
   const fraction = nowFraction(start, end, now)
@@ -80,7 +71,7 @@ export function ChartAxis() {
   const pointed = pointer && !band ? (pointer.at - start) / span : null
   return (
     <div className="chart-axis" aria-hidden="true">
-      <div className="chart-axis-track" ref={trackRef} onPointerMove={moved} onPointerLeave={() => clear('axis')}>
+      <div className="chart-axis-track" ref={axisRef} onPointerMove={moved} onPointerLeave={() => clear('axis')}>
         <div className="chart-axis-row">
           {band && <div className="trail-band" style={{ left: `${band.lo * 100}%`, width: `${(band.hi - band.lo) * 100}%` }} />}
           {band && (
@@ -100,14 +91,7 @@ export function ChartAxis() {
             </div>
           )}
         </div>
-        {fraction !== null && (
-          <div className="chart-axis-future-row">
-            <div className="trail-shade trail-shade-future" style={{ left: `${fraction * 100}%` }}>{futureFits && 'No readings yet'}</div>
-            <div className={`trail-now${fraction > 0.85 ? ' trail-now-end' : ' trail-now-start'}`} style={{ left: `${fraction * 100}%` }}>
-              Now {clockWords(new Date(now))}
-            </div>
-          </div>
-        )}
+        {fraction !== null && <AxisNowRow fraction={fraction} now={now}>{futureFits && 'No readings yet'}</AxisNowRow>}
       </div>
     </div>
   )

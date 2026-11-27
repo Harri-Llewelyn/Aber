@@ -182,7 +182,7 @@ describe('one axis over the charts', () => {
     expect(screen.getAllByText(/^Now \d\d:\d\d$/)).toHaveLength(1)
     expect(within(axis()).getByText('Now 15:20')).toBeInTheDocument()
     expect(screen.getAllByText('No readings yet')).toHaveLength(1)
-    expect(within(axis().querySelector('.chart-axis-future-row')).getByText('No readings yet')).toBeInTheDocument()
+    expect(within(axis().querySelector('.axis-now-row')).getByText('No readings yet')).toBeInTheDocument()
     for (const figure of screen.getAllByRole('figure')) {
       expect(within(figure).queryByText(/^Now /)).toBeNull()
       expect(within(figure).queryByText('No readings yet')).toBeNull()
@@ -199,7 +199,7 @@ describe('one axis over the charts', () => {
       expect(future.style.left).toBe(at)
       expect(future).toBeEmptyDOMElement()
     }
-    expect(document.querySelector('.chart-axis-future-row .trail-shade-future').style.left).toBe(at)
+    expect(document.querySelector('.axis-now-row .trail-shade-future').style.left).toBe(at)
   })
 
   it('says no words in a future part too narrow for them, and keeps the Now badge', async () => {
@@ -212,7 +212,7 @@ describe('one axis over the charts', () => {
   it('draws no Now badge, no hatch and no future row on a window that ends at now', async () => {
     await show('?range=24h')
     expect(screen.queryByText(/^Now /)).toBeNull()
-    expect(document.querySelector('.chart-axis-future-row')).toBeNull()
+    expect(document.querySelector('.axis-now-row')).toBeNull()
     expect(document.querySelector('.chart-timeline')).not.toHaveClass('chart-timeline-future')
   })
 

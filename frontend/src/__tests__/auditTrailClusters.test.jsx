@@ -109,7 +109,7 @@ describe('the collision test is chained, not measured from the start of the grou
 describe('width is measured, and an unmeasured track groups nothing', () => {
   it('draws every event singly when the width is unknown', () => {
     /* Not grouping is the status quo when there is no width; guessing one would fold together
-       markers that do not touch. This is also the jsdom path, where `offsetWidth` is 0. */
+       markers that do not touch. This is also the jsdom path, where `clientWidth` is 0. */
     expect(shape(at(0.5, 0.5, 0.5), 0)).toEqual([1, 1, 1])
   })
 
@@ -209,7 +209,7 @@ describe('the hover summary', () => {
 })
 
 
-/* The wiring, exercised through the DOM. jsdom reports `offsetWidth: 0`, so the real page takes the
+/* The wiring, exercised through the DOM. jsdom reports `clientWidth: 0`, so the real page takes the
    no-measurement path in tests and pure-function coverage would not notice a component that
    computed the groups and drew every event singly. The measurement is stubbed and the rendered
    track read back. */
@@ -250,7 +250,7 @@ describe('the component draws the badges', () => {
   }
   const EVENTS = [...BURST, LATER]
 
-  let originalOffsetWidth
+  let originalClientWidth
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -263,18 +263,18 @@ describe('the component draws the badges', () => {
       if (path.startsWith('/api/v1/devices')) return Promise.resolve(DEVICES)
       return Promise.resolve([])
     })
-    /* jsdom has no layout, so `offsetWidth` is stubbed for the track only, the element the
+    /* jsdom has no layout, so `clientWidth` is stubbed for the track only, the element the
        component measures. */
-    originalOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
       configurable: true,
       get() { return this.classList?.contains('trail-track') ? 1000 : 0 }
     })
   })
 
   afterEach(() => {
-    if (originalOffsetWidth) {
-      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth)
+    if (originalClientWidth) {
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth)
     }
   })
 

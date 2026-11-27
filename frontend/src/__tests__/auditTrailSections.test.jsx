@@ -126,16 +126,16 @@ describe('a closed section', () => {
   })
 
   describe('at a width that clusters', () => {
-    let offsetWidth
+    let clientWidth
     beforeEach(() => {
-      offsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
-      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
         configurable: true,
         get() { return this.classList?.contains('trail-track') ? 1000 : 0 },
       })
     })
     afterEach(() => {
-      if (offsetWidth) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', offsetWidth)
+      if (clientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', clientWidth)
     })
 
     it('clusters across lanes as a lane does, with the same breakdown in its tooltip', async () => {

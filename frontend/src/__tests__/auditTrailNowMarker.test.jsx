@@ -57,8 +57,9 @@ const shades = (kind) => [...document.querySelectorAll(`.trail-shade-${kind}`)]
 describe('a window that runs on past now', () => {
   it('spans the whole day on the axis, ticked at its hours', async () => {
     await show('?span=day&at=2026-11-02')
+    // jsdom measures no track, so the ticks are timelineTicks()'s at its default width.
     expect([...document.querySelectorAll('.trail-tick')].map(t => t.textContent))
-      .toEqual(['00:00', '06:00', '12:00', '18:00', '00:00'])
+      .toEqual(['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00', '00:00'])
     // The noon event sits half way along, where the day's own noon tick is.
     const [nine, noon] = [...document.querySelectorAll('.trail-node')]
       .map(n => fractionOf(n.style.left)).sort((a, b) => a - b)
@@ -70,8 +71,8 @@ describe('a window that runs on past now', () => {
     await show('?span=day&at=2026-11-02')
     expect(nowMarker()).toHaveTextContent('Now 15:20')
     expect(fractionOf(nowMarker().style.left)).toBeCloseTo((15 + 20 / 60) / 24, 6)
-    // A div among the ticks' spans, so the end ticks are still the first and last of their type.
-    expect(nowMarker().tagName).toBe('DIV')
+    // In the row under the labels, so it covers none of them.
+    expect(nowMarker().closest('.axis-now-row')).toBeTruthy()
   })
 
   it('hatches the part after now behind every lane, and says so on each section heading', async () => {
@@ -126,17 +127,17 @@ describe('a window with older events not loaded', () => {
 })
 
 describe('clustering at any window', () => {
-  let originalOffsetWidth
+  let originalClientWidth
   beforeEach(() => {
-    originalOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
       configurable: true,
       get() { return this.classList?.contains('trail-track') ? 1000 : 0 }
     })
     served = [event(2, 12, 5), event(1, 12)]
   })
   afterEach(() => {
-    if (originalOffsetWidth) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth)
+    if (originalClientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth)
   })
 
   it('draws two events five minutes apart as one badge across a day', async () => {
