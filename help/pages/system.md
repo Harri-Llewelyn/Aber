@@ -44,8 +44,8 @@ The Ingestion & Messaging tab opens with a row of figures. They answer "is data 
 - **Gateways online** counts the gateways online now, out of those enrolled. Archived gateways, the Playback gateway and gateways still awaiting setup are not counted.
 - **Devices reporting** counts the devices that sent at least one reading in the last 5 minutes.
 - The first four come from the metrics store and change once a minute. The last two are counted from the databases each time the page reads.
-- **not observed**, in dim text, means there is no fresh value. Aber shows that rather than an old number or a zero. Usually the metrics store did not answer, or it is not installed.
-- **Devices reporting** reads **not observed** when the historian cannot be reached. The gateway count still shows.
+- **Not observed** means no answer arrived from the metrics store in the last 3 minutes. Aber shows that rather than an old number or a zero. Usually the metrics store did not answer, or it is not installed.
+- **Devices reporting** reads **Not observed** when the historian cannot be reached. The gateway count still shows.
 - **Click a figure to open its history in Grafana**, in a new tab. Messages received and Ingestion links have no Grafana panel, so they open nothing.
 - A figure opens nothing either when your browser cannot reach Grafana, for example when Grafana is published only on the deployment host.
 

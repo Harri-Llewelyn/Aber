@@ -2289,8 +2289,9 @@ td.row-actions, th.row-actions {
 /* The known-CVE count, or "not scanned", after a version. */
 .system-scan { margin-left: 6px; white-space: nowrap; }
 
-/* A figure that is not observed: the same dim words, at the size of the card's other lines. */
-.summary-card-value .system-unobserved { font-size: 12px; font-weight: 400; }
+/* A figure that is not observed (NotObserved): a drawer's muted words, at the size of the card's other
+   lines. */
+.summary-card-value .context-field-empty { font-size: 12px; font-weight: 400; }
 
 /* Messages lost's three counts over their three names, one column each, so each number stands
    over its word and none reads as a total. */

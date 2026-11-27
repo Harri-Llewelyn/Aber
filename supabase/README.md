@@ -2683,7 +2683,9 @@ successful Prometheus vector, or NULL. So no row yet, a timeout, a non-200, cont
 JSON, a result that is not a list, Infinity or NaN, and no Prometheus at all (observability off)
 each read *not observed* within a minute. Fresh means the previous tick, as liveness's status is one
 tick old. An answer the write cannot read raises inside a nested block, which clears every row
-with a WARNING, so the run still fires its next request.
+with a WARNING, so the run still fires its next request. A run that never happens writes nothing,
+so the page reads the table through `directory_figures_fresh`, which blanks a figure older than 3
+minutes: see *A stale System figure reads not observed (0345)*.
 
 **`directory_figures` is read by everyone and written by no role.** One row per figure, seeded
 here, with `value`, `observed_at` (when Prometheus evaluated it) and `detail` (the split by
