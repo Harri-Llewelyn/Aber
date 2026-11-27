@@ -212,7 +212,7 @@ function QuarantineDrawer({ item, suggestion, catalog, canApprove, canReject, ca
                 return metric ? (
                   <RecordChip key={name} kind="metric_catalog" to={metricUrl(metric.metric_uuid, metric.deprecated, !!metric.derivation)} name={name} />
                 ) : (
-                  <span key={name} className="chip"><OverflowText className="chip-name mono">{name}</OverflowText></span>
+                  <span key={name} className="chip"><OverflowText className="chip-name">{name}</OverflowText></span>
                 )
               })}
             </div>
@@ -1021,9 +1021,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                 <tr>
                   <SortHeader sort={quarantineSort} column="name">Reported Name</SortHeader>
                   <SortHeader sort={quarantineSort} column="published_id" className="fit-id fit-520" title="Sparkplug B id the device published under">Published ID</SortHeader>
-                  <SortHeader sort={quarantineSort} column="gateway" className="fit-880">Gateway</SortHeader>
-                  <SortHeader sort={quarantineSort} column="discovered_at" className="fit-1100" title="When the platform first heard from it">Discovered At</SortHeader>
-                  <ColumnHeader className="fit-700" title="The metrics the device declared in its Sparkplug B birth">Payload</ColumnHeader>
+                  <SortHeader sort={quarantineSort} column="gateway" className="fit-700">Gateway</SortHeader>
+                  <SortHeader sort={quarantineSort} column="discovered_at" className="fit-1280" title="When the platform first heard from it">Discovered At</SortHeader>
+                  <ColumnHeader className="fit-1100" title="The metrics the device declared in its Sparkplug B birth">Payload</ColumnHeader>
                   <th className="row-actions fit-520">Actions</th>
                 </tr>
               </thead>
@@ -1071,9 +1071,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                       )}
                     </td>
                     <td className="fit-id fit-520"><CopyableId value={q.reported_identity} label="published device id" onNotify={showToast} /></td>
-                    <td className="fit-880">{q.gateway_name || '—'}</td>
-                    <Tooltip text={formatDateTime(q.discovered_at)}><td className="cell-meta fit-1100">{formatRelative(q.discovered_at)}</td></Tooltip>
-                    <QuarantinePayloadCell className="fit-700" metrics={q.reported_metrics} fallbackJson={q.birth_payload} />
+                    <td className="fit-700">{q.gateway_name ? breakAfterSeparators(q.gateway_name) : '—'}</td>
+                    <Tooltip text={formatDateTime(q.discovered_at)}><td className="cell-meta fit-1280">{formatRelative(q.discovered_at)}</td></Tooltip>
+                    <QuarantinePayloadCell className="fit-1100" metrics={q.reported_metrics} fallbackJson={q.birth_payload} />
                     {/* The row's one act; Reject and Archive Device are the drawer's. */}
                     <td className="row-actions fit-520">
                       <ActionButton

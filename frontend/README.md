@@ -3903,7 +3903,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Gateways | gateways | Gateway Name, Gateway Status | Location | Type | Devices | | Last Heartbeat | Gateway UUID |
   | Cells | cells | Cell Name, Area | | | Assigned Gateways | | Devices | Cell UUID |
   | Devices | Registered | Name, Status | | | | | Metric groups | Device UUID, Cell |
-  | Devices | Quarantine | Reported Name | | | Discovered At | Gateway | Payload | Published ID, Actions |
+  | Devices | Quarantine | Reported Name | | Discovered At | Payload | | Gateway | Published ID, Actions |
   | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description | Schema UUID |
   | Metrics | Metric Catalog | Name, Units | Category | Standard | Description | Semantic ID | Datatype | |
   | Metrics | Deprecated Metrics | Name, Superseded By | Category | Standard | Description | Semantic ID | Datatype | Units |
