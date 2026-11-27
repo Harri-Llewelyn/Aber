@@ -138,7 +138,10 @@ describe('Reject Device', () => {
     render(<DevicesTab showToast={vi.fn()} onSelectDevice={vi.fn()} hasPermission={() => true} />)
     await waitFor(() => expect(tabLink(/^Quarantine/)).toBeTruthy())
     fireEvent.click(tabLink(/^Quarantine/))
-    fireEvent.click(within((await screen.findByText('unknown_robot')).closest('tr')).getByRole('button', { name: 'Reject' }))
+    // Reject is in the row's drawer.
+    fireEvent.click((await screen.findByText('unknown_robot')).closest('tr'))
+    fireEvent.click(within(await waitFor(() => document.querySelector('.context-panel-open') || Promise.reject(new Error('no drawer'))))
+      .getByRole('button', { name: /Reject/ }))
     await holdsUntilTyped({
       dialog: screen.getByRole('dialog', { name: /^Reject Device — / }),
       label: 'device name', text: 'unknown_robot', button: 'Reject Device', act: api.post,

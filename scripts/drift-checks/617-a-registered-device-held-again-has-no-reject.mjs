@@ -3,9 +3,10 @@ import { allFiles, fail, pass, read } from './lib.mjs';
 // -------------------------------------------------------------------------------------------------
 // 617. A registered device held again in Quarantine has no Reject, as the help says, and the database
 // refuses its delete. A Reject would take its schemas, nameplate and links, and the hold can come from
-// another gateway's message. The Quarantine row offers Reject only for a device nobody registered; the
-// row and the approval dialog say why; the trigger refuses a delete of a held registered device that is
-// not archived, from any caller but the owner, in a sentence that names the same things as the page.
+// another gateway's message. The Quarantine row's drawer offers Reject only for a device nobody
+// registered; the row and the approval dialog say why; the trigger refuses a delete of a held registered
+// device that is not archived, from any caller but the owner, in a sentence that names the same things
+// as the page.
 // -------------------------------------------------------------------------------------------------
 export default function check() {
   const problems617 = [];
@@ -16,10 +17,11 @@ export default function check() {
   const help = flat(read('help/pages/devices.md'));
   const kept = 'keeps its schemas, nameplate and links';
 
-  // The page: no Reject for such a device, and a sentence in its row and in the dialog.
-  const reject = page.indexOf('onClick={() => setRejectTarget(q)}');
-  if (reject < 0 || !page.slice(Math.max(0, reject - 400), reject).includes('{!isHeldAgain(q) && (')) {
-    problems617.push("DevicesTab.jsx's Quarantine row offers Reject without asking isHeldAgain(q)");
+  // The page: no Reject for such a device in the row's drawer, and a sentence in its row and in the dialog.
+  const drawer = page.slice(page.indexOf('function QuarantineDrawer('), page.indexOf('export function DevicesTab('));
+  const archive = drawer.indexOf("heldAgain ? { label: 'Archive Device'");
+  if (archive < 0 || drawer.indexOf("} : { label: 'Reject'", archive) < 0 || !page.includes('onReject={setRejectTarget}')) {
+    problems617.push("DevicesTab.jsx's Quarantine drawer offers Reject without asking isHeldAgain()");
   }
   if (!page.includes('<span>{HELD_AGAIN_ROW}</span>')) problems617.push('the Quarantine row does not say why it has no Reject');
   if (!dialog.includes('isHeldAgain(item) && <p className="form-hint">{HELD_AGAIN_APPROVAL}</p>')) {
@@ -58,6 +60,6 @@ export default function check() {
   if (problems617.length) {
     fail(`A registered device held again is not kept as the help says:\n${problems617.map((p) => `        ${p}`).join('\n')}`);
   } else {
-    pass('a registered device held again has no Reject on its row, the row and the dialog say why, the database refuses its delete until it is archived, and the help says so');
+    pass('a registered device held again has no Reject in its drawer, the row and the dialog say why, the database refuses its delete until it is archived, and the help says so');
   }
 }

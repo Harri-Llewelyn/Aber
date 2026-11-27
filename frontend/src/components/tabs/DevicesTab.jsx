@@ -3,7 +3,7 @@ import { AlertBadge } from '../common/AlertBadge'
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { RouteLink } from '../common/RouteLink'
 import { RecordChip } from '../common/RecordChip'
-import { approvalsForUrl, areaUrl, automationsForEntityUrl, cellUrl, deviceHistoryUrl, deviceUrl, gatewayUrl, schemaRejectionsUrl, schemaUrl, trailUrl } from '../../routes'
+import { approvalsForUrl, areaUrl, automationsForEntityUrl, cellUrl, deviceHistoryUrl, deviceUrl, gatewayUrl, metricUrl, schemaRejectionsUrl, schemaUrl, trailUrl } from '../../routes'
 import { supabase } from '../../lib/supabaseClient'
 import { api } from '../../api'
 import { trackRequest } from '../../lib/apiActivity'
@@ -29,6 +29,7 @@ import { RequiredMark } from '../common/RequiredMark'
 import { SchemaPicker } from '../common/SchemaPicker'
 import { SearchInput } from '../common/SearchInput'
 import { ColumnHeader, SortHeader } from '../common/SortHeader'
+import { OverflowText } from '../common/OverflowText'
 import { StaticField } from '../common/StaticField'
 import { Tooltip } from '../common/Tooltip'
 import { usePendingAction } from '../../hooks/usePendingAction'
@@ -145,6 +146,107 @@ const QUARANTINE_SORT = {
   discovered_at: { type: 'time', value: q => q.discovered_at },
 }
 
+/**
+ * A Quarantine row's drawer: every field the row has, each metric its birth declared, its suggested
+ * match, and the row's acts. Approve & Onboard is in the row too while the card has room; Reject, or
+ * Archive Device for a registered device held again, is here only. `item` is null while closed.
+ */
+function QuarantineDrawer({ item, suggestion, catalog, canApprove, canReject, canArchive, onApprove, onReject, onArchive, onSelectGateway, onClose, onCopy }) {
+  const heldAgain = isHeldAgain(item)
+  const declared = item?.reported_metrics || []
+  const badge = item ? deviceStatusBadge(item) : null
+  return (
+    <ContextPanel
+      open={!!item}
+      onClose={onClose}
+      type="DEVICE"
+      onCopy={onCopy}
+      icon={<IconCpu size={16} />}
+      title={item?.asset_name || ''}
+      subtitle={badge && <Badge tone={badge.tone} size="sm" title={badge.title}>{badge.label}</Badge>}
+      warnings={item ? [
+        item.quarantine_reason && { id: 'reason', tone: 'danger', text: item.quarantine_reason },
+        suggestion && {
+          id: 'match',
+          tone: 'warning',
+          text: (
+            <>
+              Possible match: <RouteLink to={deviceUrl(suggestion.candidateId)}>{suggestion.candidateName}</RouteLink>,
+              a provisioned device awaiting its first birth ({suggestion.evidence}). Approve &amp; Onboard offers to merge the two.
+            </>
+          )
+        },
+      ] : []}
+      recordId={item && { label: 'Device UUID', value: item.asset_id }}
+      description={item && {
+        value: item.description,
+        help: "Operator note. Shown here, and served by i3X as the device's description; nothing acts on it."
+      }}
+      fields={item ? [
+        { label: 'Published ID', value: item.reported_identity, mono: true, copyable: true, help: 'The Sparkplug B id the device published under.' },
+        {
+          label: 'Gateway',
+          full: true,
+          value: item.gateway_id ? (
+            <RecordChip
+              kind="gateways"
+              to={gatewayUrl(item.gateway_id)}
+              onNavigate={() => onSelectGateway?.(item.gateway_id)}
+              name={item.gateway_name || item.gateway_id}
+            />
+          ) : null,
+          help: heldAgain
+            ? 'The gateway this registered device is on.'
+            : 'The gateway its birth came through. Not set when that edge node is not registered.'
+        },
+        { label: 'Discovered At', value: formatDateTime(item.discovered_at), help: 'When the platform first heard from it.' },
+        heldAgain && { label: 'Held Again', value: formatDateTime(item.requarantined_at), help: HELD_AGAIN_ROW },
+        {
+          // A name the catalog has is a link to its entry; any other is a name only.
+          label: 'Payload',
+          full: true,
+          value: declared.length === 0 ? 'No metrics reported' : (
+            <div className="context-device-list">
+              {declared.map(name => {
+                const metric = catalog.find(m => m.name === name)
+                return metric ? (
+                  <RecordChip key={name} kind="metric_catalog" to={metricUrl(metric.metric_uuid, metric.deprecated, !!metric.derivation)} name={name} />
+                ) : (
+                  <span key={name} className="chip"><OverflowText className="chip-name mono">{name}</OverflowText></span>
+                )
+              })}
+            </div>
+          ),
+          help: 'The metrics the device declared in its Sparkplug B birth. One the catalog has opens on the Metrics page.'
+        },
+      ].filter(Boolean) : []}
+      actions={item ? [
+        {
+          label: 'Approve & Onboard', icon: <IconCheck size={13} />,
+          onClick: () => onApprove(item),
+          primary: true,
+          disabled: !canApprove,
+          title: canApprove ? 'Name it, choose its gateway and location, and admit it' : requiresRolesTitle(PERMISSION_UUIDS.QUARANTINE_APPROVE)
+        },
+        // A registered device held again has Archive Device for Reject, which would take what is set on it.
+        heldAgain ? {
+          label: 'Archive Device', icon: <IconArchive size={13} />,
+          onClick: () => onArchive(item),
+          danger: true,
+          disabled: !canArchive,
+          title: canArchive ? 'Archive this device: take it out of commission' : requiresRolesTitle(PERMISSION_UUIDS.ARCHIVE_MANAGE)
+        } : {
+          label: 'Reject', icon: <IconTrash size={13} />,
+          onClick: () => onReject(item),
+          danger: true,
+          disabled: !canReject,
+          title: canReject ? 'Delete this device. If it publishes again, it comes back to Quarantine' : requiresRolesTitle(PERMISSION_UUIDS.QUARANTINE_REJECT)
+        },
+      ] : []}
+    />
+  )
+}
+
 export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectArea, onSelectSchema, onViewTrail, onViewApprovals, hasPermission, userRole = null, activeAlerts = [], unmappedMetricsTo }) {
   /**
    * Which devices have an alert firing on them, via utils/alertSubjects.js so the Site Map, Cells and
@@ -177,10 +279,16 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   const [configAsset, setConfigAsset] = useState(null)
   const [nameplateFor, setNameplateFor] = useState(null)
   const [openProposals, setOpenProposals] = useState([])
+  // The card's tab, in the path: `/devices` or `/devices/quarantine`. A tab change drops the
+  // query, so the filters and the drawer, which belong to that tab, go with it.
+  const [view, setView, viewHref] = useUrlTab('devices', VIEWS.map(v => v.id), 'registered')
   // An ID, not the device object -- this page polls, so a captured object would freeze while the
-  // row beside it kept updating. Resolved against `assets` every render. In the address as
+  // row beside it kept updating. Resolved against `assets` every render, or against the queue on the
+  // Quarantine tab, so a device let in or archived there closes its drawer. In the address as
   // `?device=`, so a link can open one device.
-  const [selectedId, setSelectedId] = useUrlState('device', '', { allowed: loading ? null : assets.map(a => a.asset_id) })
+  const [selectedId, setSelectedId] = useUrlState('device', '', {
+    allowed: loading ? null : (view === 'quarantine' ? quarantine : assets).map(a => a.asset_id)
+  })
   const [docsForDevice, setDocsForDevice] = useState(null)
   // Bumped when EntityLinksModal closes; the telemetry and catalog read below keys on it, since a
   // document edit is a reasonable moment to re-read.
@@ -197,9 +305,6 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   // What the form opened with.
   const [formOpened, setFormOpened] = useState(blank)
   const [lifecycle, setLifecycle] = useUrlList('lifecycle', LIFECYCLE_DEFAULT, { allowed: LIFECYCLE_VALUES, aliases: LIFECYCLE_ALIASES })
-  // The card's tab, in the path: `/devices` or `/devices/quarantine`. A tab change drops the
-  // query, so the Registered filters and the drawer, which belong to that tab, go with it.
-  const [view, setView, viewHref] = useUrlTab('devices', VIEWS.map(v => v.id), 'registered')
   // The device whose export dialog is open, or null.
   const [exportFor, setExportFor] = useState(null)
   // Whether the open device's 3D model dialog is open. Nothing of the model loads until it is.
@@ -763,7 +868,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   const chooseView = (next) => { setView(next); setSelectedId(null) }
 
   // Arriving from a chip, an alert row or the Site Map with one device named: open it rather than
-  // leave a one-row table. A device in the Quarantine queue has no panel; it lands on that tab.
+  // leave a one-row table. A device in the Quarantine queue opens its drawer on that tab.
   // Identifier equality only; see the hook.
   useArrivalSelection(
     searchQuery,
@@ -771,7 +876,8 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     (a, term) => deviceIdentifiers(a).includes(term),
     (a) => {
       // Replaced, not pushed: Back from here should leave the page, not land on the arrival again.
-      if (isInQueue(a)) { setView('quarantine', { replace: true }); return }
+      // The tab first: a tab change drops the query, the search with it.
+      if (isInQueue(a)) { setView('quarantine', { replace: true }); setSelectedId(a.asset_id); return }
       // An archived device is off the default list, so the list shows it as well as the drawer.
       if (a.is_archived && lifecycle.length > 0 && !lifecycle.includes('archived')) setLifecycle(v => [...v, 'archived'])
       if (view !== 'registered') setView('registered', { replace: true })
@@ -780,8 +886,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   )
 
   // Resolved fresh every render, as the note on selectedId says. A deleted device resolves to null
-  // and the drawer closes itself.
-  const selectedDevice = assets.find(a => a.asset_id === selectedId) || null
+  // and the drawer closes itself. Each tab's drawer opens on its own tab only.
+  const selectedDevice = (view === 'registered' && assets.find(a => a.asset_id === selectedId)) || null
+  const selectedHeld = (view === 'quarantine' && quarantine.find(q => q.asset_id === selectedId)) || null
   const selectedIds = deviceIds(selectedDevice)
   /* A replay lane holds no model of its own: it shows its machine's, read-only. A lane whose
      machine has none, or is not in the list, has nothing to show and the drawer offers no action. */
@@ -907,27 +1014,40 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           <EmptyState message="Nothing is waiting to be let in." />
         ) : (
           <div className="table-wrap">
-            <table>
+            {/* Fits its card: a column the card has no room for goes, and the row's drawer has it
+                (App.css). Approve & Onboard stays in the row until the narrowest step. */}
+            <table className="table-fit">
               <thead>
                 <tr>
                   <SortHeader sort={quarantineSort} column="name">Reported Name</SortHeader>
-                  <SortHeader sort={quarantineSort} column="published_id" title="Sparkplug B id the device published under">Published ID</SortHeader>
-                  <SortHeader sort={quarantineSort} column="gateway">Gateway</SortHeader>
-                  <SortHeader sort={quarantineSort} column="discovered_at" title="When the platform first heard from it">Discovered At</SortHeader>
-                  <ColumnHeader title="The metrics the device declared in its Sparkplug B birth">Payload</ColumnHeader>
-                  <th className="row-actions">Actions</th>
+                  <SortHeader sort={quarantineSort} column="published_id" className="fit-id fit-520" title="Sparkplug B id the device published under">Published ID</SortHeader>
+                  <SortHeader sort={quarantineSort} column="gateway" className="fit-880">Gateway</SortHeader>
+                  <SortHeader sort={quarantineSort} column="discovered_at" className="fit-1100" title="When the platform first heard from it">Discovered At</SortHeader>
+                  <ColumnHeader className="fit-700" title="The metrics the device declared in its Sparkplug B birth">Payload</ColumnHeader>
+                  <th className="row-actions fit-520">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {quarantineRows.map(q => {
                   const [suggestion] = suggestMatches(q, assets, schemas)
                   return (
-                  <tr key={q.quarantine_id}>
+                  // Clicks on a button, link or input inside the row are its own (rowSelectHandler).
+                  <tr
+                    key={q.quarantine_id}
+                    className={`row-selectable${selectedId === q.asset_id ? ' row-selected' : ''}`}
+                    onClick={rowSelectHandler(() => setSelectedId(id => id === q.asset_id ? null : q.asset_id))}
+                    tabIndex={0}
+                    onKeyDown={e => {
+                      if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== e.currentTarget) return
+                      e.preventDefault()
+                      setSelectedId(id => id === q.asset_id ? null : q.asset_id)
+                    }}
+                  >
                     {/* Constrained like the payload cell: a MALFORMED_IDENTITY reason is a full
                         sentence and would push the actions off the edge. It wraps rather than
                         truncates. */}
                     <td style={{ maxWidth: '280px' }}>
-                      <strong>{q.asset_name}</strong>
+                      <strong>{breakAfterSeparators(q.asset_name)}</strong>
                       {q.quarantine_reason && (
                         <div className="cell-flag cell-flag-danger">
                           <IconAlertTriangle size={10} />
@@ -950,11 +1070,12 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                         </div>
                       )}
                     </td>
-                    <td><CopyableId value={q.reported_identity} label="published device id" onNotify={showToast} /></td>
-                    <td>{q.gateway_name || '—'}</td>
-                    <Tooltip text={formatDateTime(q.discovered_at)}><td className="cell-meta">{formatRelative(q.discovered_at)}</td></Tooltip>
-                    <QuarantinePayloadCell metrics={q.reported_metrics} fallbackJson={q.birth_payload} />
-                    <td className="row-actions">
+                    <td className="fit-id fit-520"><CopyableId value={q.reported_identity} label="published device id" onNotify={showToast} /></td>
+                    <td className="fit-880">{q.gateway_name || '—'}</td>
+                    <Tooltip text={formatDateTime(q.discovered_at)}><td className="cell-meta fit-1100">{formatRelative(q.discovered_at)}</td></Tooltip>
+                    <QuarantinePayloadCell className="fit-700" metrics={q.reported_metrics} fallbackJson={q.birth_payload} />
+                    {/* The row's one act; Reject and Archive Device are the drawer's. */}
+                    <td className="row-actions fit-520">
                       <ActionButton
                         className="btn btn-primary btn-sm"
                         permitted={canApprove}
@@ -964,30 +1085,6 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                       >
                         Approve &amp; Onboard
                       </ActionButton>
-                      {/* A registered device held again has Archive Device for Reject, which would take
-                          what is set on it. Archived, it leaves the queue, and Entities deletes it. */}
-                      {isHeldAgain(q) && (
-                        <ActionButton
-                          className="btn btn-danger btn-sm"
-                          permitted={canArchive}
-                          deniedTitle={requiresRolesTitle(PERMISSION_UUIDS.ARCHIVE_MANAGE)}
-                          onClick={() => setArchiveTarget(q)}
-                          title="Archive this device: take it out of commission"
-                        >
-                          Archive Device
-                        </ActionButton>
-                      )}
-                      {!isHeldAgain(q) && (
-                        <ActionButton
-                          className="btn btn-danger btn-sm"
-                          permitted={canReject}
-                          deniedTitle={requiresRolesTitle(PERMISSION_UUIDS.QUARANTINE_REJECT)}
-                          onClick={() => setRejectTarget(q)}
-                          title="Discard this device and its held readings"
-                        >
-                          Reject
-                        </ActionButton>
-                      )}
                     </td>
                   </tr>
                   )
@@ -1956,6 +2053,22 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           />
         )}
       </ContextPanel>
+
+      {/* The Quarantine row's drawer. Its acts open the dialogs the row's did. */}
+      <QuarantineDrawer
+        item={selectedHeld}
+        suggestion={selectedHeld ? suggestMatches(selectedHeld, assets, schemas)[0] || null : null}
+        catalog={catalog}
+        canApprove={canApprove}
+        canReject={canReject}
+        canArchive={canArchive}
+        onApprove={setApproveItem}
+        onReject={setRejectTarget}
+        onArchive={setArchiveTarget}
+        onSelectGateway={onSelectGateway}
+        onClose={() => setSelectedId(null)}
+        onCopy={showToast}
+      />
     </div>
   )
 }
