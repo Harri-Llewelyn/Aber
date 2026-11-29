@@ -25,16 +25,27 @@ const sqlRank = (body, view) => {
   return (status) => (status in named ? named[status] : Number(arm[2]));
 };
 
+/** The text between `open` and the next `close`, for each place `open` is found. */
+const statements = (open, close) => {
+  const found = [];
+  for (let at = SCHEMA.indexOf(open); at >= 0; at = SCHEMA.indexOf(open, at + 1)) {
+    found.push(SCHEMA.slice(at + open.length, SCHEMA.indexOf(close, at)));
+  }
+  return found;
+};
+
 /** The columns a table has, from its CREATE TABLE and every ADD COLUMN after it. */
 const tableColumns = (table) => {
-  const create = SCHEMA.match(new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${table} \\(\\n([\\s\\S]*?)\\n\\);`));
-  if (!create) {
+  const [create] = statements(`CREATE TABLE IF NOT EXISTS public.${table} (\n`, '\n);');
+  if (create === undefined) {
     problems.push(`could not find CREATE TABLE public.${table} — the file's shape changed, so this check is no longer checking anything`);
     return new Set();
   }
-  const columns = [...create[1].matchAll(/^ {4}(\w+) /gm)].map((m) => m[1]).filter((c) => c !== 'CONSTRAINT');
-  for (const m of SCHEMA.matchAll(new RegExp(`ALTER TABLE (?:ONLY )?public\\.${table}\\b([^;]*);`, 'g'))) {
-    for (const c of m[1].matchAll(/ADD COLUMN (?:IF NOT EXISTS )?(\w+)/g)) columns.push(c[1]);
+  const columns = [...create.matchAll(/^ {4}(\w+) /gm)].map((m) => m[1]).filter((c) => c !== 'CONSTRAINT');
+  for (const open of [`ALTER TABLE public.${table}\n`, `ALTER TABLE public.${table} `, `ALTER TABLE ONLY public.${table} `]) {
+    for (const altered of statements(open, ';')) {
+      for (const c of altered.matchAll(/ADD COLUMN (?:IF NOT EXISTS )?(\w+)/g)) columns.push(c[1]);
+    }
   }
   return new Set(columns);
 };
@@ -82,9 +93,14 @@ export default function check() {
     ['JOB_HISTORY_SORT', ['capture_job_list', 'playback_job_list'], { capture_job_list: 'capture_jobs', playback_job_list: 'playback_jobs' }],
   ];
   for (const [name, views, tables] of lists) {
-    const map = need(api, new RegExp(`export const ${name} = Object\\.freeze\\(\\{([\\s\\S]*?)\\}\\)`), `${name} in frontend/src/api.js`);
-    if (!map) continue;
-    const columns = [...map[1].matchAll(/(\w+): '(\w+)'/g)].map((m) => m[2]);
+    const open = `export const ${name} = Object.freeze({`;
+    const at = api.indexOf(open);
+    if (at < 0) {
+      problems.push(`could not find ${name} in frontend/src/api.js — the file's shape changed, so this check is no longer checking anything`);
+      continue;
+    }
+    const map = api.slice(at + open.length, api.indexOf('})', at));
+    const columns = [...map.matchAll(/(\w+): '(\w+)'/g)].map((m) => m[2]);
     for (const view of views) {
       if (!api.includes(`'${view}'`)) problems.push(`pagedTableSort: frontend/src/api.js does not read ${view}, which ${name} orders`);
       const body = bodies[view];
