@@ -18,16 +18,19 @@ import { RouteLink } from '../common/RouteLink'
 import { DeviceStatusDot } from '../common/DeviceStatusDot'
 import { ARROW_INSET, Tooltip, tooltipHost } from '../common/Tooltip'
 import { IconChartLine, IconCpu, IconDownload, IconX, IconZoomIn } from '../common/Icons'
+import { AxisNowRow } from '../common/AxisNowRow'
 import { TelemetryExportModal } from '../modals/TelemetryExportModal'
 import { useClockTick } from '../../hooks/useClockTick'
 import { usePolling } from '../../hooks/usePolling'
 import { useBandDrag } from '../../hooks/useBandDrag'
 import { useClickOutside } from '../../hooks/useClickOutside'
+import { useTrackWidth } from '../../hooks/useTrackWidth'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
 import { navigate, useUrlList, useUrlState } from '../../hooks/useUrlState'
 import { DEVICE_STATUS, deviceLifecycleStatus } from '../../utils/deviceStatus'
 import { REPLAY_LANES_PARAM } from '../../utils/replayLanes'
-import { bandWindow, clockWords, holdsNow, sameWindow, windowBounds, windowWords } from '../../utils/timeWindow'
+import { bandWindow, holdsNow, sameWindow, windowBounds, windowWords } from '../../utils/timeWindow'
+import { TICK_SHIFT } from '../../utils/timelineAxis'
 import {
   EXPORT_DENIED_TITLE, EXPORT_MAX_DAYS, EXPORT_MAX_DAYS_KEY, exportMaxDays, exportSizeProblem, exportWindowProblem,
   mayExportReadings, overExportLimit, overLimitShort,
@@ -49,9 +52,6 @@ const WIDTH_SETTLE_MS = 300
 /** How long typing in the search settles before a long window reads the devices it matches. */
 const SEARCH_SETTLE_MS = 300
 
-/** Where an axis label stands on its tick (axisTicks()): held inside the track at its ends, centred between. */
-const TICK_SHIFT = { start: 'none', middle: 'translateX(-50%)', end: 'translateX(-100%)' }
-
 /** The band drag (hooks/useBandDrag.js): a press on any of Overview's tracks, each the window's width. */
 const OVERVIEW_BAND = { track: '.overview-swimlanes .trail-track' }
 
@@ -69,7 +69,7 @@ const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 /** A fraction of the window as a CSS length across a track. */
 const at = (f) => `${f * 100}%`
 
-/** Words held inside the track near either end, as the Audit Trail's band words and now marker are. */
+/** Words held inside the track near either end, as the Audit Trail's band words are. */
 const edgeClass = (base, f) => `${base}${f > 0.85 ? ` ${base}-end` : f < 0.15 ? ` ${base}-start` : ''}`
 
 /** The groups, and each area's groups, narrowed to the devices that match `text`; empty ones go. */
@@ -551,18 +551,8 @@ export function HistoryOverview({ devices, cells, areas, schemas, catalog, win, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settledPx])
 
-  // The axis track's width, which its ticks are chosen for: measured as the axis mounts, and as it changes.
-  const [axisPx, setAxisPx] = useState(0)
-  const axisShown = Boolean(reading?.counts) && shown.length > 0
-  useEffect(() => {
-    const track = axisShown ? bodyRef.current?.querySelector('.trail-axis-track') : null
-    if (!track) return undefined
-    setAxisPx(track.clientWidth)
-    if (typeof ResizeObserver !== 'function') return undefined
-    const watcher = new ResizeObserver(() => setAxisPx(track.clientWidth))
-    watcher.observe(track)
-    return () => watcher.disconnect()
-  }, [axisShown])
+  // The axis track's width, which its ticks are chosen for, as History's Device tab measures its own.
+  const [axisRef, axisPx] = useTrackWidth()
 
   // The timer runs only while the window reaches now: an ended window cannot gain a reading.
   const live = holdsNow(win, now)
@@ -686,8 +676,7 @@ export function HistoryOverview({ devices, cells, areas, schemas, catalog, win, 
   const ticks = reading?.counts ? axisTicks(reading.start, reading.end, axisPx) : []
   const busy = Boolean(reading?.loading) || reading === null
   const allKeys = groupKeys(shown)
-  const trackPx = typeof document === 'undefined' ? 0 : (bodyRef.current?.querySelector('.trail-axis-track')?.clientWidth || 0)
-  const futureFits = fraction !== null && (!trackPx || (1 - fraction) * trackPx >= SHADE_WORDS_PX)
+  const futureFits = fraction !== null && (!axisPx || (1 - fraction) * axisPx >= SHADE_WORDS_PX)
 
   /** The hatched parts of a track that is opaque: a section row's, which the layer behind cannot show through. */
   const shades = (withWords) => (
@@ -829,7 +818,7 @@ export function HistoryOverview({ devices, cells, areas, schemas, catalog, win, 
                 {/* A press on a track and a drag draws the selection box (useBandDrag); the pointer
                     over a track reads out its block. */}
                 <div
-                  className="trail-swimlanes overview-swimlanes"
+                  className={`trail-swimlanes overview-swimlanes${fraction !== null ? ' trail-swimlanes-future' : ''}`}
                   ref={gridRef}
                   onPointerDown={startBand}
                   onPointerMove={pointAt}
@@ -837,15 +826,12 @@ export function HistoryOverview({ devices, cells, areas, schemas, catalog, win, 
                 >
                   <div className="trail-lane trail-axis">
                     <div className="trail-lane-label trail-axis-corner" aria-hidden="true" />
-                    <div className="trail-track trail-axis-track" aria-hidden="true">
+                    <div className="trail-track trail-axis-track" ref={axisRef} aria-hidden="true">
                       {ticks.map(t => (
                         <span key={t.f} className="trail-tick" style={{ left: at(t.f), transform: TICK_SHIFT[t.align] }}>{t.label}</span>
                       ))}
-                      {fraction !== null && (
-                        <div className={edgeClass('trail-now', fraction)} style={{ left: at(fraction) }}>
-                          Now {clockWords(new Date(now))}
-                        </div>
-                      )}
+                      {/* Under the labels, as on the Device tab: the badge never covers one. */}
+                      {fraction !== null && <AxisNowRow fraction={fraction} now={now} />}
                       {dragged && <div className="trail-band" style={{ left: at(dragged.lo), width: at(dragged.hi - dragged.lo) }} />}
                       {dragged && (
                         <div className={edgeClass('trail-band-words', (dragged.lo + dragged.hi) / 2)} style={{ left: at((dragged.lo + dragged.hi) / 2) }}>

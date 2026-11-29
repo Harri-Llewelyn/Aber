@@ -39,7 +39,7 @@ const event = (event_id, h, mi = 0) => ({
 const TRACK_LEFT = 100
 const xAt = (h, mi = 0) => TRACK_LEFT + 14 + 1000 * (h * 60 + mi) / 1440
 let originalRect
-let originalOffsetWidth
+let originalClientWidth
 let served
 beforeEach(() => {
   vi.clearAllMocks()
@@ -57,13 +57,13 @@ beforeEach(() => {
       ? { left: TRACK_LEFT, right: TRACK_LEFT + 1028, width: 1028, top: 0, bottom: 28, height: 28, x: TRACK_LEFT, y: 0 }
       : originalRect.call(this)
   }
-  originalOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+  originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
 })
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
   Element.prototype.getBoundingClientRect = originalRect
-  if (originalOffsetWidth) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth)
+  if (originalClientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth)
 })
 
 const show = async (search = '?span=day&at=2026-11-02') => {
@@ -193,7 +193,7 @@ describe('a drag across the timeline', () => {
   })
 
   it('splits a badge by itself, since the markers group by pixels', async () => {
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
       configurable: true,
       get() { return this.classList?.contains('trail-track') ? 1028 : 0 },
     })

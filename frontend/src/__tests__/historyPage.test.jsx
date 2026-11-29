@@ -232,7 +232,7 @@ describe("a device's charts", () => {
     await waitFor(() => expect(plots).toHaveLength(2))
     expect(screen.queryByText(/^Now /)).not.toBeInTheDocument()
     expect(within(plots[0].over).queryByText(/^Now /)).not.toBeInTheDocument()
-    expect(document.querySelector('.chart-axis-future-row')).toBeNull()
+    expect(document.querySelector('.axis-now-row')).toBeNull()
   })
 
   it('follows a theme switch without a reload', async () => {

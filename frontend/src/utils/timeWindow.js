@@ -339,8 +339,8 @@ export function windowEndsWords(from, to, now = Date.now()) {
 }
 
 /**
- * The narrowest window a zoom shows. Under an hour the axis prints seconds (the Audit Trail's
- * tickFormatter), so a minute still labels its ticks apart.
+ * The narrowest window a zoom shows. An axis that short steps by seconds (timelineTicks()), so a
+ * minute still labels its ticks apart.
  */
 export const ZOOM_FLOOR_MS = MINUTE
 
@@ -429,28 +429,6 @@ export function lengthWords(ms) {
 export function bandWords(start, end, now = Date.now()) {
   const [from, to] = [new Date(Math.min(start, end)), new Date(Math.max(start, end))]
   return `${rangeWords(from, to, new Date(now).getFullYear(), false)}, ${lengthWords(to - from)}`
-}
-
-/**
- * The ticks of a calendar window's axis, at local times so a clock change does not move them: a
- * day every six hours, a week at each midnight, a month weekly from the 1st, a year each quarter.
- * Each is `{ at, label }`, the window's two ends included.
- */
-export function calendarTicks(span, start, end) {
-  const y = start.getFullYear()
-  const m = start.getMonth()
-  if (span === 'day') {
-    return [0, 6, 12, 18, 24].map(h => new Date(y, m, start.getDate(), h))
-      .map(at => ({ at, label: clockWords(at) }))
-  }
-  if (span === 'week') {
-    return [0, 1, 2, 3, 4, 5, 6, 7].map(i => addDays(start, i))
-      .map(at => ({ at, label: at.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric' }) }))
-  }
-  const at = span === 'year'
-    ? [0, 3, 6, 9, 12].map(month => new Date(y, month, 1))
-    : [...[1, 8, 15, 22].map(d => new Date(y, m, d)), end]
-  return at.map(d => ({ at: d, label: d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) }))
 }
 
 /** Whether two windows are the same window, as written in the address. */

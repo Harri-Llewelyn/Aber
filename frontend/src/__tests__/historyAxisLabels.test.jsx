@@ -12,7 +12,6 @@ import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vites
 import { HistoryTab } from '../components/tabs/HistoryTab'
 import { PLOT_LEFT_PX, PLOT_RIGHT_PX } from '../components/common/TimeSeriesChart'
 import { TICK_CHAR_PX, TICK_GAP_PX } from '../utils/timelineAxis'
-import { calendarTicks } from '../utils/timeWindow'
 import { api } from '../api'
 
 const MACHINE_TZ = process.env.TZ
@@ -194,15 +193,6 @@ describe("Overview's axis", () => {
       }
     },
   )
-
-  it("takes a calendar window's ticks from the same rule, since its own five or eight fixed ticks crowd a phone's track", () => {
-    const [start, end] = [new Date(2026, 10, 2), new Date(2026, 10, 9)]
-    const own = calendarTicks('week', start, end)
-    const at = own.map(t => (t.at - start) / (end - start))
-    // 186px of track, a label each 5 glyphs wide, centred but for the two ends: they overlap.
-    const boxes = own.map((t, i) => edges(at[i], t.label, 186, i === 0 ? 'start' : i === own.length - 1 ? 'end' : 'middle'))
-    expect(Math.min(...boxes.slice(1).map(([left], i) => left - boxes[i][1]))).toBeLessThan(TICK_GAP_PX)
-  })
 
   it('holds an end label inside the track, and is chosen again for the width the track has', async () => {
     await visit('?span=week&at=2026-11-02', 1100)

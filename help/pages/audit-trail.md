@@ -60,7 +60,9 @@ Under a rolling or custom range, no span is chosen. The arrows are called **Earl
 
 **›** is greyed out while the window reaches now, and both arrows are greyed out under **All time**. Point at an arrow, or move to it with Tab, to see why.
 
-When the window runs on past now, as today's does, the axis shows **Now** and the time. The part after it is hatched and says **Nothing recorded yet**.
+The axis's labels are round times, as on History. A narrow screen gets fewer, so they never run together. Point at a label to see its full date and time.
+
+When the window runs on past now, as today's does, the axis shows **Now** and the time, in a row under the labels. The part after it is hatched and says **Nothing recorded yet**.
 
 A window loads every event in it by itself, 200 at a time, up to 2,000 events. The foot says **Loading…** until it has them. A window that holds more than 2,000 loads the newest 2,000. Its start is then hatched and says **Older events not loaded: more than 2,000 in this window**, or **Not loaded: over 2,000** where the hatched part is narrow. **Show 200 More Events** at the foot loads older ones, 200 at a time. The page stops at 2,000 so that a busy month stays quick to draw.
 

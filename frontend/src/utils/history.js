@@ -1284,8 +1284,8 @@ export const boxWords = (count, start, end, now = Date.now()) =>
 /**
  * The Overview's time axis over a track `widthPx` wide: timelineTicks(), the shared axis's round
  * times, so no two labels touch at any span or width, a label at an end held inside the track (its
- * `align`). A calendar window takes them too: its own ticks (calendarTicks()) crowd a phone's
- * narrow track. Each `{ f, label, align }`, `f` a fraction of [start, end].
+ * `align`), at a calendar window as at any other. Each `{ f, label, align }`, `f` a fraction of
+ * [start, end].
  */
 export function axisTicks(startMs, endMs, widthPx) {
   return timelineTicks(startMs, endMs, widthPx).map(({ f, label, align }) => ({ f, label, align }))

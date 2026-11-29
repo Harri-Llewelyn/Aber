@@ -6412,6 +6412,8 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 
 .trail-axis-track { height: var(--trail-axis-height); }
 
+/* A label centred on its tick. One near an end is held inside the track by its own transform
+   (TICK_SHIFT, from timelineTicks()'s `align`), or it would hang half its width past the track. */
 .trail-tick {
   position: absolute;
   top: 6px;
@@ -6422,15 +6424,9 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
   white-space: nowrap;
 }
 
-/* The end ticks are aligned by their inner edge rather than centred, or each would hang half its
-   width past the track and widen the scroll area by a label. Of their type, as the now marker
-   beside them in the track is a div. */
-.trail-tick:first-of-type { transform: none; }
-.trail-tick:last-of-type  { transform: translateX(-100%); }
-
-/* "Now 15:20" on the axis, where a window that runs on past now meets its hatched part. Opaque and
-   above the ticks, so it reads where it lands on one. Near either end it is held inside the track,
-   as the end ticks are. */
+/* "Now 15:20", where a window that runs on past now meets its hatched part: in the row under an
+   axis's labels (.axis-now-row), opaque and above the hatch. Near either end it is held inside the
+   track. */
 .trail-now {
   position: absolute;
   top: 3px;
@@ -6448,6 +6444,18 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 }
 .trail-now-start { transform: none; }
 .trail-now-end   { transform: translateX(-100%); }
+
+/* The row a time axis gives now while its window reaches it, under the labels (AxisNowRow), as on
+   History's Device tab, the Audit Trail and Overview: the hatch from the now line, and the badge at
+   its start, a flag on the line, held to the line's left near the window's end. The hatch's words
+   follow the badge. */
+.axis-now-row { position: relative; height: 20px; }
+.axis-now-row .trail-now { top: 1px; }
+.axis-now-row .trail-shade-future { padding-left: calc(9ch + 20px); }
+/* On the lane grid's axis the row is the track's foot, and the axis is taller by it while the
+   window reaches now: the headings pin under it by the same height. */
+.trail-swimlanes.trail-swimlanes-future { --trail-axis-height: 44px; }
+.trail-axis-track > .axis-now-row { position: absolute; left: 0; right: 0; bottom: 0; }
 
 /* The parts of a window where nothing is drawn: after now, and before the oldest loaded event while
    older ones are not loaded. Hatched in the layer behind the rows, and on each section heading,
@@ -6588,11 +6596,6 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
   user-select: none;
 }
 .chart-axis-row { position: relative; height: 24px; }
-.chart-axis-future-row { position: relative; height: 20px; }
-/* The Now badge stands at the start of the hatch, a flag on the line, and the words follow it; near the window's end it
-   is held to the line's left, as the Audit Trail holds its own. */
-.chart-axis-future-row .trail-now { top: 1px; }
-.chart-axis-future-row .trail-shade-future { padding-left: calc(9ch + 20px); }
 /* A label sits on its tick: centred, or held inside the axis near either end. */
 .chart-tick {
   position: absolute;
@@ -7188,8 +7191,8 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 .trail-node-selected { z-index: 4; }
 
 /* Where a step in the drawer scrolls the marker it opens (scrollIntoView, nearest): its whole lane
-   clear of the pinned axis row and section heading above (25px and 29px). The timeline never
-   scrolls sideways, so nothing is needed across. */
+   clear of the pinned axis row and section heading above (25px, or 45px with the Now row, and
+   29px). The timeline never scrolls sideways, so nothing is needed across. */
 .trail-track > .trail-node,
 .trail-track > .trail-cluster {
   scroll-margin-block: calc(var(--trail-axis-height) + 38px) 14px;

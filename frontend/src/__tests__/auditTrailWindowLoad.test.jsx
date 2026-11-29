@@ -66,16 +66,16 @@ beforeEach(() => {
 
 /* Clustering needs a width; jsdom measures none. At 1,000px the thousands of events here are a
    few badges, which keeps the render quick. */
-let offsetWidth
+let clientWidth
 beforeEach(() => {
-  offsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+  clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     configurable: true,
     get() { return this.classList?.contains('trail-track') ? 1000 : 0 },
   })
 })
 afterEach(() => {
-  if (offsetWidth) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', offsetWidth)
+  if (clientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', clientWidth)
 })
 
 const trailCalls = () => api.get.mock.calls.map(c => String(c[0])).filter(u => u.includes('/audit-trail'))

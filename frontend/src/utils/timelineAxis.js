@@ -130,6 +130,9 @@ function alignOf(f, px, widthPx, centred) {
   return centred ? 'middle' : f * widthPx < half ? 'start' : (1 - f) * widthPx < half ? 'end' : 'middle'
 }
 
+/** The CSS transform that stands a label on its tick as `align` says: held inside at the ends, centred between. */
+export const TICK_SHIFT = { start: 'none', middle: 'translateX(-50%)', end: 'translateX(-100%)' }
+
 /** The label's left and right edge in pixels along the axis, for its alignment. */
 const boxOf = (t, widthPx) => {
   const at = t.f * widthPx
