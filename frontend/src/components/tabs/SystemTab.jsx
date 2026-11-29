@@ -16,7 +16,7 @@ import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
 import CopyableId from '../common/CopyableId'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
-import { breakAfterSeparators, formatDateTime } from '../../utils/format'
+import { breakAfterSeparators, formatClockTime, formatDateTime } from '../../utils/format'
 import { copyText } from '../../utils/copyText'
 import { SystemFigures } from './SystemFigures'
 import { SystemLogs } from './SystemLogs'
@@ -238,7 +238,7 @@ function LivenessCell({ status, lastHeartbeat }) {
   if (status === 'ACTIVE') {
     return (
       <Tooltip text={lastHeartbeat
-        ? `Prometheus scraped this successfully at ${new Date(lastHeartbeat).toLocaleTimeString()}`
+        ? `Prometheus scraped this successfully at ${formatClockTime(lastHeartbeat)}`
         : 'Prometheus reports this target as up'}>
         <span className="badge badge-sm badge-success">ACTIVE</span>
       </Tooltip>
