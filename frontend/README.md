@@ -3109,7 +3109,8 @@ in "building management system".
   a link to its page or drawer, and past a handful the rest is one link to their list.
   - **A table's cell names a record as a `RecordChip`**, as a drawer's field does: the Gateways table's
     devices and cell, the Cells table's area, gateways and devices, the Devices table's cell (or the area
-    of an Area-Wide device), the Capture Devices table's gateway. Past a handful, `TagList`'s `more` makes
+    of an Area-Wide device), the Capture Devices table's gateway. Alone in a cell it is as wide as its
+    name, not the column (`td > .chip-link`). Past a handful, `TagList`'s `more` makes
     the rest "and N more", a link to the page filtered to them; a cell's gateways open in place, as no
     page lists them. Drift check 647 refuses a cell that prints a record it looks up by id as text.
   - **A count is a link to the page filtered to what it counts** (`.count-link`): a schema's devices, an

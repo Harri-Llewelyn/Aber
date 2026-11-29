@@ -4368,6 +4368,9 @@ span.area-plan-pin { cursor: inherit; }
 
 a.chip { text-decoration: none; }
 
+/* Alone in a table's cell, a chip is as wide as its name, as it is in a drawer's list, not the column. */
+td > .chip-link { width: fit-content; }
+
 .chip-link:hover {
   border-color: var(--accent);
   color: var(--accent);
