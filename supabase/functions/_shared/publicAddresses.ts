@@ -28,9 +28,12 @@ export function platformPublicUrl(): AddressState {
   return { variable: "SUPABASE_PUBLIC_URL", value, problem };
 }
 
-/** MQTT_PUBLIC_HOST: what the appliance's flow dials, and a name in the broker certificate. */
-export function brokerPublicHost(): AddressState {
-  const value = (Deno.env.get("MQTT_PUBLIC_HOST") || "").trim();
+/**
+ * MQTT_PUBLIC_HOST: what the appliance's flow dials, and a name in the broker certificate. `host` is
+ * the variable as a caller already read it; aas-api names the same broker in a shell.
+ */
+export function brokerPublicHost(host = Deno.env.get("MQTT_PUBLIC_HOST") || ""): AddressState {
+  const value = host.trim();
   let problem: string | null = null;
   if (!value) problem = "unset";
   else if (IN_STACK_HOSTS.has(value)) problem = `'${value}' resolves only inside the stack`;

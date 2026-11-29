@@ -697,6 +697,38 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/DeviceUnsPath' } }
 
+  /rest/v1/device_sparkplug_topics:
+    get:
+      tags: [Location]
+      summary: Each device's Sparkplug B topic
+      description: |
+        Read-only view (0346), one row per device. `ddata_topic` is the topic the device's DDATA
+        arrives on, `spBv1.0/<group_id>/DDATA/<edge_node_id>/<topic_device_id>`. Its birth is on the
+        same topic with `DBIRTH` in place of `DDATA`. A device with no gateway has no edge node, so
+        `ddata_topic`, `group_id` and `edge_node_id` are NULL.
+
+        **The device's id is the one it publishes under**, by ingestion's rules: its issued
+        `sparkplug_id`, its own `reported_identity` once admitted from Quarantine, or its Factory+
+        Instance_UUID, as `identity_source` says it last resolved. It is not always its
+        `sparkplug_id`, which keys its readings. The group is the one its gateway last published
+        under, else the gateway's configured `sparkplug_group`.
+
+        `aas-api` names this topic in the `SparkplugB` interface of a shell's Asset Interfaces
+        Description. Runs as the caller (`security_invoker`): their policies on devices and
+        gateways apply. `anon` reads nothing.
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - name: device_id
+          in: query
+          schema: { type: string }
+          description: 'e.g. `eq.<uuid>`'
+      responses:
+        '200':
+          description: One row per device the caller may read.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DeviceSparkplugTopic' } }
+
   # ----------------------------------------------------------- Telemetry ----
   /rest/v1/telemetry:
     get:
@@ -6851,9 +6883,10 @@ paths:
         (`supabase/functions/_shared/aas/shell.ts`). A shipped `.aasx` and this endpoint therefore
         cannot describe the same machine differently — the agreement is asserted by
         `test_aas_api.py`. The one difference is deliberate: a shell served here also carries an
-        `AssetInterfacesDescription` submodel (IDTA 02017), which names the i3X server and the UNS
-        bridge's broker where a device's live readings can be read. Those are the site's own
-        endpoints, so no exported file carries it.
+        `AssetInterfacesDescription` submodel (IDTA 02017), which names the i3X server, the UNS
+        bridge's broker and the device's Sparkplug B topic (`device_sparkplug_topics`) where a
+        device's live readings can be read. Those are the site's own endpoints, so no exported file
+        carries it.
 
         **What a client sends.** A bearer token and nothing else: a person's, from **Profile →
         Copy Token**, or a machine identity's, from **Access Control**. No `apikey`. On a site the
@@ -8807,6 +8840,22 @@ components:
             setting is empty; it is a Simulated or Shadow lane; nothing places it; its cell is in no
             area; a name on its path is empty or holds `/`, `+` or `#`. NULL when `uns_path` is set.
             The same labels as `aber_ingestion_uns_skipped_total{reason}`.
+
+    DeviceSparkplugTopic:
+      type: object
+      readOnly: true
+      description: One device's Sparkplug B topic, from `public.device_sparkplug_topics` (0346).
+      properties:
+        device_id: { type: string, format: uuid }
+        group_id: { type: string, nullable: true, description: "The group the gateway last published under, else its configured `sparkplug_group`. NULL for a device with no gateway." }
+        edge_node_id: { type: string, nullable: true, description: "The gateway's `sparkplug_id`. NULL for a device with no gateway." }
+        topic_device_id:
+          type: string
+          description: >-
+            The id the device publishes under, by `identity_source`: its `sparkplug_id`, its `id`
+            (the Factory+ Instance_UUID), or else its `reported_identity`, else its `sparkplug_id`.
+          example: Vendor_Mill_07
+        ddata_topic: { type: string, nullable: true, description: 'NULL for a device with no gateway.', example: 'spBv1.0/Aber/DDATA/gwy0a1b2c3d4e5f60718293a/Vendor_Mill_07' }
 
     Entity:
       type: object

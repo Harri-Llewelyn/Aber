@@ -168,9 +168,12 @@ const FUNCTION_REGISTRY: Record<string, string[]> = {
     "SUPABASE_PUBLIC_URL",
     // Where a device's live readings are read, for the Asset Interfaces Description. This worker
     // alone is given them: they are the site's own endpoints, and aas-export's file leaves the site.
+    // The last two are enroll-gateway's: the broker an appliance dials, where Sparkplug is read.
     "AAS_UNS_BROKER_URL",
     "AAS_UNS_TOPIC_ROOT",
     "AAS_I3X_URL",
+    "MQTT_PUBLIC_HOST",
+    "MQTT_PUBLIC_TLS_PORT",
   ],
 
   // Records a Grafana alert notification in public.platform_alerts. It holds the service-role key

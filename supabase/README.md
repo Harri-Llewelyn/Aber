@@ -11813,22 +11813,34 @@ name its own.
   from the `device_uns_paths` view the bridge and the dashboard read. Each level is percent-encoded, as a
   URI's path must be. A device the bridge skips has no entry. The security scheme is a username and
   password.
+- **`SparkplugB`, over MQTT,** while enrolment could give an appliance the broker's address. Its base is
+  the broker as an enrolled appliance dials it, `mqtts://<MQTT_PUBLIC_HOST>:<MQTT_PUBLIC_TLS_PORT>`, from
+  the two variables `enroll-gateway` gives an appliance (`MQTT_PUBLIC_HOST` and `MQTT_PUBLIC_TLS_PORT`).
+  A host that enrolment refuses, unset or a name only the stack resolves, gives no entry. Its content type
+  is `application/x-protobuf`. It has a property for each modelled metric, and every property's form is
+  the device's one DDATA topic, from the `device_sparkplug_topics` view (`0346`). That topic follows
+  ingestion's rules, so a device admitted from Quarantine is named by its own id. A device with
+  no gateway has no entry. The form says `subscribe`, QoS `0` and not retained, as Sparkplug 3.0.0
+  publishes DDATA (`tck-id-topics-ddata-mqtt`). The security scheme is a username and password.
 
 The details:
 
 - **It is never in an exported file.** It names the site's own endpoints, and a package leaves the site.
-  `main/index.ts` gives the three variables to `aas-api` alone, and drift check `627` holds that.
+  `main/index.ts` gives the five variables to `aas-api` and never to `aas-export`, and drift check `627`
+  holds that. Of them, only the broker's two are given to another function, the enrolment that hands
+  them to an appliance. Drift check `643` holds the `SparkplugB` base to what `enroll-gateway` reads.
 - **It names no credential,** only the scheme a client authenticates with.
-- **It is left out, not sent empty,** when neither surface is on.
+- **It is left out, not sent empty,** when no surface is on.
 - **Each element's idShort, type and ids come from the template's seeded rows** in
   `idta_template_elements`. Mirror check `179` holds every template path the builder names to those rows.
   Without the rows, no description is built.
 - **One form per property.** IDTA 02017 1.0 has no element for a second form or an operation, so the
   `I3X` forms name the value route. `observable` says i3X's subscriptions push changes, and a client
   creates them at the same base, as the i3X specification says.
-- **No Sparkplug interface.** A Sparkplug payload is protobuf, which a generic client cannot decode from
-  the description. And a device admitted from Quarantine may publish under an id of its own, so naming
-  its topic needs ingestion's identity rules.
+- **The `SparkplugB` interface says what it cannot describe.** A Sparkplug payload is protobuf, and a
+  DDATA message may carry a metric by its alias alone, which only the device's birth (DBIRTH) names. So
+  a generic client cannot read it from the description alone. The interface's own description says this
+  in one sentence, and names DBIRTH.
 
 **A semantic id resolves without an export.** `/concept-descriptions` lists the ConceptDescription
 of every id the shells' submodels use, and `/concept-descriptions/{id}` fetches one by its base64url
