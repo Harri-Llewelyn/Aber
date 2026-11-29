@@ -1392,22 +1392,18 @@ export function buildEnvironment(record: DeviceRecord): BuiltShell {
 
   /**
    * One nameplate element, carrying its template's id: what the device publishes under the field's
-   * OPC 40001 id, else the operator's value, else the birth value of `metricName`. A value of spaces is
-   * none, so the next answers. Where it came from is in the description rather than a sibling property,
-   * which a consumer would read as a second nameplate field. test-harness/fixtures/nameplate-fields.json
-   * holds this and i3X's Nameplate to one answer.
+   * OPC 40001 id, else the operator's value, else `publishedByName`, a birth value read by metric name.
+   * A value of spaces is none, so the next answers. Where it came from is in the description rather than
+   * a sibling property, which a consumer would read as a second nameplate field.
+   * test-harness/fixtures/nameplate-fields.json holds this and i3X's Nameplate to one answer.
    */
   const nameplateElement = (
     idShort: string,
     operatorValue: unknown,
     opcSemanticId?: string,
-    metricName?: string,
+    publishedByName?: unknown,
   ) => {
-    const answers = [
-      opcSemanticId ? publishedValue(opcSemanticId) : null,
-      operatorValue,
-      metricName ? valueFor(metricName) : null,
-    ];
+    const answers = [opcSemanticId ? publishedValue(opcSemanticId) : null, operatorValue, publishedByName];
     const answering = answers.findIndex(hasText);
     const element = nameplateElements.get(idShort);
     return templateElement(idShort, idShort, element, answers[answering] ?? null, {
@@ -1450,11 +1446,11 @@ export function buildEnvironment(record: DeviceRecord): BuiltShell {
     nameplateElement("OrderCodeOfManufacturer", nameplate?.order_code_of_manufacturer),
     // SERIAL_NUMBER by name is the pre-semantic-id fallback: the demo schema publishes it under
     // that literal name, and metrics created before 0029 carry no semantic id to join on.
-    nameplateElement("SerialNumber", nameplate?.serial_number, OPC_MACHINERY.SerialNumber, "SERIAL_NUMBER"),
+    nameplateElement("SerialNumber", nameplate?.serial_number, OPC_MACHINERY.SerialNumber, valueFor("SERIAL_NUMBER")),
     nameplateElement("YearOfConstruction", nameplate?.year_of_construction, OPC_MACHINERY.YearOfConstruction),
     nameplateElement("DateOfManufacture", nameplate?.date_of_manufacture),
     nameplateElement("HardwareVersion", nameplate?.hardware_version),
-    nameplateElement("FirmwareVersion", nameplate?.firmware_version, undefined, "Controller/FIRMWARE"),
+    nameplateElement("FirmwareVersion", nameplate?.firmware_version, undefined, valueFor("Controller/FIRMWARE")),
     nameplateElement("SoftwareVersion", nameplate?.software_version, OPC_MACHINERY.SoftwareRevision),
     nameplateElement("CountryOfOrigin", nameplate?.country_of_origin),
   ].filter((element) => element !== null);

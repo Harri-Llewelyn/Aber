@@ -464,6 +464,22 @@ NAMEPLATE_ADDRESS_FIELDS = (
 )
 NAMEPLATE_COLUMNS = tuple(column for _, column in NAMEPLATE_FIELDS + NAMEPLATE_ADDRESS_FIELDS)
 
+# The OPC 40001 Machinery member a device publishes each field under, and the metric a field falls
+# back to by name after the recorded value: shell.ts's OPC_MACHINERY and nameplateElement() calls.
+# Mirror check 187 holds the two to one map.
+NAMEPLATE_PUBLISHED_UNDER = {
+    "URIOfTheProduct": "nsu=http://opcfoundation.org/UA/Machinery/;i=6015",
+    "ManufacturerName": "nsu=http://opcfoundation.org/UA/Machinery/;i=6002",
+    "ManufacturerProductDesignation": "nsu=http://opcfoundation.org/UA/Machinery/;i=6008",
+    "SerialNumber": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003",
+    "YearOfConstruction": "nsu=http://opcfoundation.org/UA/Machinery/;i=6004",
+    "SoftwareVersion": "nsu=http://opcfoundation.org/UA/Machinery/;i=6011",
+}
+NAMEPLATE_NAMED_METRICS = {
+    "SerialNumber": "SERIAL_NUMBER",
+    "FirmwareVersion": "Controller/FIRMWARE",
+}
+
 _NULLABLE_TEXT = {"type": ["string", "null"]}
 NAMEPLATE_TYPE = {
     "elementId": NAMEPLATE_TYPE_ID,
@@ -495,10 +511,47 @@ def _field_text(value) -> Optional[str]:
     return text if text and text.strip() else None
 
 
-def has_nameplate(row: Optional[dict]) -> bool:
-    """Whether a device_nameplate row holds anything. One that holds nothing is no Nameplate, as the
+def _published_text(value) -> Optional[str]:
+    """A published value as the shell writes it, JavaScript's String(): `true`, `2019` for 2019.0.
+    None for none, and for a value no birth column holds."""
+    if isinstance(value, bool):
+        value = "true" if value else "false"
+    elif isinstance(value, float) and value.is_integer() and abs(value) < 1e21:
+        value = int(value)
+    elif not isinstance(value, (str, int, float)):
+        return None
+    return _field_text(value)
+
+
+def nameplate_answering_metrics(catalog, further) -> Dict[str, str]:
+    """
+    The metric that answers each field a device can publish, by the template's idShort: one carrying
+    the field's Machinery id as its own semantic id, else one with an own id carrying it as a further
+    one (`further`: crosswalk rows, `metric_name` and `semantic_id`), the first by name at each step.
+    Chosen from the whole catalog, as shell.ts chooses it.
+    """
+    own = {row["name"]: row.get("semantic_id") for row in catalog}
+    by_id: Dict[str, str] = {}
+    for name in sorted(own):
+        if own[name] and own[name] not in by_id:
+            by_id[own[name]] = name
+    for row in sorted(further, key=lambda r: r["metric_name"]):
+        if own.get(row["metric_name"]) and row["semantic_id"] not in by_id:
+            by_id[row["semantic_id"]] = row["metric_name"]
+    return {field: by_id[i] for field, i in NAMEPLATE_PUBLISHED_UNDER.items() if i in by_id}
+
+
+def nameplate_metrics(answering: Dict[str, str]) -> set:
+    """Every metric whose value may answer a field: the chosen ones, and those named by name."""
+    return set(answering.values()) | set(NAMEPLATE_NAMED_METRICS.values())
+
+
+def has_nameplate(row: Optional[dict], declared=(), answering: Optional[Dict[str, str]] = None) -> bool:
+    """Whether a device has a Nameplate: its device_nameplate row holds a value, or its last DBIRTH
+    `declared` a metric whose value may answer a field. One with neither is no Nameplate, as the
     shell leaves out a nameplate with no value."""
-    return bool(row) and any(_field_text(row.get(column)) for column in NAMEPLATE_COLUMNS)
+    recorded = bool(row) and any(_field_text(row.get(column)) for column in NAMEPLATE_COLUMNS)
+    return recorded or not nameplate_metrics(answering or {}).isdisjoint(declared)
 
 
 def nameplate_object(device_sid: str) -> dict:
@@ -518,19 +571,62 @@ def nameplate_object(device_sid: str) -> dict:
     }
 
 
-def nameplate_value(row: dict) -> dict:
+def nameplate_fields(row: Optional[dict], published: Dict[str, dict], answering: Dict[str, str]):
     """
-    A Nameplate's value: every field of its type, null where the row has none. It is what somebody
-    recorded, not a reading, so it is Good whatever the device's state, at the time it was saved.
+    Each field of a device's Nameplate as the shell's Digital Nameplate resolves it: the value the
+    device publishes under the field's Machinery id (`answering`), else the recorded one, else the
+    value of the metric the field falls back to by name. A value of spaces is none, so the next
+    answers. `published` is the device's current values by metric name. Returns the fields and the
+    time of each value that answered.
     """
-    fields = {name: _field_text(row.get(column)) for name, column in NAMEPLATE_FIELDS}
+    row = row or {}
+    recorded_at = row.get("updated_at")
+
+    def current(metric):
+        entry = published.get(metric) if metric else None
+        return (_published_text(entry.get("value")), entry.get("timestamp")) if entry else (None, None)
+
+    fields, times = {}, []
+    for name, column in NAMEPLATE_FIELDS:
+        answers = (current(answering.get(name)), (_field_text(row.get(column)), recorded_at),
+                   current(NAMEPLATE_NAMED_METRICS.get(name)))
+        text, at = next((answer for answer in answers if answer[0] is not None), (None, None))
+        fields[name] = text
+        if text is not None:
+            times.append(at)
+    # Only an operator records an address.
     fields[NAMEPLATE_ADDRESS] = {
         name: _field_text(row.get(column)) for name, column in NAMEPLATE_ADDRESS_FIELDS
     }
+    if any(text is not None for text in fields[NAMEPLATE_ADDRESS].values()):
+        times.append(recorded_at)
+    return fields, times
+
+
+def nameplate_device(element_id: str) -> Optional[str]:
+    """The sparkplug_id of the device a Nameplate's elementId names, or None for any other id."""
+    if not element_id.startswith(NAMEPLATE_ELEMENT_PREFIX):
+        return None
+    return element_id[len(NAMEPLATE_ELEMENT_PREFIX):]
+
+
+def nameplate_value(row: Optional[dict], published: Optional[Dict[str, dict]] = None,
+                    answering: Optional[Dict[str, str]] = None, *, unavailable: bool = False) -> dict:
+    """
+    A Nameplate's value: every field of its type, null where nothing answers it (`nameplate_fields()`).
+    It is not held to its device's liveness, as the shell's nameplate is not: Good while a field has a
+    value, at the newest time one was recorded or published. `unavailable` means a metric that may
+    answer a field could not be read, so the map is at best Uncertain.
+    """
+    fields, times = nameplate_fields(row, published or {}, answering or {})
+    quality = "Good" if times else "GoodNoData"
+    if unavailable:
+        quality = worst_quality(quality, "Uncertain" if times else "Bad")
     return {
         "value": fields,
-        "quality": "Good",
-        "timestamp": to_rfc3339_utc(row.get("updated_at")) or to_rfc3339_utc(datetime.now(timezone.utc)),
+        "quality": quality,
+        "timestamp": to_rfc3339_utc(_newest(times) or (row or {}).get("updated_at"))
+        or to_rfc3339_utc(datetime.now(timezone.utc)),
     }
 
 
