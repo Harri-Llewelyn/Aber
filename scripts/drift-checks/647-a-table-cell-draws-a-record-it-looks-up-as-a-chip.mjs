@@ -14,7 +14,7 @@ const SRC = 'frontend/src/components/';
 const RULE_IN_README = '**A label that could be a link is one**';
 
 // A record looked up by id and its name read: `cells.find(...)?.cell_name`, `areaById.get(id)?.area_name`.
-const LOOKUP = /\b[A-Za-z_$][\w$]*\.(?:find|get)\((?:[^()]|\([^()]*\))*\)\s*\?\.\s*[a-z]+_name\b/g;
+const LOOKUP = /\b[A-Za-z_$][\w$]*\.(?:find|get)\([^()]*(?:\([^()]*\)[^()]*)?\)\s*\?\.\s*[a-z]+_name\b/g;
 // A map from id to name: `gatewayName.get(...)`, `names.get(...)`.
 const NAME_MAP = /\b(?:[a-z][A-Za-z]*Names?|names)\.get\(/g;
 // What may wrap a printed name and still print it: the line-breaking helper.

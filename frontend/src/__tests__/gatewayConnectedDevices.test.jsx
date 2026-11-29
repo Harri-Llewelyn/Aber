@@ -112,7 +112,7 @@ describe('the gateway devices column', () => {
    counted nowhere. */
 describe('the devices column counts by the shared status rules', () => {
   const BORN = '2026-10-01T08:00:00Z'
-  const chip = (name) => within(document.querySelector('.table-wrap tbody')).getByRole('link', { name: new RegExp(`^${name}`) })
+  const chip = (name) => within(document.querySelector('.table-wrap tbody')).getByRole('link', { name: (n) => n.startsWith(name) })
   const summary = () => deviceSummaries()[0]
 
   it('counts a quarantined device in neither Online nor Offline, and draws it amber and pinned', async () => {
