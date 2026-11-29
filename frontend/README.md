@@ -3491,8 +3491,8 @@ exist, and `help/README.md` to listing every page exactly once.
 
 **Help must open when the connection has failed.** A person whose connection has failed is the one
 who needs help, so the panel cannot wait for the server when it is opened. It need not be in the
-bundle for that, though. Help was half the entry chunk: 1,106 kB of the 1,248, sent again by every
-release whatever it changed.
+bundle for that, though. Help was most of the entry chunk, about 1,050 kB of its 1,248, sent again
+by every release whatever it changed.
 
 **So the titles are in the bundle and the trees are not.** The plugin writes every file's `tokens`
 to one file of its own, `assets/help-<hash>.json`, named by its content, so a release that changes
