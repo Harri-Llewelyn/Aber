@@ -4,8 +4,11 @@
  * renamed or moved in help/ would otherwise strand the link silently.
  */
 import { describe, it, expect } from 'vitest'
-import { HELP_FILES } from '../help/index'
+import { loadHelp } from '../help/index'
 import { helpTarget } from '../help/openHelp'
+
+// Help's trees arrive once the app is drawn (src/help/index.js); these cases start with them in.
+const TREES = await loadHelp()
 
 const SOURCES = import.meta.glob(['../components/**/*.jsx', '../utils/*.js'], { query: '?raw', import: 'default', eager: true })
 
@@ -19,7 +22,7 @@ function headingIds(file) {
       walk(n?.items)
     }
   }
-  walk(HELP_FILES[file]?.tokens)
+  walk(TREES[file])
   return ids
 }
 

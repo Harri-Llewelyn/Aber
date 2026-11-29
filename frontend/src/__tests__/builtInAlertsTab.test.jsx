@@ -6,12 +6,15 @@ import { BuiltInAlertDrawer } from '../components/tabs/BuiltInAlertDrawer'
 import { GRAFANA_URL } from '../constants'
 import { api } from '../api'
 import { BUILT_IN_RULES, builtInRule } from '../utils/builtInAlerts'
-import { HELP_FILES } from '../help'
+import { loadHelp } from '../help'
 import { helpTarget, onHelpRequest } from '../help/openHelp'
 import { slugify } from '../help/syntax'
 import { BUILT_IN_HELP_FILE } from '../components/tabs/BuiltInAlertDrawer'
 import { tabLinks } from '../test/tabBar'
 import { tooltipOf } from '../test/tooltips'
+
+// Help's trees arrive once the app is drawn (src/help/index.js); these cases start with them in.
+const TREES = await loadHelp()
 
 /**
  * The Automations page's Built-in tab: every alert Aber raises about itself, read-only, from the
@@ -352,7 +355,7 @@ describe('a rule\'s drawer', () => {
 })
 
 describe('its help page', () => {
-  const headings = (file) => HELP_FILES[file].tokens.filter(token => token.type === 'heading').map(token => token.id)
+  const headings = (file) => TREES[file].filter(token => token.type === 'heading').map(token => token.id)
 
   it("is bundled, and each rule's title is a heading in it, which is where View Help opens", () => {
     expect(BUILT_IN_HELP_FILE).toBe('pages/built-in-alerts')

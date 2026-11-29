@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { declaration } from '../test/themeColours'
 import { HelpMarkdown } from '../components/common/HelpMarkdown'
-import { HELP_ROOT, helpCorpus, parseHelp } from '../../helpCorpus.js'
+import { CORPUS_MODULE, HELP_ROOT, helpCorpus, parseHelp } from '../../helpCorpus.js'
 import { HELP_BLOCKS, HELP_INLINES, resolveLink, slugify } from '../help/syntax'
 import { repoUrl, sourceRef } from '../help/links'
 import { GITHUB_REPO_URL } from '../constants'
@@ -278,16 +278,49 @@ describe('what the parse refuses, so a contributor learns at once', () => {
 })
 
 describe('the build-time plugin', () => {
-  it('answers a ?help import with the tree, and nothing else', () => {
+  it('answers a ?help import with the title alone, and nothing else', () => {
     const plugin = helpCorpus()
     const watched = []
     const ctx = { addWatchFile: (f) => watched.push(f) }
     const out = plugin.load.call(ctx, `${HELP_ROOT}/guides/glossary.md?help`)
-    expect(out.code.startsWith('export default {"title":"Glossary"')).toBe(true)
-    // Only what the walker needs ships: no source text, no link list.
-    expect(out.code).not.toMatch(/"(raw|links|ids)":/)
+    expect(out.code).toBe('export default {"title":"Glossary","titleId":"glossary"}')
     expect(watched.length).toBeGreaterThan(0)
     expect(plugin.load.call(ctx, `${HELP_ROOT}/guides/glossary.md?raw`)).toBeNull()
     expect(() => plugin.load.call(ctx, `${HELP_ROOT}/../frontend/README.md?help`)).toThrow(/page of help\/ only/)
+  })
+
+  it('answers the corpus module with every tree as JSON text: inline here, a file of its own in a build', () => {
+    const ctx = { addWatchFile: () => {} }
+    const serve = helpCorpus()
+    serve.configResolved({ command: 'serve', build: { assetsDir: 'assets' } })
+    const id = serve.resolveId(CORPUS_MODULE)
+    const inline = serve.load.call(ctx, id).code
+    expect(inline).toMatch(/^export const corpusFile = null\nexport const inlineCorpus = "/)
+    const trees = JSON.parse(JSON.parse(inline.slice(inline.indexOf('inlineCorpus = ') + 'inlineCorpus = '.length)))
+    expect(trees['guides/glossary'].length).toBeGreaterThan(2)
+    // Only what the walker needs ships: no source text, no link list.
+    expect(JSON.stringify(trees)).not.toMatch(/"(raw|links|ids)":/)
+
+    const build = helpCorpus()
+    build.configResolved({ command: 'build', build: { assetsDir: 'assets' } })
+    const code = build.load.call(ctx, id).code
+    const fileName = /corpusFile = "(assets\/help-[\w-]{8}\.json)"/.exec(code)?.[1]
+    expect(fileName).toBeTruthy()
+    expect(code).toMatch(/inlineCorpus = null/)
+    const emitted = []
+    const imported = Object.keys(trees).map((file) => `${HELP_ROOT}/${file}.md?help`)
+    imported.forEach((file) => build.load.call(ctx, file))
+    build.generateBundle.call({ emitFile: (f) => emitted.push(f), error: (m) => { throw new Error(m) } })
+    expect(emitted).toEqual([{ type: 'asset', fileName, source: JSON.stringify(trees) }])
+  })
+
+  it('stops a build whose corpus holds a file the ?help glob did not import', () => {
+    const ctx = { addWatchFile: () => {} }
+    const build = helpCorpus()
+    build.configResolved({ command: 'build', build: { assetsDir: 'assets' } })
+    build.load.call(ctx, build.resolveId(CORPUS_MODULE))
+    build.load.call(ctx, `${HELP_ROOT}/guides/glossary.md?help`)
+    const emit = () => build.generateBundle.call({ emitFile: () => {}, error: (m) => { throw new Error(m) } })
+    expect(emit).toThrow(/the corpus and the \?help glob differ on README/)
   })
 })

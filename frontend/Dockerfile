@@ -101,7 +101,9 @@ ARG VITE_MODEL_3D_BUCKET
 # Unset yields "unknown", which the UI shows verbatim rather than inventing a number.
 ARG VITE_APP_VERSION
 
-RUN npm run build
+# The .gz beside each built text file is what nginx sends a client that accepts gzip (nginx.conf,
+# gzip_static), so it is written here, once, rather than by nginx on every request.
+RUN npm run build && node precompress.mjs dist
 
 # Stage 2: Serve static production assets using NGINX
 FROM nginx:1.31.9-alpine3.24

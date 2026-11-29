@@ -1,10 +1,10 @@
-import { HELP_FILES, helpTitle } from './index'
+import { HELP_FILES, helpCorpusState, helpTitle } from './index'
 import { plainText } from './syntax'
 
 /**
  * Search over everything in help/: each heading, and each block of prose under one (a paragraph, a
- * list item, a table row), keyed by file and heading id. Built from the bundled trees the first
- * time it is asked for, so the corpus's text ships once. The help panel searches it, and so can
+ * list item, a table row), keyed by file and heading id. Built from the loaded trees the first
+ * time it is asked for after they arrive (loadHelp), so the corpus's text ships once; empty before. The help panel searches it, and so can
  * anything else that opens the panel at a result (openHelpAt). The shapes are in frontend/README.md,
  * Contextual help.
  */
@@ -41,11 +41,15 @@ let built = null
 /**
  * Every entry in help/: `{ file, page, id, heading, kind, text }`. `file` is a key of HELP_FILES,
  * `id` the heading the entry sits under ('' before the first), `heading` that heading's text,
- * `page` the file's title, `kind` 'heading' or 'text'.
+ * `page` the file's title, `kind` 'heading' or 'text'. None until the trees are loaded.
  */
 export function helpIndex() {
-  built ??= Object.entries(HELP_FILES).flatMap(([file, parsed]) => entriesOf(file, parsed))
-  return built
+  const { trees } = helpCorpusState()
+  if (!trees) return []
+  if (built?.trees !== trees) {
+    built = { trees, entries: Object.entries(HELP_FILES).flatMap(([file, head]) => entriesOf(file, { ...head, tokens: trees[file] ?? [] })) }
+  }
+  return built.entries
 }
 
 /** A text's search terms: lower case, split on anything that is not a letter or a digit. */

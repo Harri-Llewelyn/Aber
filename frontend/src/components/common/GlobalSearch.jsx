@@ -11,7 +11,8 @@ import { useLocalEntities } from '../../hooks/useLocalEntities'
 import { buildTargets, matchTargets } from '../../searchIndex'
 import { dialogIsOpen } from '../../shortcuts'
 import { searchHelp } from '../../help/searchIndex'
-import { pageHelpFile } from '../../help'
+import { loadHelp, pageHelpFile } from '../../help'
+import { useHelpCorpus } from '../../hooks/useHelpCorpus'
 import { openHelpAt } from '../../help/openHelp'
 import { OverflowText } from './OverflowText'
 import { TipButton } from './TipButton'
@@ -86,6 +87,9 @@ export function GlobalSearch({ tabs, currentTab, userRole, onNavigate, onSelectS
   }, [open, canOpenSettings, settings.length])
   useEffect(() => { if (open) setOpened(true) }, [open])
   const local = useLocalEntities(userRole, opened)
+  // Help's trees are fetched once the first page is drawn; opening the box fetches them if that failed.
+  const { trees: helpTrees } = useHelpCorpus()
+  useEffect(() => { if (open && !helpTrees) loadHelp().catch(() => {}) }, [open, helpTrees])
 
   const targets = useMemo(() => buildTargets(tabs, settings), [tabs, settings])
   const matches = useMemo(
@@ -95,9 +99,9 @@ export function GlobalSearch({ tabs, currentTab, userRole, onNavigate, onSelectS
   )
   // Two characters, as the name search: one letter starts a word in most of the help.
   const helpHits = useMemo(
-    () => (looksLikeId || trimmed.length < 2 ? []
+    () => (looksLikeId || trimmed.length < 2 || !helpTrees ? []
       : searchHelp(trimmed, { limit: HELP_GROUP_LIMIT, currentFile: currentTab ? pageHelpFile(currentTab) : null })),
-    [trimmed, looksLikeId, currentTab]
+    [trimmed, looksLikeId, currentTab, helpTrees]
   )
 
   /* The records, debounced and sequenced: `stale` stops a slower first reply landing after the second.

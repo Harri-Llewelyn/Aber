@@ -5961,6 +5961,8 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 .help-toolbar-nav .btn-sm { padding: 3px 10px; font-size: 12px; gap: 5px; }
 .help-back-icon { transform: scaleX(-1); }
 .help-view:focus { outline: none; }
+/* Help that did not load: the panel has already inset the view, as a card body has. */
+.help-view > .callout { margin-inline: 0; }
 
 .help-results-count { margin: 0 0 8px; font-size: 12px; color: var(--text-muted); }
 .help-results-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
