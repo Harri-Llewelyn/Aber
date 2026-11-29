@@ -6,8 +6,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { HelpPanel } from '../components/common/HelpPanel'
-import { HELP_FILES, CONTENTS_FILE } from '../help'
+import { CONTENTS_FILE, loadHelp } from '../help'
 import { plainText } from '../help/syntax'
+
+// Help's trees arrive once the app is drawn (src/help/index.js); these cases start with them in.
+const TREES = await loadHelp()
 
 /** Every link in the README's tree, in reading order, with the README section it sits in. */
 function readmeLinks() {
@@ -20,7 +23,7 @@ function readmeLinks() {
     for (const c of n.children || []) visit(c)
     for (const item of n.items || []) item.forEach(visit)
   }
-  HELP_FILES[CONTENTS_FILE].tokens.forEach(visit)
+  TREES[CONTENTS_FILE].forEach(visit)
   return out
 }
 

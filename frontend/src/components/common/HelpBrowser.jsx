@@ -1,10 +1,13 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { HelpMarkdown } from './HelpMarkdown'
 import { HelpLink } from './HelpLink'
 import { SearchInput } from './SearchInput'
-import { IconBookOpen, IconChevronRight } from './Icons'
+import { IconBookOpen, IconChevronRight, IconRefreshCw } from './Icons'
 import { OverflowText } from './OverflowText'
-import { CONTENTS_FILE, HELP_FILES, helpTitle, pageHelpFile } from '../../help'
+import { Callout } from './Callout'
+import { LoadingState } from './LoadingState'
+import { CONTENTS_FILE, HELP_FILES, helpCorpusState, helpTitle, loadHelp, pageHelpFile } from '../../help'
+import { useHelpCorpus } from '../../hooks/useHelpCorpus'
 import { helpTarget } from '../../help/openHelp'
 import { HELP_RESULT_LIMIT, searchHelp } from '../../help/searchIndex'
 
@@ -75,7 +78,7 @@ function Results({ query, results, onOpen }) {
   )
 }
 
-function Contents({ tabId }) {
+function Contents({ tabId, trees }) {
   const page = pageHelpFile(tabId)
   return (
     <nav className="help-contents" aria-label="Help contents">
@@ -85,8 +88,30 @@ function Contents({ tabId }) {
           <ul><li><HelpLink to={page}>{helpTitle(page)}</HelpLink></li></ul>
         </div>
       )}
-      <HelpMarkdown tokens={HELP_FILES[CONTENTS_FILE]?.tokens} />
+      <HelpMarkdown tokens={trees[CONTENTS_FILE]} />
     </nav>
+  )
+}
+
+/**
+ * What the view shows until the trees are in (loadHelp): that they are loading, or that they did
+ * not arrive, with Try Again.
+ */
+function NotLoaded({ failed }) {
+  if (!failed) return <LoadingState label="help" />
+  return (
+    <Callout
+      tone="danger"
+      role="status"
+      action={(
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => loadHelp().catch(() => {})}>
+          <IconRefreshCw size={13} />
+          Try Again
+        </button>
+      )}
+    >
+      Help could not be loaded from the server. Check the connection, then try again.
+    </Callout>
   )
 }
 
@@ -94,12 +119,14 @@ function Contents({ tabId }) {
  * The help panel's contents: a search box, Back and Contents, then the view. The help dialog draws
  * the same thing over a dialog, where the panel cannot be reached. A plain click on a link to a help
  * file is a step in `history`; a heading a view names is scrolled to, and a view Back returns to
- * gets its scroll position back.
+ * gets its scroll position back. Opening it loads the trees if they are not in yet.
  */
 export function HelpBrowser({ history, tabId }) {
   const { view, canGoBack, go, replace, back } = history
   const viewRef = useRef(null)
   const [scrolled] = useState(() => new WeakMap())
+  const { trees, failed } = useHelpCorpus()
+  useEffect(() => { if (!helpCorpusState().trees) loadHelp().catch(() => {}) }, [])
 
   const leave = useCallback((next) => {
     const box = viewRef.current?.closest(SCROLLER)
@@ -118,7 +145,7 @@ export function HelpBrowser({ history, tabId }) {
     else box.scrollTop = scrolled.get(view) ?? 0
     // The control that moved here can go with the old view, which drops focus to the page.
     if (!document.activeElement || document.activeElement === document.body) root.focus({ preventScroll: true })
-  }, [view, scrolled, page])
+  }, [view, scrolled, page, trees])
 
   const onClick = (e) => {
     if (!plainClick(e)) return
@@ -135,8 +162,8 @@ export function HelpBrowser({ history, tabId }) {
     else if (next) leave({ kind: 'search', query: next })
   }
   const results = useMemo(
-    () => (view.kind === 'search' ? searchHelp(view.query, { currentFile: pageHelpFile(tabId), limit: HELP_RESULT_LIMIT + 1 }) : []),
-    [view, tabId]
+    () => (view.kind === 'search' && trees ? searchHelp(view.query, { currentFile: pageHelpFile(tabId), limit: HELP_RESULT_LIMIT + 1 }) : []),
+    [view, tabId, trees]
   )
 
   const file = view.kind === 'page' || view.kind === 'file' ? viewFile(view, tabId) : null
@@ -158,14 +185,15 @@ export function HelpBrowser({ history, tabId }) {
         </div>
       </div>
       <div className="help-view" ref={viewRef} tabIndex={-1}>
-        {view.kind === 'search' ? <Results query={query} results={results} onOpen={leave} />
-          : view.kind === 'contents' ? <Contents tabId={tabId} />
-            : HELP_FILES[file] ? <HelpMarkdown tokens={HELP_FILES[file].tokens} />
-              : (
-                /* A page with no help file fails check-docs-drift, so this is only reachable from a
-                   bundle built past a red check. */
-                <p className="help-prose help-missing">No help has been written for this page yet.</p>
-              )}
+        {!trees ? <NotLoaded failed={failed} />
+          : view.kind === 'search' ? <Results query={query} results={results} onOpen={leave} />
+            : view.kind === 'contents' ? <Contents tabId={tabId} trees={trees} />
+              : HELP_FILES[file] ? <HelpMarkdown tokens={trees[file]} />
+                : (
+                  /* A page with no help file fails check-docs-drift, so this is only reachable from a
+                     bundle built past a red check. */
+                  <p className="help-prose help-missing">No help has been written for this page yet.</p>
+                )}
       </div>
     </div>
   )
