@@ -77,6 +77,7 @@ import {
 import { api } from './api'
 
 import { ToastStack } from './components/common/Toast'
+import { NewerVersionBoundary } from './components/common/NewerVersion'
 import { AlertPill } from './components/common/AlertPill'
 import { NotificationHistory } from './components/common/NotificationHistory'
 import { SegmentedControl } from './components/common/SegmentedControl'
@@ -765,6 +766,8 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
         {/* What a page's search box reads to say whether `/` reaches it. */}
         <SingleKeyShortcutsContext.Provider value={singleKeyShortcuts}>
         <main className="content">
+          {/* A page whose chunk could not be loaded says so here, with Reload (NewerVersion.jsx). */}
+          <NewerVersionBoundary resetKey={tab}>
           <Suspense fallback={<div className="loading-wrap"><div className="spinner" /> Loading view…</div>}>
             {tab === 'site-map'       && <SiteMapTab activeAlerts={firingAlerts} onSelectDevice={showDevice} onSelectGateway={showGateway} onSelectCell={showCell} onSelectArea={showArea} showToast={showToast} onNavigateTab={t => setTab(t)} />}
             {tab === 'history'        && <HistoryTab showToast={showToast} userRole={userRole} onSelectDevice={showDevice} onSelectGateway={showGateway} />}
@@ -839,6 +842,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
               />
             )}
           </Suspense>
+          </NewerVersionBoundary>
         </main>
         </SingleKeyShortcutsContext.Provider>
         </HelpDrawerContext.Provider>
