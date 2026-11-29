@@ -34,7 +34,7 @@ export default function check() {
     if (!imported.includes(act)) problems626.push(`the Imported drawer has no ${act}`);
   }
   if (!imported.includes('{drawerHost ? createPortal(drawer, drawerHost) : drawer}')
-    || !vocabulary.includes('siteVocabularyTab({ canManage: canUse, onUseEntry, showToast, drawerHost })')) {
+    || !/siteVocabularyTab\(\{ canManage: canUse, onUseEntry, showToast, drawerHost[ ,]/.test(vocabulary)) {
     problems626.push("the Imported drawer is not drawn into VocabularyTab.jsx's drawer host, beside the card");
   }
 

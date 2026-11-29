@@ -304,7 +304,7 @@ Each page has its own scale, and says so: **One scale for every device on this p
 
 The Cell tab shows one metric across every machine in a cell. Use it to find the machine that behaves differently from the rest.
 
-1. Select the **Cell** tab under the page's name. It lists the cells.
+1. Select the **Cell** tab under the page's name. It lists the cells, each with its area and how many machines are in it. Select the count to open those machines on the Devices page.
 2. Select a cell's name. Or open the cell on the Cells page and select **View in History**.
 3. Choose the **metric** in the toolbar. It starts on the metric most of the cell's machines report. The list says how many machines report each metric.
 4. Choose the period in the **time window**. **Zoom in**, **Zoom out** and a drag across a chart work as on the Device tab.
@@ -343,7 +343,7 @@ In a time zone that is offset by part of an hour, such as India's, each hourly s
 
 The Area tab shows one metric across the cells in an area. It is the Cell tab one level up: a chart for each cell, not for each machine. Use it to see which cell runs harder or hotter than the others.
 
-1. Select the **Area** tab under the page's name. It lists the areas.
+1. Select the **Area** tab under the page's name. It lists the areas, each with how many cells and machines are in it. Select the count of cells to open the area on the Areas page, which lists them. Select the count of machines to open them on the Devices page.
 2. Select an area's name. Or open the area on the Areas page and select **View in History**.
 3. Choose the **metric** in the toolbar. It starts on the metric most of the area's machines report.
 4. Choose how each cell is drawn with **Mean** or **Total**, beside the metric. It starts on **Mean**.
