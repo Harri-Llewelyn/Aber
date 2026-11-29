@@ -6,7 +6,7 @@ import { downloadCSV } from '../../utils/downloadCSV'
 import { isUuid } from '../../utils/isUuid'
 import { KNOWN_PRINCIPALS } from '../../utils/serviceIdentities'
 import { sessionLabel } from '../../utils/sessions'
-import { ContextPanel } from '../common/ContextPanel'
+import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { Tooltip, TooltipBubble, useTooltip } from '../common/Tooltip'
 import { shortcutAllowed } from '../../shortcuts'
 import {
@@ -25,6 +25,8 @@ import { ListFoot, countWords } from '../common/ListFoot'
 import { ExpandAllToggle } from '../common/ExpandAllToggle'
 import { GroupHeading } from '../common/GroupHeading'
 import { OverflowText } from '../common/OverflowText'
+import { SegmentedControl } from '../common/SegmentedControl'
+import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { LoadingState } from '../common/LoadingState'
 import { EmptyState } from '../common/EmptyState'
 import {
@@ -33,6 +35,7 @@ import {
   auditTrailEntityTypesFor
 } from '../../constants'
 import { useSetting } from '../../hooks/useSettings'
+import { useTableSort } from '../../hooks/useTableSort'
 import { useTimeWindow } from '../../hooks/useTimeWindow'
 import { useClockTick } from '../../hooks/useClockTick'
 import { useBandDrag } from '../../hooks/useBandDrag'
@@ -41,6 +44,7 @@ import {
   ALL_TIME, TIME_PRESETS, bandWindow, bandWords, timeWindow, windowBounds, windowEndsWords
 } from '../../utils/timeWindow'
 import { TICK_SHIFT, timelineTicks } from '../../utils/timelineAxis'
+import { NO_VALUE } from '../../utils/format'
 import { AxisNowRow } from '../common/AxisNowRow'
 import CopyableId from '../common/CopyableId'
 import { RecordChip } from '../common/RecordChip'
@@ -256,6 +260,22 @@ const PAGE_SIZE = 200
  */
 export const WINDOW_EVENT_CAP = 2000
 
+/**
+ * The page's two views of one read, in the address as `view=list`: the timeline's lanes, or the
+ * List view's table, an event a row. Each segment's sentence is its tooltip.
+ */
+export const VIEWS = [
+  { id: 'timeline', label: 'Timeline', description: 'Each entity is a lane, with its events as markers along one time axis.' },
+  { id: 'list', label: 'List', description: 'Each event is a row of a table, newest first, with the columns of the CSV.' },
+]
+const VIEW_IDS = VIEWS.map(v => v.id)
+
+/**
+ * The List view's one sortable column, Time, which the read orders by on the server: newest first
+ * unsorted or descending, oldest first ascending. useTableSort reads only the key.
+ */
+const LIST_SORT = Object.freeze({ time: 'recorded_at' })
+
 /** The narrowest hatched part that says what it is in words; a narrower one is hatched alone. */
 const SHADE_WORDS_PX = 150
 /** The narrowest that also says the cap stopped the loading. */
@@ -297,6 +317,32 @@ export function mergeFirstPage (prev, fresh) {
   // the fresh rows sit directly on top of what is held.
   if (fresh.length > 0 && added.length === fresh.length) return { events: fresh, reset: true }
   return { events: [...added, ...prev], reset: false }
+}
+
+/**
+ * Oldest first, what a poll finds comes after the newest event held, so it is appended, each event
+ * once, in the order read. The events held never move.
+ */
+export function appendAfter(prev, fresh) {
+  const held = new Set(prev.map(e => e.event_id))
+  const added = fresh.filter(e => !held.has(e.event_id))
+  return added.length ? [...prev, ...added] : prev
+}
+
+/**
+ * The List view's rows as runs, in their order: the rows of one transaction (a shared
+ * `causation_id`) that sit together are one run, which the list heads as the drawer's Same
+ * transaction does, and every other row is a run of one. One transaction's rows share a time, so the
+ * read's order puts them together.
+ */
+export function transactionRuns(rows) {
+  const runs = []
+  for (const e of rows) {
+    const last = runs.at(-1)
+    if (last && e.causation_id != null && last[0].causation_id === e.causation_id) last.push(e)
+    else runs.push([e])
+  }
+  return runs
 }
 
 /* Markers too close to draw separately become one badge carrying the count. Grouping is by pixel
@@ -1093,6 +1139,13 @@ export function AuditTrailTab({ userRole, showToast }) {
   const [machinePrincipals, setMachinePrincipals] = useState(() => new Map())
   // The event whose drawer is open, in the address as `?event=`.
   const [selectedEventId, setSelectedEventId] = useUrlState('event')
+  // Timeline or List, in the address as `?view=list`; the timeline is the default. Both draw one read.
+  const [view, setView] = useUrlState('view', 'timeline', { allowed: VIEW_IDS })
+  const listView = view === 'list'
+  // The List view's sort, on Time alone, which the read asks the server for. The timeline is always
+  // newest first, and so is the list unsorted, so a switch between the two reads nothing again.
+  const sort = useTableSort(LIST_SORT, { active: listView })
+  const oldestFirst = listView && sort.column === 'time' && !sort.descending
 
   /* A runtime override, falling back to the constant above, which is what a stack whose Settings
      were never touched runs on. */
@@ -1357,6 +1410,9 @@ export function AuditTrailTab({ userRole, showToast }) {
 
   /** Where the next page starts; null at the end, which is the only end-of-data signal. */
   const [nextCursor, setNextCursor] = useState(null)
+  // Mirrored for the poll, which reads on from the end oldest first once no cursor is left.
+  const nextCursorRef = useRef(null)
+  useEffect(() => { nextCursorRef.current = nextCursor }, [nextCursor])
   const [loadingMore, setLoadingMore] = useState(false)
 
   /** What the foot counts against: the whole match, or, without one, another page while a cursor exists. */
@@ -1373,8 +1429,10 @@ export function AuditTrailTab({ userRole, showToast }) {
   const allEventsRef = useRef([])
   useEffect(() => { allEventsRef.current = allEvents }, [allEvents])
 
-  const buildUrl = useCallback((cursor) => {
+  /** A page's address; `order` is the read's, oldest first where the List view's Time asks for it. */
+  const buildUrl = useCallback((cursor, { order = oldestFirst } = {}) => {
     let url = `/api/v1/audit-trail?limit=${PAGE_SIZE}`
+    if (order) url += '&order=oldest'
     // Each list as one comma-separated parameter, which api.js sends as an array.
     if (entityTypeFilter.length) url += `&entity_type=${encodeURIComponent(entityTypeFilter.join(','))}`
     if (actionFilter.length)     url += `&action=${encodeURIComponent(actionFilter.join(','))}`
@@ -1389,13 +1447,14 @@ export function AuditTrailTab({ userRole, showToast }) {
     if (until) url += `&until=${encodeURIComponent(until)}`
     if (showPurged) url += '&include_purged=true'
     // Both halves or neither: `recorded_at` is not unique (one transaction's rows share a
-    // `now()`), so the id is what makes the position exact.
+    // `now()`), so the id is what makes the position exact. The page goes on past it in its order.
     if (cursor && cursor.recorded_at && cursor.id != null) {
-      url += `&before_recorded_at=${encodeURIComponent(cursor.recorded_at)}`
-      url += `&before_id=${encodeURIComponent(cursor.id)}`
+      const side = order ? 'after' : 'before'
+      url += `&${side}_recorded_at=${encodeURIComponent(cursor.recorded_at)}`
+      url += `&${side}_id=${encodeURIComponent(cursor.id)}`
     }
     return url
-  }, [entityTypeFilter, actionFilter, changedBy, classFilter, search, timeWin, showPurged])
+  }, [entityTypeFilter, actionFilter, changedBy, classFilter, search, timeWin, showPurged, oldestFirst])
 
   /** When the loaded events were asked for: where a rolling window, or today, is measured from. */
   const [askedAt, setAskedAt] = useState(() => Date.now())
@@ -1417,18 +1476,25 @@ export function AuditTrailTab({ userRole, showToast }) {
     }
     const gen = listGen.current
     const asked = Date.now()
-    api.get(buildUrl(null))
+    // Oldest first, new events come after the newest one held. Once the end is loaded the poll reads
+    // on from it, with the counts, and appends what it finds; short of the end it reads the first
+    // page for the figures alone, as Show more reaches the new events in turn.
+    const tail = !isInitial && oldestFirst && !nextCursorRef.current ? allEventsRef.current.at(-1) : null
+    api.get(tail ? `${buildUrl({ recorded_at: tail.timestamp, id: tail.event_id })}&counts=true` : buildUrl(null))
       // `d` is the event array carrying the page-level counts as properties. A fixture that
       // resolves a bare array reports no deleted entities and no truncation.
       .then(d => {
         if (gen !== listGen.current) return
         setAskedAt(asked)
         const fresh = Array.isArray(d) ? d : []
+        const held = allEventsRef.current
         // The poll merges into the loaded pages rather than replacing them: a reader six pages back
         // must not lose five of them every minute.
-        const { events, reset } = isInitial
+        const { events, reset } = isInitial || held.length === 0
           ? { events: fresh, reset: true }
-          : mergeFirstPage(allEventsRef.current, fresh)
+          : !oldestFirst
+            ? mergeFirstPage(held, fresh)
+            : { events: tail ? appendAfter(held, fresh) : held, reset: false }
         setAllEvents(events)
         setServerPurgedCount(typeof d?.purgedAssets === 'number' ? d.purgedAssets : null)
         // Outside the `reset` guard below, like the purged count and for the same reason: both are
@@ -1447,11 +1513,15 @@ export function AuditTrailTab({ userRole, showToast }) {
           }
           setNextCursor(d?.nextCursor || null)
           setTruncated(Boolean(d?.truncated))
+        } else if (tail) {
+          // Read on from the end, so its cursor is where the next page starts, if one does.
+          setNextCursor(d?.nextCursor || null)
+          setTruncated(Boolean(d?.truncated))
         }
         setLoading(false)
       })
       .catch(() => { if (gen === listGen.current) setLoading(false) })
-  }, [buildUrl])
+  }, [buildUrl, oldestFirst])
 
   /**
    * One more page, appended. Deduped because a poll can land between the click and the response,
@@ -1651,6 +1721,8 @@ export function AuditTrailTab({ userRole, showToast }) {
   const allLanes = useMemo(() => sections.flatMap(s => s.lanes), [sections])
   const drawnLanes = useMemo(() => sections.flatMap(s => (s.open ? s.lanes : [])), [sections])
   const laneByKey = useMemo(() => new Map(allLanes.map(l => [l.key, l])), [allLanes])
+  /** Every lane by key, a section's or not, which the List view names an event's entity from. */
+  const laneOf = useMemo(() => new Map(lanes.map(l => [l.key, l])), [lanes])
 
   /** Opens or closes sections by kind; a press on a heading, Expand all and Collapse all. */
   const setSectionsOpen = useCallback((kinds, open) => setClosedSections(prev => {
@@ -1842,7 +1914,8 @@ export function AuditTrailTab({ userRole, showToast }) {
       setShowPurged(true); hidden = true
     }
     if (hidden || !search) return
-    api.get(`${buildUrl({ recorded_at: e.timestamp, id: Number(e.event_id) + 1 })}&entity_ids=${encodeURIComponent(e.entity_id)}`)
+    // Newest first from just after it, whatever the list's order, so the page starts with it.
+    api.get(`${buildUrl({ recorded_at: e.timestamp, id: Number(e.event_id) + 1 }, { order: false })}&entity_ids=${encodeURIComponent(e.entity_id)}`)
       .then(rows => { if (!rows.some(r => String(r.event_id) === String(e.event_id))) setNameFilter('') })
       .catch(() => {})
   })
@@ -1924,14 +1997,15 @@ export function AuditTrailTab({ userRole, showToast }) {
   )
   const selectedIndex = selectedLaneEvents
     .findIndex(e => String(e.event_id) === String(selectedEventId))
-  // Where the open lane is drawn, in the order on screen now; -1 for a lane no section draws, as
-  // in a closed section.
-  const selectedLaneIndex = drawnLanes.findIndex(l => l.key === selectedLaneKey)
+  // The lanes a step moves through: those an open section draws, or every lane in the List view,
+  // which draws every event. The open lane's place among them, or -1 for one in a closed section.
+  const steppedLanes = listView ? allLanes : drawnLanes
+  const selectedLaneIndex = steppedLanes.findIndex(l => l.key === selectedLaneKey)
   const selectedLane = laneByKey.get(selectedLaneKey) || null
   /* The drawn lanes either side of the open one, skipping closed sections. Found from its place
      among every lane, so an event open in a closed section still steps to the lanes around it. */
   const lanePlace = allLanes.findIndex(l => l.key === selectedLaneKey)
-  const isDrawn = (lane) => !closedSections.has(lane.kind)
+  const isDrawn = (lane) => listView || !closedSections.has(lane.kind)
   const laneAbove = lanePlace > 0 ? (allLanes.slice(0, lanePlace).reverse().find(isDrawn) ?? null) : null
   const laneBelow = lanePlace >= 0 ? (allLanes.slice(lanePlace + 1).find(isDrawn) ?? null) : null
 
@@ -1939,9 +2013,10 @@ export function AuditTrailTab({ userRole, showToast }) {
      for. Any other change of selection (a click, a transaction row, the address) leaves it silent,
      so opening the drawer reads as it does on every other page. */
   const [stepNews, setStepNews] = useState({ eventId: null, text: '' })
-  // Set by a step, so the marker it lands on is scrolled into view once it is drawn.
+  // Set by a step, so the marker or the row it lands on is scrolled into view once it is drawn.
   const scrollToSelected = useRef(false)
   const trailBodyRef = useRef(null)
+  const listBodyRef = useRef(null)
 
   const goTo = (event, news) => {
     scrollToSelected.current = true
@@ -1966,7 +2041,7 @@ export function AuditTrailTab({ userRole, showToast }) {
     const laneEvents = [...lane.events].sort(byTimeThenId)
     const next = nearestInTime(laneEvents, selected.timestamp)
     if (!next) return
-    goTo(next, `Entity ${drawnLanes.indexOf(lane) + 1} of ${drawnLanes.length}, ${laneLabel(lane)}. `
+    goTo(next, `Entity ${steppedLanes.indexOf(lane) + 1} of ${steppedLanes.length}, ${laneLabel(lane)}. `
       + eventNews(laneEvents.indexOf(next), laneEvents.length, next))
   }
 
@@ -1986,9 +2061,11 @@ export function AuditTrailTab({ userRole, showToast }) {
   useEffect(() => {
     if (!scrollToSelected.current) return
     scrollToSelected.current = false
-    trailBodyRef.current?.querySelector('[aria-pressed="true"]')
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [selectedEventId, closedSections])
+    const shown = listView
+      ? listBodyRef.current?.querySelector('tr.row-selected')
+      : trailBodyRef.current?.querySelector('[aria-pressed="true"]')
+    shown?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [selectedEventId, closedSections, listView])
 
   /**
    * ← and → step along the open lane and ↑ and ↓ to the lane above or below, while the drawer is
@@ -2129,6 +2206,187 @@ export function AuditTrailTab({ userRole, showToast }) {
     )
   }
 
+  /**
+   * The key, at the right-hand end of the row above either view, is the class filter: each class's
+   * entry is a toggle drawing the marker the track and the Category column draw, with its events
+   * under every other filter. Several may be on; none on is every class. Nothing else on the page
+   * says what a triangle means.
+   */
+  const legend = (
+    <div className="trail-legend" role="group" aria-label="Classes">
+      {Object.entries(MARKERS).map(([kind, m]) => {
+        const on = classFilter.includes(kind)
+        const n = counts?.class ? (counts.class[kind] ?? 0) : null
+        return (
+          <Tooltip
+            key={kind}
+            text={`${m.hint}. ${on ? 'Shown. Select to leave it out.' : `Select to show it${classFilter.length ? ' as well' : ' alone'}.`}`}
+          >
+            <button
+              type="button"
+              className={`btn btn-sm trail-legend-toggle ${on ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={on}
+              onClick={() => toggleClass(kind)}
+            >
+              {/* On a disc in the card's colour, as the track has it behind the marker,
+                  so a pressed toggle's fill never meets the marker. */}
+              <span className="trail-legend-disc"><TrailMarker kind={kind} /></span>
+              {n === null ? m.label : `${m.label} (${n})`}
+            </button>
+          </Tooltip>
+        )
+      })}
+
+      {/* A key entry, not a filter: shown only while a badge is on the timeline. The sample is a
+          real `.trail-cluster`, reading `n` as a placeholder for each badge's count. */}
+      {clusterCount > 0 && !listView && (
+        <Tooltip text="Events too close to draw apart are one badge with their count. Point at one for its breakdown, or narrow the time window.">
+          <span className="trail-legend-item" tabIndex={0}>
+            <span className="trail-cluster trail-legend-cluster" aria-hidden="true">n</span>
+            Grouped ({clusterCount})
+          </span>
+        </Tooltip>
+      )}
+    </div>
+  )
+
+  /**
+   * A List view cell naming the entity, as its lane is named: a chip that opens it where the drawer
+   * would offer View in its page (a live area, cell, gateway, device or schema), else its name as
+   * text, with the lane's qualifier, email and deleted flag. Its kind follows, as the drawer's Same
+   * transaction list says it.
+   */
+  const listEntity = (e) => {
+    const lane = laneOf.get(laneKeyOf(e))
+    const kind = entityKind(laneTableOf(e))
+    const page = ENTITY_PAGES[kind]
+    const name = lane?.name || snapshotIdentity(e)?.label || null
+    const to = page && entityNames.has(e.entity_id) ? entityUrl(page.type, e.entity_id) : null
+    return (
+      <div className="trail-list-entity">
+        {to ? (
+          <RecordChip
+            kind={laneTableOf(e)}
+            to={to}
+            name={name || shortId(e.entity_id)}
+            page={page.page}
+            flag={lane?.qualifier && { text: lane.qualifier, tone: 'muted' }}
+          />
+        ) : (
+          <span className="trail-list-name">
+            {name
+              ? <OverflowText className="trail-lane-name">{name}</OverflowText>
+              : <OverflowText className="trail-lane-name trail-lane-unnamed mono">{shortId(e.entity_id)}</OverflowText>}
+            {lane?.qualifier && <span className="trail-lane-qualifier">{lane.qualifier}</span>}
+            {lane?.email && <OverflowText className="trail-lane-email">{lane.email}</OverflowText>}
+            {lane?.gone && <span className="trail-lane-gone">deleted</span>}
+          </span>
+        )}
+        <span className="trail-list-kind">{kind}</span>
+      </div>
+    )
+  }
+
+  /**
+   * A List view cell naming who made the change: for a viewer who may open Access Control, a chip
+   * to the person or machine identity, as the drawer links one; else their name where this page
+   * knows it, or the kind of actor.
+   */
+  const listWho = (e) => {
+    const id = e.changed_by ? String(e.changed_by) : null
+    const name = id ? entityNames.get(id) : null
+    const machine = isMachineRow(e, machinePrincipals)
+    if (name && canOpenAccessControl) {
+      return (
+        <RecordChip
+          kind={machine ? 'service_principals' : 'user_roles'}
+          to={machine ? identityUrl(id) : personUrl(id)}
+          name={name}
+          title={`Open ${name} on Access Control › ${machine ? 'Machine identities' : 'People'}`}
+        />
+      )
+    }
+    return <OverflowText>{name || actorLabel(e, machinePrincipals)}</OverflowText>
+  }
+
+  /** One event as a List view row, which opens its drawer as a marker does, and closes it again. */
+  const listRow = (e) => {
+    const isSelected = String(e.event_id) === String(selectedEventId)
+    const toggle = () => setSelectedEventId(id => (String(id) === String(e.event_id) ? null : e.event_id))
+    const a = analysis.get(e.event_id) || { diff: [], kind: markerOf(e) }
+    const words = eventWords(e)
+    const fields = a.diff.map(d => d.field).join(', ')
+    return (
+      <tr
+        key={e.event_id}
+        className={`row-selectable${isSelected ? ' row-selected' : ''}`}
+        onClick={rowSelectHandler(toggle)}
+        // Focusable, and Enter or Space on the row itself does what a click does.
+        tabIndex={0}
+        onKeyDown={ev => {
+          if (ev.target !== ev.currentTarget || (ev.key !== 'Enter' && ev.key !== ' ')) return
+          ev.preventDefault()
+          toggle()
+        }}
+      >
+        <td className="trail-list-time"><time dateTime={e.timestamp}>{new Date(e.timestamp).toLocaleString()}</time></td>
+        <td className="trail-list-entity-cell">{listEntity(e)}</td>
+        <td className="fit-700">
+          <span className="trail-list-category"><TrailMarker kind={a.kind} />{MARKERS[a.kind].label}</span>
+        </td>
+        <td>{words !== e.event_type ? words : (AUDIT_TRAIL_ACTIONS[e.event_type] || e.event_type)}</td>
+        <td className="fit-880 trail-list-who">{listWho(e)}</td>
+        <td className="fit-1100 trail-list-fields">
+          {fields ? <OverflowText>{fields}</OverflowText> : <span className="cell-meta">{NO_VALUE}</span>}
+        </td>
+      </tr>
+    )
+  }
+
+  /**
+   * The List view: the events the timeline draws, one row each, in the read's order. A transaction's
+   * rows that sit together are a row group under a Same transaction heading; the rows between them
+   * share one body. Fits its card (table-fit): Changed fields goes below 1100px, Who below 880px and
+   * Category below 700px, and the drawer has each.
+   */
+  const listTable = listView && !loading && events.length > 0 ? (
+    <div className="table-wrap table-scroll trail-list-scroll" ref={listBodyRef}>
+      <table className="table-fit trail-list">
+        <caption className="sr-only">
+          The Audit Trail&apos;s events, {oldestFirst ? 'oldest' : 'newest'} first. Select a row for its changes.
+        </caption>
+        <thead>
+          <tr>
+            <SortHeader sort={sort} column="time" className="trail-list-time" title="When the change was recorded. Newest first until sorted; the sort covers every event, not only the events loaded.">Time</SortHeader>
+            <ColumnHeader title="What was changed, named as its lane is on the timeline, and its kind. Filters › Entity chooses the kinds.">Entity</ColumnHeader>
+            <ColumnHeader className="fit-700" title="The event's class, with its marker. The key above the list chooses the classes.">Category</ColumnHeader>
+            <ColumnHeader title="What was done, as Filters › Action names it.">Action</ColumnHeader>
+            <ColumnHeader className="fit-880" title="Who made the change, by name where this page knows them. Filters › Changed by chooses people and machine identities.">Who</ColumnHeader>
+            <ColumnHeader className="fit-1100" title="The properties the change wrote. The drawer shows each one's old and new value.">Changed fields</ColumnHeader>
+          </tr>
+        </thead>
+        {transactionRuns(events).reduce((bodies, run) => {
+          const single = run.length === 1
+          const last = bodies.at(-1)
+          if (single && last?.single) last.rows.push(run[0])
+          else bodies.push({ single, rows: run })
+          return bodies
+        }, []).map(body => (body.single ? (
+          <tbody key={body.rows[0].event_id}>{body.rows.map(listRow)}</tbody>
+        ) : (
+          <tbody key={body.rows[0].event_id} className="trail-list-transaction">
+            <tr className="table-group-row trail-list-transaction-head">
+              <th colSpan={6} scope="rowgroup">
+                Same transaction <span className="section-count">{body.rows.length}</span>
+              </th>
+            </tr>
+            {body.rows.map(listRow)}
+          </tbody>
+        )))}
+      </table>
+    </div>
+  ) : null
+
   return (
     /* `page-fill` and `card-fill`: the page fills the viewport and the timeline scrolls inside the
        card, so the axis row has a scroller to pin to. See .page-fill in App.css. */
@@ -2220,6 +2478,9 @@ export function AuditTrailTab({ userRole, showToast }) {
             </RecordChip>
           )}
 
+          {/* A view, not a filter: the same events, as lanes along a time axis or as a table. */}
+          <SegmentedControl label="View" options={VIEWS} value={view} onChange={setView} />
+
           <div className="filter-bar-actions">
             <ClearFilters count={activeFilterCount} onClear={resetFilters} />
             {/* Export writes the events the page is holding, not everything that matches, and the
@@ -2238,13 +2499,19 @@ export function AuditTrailTab({ userRole, showToast }) {
         </div>
 
         {/* The toolbar's own rule divides it from the trace. `trail-timeline` is the one part of the
-            card that gives way when the viewport is short; its own scroller is `trail-scroll`. No
-            padding: the timeline runs to the card's edges, as a table does. */}
+            card that gives way when the viewport is short; its own scroller is `trail-scroll`, or the
+            list's `trail-list-scroll`. No padding: either view runs to the card's edges. */}
         <div className="card-fill-scroll trail-timeline">
-          {/* One row above the timeline, always drawn so the card keeps its shape: the control that
-              opens or closes every section, over the section headings it acts on, and the key at
-              the row's right-hand end, over the tracks it explains. How much of the trail is loaded
-              is stated at the foot, beside Show more. */}
+          {/* One row above the view, always drawn so the card keeps its shape: on the timeline the
+              control that opens or closes every section, over the section headings it acts on, and
+              the key at the row's right-hand end, over the tracks it explains; on the list the key
+              alone, over the Category column. How much of the trail is loaded is stated at the foot,
+              beside Show more. */}
+          {listView ? (
+            <div className="groups-header">
+              {legend}
+            </div>
+          ) : (
           <div className="groups-header">
             <ExpandAllToggle
               anyOpen={sections.some(s => s.open)}
@@ -2252,46 +2519,9 @@ export function AuditTrailTab({ userRole, showToast }) {
               onCollapseAll={() => setSectionsOpen(sections.map(s => s.kind), false)}
               disabled={sections.length === 0}
             />
-
-            {/* The key is the class filter: each class's entry is a toggle drawing the marker the
-                track draws, with its events under every other filter. Several may be on; none on is
-                every class. Nothing else on the page says what a triangle means. */}
-            <div className="trail-legend" role="group" aria-label="Classes">
-              {Object.entries(MARKERS).map(([kind, m]) => {
-                const on = classFilter.includes(kind)
-                const n = counts?.class ? (counts.class[kind] ?? 0) : null
-                return (
-                  <Tooltip
-                    key={kind}
-                    text={`${m.hint}. ${on ? 'Shown. Select to leave it out.' : `Select to show it${classFilter.length ? ' as well' : ' alone'}.`}`}
-                  >
-                    <button
-                      type="button"
-                      className={`btn btn-sm trail-legend-toggle ${on ? 'btn-primary' : 'btn-ghost'}`}
-                      aria-pressed={on}
-                      onClick={() => toggleClass(kind)}
-                    >
-                      {/* On a disc in the card's colour, as the track has it behind the marker,
-                          so a pressed toggle's fill never meets the marker. */}
-                      <span className="trail-legend-disc"><TrailMarker kind={kind} /></span>
-                      {n === null ? m.label : `${m.label} (${n})`}
-                    </button>
-                  </Tooltip>
-                )
-              })}
-
-              {/* A key entry, not a filter: shown only while a badge is on screen. The sample is a
-                  real `.trail-cluster`, reading `n` as a placeholder for each badge's count. */}
-              {clusterCount > 0 && (
-                <Tooltip text="Events too close to draw apart are one badge with their count. Point at one for its breakdown, or narrow the time window.">
-                  <span className="trail-legend-item" tabIndex={0}>
-                    <span className="trail-cluster trail-legend-cluster" aria-hidden="true">n</span>
-                    Grouped ({clusterCount})
-                  </span>
-                </Tooltip>
-              )}
-            </div>
+            {legend}
           </div>
+          )}
 
           {loading ? (
             <LoadingState label="the Audit Trail" />
@@ -2321,6 +2551,7 @@ export function AuditTrailTab({ userRole, showToast }) {
             </EmptyState>
           ) : (
             <>
+              {listView ? listTable : (
               <div className="trail-scroll">
                 {/* A press on the axis or an empty part of a track and a drag zooms (useBandDrag). */}
                 <div className={`trail-swimlanes${nowF !== null ? ' trail-swimlanes-future' : ''}`} onPointerDown={startBand}>
@@ -2469,6 +2700,7 @@ export function AuditTrailTab({ userRole, showToast }) {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* `totalMatching` is the whole match; without it the foot claims only what is known:
                   another page while a cursor exists, otherwise the rows held. */}
@@ -2477,9 +2709,9 @@ export function AuditTrailTab({ userRole, showToast }) {
                    the view is incomplete and the reader is told so. */
                 <div className="list-foot">
                   <span className="list-foot-end">
-                    Showing the newest {countWords(allEvents.length, 'event')}
+                    Showing the {oldestFirst ? 'oldest' : 'newest'} {countWords(allEvents.length, 'event')}
                     {typeof totalMatching === 'number' && ` of ${countWords(totalMatching, 'event')}`}
-                    {footAbout && ` ${footAbout}`} — there are older ones this view cannot reach.
+                    {footAbout && ` ${footAbout}`} — there are {oldestFirst ? 'newer' : 'older'} ones this view cannot reach.
                   </span>
                 </div>
               ) : (
@@ -2532,7 +2764,7 @@ export function AuditTrailTab({ userRole, showToast }) {
             <Tooltip text="Its place in this entity's history, oldest first, and among the entities on the trail">
               <div className="trail-drawer-nav-pos">
                 Event {selectedIndex + 1} of {selectedLaneEvents.length}
-                {selectedLaneIndex >= 0 && ` · Entity ${selectedLaneIndex + 1} of ${drawnLanes.length}`}
+                {selectedLaneIndex >= 0 && ` · Entity ${selectedLaneIndex + 1} of ${steppedLanes.length}`}
               </div>
             </Tooltip>
 
@@ -2548,8 +2780,9 @@ export function AuditTrailTab({ userRole, showToast }) {
                 tip={selectedIndex > 0 ? 'Step back to the previous change to this entity (←)'
                   : aloneSelected ? (alone.olderUnread ? 'This is the oldest change read for this link. Older ones are not loaded.'
                     : 'This is the oldest recorded change to this entity')
-                  : nextCursor ? 'This is the oldest change loaded. Show more, at the foot of the trail, loads older ones.'
-                    : truncated ? 'This is the oldest change loaded. There are older ones this view cannot reach.'
+                  // Oldest first, the older changes are the ones loaded first.
+                  : nextCursor && !oldestFirst ? 'This is the oldest change loaded. Show more, at the foot of the trail, loads older ones.'
+                    : truncated && !oldestFirst ? 'This is the oldest change loaded. There are older ones this view cannot reach.'
                       : 'This is the oldest recorded change to this entity'}
                 onStep={() => stepTo(selectedIndex - 1)}
               />
@@ -2562,7 +2795,8 @@ export function AuditTrailTab({ userRole, showToast }) {
                 tip={selectedIndex < selectedLaneEvents.length - 1
                   ? 'Step forward to the next change to this entity (→)'
                   : aloneSelected && alone.newerUnread ? 'This is the newest change read for this link. Newer ones are not loaded.'
-                    : 'This is the most recent change to this entity'}
+                    : oldestFirst && nextCursor ? 'This is the newest change loaded. Show more, at the foot of the list, loads newer ones.'
+                      : 'This is the most recent change to this entity'}
                 onStep={() => stepTo(selectedIndex + 1)}
               />
               <StepButton
