@@ -5,7 +5,7 @@
  * Imported by. Each was found naming its record in plain text.
  */
 import React from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CaptureTab } from '../components/tabs/CaptureTab'
 import { CellsTab } from '../components/tabs/CellsTab'
