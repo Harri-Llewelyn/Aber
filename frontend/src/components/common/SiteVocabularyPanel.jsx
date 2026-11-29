@@ -7,7 +7,8 @@ import { useDisplayNames } from '../../hooks/useDisplayNames'
 import { useOpenGroups } from '../../hooks/useOpenGroups'
 import { useSortableRows } from '../../hooks/useTableSort'
 import { useUrlState } from '../../hooks/useUrlState'
-import { metricUrl, siteVocabularyUrl } from '../../routes'
+import { metricUrl, personUrl, siteVocabularyUrl } from '../../routes'
+import { TABS, tabIsVisible } from '../../navigation'
 import { breakAfterSeparators, formatDateTime, plural } from '../../utils/format'
 import {
   vocabularyLabel, conceptTooltip, metricsUsing, SOURCE_FORMAT_LABELS
@@ -27,6 +28,14 @@ import { Tooltip } from './Tooltip'
 import { VocabularySections } from './VocabularySections'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { ImportVocabularyModal } from '../modals/ImportVocabularyModal'
+
+/**
+ * Who imported a file: for a viewer who may open Access Control, a chip that opens the person on its
+ * People tab, as the Audit Trail links a person; otherwise, or with no name to show, their name.
+ */
+const ImportedBy = ({ id, name, linked }) => (linked && id && name
+  ? <RecordChip kind="user_roles" to={personUrl(id)} name={name} />
+  : <PersonName name={name} id={id} emailOnHover fallback="someone" />)
 
 /** The files table's sortable columns, each on what its cell shows. */
 const FILE_SORT = {
@@ -57,7 +66,7 @@ const FILE_SORT = {
  * Sharing asks for a confirmation that says the licence is the site's responsibility. Each act ends
  * in a toast that links to the file.
  */
-function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = null }) {
+function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = null, userRole = null }) {
   const [files, setFiles] = useState([])
   const [concepts, setConcepts] = useState([])
   const [catalog, setCatalog] = useState([])
@@ -92,6 +101,11 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
   useEffect(() => { load() }, [load])
 
   const names = useDisplayNames(files.map(f => f.imported_by))
+  // Whether Imported by opens the person on Access Control, as the rail decides who may open it.
+  const canOpenPeople = useMemo(() => {
+    const page = TABS.find(t => t.id === 'access-control')
+    return Boolean(page) && tabIsVisible(page, () => true, userRole)
+  }, [userRole])
   const deniedTitle = requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE)
 
   // The ids a catalog metric carries, as its own or a further one: a concept with one is in use.
@@ -214,7 +228,8 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
         { label: 'Format', value: SOURCE_FORMAT_LABELS[selected.source_format] || selected.source_format },
         {
           label: 'Imported by',
-          value: <PersonName name={names.get(selected.imported_by)} id={selected.imported_by} emailOnHover fallback="someone" />
+          value: <ImportedBy id={selected.imported_by} name={names.get(selected.imported_by)} linked={canOpenPeople} />,
+          help: canOpenPeople && names.get(selected.imported_by) ? 'Opens them on Access Control › People.' : undefined
         },
         { label: 'Imported', value: formatDateTime(selected.imported_at) },
         { label: 'Concepts', value: String(selected.concept_count), help: 'How many concepts it holds. Show Concepts opens them below the table.' },
@@ -346,7 +361,7 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
                       </td>
                       <td className="cell-meta fit-700">{file.version || '—'}</td>
                       <td className="cell-meta fit-1100">
-                        <PersonName name={names.get(file.imported_by)} id={file.imported_by} emailOnHover fallback="someone" />
+                        <ImportedBy id={file.imported_by} name={names.get(file.imported_by)} linked={canOpenPeople} />
                       </td>
                       <td className="cell-meta fit-1100">{formatDateTime(file.imported_at)}</td>
                       <td className="num fit-880">{file.concept_count}</td>
@@ -438,11 +453,11 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
  * permission Add Metric is gated on, which is the Administrator's; `onUseEntry` hands a concept over
  * to Add Metric on the Metrics page; `drawerHost` is where a file's drawer is drawn.
  */
-export function siteVocabularyTab({ canManage, onUseEntry, showToast, drawerHost = null }) {
+export function siteVocabularyTab({ canManage, onUseEntry, showToast, drawerHost = null, userRole = null }) {
   return {
     id: 'Imported',
     label: 'Imported',
     hint: 'Vocabularies this site imported from AAS files: its own naming, or a standard it holds a copy of. An Administrator imports them.',
-    panel: <SiteVocabularyPanel canManage={canManage} onUseEntry={onUseEntry} showToast={showToast} drawerHost={drawerHost} />
+    panel: <SiteVocabularyPanel canManage={canManage} onUseEntry={onUseEntry} showToast={showToast} drawerHost={drawerHost} userRole={userRole} />
   }
 }

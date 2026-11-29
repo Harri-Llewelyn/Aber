@@ -7,6 +7,7 @@ import { expectCardHeading, expectSearchFirst, expectToolbarButton } from '../te
 import { tooltipOf } from '../test/tooltips'
 import { dropdownButton, openDropdown, pick } from '../test/listFilters'
 import { deviceSummaries } from '../test/deviceSummary'
+import { devicesInCellUrl } from '../routes'
 
 /**
  * The Cells page as a table. The context drawer holds the UUID, both membership lists as linking
@@ -147,7 +148,7 @@ describe('assigned gateways and devices', () => {
 
     const row = rowFor('Assembly Line 1')
     expect(deviceSummaries(row)).toContain('1 Online / 0 Offline')
-    expect(within(row).getByText('CNC_Old (archived)')).toBeTruthy()
+    expect(within(row).getByRole('link', { name: /CNC_Old/ })).toHaveTextContent('ARCHIVED')
 
     // Line 1 holds three device rows but one device in service, so it sorts before Line 2's two.
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
@@ -216,9 +217,9 @@ describe('assigned gateways and devices', () => {
     })
     await ready()
 
-    // Five devices plus the pinned summary, shown three at a time.
+    // Five devices plus the pinned summary, shown three at a time; the rest is one link to their list.
     const row = rowFor('Assembly Line 1')
-    expect(within(row).getByRole('button', { name: /^\+/ })).toBeTruthy()
+    expect(within(row).getByRole('link', { name: 'and 3 more' })).toHaveAttribute('href', devicesInCellUrl('cell-1'))
   })
 
   /* A quarantined device is pinned: it is the entry that calls for action. */
@@ -231,7 +232,7 @@ describe('assigned gateways and devices', () => {
     })
     await ready()
 
-    expect(within(rowFor('Assembly Line 1')).getByText(/Unknown_Node \(quarantined\)/)).toBeTruthy()
+    expect(within(rowFor('Assembly Line 1')).getByRole('link', { name: /Unknown_Node/ })).toHaveTextContent('QUARANTINED')
   })
 
   it('says a cell is empty rather than leaving two blank cells', async () => {

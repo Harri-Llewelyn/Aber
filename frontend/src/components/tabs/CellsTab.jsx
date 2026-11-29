@@ -7,7 +7,7 @@ import { PERMISSION_UUIDS, REALTIME_ENABLED, refreshInterval } from '../../const
 import { requiresRolesTitle } from '../../hooks/usePermissions'
 import { usePolling } from '../../hooks/usePolling'
 import { useRealtimeTable } from '../../hooks/useRealtimeTable'
-import { gatewayLiveStatus, gatewayNeedsAttention } from '../../utils/gatewayStatus'
+import { GATEWAY_STATUS_LABELS, gatewayLiveStatus, gatewayNeedsAttention } from '../../utils/gatewayStatus'
 import { groupDevicesByCell, NON_CELL_SOURCES } from '../../utils/cellResolution'
 import CopyableId from '../common/CopyableId'
 import { TagList } from '../common/TagList'
@@ -53,7 +53,7 @@ import { EmptyState } from '../common/EmptyState'
 import { Modal } from '../common/Modal'
 import { RequiredMark } from '../common/RequiredMark'
 import { breakAfterSeparators, plural } from '../../utils/format'
-import { deviceChipNote, deviceDotStyle, deviceColumnTags, devicesOnlineLabel } from '../../utils/deviceStatus'
+import { deviceChipFlags, deviceChipNote, deviceDotStyle, deviceColumnTags, devicesOnlineLabel } from '../../utils/deviceStatus'
 import { inServiceDevices, inServiceGateways } from '../../utils/inService'
 import { alertIndex, alertForDevice } from '../../utils/alertSubjects'
 import { useArrivalSelection } from '../../hooks/useArrivalSelection'
@@ -68,6 +68,21 @@ import { Tooltip } from '../common/Tooltip'
 export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectArea, onViewTrail, onShowOnSiteMap, hasPermission, userRole = null, activeAlerts = [] }) {
   /** Devices Grafana currently has an alert firing on -- see utils/alertSubjects.js. */
   const alerts = React.useMemo(() => alertIndex(activeAlerts), [activeAlerts])
+  /** A device in the table's Devices column, as the drawer draws it, with its state in words too. */
+  const deviceChip = (d) => {
+    const alert = alertForDevice(alerts, d)
+    return (
+      <RecordChip
+        kind="devices"
+        to={deviceUrl(d.asset_id)}
+        onNavigate={() => onSelectDevice?.(d.asset_id)}
+        name={d.asset_name}
+        note={deviceChipNote(d, alert)}
+        dot={deviceDotStyle(d, alert)}
+        flag={deviceChipFlags(d)}
+      />
+    )
+  }
   const [cells, setCells]       = useState([])
   const [areas, setAreas]       = useState([])
   const [assets, setAssets]     = useState([])
@@ -429,6 +444,7 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                   // Devices that RESOLVE to this cell, not those merely reachable through its
                   // gateways -- see groupDevicesByCell.
                   const cellAssets = devicesByCell.get(c.cell_id) || []
+                  const cellArea = c.area_id ? areas.find(a => a.area_id === c.area_id) : null
                   const isEmpty = cellIsEmpty(c)
 
                   return (
@@ -453,10 +469,13 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                         )}
                       </td>
                       <td>
-                        {/* Unfiled is a state to act on, in the queue's colour; a place is context. */}
-                        {c.area_id
-                          ? <span>{areas.find(a => a.area_id === c.area_id)?.area_name || <span className="mono">{c.area_id}</span>}</span>
-                          : <Badge tone="warning" size="sm">Unfiled</Badge>}
+                        {/* Unfiled is a state to act on, in the queue's colour; a place is context,
+                            a chip that opens the area. */}
+                        {!c.area_id
+                          ? <Badge tone="warning" size="sm">Unfiled</Badge>
+                          : cellArea
+                            ? <RecordChip kind="areas" to={areaUrl(cellArea.area_id)} onNavigate={() => onSelectArea?.(cellArea.area_id)} icon={<AreaIcon area={cellArea} size={11} />} name={cellArea.area_name} />
+                            : <span className="mono">{c.area_id}</span>}
                         {c.area_id && (
                           <div className="cell-meta">
                             {isPlaced(c)
@@ -470,9 +489,9 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                         {cellGateways.length === 0 ? (
                           <span className="cell-meta">No gateways assigned</span>
                         ) : (
-                          /* Collapsed past three, as the Gateways page's device column is. An
-                             archived gateway is pinned: it explains a cell whose devices have gone
-                             quiet. */
+                          /* Collapsed past three, as the Gateways page's device column is; no page
+                             lists a cell's gateways, so the rest opens in place. An archived gateway
+                             is pinned: it explains a cell whose devices have gone quiet. */
                           <TagList
                             limit={3}
                             tags={cellGateways.map(g => ({
@@ -480,9 +499,16 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                               // The overflow tooltip reads names; these are keyed by UUID.
                               label: g.gateway_name,
                               priority: g.is_archived,
-                              className: `badge badge-sm ${g.is_archived ? 'badge-warning' : 'badge-neutral'}`,
-                              title: `${g.gateway_name} — ${g.is_archived ? 'ARCHIVED' : gatewayLiveStatus(g)}`,
-                              content: `${g.gateway_name}${g.is_archived ? ' (archived)' : ''}`
+                              chip: (
+                                <RecordChip
+                                  kind="gateways"
+                                  to={gatewayUrl(g.gateway_id)}
+                                  onNavigate={() => onSelectGateway?.(g.gateway_id)}
+                                  name={g.gateway_name}
+                                  note={g.is_archived ? null : `Its status is ${GATEWAY_STATUS_LABELS[gatewayLiveStatus(g)] ?? gatewayLiveStatus(g)}.`}
+                                  flag={g.is_archived && { text: 'ARCHIVED', tone: 'warning' }}
+                                />
+                              )
                             }))}
                           />
                         )}
@@ -491,10 +517,15 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                         {cellAssets.length === 0 ? (
                           <span className="cell-meta">No devices here</span>
                         ) : (
-                          /* The same column as Devices on the Gateways page. The summary is pinned
-                             because it is what the column answers; a quarantined device is pinned
-                             because it calls for action. */
-                          <TagList limit={3} tags={deviceColumnTags(cellAssets, liveDevices(c))} />
+                          /* The same column as Devices on the Gateways page, the rest one link to the
+                             Devices page on this cell's devices. The summary is pinned because it is
+                             what the column answers; a quarantined device is pinned because it calls
+                             for action. */
+                          <TagList
+                            limit={3}
+                            tags={deviceColumnTags(cellAssets, liveDevices(c), deviceChip)}
+                            more={{ to: devicesInCellUrl(c.cell_id), title: `Show every device in ${c.cell_name} on the Devices page` }}
+                          />
                         )}
                       </td>
                     </tr>

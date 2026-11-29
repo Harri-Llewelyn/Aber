@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { RouteLink } from './RouteLink'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -8,9 +9,13 @@ import { Tooltip } from './Tooltip'
  * style?, title?, priority?, label? }`; `title` is the entry's tooltip, for a pointer, and `label`
  * is what the overflow tooltip reads, which differs from `key` where the identity is a UUID.
  * An entry with `parts: [{ key, content, className? }]` instead of `content` is drawn as that many
- * badges in one group, which wraps between them and counts as one entry toward `limit`.
+ * badges in one group, which wraps between them and counts as one entry toward `limit`. An entry
+ * with `chip`, a RecordChip, is drawn as it is, with the chip's own tooltip.
+ *
+ * `more`, `{ to, title }`, makes the rest one link to the list that holds them, "and N more", in place
+ * of "+N": a gateway's devices open on the Devices page filtered to it.
  */
-export function TagList({ tags, limit = 2 }) {
+export function TagList({ tags, limit = 2, more = null }) {
   const [expanded, setExpanded] = useState(false)
 
   const entries = (tags || []).filter(Boolean)
@@ -26,17 +31,23 @@ export function TagList({ tags, limit = 2 }) {
 
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
-      {shown.map(tag => (
+      {shown.map(tag => (tag.chip ? <React.Fragment key={tag.key}>{tag.chip}</React.Fragment> : (
         <Tooltip key={tag.key} text={tag.title}>
           {tag.parts
             ? <span className="tag-group">{tag.parts.map(p => <span key={p.key} className={p.className}>{p.content}</span>)}</span>
             : <span className={tag.className} style={tag.style}>{tag.content}</span>}
         </Tooltip>
-      ))}
+      )))}
+
+      {hidden > 0 && more && (
+        <RouteLink className="count-link" to={more.to} title={more.title}>
+          and {hidden} more
+        </RouteLink>
+      )}
 
       {/* The hidden names go in the tooltip as well as behind the click, so the row can be
           scanned without changing its height. */}
-      {hidden > 0 && (
+      {hidden > 0 && !more && (
         <Tooltip text={expanded ? null : ordered.slice(limit).map(t => t.label ?? t.key).join(', ')}>
           <button
             type="button"

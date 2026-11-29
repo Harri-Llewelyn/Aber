@@ -10,6 +10,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { HistoryTab } from '../components/tabs/HistoryTab'
 import { api } from '../api'
 import { telemetryKey } from '../utils/history'
+import { devicesInServiceInCellsUrl } from '../routes'
+import { tooltipOf } from '../test/tooltips'
 
 const { plots, polls } = vi.hoisted(() => ({ plots: [], polls: [] }))
 
@@ -143,9 +145,14 @@ describe('the Cell tab and its address', () => {
     expect(tabs[3]).toHaveAttribute('aria-current', 'page')
     expect(tabs[3]).toHaveAttribute('href', '/history/cell')
     const table = screen.getByRole('table', { name: /choose a cell/i })
-    const links = within(table).getAllByRole('link')
+    const links = [...table.querySelectorAll('tbody td:first-child a')]
     expect(links.map(l => l.textContent)).toEqual(['Empty cell', 'Turning', 'Welding'])
     expect(links[1]).toHaveAttribute('href', '/history/cell/c1?range=7d')
+    // The count of machines is a link to them on the Devices page; nothing to open at zero.
+    const machines = within(links[1].closest('tr')).getAllByRole('link')[1]
+    expect(machines).toHaveAttribute('href', devicesInServiceInCellsUrl(['c1']))
+    expect(tooltipOf(machines)).toMatch(/^Show the \d+ machines? in Turning on the Devices page$/)
+    expect(within(links[0].closest('tr')).getAllByRole('link')).toHaveLength(1)
     expect(within(table).getAllByText('Hall B')).toHaveLength(2)
     expect(api.readCarriedTelemetry).not.toHaveBeenCalled()
   })

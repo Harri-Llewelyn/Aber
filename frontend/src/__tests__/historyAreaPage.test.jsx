@@ -10,6 +10,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { HistoryTab } from '../components/tabs/HistoryTab'
 import { api } from '../api'
 import { telemetryKey } from '../utils/history'
+import { areaUrl, devicesInServiceInCellsUrl } from '../routes'
 
 const { plots, polls } = vi.hoisted(() => ({ plots: [], polls: [] }))
 
@@ -145,12 +146,19 @@ describe('the Area tab and its address', () => {
     expect(tabs[4]).toHaveAttribute('aria-current', 'page')
     expect(tabs[4]).toHaveAttribute('href', '/history/area')
     const table = screen.getByRole('table', { name: /choose an area/i })
-    const links = within(table).getAllByRole('link')
+    const links = [...table.querySelectorAll('tbody td:first-child a')]
     expect(links.map(l => l.textContent)).toEqual(['Empty hall', 'Hall B', 'Hall C'])
     expect(links[1]).toHaveAttribute('href', '/history/area/a1?range=7d')
     // Cells in service and the machines in them: Hall B's archived cell is not counted, nor its Area-Wide meter.
     const row = links[1].closest('tr')
     expect(within(row).getAllByRole('cell').map(c => c.textContent)).toEqual(['Hall B', '3', '5'])
+    // Each count is a link to what it counts: the area's cells on the Areas page, its machines on Devices.
+    expect(within(row).getByRole('link', { name: '3' })).toHaveAttribute('href', areaUrl('a1'))
+    // The cells in name order: Press line, Turning, Welding.
+    expect(within(row).getByRole('link', { name: '5' })).toHaveAttribute('href', devicesInServiceInCellsUrl(['c3', 'c1', 'c2']))
+    expect(devicesInServiceInCellsUrl(['c3', 'c1', 'c2'])).toBe('/devices?cell=c3,c1,c2')
+    // Nothing to open at zero.
+    expect(within(links[0].closest('tr')).getAllByRole('link')).toHaveLength(1)
     expect(api.readCarriedByGroup).not.toHaveBeenCalled()
   })
 

@@ -14,6 +14,8 @@ import { DerivedTag } from '../common/DerivedTag'
 import { SortHeader } from '../common/SortHeader'
 import { IconChartLine, IconCpu, IconFactory, IconLayoutDashboard } from '../common/Icons'
 import { HISTORY_TABS } from '../../navigation'
+import { areaUrl, devicesInServiceInCellsUrl } from '../../routes'
+import { plural } from '../../utils/format'
 import { navigate, pathSegments, useUrl, useUrlList, useUrlState } from '../../hooks/useUrlState'
 import { useTimeWindow } from '../../hooks/useTimeWindow'
 import { useSortableRows } from '../../hooks/useTableSort'
@@ -94,6 +96,11 @@ function DevicePicker({ devices, search, win, hidden }) {
   )
 }
 
+/** A picker's count, as a link to the records it counts; zero is a number with nothing to open. */
+const CountLink = ({ count, to, title }) => (count > 0
+  ? <RouteLink to={to} className="count-link" title={title}>{count}</RouteLink>
+  : <>{count}</>)
+
 /** The picker's sortable columns for cells; with none chosen, the cells are in name order. */
 const CELL_SORT = {
   cell: { type: 'text', value: c => c.name },
@@ -139,7 +146,9 @@ function CellPicker({ cells, search, win }) {
                 {c.is_archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
               </td>
               <td className="cell-meta">{c.area_name ?? '—'}</td>
-              <td className="cell-meta">{c.machines.length}</td>
+              <td className="cell-meta">
+                <CountLink count={c.machines.length} to={devicesInServiceInCellsUrl([c.cell_id])} title={`Show the ${plural(c.machines.length, 'machine')} in ${c.name} on the Devices page`} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -250,8 +259,12 @@ function AreaPicker({ areas, search, win }) {
                 </RouteLink>
                 {a.is_archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
               </td>
-              <td className="cell-meta">{a.cells.length}</td>
-              <td className="cell-meta">{a.machines.length}</td>
+              <td className="cell-meta">
+                <CountLink count={a.cells.length} to={areaUrl(a.area_id, a.is_archived)} title={`Open ${a.name} on the Areas page, which lists its cells`} />
+              </td>
+              <td className="cell-meta">
+                <CountLink count={a.machines.length} to={devicesInServiceInCellsUrl(a.cells.map(c => c.cell_id))} title={`Show the ${plural(a.machines.length, 'machine')} in ${a.name}'s cells on the Devices page`} />
+              </td>
             </tr>
           ))}
         </tbody>

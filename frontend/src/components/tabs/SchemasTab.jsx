@@ -26,17 +26,19 @@ import { ClearFilters } from '../common/ClearFilters'
 import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
 import { RecordChip } from '../common/RecordChip'
+import { DerivedTag } from '../common/DerivedTag'
 import {
   IconCheck, IconClipboardList, IconCpu, IconFileCode, IconLock, IconGitBranch, IconPencil, IconDownload, IconUpload, IconTrash, IconHistory
 } from '../common/Icons'
 import { CardHeading } from '../common/CardHeading'
 import { useArrivalSelection } from '../../hooks/useArrivalSelection'
 import { useUrlList, useUrlState } from '../../hooks/useUrlState'
-import { FilterDropdown } from '../common/FilterChecklist'
+import { FilterDropdown, FilterList } from '../common/FilterChecklist'
+import { FiltersPopover } from '../common/FiltersPopover'
 import { applyFacets } from '../../utils/listFilters'
 import { useSortableRows } from '../../hooks/useTableSort'
 import { breakAfterSeparators, plural } from '../../utils/format'
-import { schemaIdsForDevice } from '../../utils/deviceTags'
+import { modelledMetrics, schemaIdsForDevice } from '../../utils/deviceTags'
 import { isDeviceInService } from '../../utils/inService'
 import { isShadowDevice } from '../../utils/fleetCounts'
 import { templateList } from '../../utils/idtaTemplates'
@@ -66,6 +68,15 @@ const sameSet = (a, b) => a.length === b.length && a.every(v => b.includes(v))
 const statusValueOf = (sc) => (STATUS_VALUES.includes(schemaStatus(sc)) ? schemaStatus(sc) : SCHEMA_STATUS.ACTIVE)
 /** The button says Current for the default. */
 const statusWords = (value) => (sameSet(value, CURRENT) ? 'Current' : null)
+
+/** No metric chosen. Hoisted: useUrlList's default is compared, not copied. */
+const NO_METRICS = Object.freeze([])
+
+/**
+ * The metrics a version uses, the Metric filter's values: those it models and the derived ones it names,
+ * as the Metrics drawer's Schemas field counts them.
+ */
+const metricsOf = (sc) => [...new Set([...(modelledMetrics(sc) ?? []), ...(sc.derived_metrics || [])])]
 
 /**
  * @param {Function} onSelectSchema Opens the Devices page filtered to a schema.
@@ -104,6 +115,10 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
     allowed: STATUS_VALUES, aliases: STATUS_ALIASES
   })
   const [schemaSearch, setSchemaSearch] = useUrlState('search')
+  // The versions that use any of these metrics: the Metrics drawer's "and N more" arrives with one.
+  const metricNames = useMemo(() => [...new Set(schemas.flatMap(metricsOf))].sort((a, b) => a.localeCompare(b)), [schemas])
+  const derivedNames = useMemo(() => new Set(schemas.flatMap(sc => sc.derived_metrics || [])), [schemas])
+  const [metricFilter, setMetricFilter] = useUrlList('metric', NO_METRICS, { allowed: loaded ? metricNames : null })
   // The versions ticked for the toolbar's Export, which exports the schemas they belong to, or every
   // schema in force with none ticked.
   const [ticked, setTicked] = useState(() => new Set())
@@ -262,9 +277,11 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
     !schemaSearchTerm || [s.schema_name, s.schema_uuid, s.change_description]
       .some(field => String(field || '').toLowerCase().includes(schemaSearchTerm))
 
-  // Status is any of its values; each value's count is over what the search lets through.
+  // Status and Metric are each any of their values, and combine; each value's count is over what the
+  // other filter and the search let through.
   const { rows: matchingSchemas, counts: facetCounts } = applyFacets(schemas, [
     { key: 'status', chosen: statusFilter, values: sc => [statusValueOf(sc)] },
+    { key: 'metric', chosen: metricFilter, values: metricsOf },
   ], matchesSchemaSearch)
 
   // Version sorts by its number. The device count is what the Devices column shows.
@@ -283,8 +300,8 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
   }, [devices])
   const [visibleSchemas, sort] = useSortableRows(matchingSchemas, sortColumns)
   // Drives the Clear button and its count. `current` is the resting state, not a filter.
-  const schemaFilterCount = (sameSet(statusFilter, CURRENT) ? 0 : 1) + (schemaSearchTerm ? 1 : 0)
-  const clearSchemaFilters = () => { setStatusFilter(CURRENT); setSchemaSearch('') }
+  const schemaFilterCount = (sameSet(statusFilter, CURRENT) ? 0 : 1) + (schemaSearchTerm ? 1 : 0) + (metricFilter.length ? 1 : 0)
+  const clearSchemaFilters = () => { setStatusFilter(CURRENT); setSchemaSearch(''); setMetricFilter([]) }
 
   /**
    * Arriving from a device drawer's Schema chip, as the search: an exact uuid opens that schema's
@@ -370,6 +387,18 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
               tip="Current is the active and draft versions: it hides superseded ones."
             />
 
+            <FiltersPopover activeCount={metricFilter.length ? 1 : 0} onClear={() => setMetricFilter([])}>
+              <FilterList
+                label="Metric"
+                plural="metrics"
+                options={metricNames.map(name => ({ value: name, label: name, tag: derivedNames.has(name) ? <DerivedTag /> : undefined }))}
+                value={metricFilter}
+                onChange={setMetricFilter}
+                counts={facetCounts.metric}
+                tip="The versions that model a metric, or name a derived one."
+              />
+            </FiltersPopover>
+
             <div className="filter-bar-actions">
               <ClearFilters count={schemaFilterCount} onClear={clearSchemaFilters} />
               <ActionButton
@@ -416,6 +445,18 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
             </div>
           </div>
 
+        {/* Named here because the metric filter sits inside the popover, out of sight, as Devices names its schema. */}
+        {metricFilter.length > 0 && (
+          <div className="card-body">
+            <div className="form-hint">
+              Showing the versions that use {metricFilter.length === 1 ? 'the metric' : 'any of the metrics'}{' '}
+              {metricFilter.map((name, i) => (
+                <React.Fragment key={name}>{i > 0 && ', '}<strong className="mono">{name}</strong></React.Fragment>
+              ))}.
+            </div>
+          </div>
+        )}
+
         {!loaded ? <LoadingState label="schemas" /> : visibleSchemas.length === 0 ? (
           <EmptyState
             icon={<IconClipboardList size={36} />}
@@ -423,7 +464,7 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
             message="No schemas registered yet — build one from the metric catalog."
             filteredMessage={schemaSearchTerm
               ? <>No schema matches <strong>{schemaSearch.trim()}</strong>.</>
-              : 'No schema versions in this lifecycle state.'}
+              : metricFilter.length ? 'No schema version in this lifecycle state uses that metric.' : 'No schema versions in this lifecycle state.'}
           />
         ) : (
           <div className="table-wrap">

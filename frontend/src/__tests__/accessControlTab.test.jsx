@@ -987,7 +987,9 @@ describe('AccessControlTab', () => {
     fireEvent.click(roleRow('gateway').firstElementChild)
     const panel = await screen.findByRole('complementary', { name: 'gateway role' })
     expect(within(panel).getAllByText('spBv1.0/+/+/%u/#').length).toBe(2)
-    expect(within(panel).getByText('2 accounts')).toBeTruthy()
+    // Held by draws each account; with no gateway row to claim them, each opens on Broker accounts.
+    expect(['gwy120000000000400080000', 'gwy130000000000400080000'].map(name => within(panel).getByRole('link', { name }).getAttribute('href')))
+      .toEqual(['/access-control/accounts', '/access-control/accounts'])
     expect(within(panel).getByText(/%u is the account’s own username/)).toBeTruthy()
     expect(within(panel).queryByText(/gateway-</)).toBeNull()
   })
@@ -1034,7 +1036,7 @@ describe('AccessControlTab', () => {
     const panel = await screen.findByRole('complementary', { name: 'monitor role' })
     expect(within(panel).getByText('$SYS/#')).toBeTruthy()
     expect(within(panel).getByText('subscribe')).toBeTruthy()
-    expect(within(panel).getByText('1 account')).toBeTruthy()
+    expect(within(panel).getByRole('link', { name: 'aber_monitor' })).toHaveAttribute('href', '/access-control/accounts')
     expect(roleRow('monitor').className).toContain('row-selected')
     // The title carries the role's icon. A role is read-only here, so the panel offers no action
     // and therefore no primary.

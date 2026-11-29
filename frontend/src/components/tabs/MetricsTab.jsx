@@ -56,7 +56,7 @@ import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
 import { RouteLink } from '../common/RouteLink'
 import { RecordChip } from '../common/RecordChip'
-import { allSchemaVersionsUrl, deviceUrl, metricHistoryUrl, metricUrl, schemaUrl, tabUrl, trailUrl } from '../../routes'
+import { deviceUrl, metricHistoryUrl, metricUrl, schemaUrl, schemasUsingMetricUrl, tabUrl, trailUrl } from '../../routes'
 import { ClearFilters } from '../common/ClearFilters'
 import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
@@ -237,9 +237,10 @@ const newestFirst = (a, b) => String(b.created_at || '').localeCompare(String(a.
 /**
  * The drawer's Schemas field: the schema versions that model a metric, or name a derived one, newest
  * first, each a chip with its version that opens it on the Schemas page, and a flag for a draft or a
- * superseded one. Past SCHEMAS_SHOWN the rest is one link to the Schemas page with every version listed.
+ * superseded one. Past SCHEMAS_SHOWN the rest is one link to the Schemas page listing the versions that use
+ * `metric`, by its Metric filter.
  */
-const SchemasUsing = ({ versions }) => {
+const SchemasUsing = ({ versions, metric }) => {
   const newest = [...versions].sort(newestFirst)
   const rest = newest.length - SCHEMAS_SHOWN
   return (
@@ -254,7 +255,7 @@ const SchemasUsing = ({ versions }) => {
         />
       ))}
       {rest > 0 && (
-        <RouteLink className="count-link" to={allSchemaVersionsUrl()} title={`Open the Schemas page with every version listed, to find the other ${plural(rest, 'version')}`}>
+        <RouteLink className="count-link" to={schemasUsingMetricUrl(metric)} title={`Open the Schemas page listing every version that uses ${metric}, to see the other ${plural(rest, 'version')}`}>
           and {rest} more
         </RouteLink>
       )}
@@ -1630,14 +1631,14 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
           // A derived metric is named, not modelled: until a schema names it, no device has it.
           isDerived(selected) ? {
             label: 'Schemas',
-            value: selectedUsage > 0 ? <SchemasUsing versions={selectedSchemas} /> : (
+            value: selectedUsage > 0 ? <SchemasUsing versions={selectedSchemas} metric={selected.name} /> : (
               <>No schema names it yet. <RouteLink to={tabUrl('schemas')} className="count-link" title="Open the Schemas page, where a schema's editor names it">View in Schemas</RouteLink></>
             ),
             full: selectedUsage > 0,
             help: 'The schema versions that name it, newest first. A device has the derived metrics its schemas name.'
           } : {
             label: 'Schemas',
-            value: selectedUsage === 0 ? 'None model it' : <SchemasUsing versions={selectedSchemas} />,
+            value: selectedUsage === 0 ? 'None model it' : <SchemasUsing versions={selectedSchemas} metric={selected.name} />,
             full: selectedUsage > 0,
             help: selectedUsage > 0 ? 'The schema versions that model it, newest first. Each opens on the Schemas page.' : undefined
           }

@@ -262,12 +262,12 @@ describe('the Devices page', () => {
     await waitFor(() => expect(screen.getByText('CNC_01')).toBeInTheDocument())
   }
 
-  it('makes its five lists sections, opening on Lifecycle at Active', async () => {
+  it('makes its six lists sections, opening on Lifecycle at Active', async () => {
     window.history.replaceState({}, '', '/devices')
     await show()
     const panel = openFiltersPanel()
     expect([...panel.querySelectorAll('.filter-section .group-heading-label')].map(l => l.textContent))
-      .toEqual(['Lifecycle', 'Metric groups', 'Schema', 'Gateway', 'Cell'])
+      .toEqual(['Lifecycle', 'Metric groups', 'Schema', 'Gateway', 'Area', 'Cell'])
     expect(expanded()).toEqual(['Lifecycle'])
     expect(heading('Lifecycle')).toHaveAccessibleName('Lifecycle, Active')
   })

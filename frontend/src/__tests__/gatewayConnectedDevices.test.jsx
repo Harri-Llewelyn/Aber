@@ -5,6 +5,7 @@ import { GatewaysTab } from '../components/tabs/GatewaysTab'
 import { api } from '../api'
 import { tooltipOf } from '../test/tooltips'
 import { deviceSummaries } from '../test/deviceSummary'
+import { deviceUrl, devicesOnGatewayUrl } from '../routes'
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual('../api')
@@ -60,13 +61,13 @@ describe('the gateway devices column', () => {
   })
 
   it('collapses a large fleet instead of rendering one chip per device', async () => {
-    // Past three tags, the Online / Offline summary counting as one, the rest collapse into +N.
+    // Past three tags, the Online / Offline summary counting as one, the rest is one link.
     await show(twenty)
 
-    expect(screen.getByText('CNC_01')).toBeInTheDocument()
-    expect(screen.getByText('CNC_02')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'CNC_01' })).toHaveAttribute('href', deviceUrl('dev-1'))
+    expect(screen.getByRole('link', { name: 'CNC_02' })).toBeInTheDocument()
     expect(screen.queryByText('CNC_20')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '+18' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'and 18 more' })).toBeInTheDocument()
   })
 
   it('never collapses the Online/Offline summary', async () => {
@@ -82,26 +83,21 @@ describe('the gateway devices column', () => {
     const fleet = [...twenty.slice(0, 19), device(20, { is_quarantined: true, status: 'OFFLINE' })]
     await show(fleet)
 
-    expect(screen.getByText('CNC_20 (quarantined)')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /CNC_20/ })).toHaveTextContent('QUARANTINED')
     // ...and it displaced a healthy device rather than widening the row.
     expect(screen.queryByText('CNC_02')).not.toBeInTheDocument()
   })
 
-  it('names the hidden devices in the tooltip, not their UUIDs', async () => {
-    // The entries are keyed by asset_id; a tooltip full of UUIDs would be worse than none.
+  /* A label that could be a link is one: past a handful, the rest is one link to their list, every
+     device on the gateway, the archived ones it lists too. */
+  it('opens the rest on the Devices page, filtered to the gateway', async () => {
     await show(twenty)
 
-    const title = tooltipOf(screen.getByRole('button', { name: '+18' }))
-    expect(title).toMatch(/^CNC_03, CNC_04/)
-    expect(title).not.toMatch(/dev-/)
-  })
-
-  it('expands to the full fleet on demand', async () => {
-    await show(twenty)
-    fireEvent.click(screen.getByRole('button', { name: '+18' }))
-
-    expect(screen.getByText('CNC_20')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'show less' })).toBeInTheDocument()
+    const more = screen.getByRole('link', { name: 'and 18 more' })
+    expect(more).toHaveAttribute('href', devicesOnGatewayUrl('gw-1'))
+    expect(devicesOnGatewayUrl('gw-1')).toBe('/devices?gateway=gw-1&lifecycle=active,archived')
+    expect(tooltipOf(more)).toBe('Show every device on Line_A_Gateway on the Devices page')
+    expect(screen.queryByRole('button', { name: /^\+/ })).not.toBeInTheDocument()
   })
 
   it('still reports an empty gateway plainly rather than as a zero count', async () => {
@@ -116,15 +112,17 @@ describe('the gateway devices column', () => {
    counted nowhere. */
 describe('the devices column counts by the shared status rules', () => {
   const BORN = '2026-10-01T08:00:00Z'
-  const chip = (text) => screen.getByText(text, { selector: '.badge' })
+  const chip = (name) => within(document.querySelector('.table-wrap tbody')).getByRole('link', { name: new RegExp(`^${name}`) })
   const summary = () => deviceSummaries()[0]
 
   it('counts a quarantined device in neither Online nor Offline, and draws it amber and pinned', async () => {
     // Stored ONLINE, as the quarantine insert writes it.
     await show([...twenty.slice(0, 4), device(5, { is_quarantined: true, status: 'ONLINE' })])
     expect(summary()).toBe('4 Online / 0 Offline')
-    expect(chip('CNC_05 (quarantined)')).toHaveClass('badge-warning')
-    expect(tooltipOf(chip('CNC_05 (quarantined)'))).toBe('CNC_05 — QUARANTINED')
+    expect(chip('CNC_05').querySelector('.chip-flag-warning')).toHaveTextContent('QUARANTINED')
+    expect(tooltipOf(chip('CNC_05'))).toMatch(/^Open CNC_05 on the Devices page\. Quarantined — /)
+    // Pinned: first after the summary.
+    expect([...document.querySelectorAll('.table-wrap tbody .chip-name')].map(n => n.textContent).filter(n => n.startsWith('CNC'))[0]).toBe('CNC_05')
   })
 
   it('counts a device never heard from apart, as Awaiting first birth, and an OFFLINE one after its birth as Offline', async () => {
@@ -136,10 +134,9 @@ describe('the devices column counts by the shared status rules', () => {
       device(4, { status: null, first_dbirth_at: BORN })
     ])
     expect(summary()).toBe('1 Online / 2 Offline / 1 Awaiting first birth')
-    fireEvent.click(screen.getByRole('button', { name: /^\+/ }))
-    expect(chip('CNC_01')).toHaveClass('badge-online')
-    expect(chip('CNC_04')).toHaveClass('badge-neutral')
-    expect(tooltipOf(chip('CNC_03'))).toBe('CNC_03 — AWAITING FIRST BIRTH')
+    expect(tooltipOf(chip('CNC_01'))).toMatch(/^Open CNC_01 on the Devices page\. Online — /)
+    expect(tooltipOf(chip('CNC_02'))).toMatch(/^Open CNC_02 on the Devices page\. Offline — /)
+    expect(screen.getByRole('link', { name: 'and 2 more' })).toBeInTheDocument()
   })
 
   it('says nothing of Awaiting first birth while no device is', async () => {
@@ -167,8 +164,7 @@ describe('the devices column counts by the shared status rules', () => {
   it('lists an archived device, marked, and leaves it out of the summary, the sort and the drawer’s count', async () => {
     await show([device(1), device(2, { is_archived: true, status: 'ONLINE' })])
     expect(summary()).toBe('1 Online / 0 Offline')
-    expect(chip('CNC_02 (archived)')).toHaveClass('badge-neutral')
-    expect(tooltipOf(chip('CNC_02 (archived)'))).toBe('CNC_02 — ARCHIVED')
+    expect(chip('CNC_02').querySelector('.chip-flag')).toHaveTextContent('ARCHIVED')
 
     fireEvent.click(screen.getByText('Line_A_Gateway', { selector: 'tbody strong' }))
     const panel = await waitFor(() => {

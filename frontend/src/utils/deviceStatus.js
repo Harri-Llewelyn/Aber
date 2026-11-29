@@ -149,10 +149,6 @@ export function deviceSummaryState(device) {
   return isNeverSeen(device) ? 'awaitingBirth' : 'offline'
 }
 
-const SUMMARY_STATE_WORD = {
-  online: 'ONLINE', offline: 'OFFLINE', awaitingBirth: 'AWAITING FIRST BIRTH', quarantined: 'QUARANTINED'
-}
-
 /** How many of `devices` are in each summary state. */
 export function deviceSummaryCounts(devices = []) {
   const counts = { online: 0, offline: 0, awaitingBirth: 0, quarantined: 0 }
@@ -195,11 +191,12 @@ export function devicesOnlineLabel(devices = []) {
 }
 
 /**
- * A devices column's entries for <TagList>: the summary of `counted`, pinned, then a badge for each
- * of `devices`. An archived device is listed, marked and muted, and counted by none of the summary.
- * A quarantined one in service is amber and pinned, because it calls for action.
+ * A devices column's entries for <TagList> (the Gateways and Cells tables): the summary of `counted`,
+ * pinned, then each of `devices` as the chip `chipFor(device)` draws, a RecordChip that opens it. An
+ * archived device is listed, flagged, and counted by none of the summary. A quarantined one in service is
+ * pinned, because it calls for action.
  */
-export function deviceColumnTags(devices = [], counted = devices) {
+export function deviceColumnTags(devices = [], counted = devices, chipFor = () => null) {
   return [
     {
       key: '__summary__',
@@ -212,11 +209,18 @@ export function deviceColumnTags(devices = [], counted = devices) {
       // The overflow tooltip reads names; the entries are keyed by UUID.
       label: d.asset_name,
       priority: !d.is_archived && !!d.is_quarantined,
-      className: `badge badge-sm ${d.is_archived ? 'badge-neutral' : deviceStatusBadgeClass(deviceLifecycleStatus(d))}`,
-      title: `${d.asset_name} — ${d.is_archived ? 'ARCHIVED' : SUMMARY_STATE_WORD[deviceSummaryState(d)]}`,
-      content: `${d.asset_name}${d.is_quarantined ? ' (quarantined)' : ''}${d.is_archived ? ' (archived)' : ''}`
+      chip: chipFor(d)
     }))
   ]
+}
+
+/**
+ * The words a device's chip carries after its name in a table's column, where the drawer's dot and
+ * tooltip are not enough to say it: ARCHIVED, or QUARANTINED in amber for one in service.
+ */
+export function deviceChipFlags(device) {
+  if (device?.is_archived) return ['ARCHIVED']
+  return device?.is_quarantined ? [{ text: 'QUARANTINED', tone: 'warning' }] : []
 }
 
 /** Hover text explaining what the state means and where it came from. */

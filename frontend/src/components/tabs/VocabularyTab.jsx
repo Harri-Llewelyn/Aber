@@ -23,9 +23,9 @@ import { siteVocabularyTab } from '../common/SiteVocabularyPanel'
  * row becomes a metric. The Templates tab starts no metric: a submodel template is looked up, not used to
  * name one, and its Build Schema opens Build Schema from Template on the Schemas page (common/IDTATemplatePanel.jsx). The Imported tab is the exception to "only read": it loads its
  * own rows, and an Administrator imports, removes and shares them (common/SiteVocabularyPanel.jsx), so
- * this page passes it `showToast`.
+ * this page passes it `showToast`, and `userRole`, which decides whether Imported by opens the person.
  */
-export function VocabularyTab({ onUseEntry, hasPermission, showToast }) {
+export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole = null }) {
   const [vocabulary, setVocabulary] = useState([])
   const [isoVocabulary, setIsoVocabulary] = useState([])
   const [opcuaVocabulary, setOpcuaVocabulary] = useState([])
@@ -140,7 +140,7 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast }) {
               onNotify: showToast,
               deniedTitle: canUse ? null : requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE)
             }),
-            siteVocabularyTab({ canManage: canUse, onUseEntry, showToast, drawerHost })
+            siteVocabularyTab({ canManage: canUse, onUseEntry, showToast, drawerHost, userRole })
           ]}
         />
       )}

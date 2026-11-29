@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useMemo } from 'react'
 import { RecordChip } from '../common/RecordChip'
 import { Tooltip } from '../common/Tooltip'
-import { areaHistoryUrl, areaUrl, cellUrl, deviceUrl, gatewayUrl, siteMapAreaUrl, trailUrl } from '../../routes'
+import { RouteLink } from '../common/RouteLink'
+import { areaHistoryUrl, areaUrl, cellUrl, deviceUrl, devicesInAreaUrl, gatewayUrl, siteMapAreaUrl, trailUrl } from '../../routes'
 import { api } from '../../api'
 import { PERMISSION_UUIDS, REALTIME_ENABLED, refreshInterval } from '../../constants'
 import { requiresRolesTitle } from '../../hooks/usePermissions'
@@ -461,7 +462,12 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
                         )}
                       </td>
                       <td>
-                        <span>{counts.devices}</span>
+                        {/* A link to the devices it counts: the Devices page filtered to this area. */}
+                        {counts.devices > 0 ? (
+                          <RouteLink className="count-link" to={devicesInAreaUrl(a.area_id)} title={`Show the ${plural(counts.devices, 'device')} in ${a.area_name} on the Devices page`}>
+                            {counts.devices}
+                          </RouteLink>
+                        ) : <span>0</span>}
                         {/* A breakdown of the figure beside it, as on the Site Map's card. */}
                         {counts.wideDevices > 0 && (
                           <Badge size="sm" className="badge-follow" title={`${counts.wideDevices} of these ${counts.wideDevices === 1 ? 'belongs' : 'belong'} to the area rather than to a cell in it`}>
