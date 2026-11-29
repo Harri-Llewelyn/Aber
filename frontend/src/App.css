@@ -219,7 +219,7 @@
      the filled-button fill, clears it at 5.09:1, and 4.90:1 on a hovered row. */
   --accent-text:  #0369a1;
   /* Amber-700 under white, as the primary button's ink is white here: 5.02:1, and APCA Lc 79.5.
-     Slate-900 on --warning (amber-600) passed WCAG at 5.6:1 but scored only Lc 44. */
+     Slate-900 on amber-600 passes WCAG at 5.6:1 but scores only Lc 44. */
   --warning-strong:   #b45309;
   --warning-contrast: #ffffff;
   /* --danger (#e11d48) measures 4.72:1 on a white card -- a pass -- but drops to 3.71:1 on
