@@ -139,7 +139,9 @@ port-forwards**, and the two agreeing is the wiring check.
 `values-prod.yaml.example` has it. A flow the chart's edge list does not name is dropped at its
 destination, and nothing logs a policy decision, so this is where a missing edge shows. `npm run
 dev:up -- --network-policy` does the same on a laptop. Without the flag the layer stays off, which
-is the chart's default.
+is the chart's default. The load test runs on a stack installed either way: under the layer, `npm run
+load:run` applies the Job's own policies with it ([`test-harness/README.md`, "Running
+one"](../test-harness/README.md#running-one)).
 
 ### What validate.py leaves behind
 

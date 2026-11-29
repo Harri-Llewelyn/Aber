@@ -44,9 +44,9 @@ figure. The [Results](#results) carry both, dated.
 
 **Not the demonstration simulator that was removed.** That was removed because a default install
 ran it. Nothing here is in the chart's default path: `loadTest.enabled` is false, no `helm upgrade`
-turns it on, and `scripts/load-test.mjs run` renders that one template and applies the Job by
-itself. It also cannot do anything without a fleet and a broker account that a separate,
-deliberate command provisions.
+turns it on, and `scripts/load-test.mjs run` renders the Job's template, with its NetworkPolicies
+when the layer is on, and applies them by itself. It also cannot do anything without a fleet and a
+broker account that a separate, deliberate command provisions.
 
 **Not playback.** The playback worker replays a capture at the capture's own timestamps, as one
 publisher, under the replay lane. It answers "what did this gateway send", which is a different
@@ -65,6 +65,17 @@ node scripts/load-test.mjs run --plan 100x90,250x90,500x90,1000x90,2000x90 --soa
 # 3. Take it away. The broker accounts are deleted; the historian keeps its rows.
 node scripts/load-test.mjs down          # --purge-telemetry deletes those too, then VACUUM FULL
 ```
+
+**The load test runs with the NetworkPolicy layer on**, as a site runs. To install so on the dev
+cluster, run `npm run dev:up -- --network-policy`. Under the layer, `run` applies the Job's own
+policies with it: one for what the Job reaches, and one for each pod it reaches (the broker,
+ingestion, the historian and the API gateway). They are not part of the release. `run` deletes them
+when the Job is done, and names them if the Job's wait for ingestion never ends.
+
+If a run is interrupted, its policies stay until `node scripts/load-test.mjs down`, another `run`, or
+an `npm run dev:up` without `--network-policy`, which deletes them first. A policy left behind shuts
+its pod to everything but the load test. The edges are in
+`deploy/helm/aber/templates/networkpolicy.yaml`, beside the e2e Jobs'.
 
 Two options change what a run does, and both are off by default:
 
