@@ -3682,11 +3682,16 @@ const apiMethods = {
       // the first page; a later page leaves them out, as they cannot have changed.
       const withCounts = url.searchParams.get('counts') === 'true';
 
-      // The keyset cursor: both halves or neither. `recorded_at` is not unique (one transaction's rows
-      // share one `now()`), so the id is what makes the position exact. The RPC ignores a half-cursor.
-      const beforeRecordedAt = (url.searchParams.get('before_recorded_at') || '').trim();
-      const beforeId = (url.searchParams.get('before_id') || '').trim();
-      const hasCursor = beforeRecordedAt !== '' && beforeId !== '';
+      // `order=oldest` reads the oldest events first (0348), as the List view sorted by Time asks;
+      // anything else is newest first.
+      const oldestFirst = url.searchParams.get('order') === 'oldest';
+      // The keyset cursor: both halves or neither, `before_` newest first and `after_` oldest first.
+      // `recorded_at` is not unique (one transaction's rows share one `now()`), so the id is what
+      // makes the position exact. The RPC ignores a half-cursor.
+      const side = oldestFirst ? 'after' : 'before';
+      const cursorAt = (url.searchParams.get(`${side}_recorded_at`) || '').trim();
+      const cursorId = (url.searchParams.get(`${side}_id`) || '').trim();
+      const hasCursor = cursorAt !== '' && cursorId !== '';
 
       // An EMPTY list must return nothing rather than everything -- "these ids, of which there are
       // none" is not "no filter". The Audit Trail page searches by name (`search` above); this
@@ -3707,7 +3712,7 @@ const apiMethods = {
         return [];
       }
 
-      const { data, error } = await supabase.rpc('audit_trail_page', {
+      const args = {
         p_limit: Number.isFinite(limit) && limit > 0 ? limit : 200,
         p_include_purged: includePurged,
         // Arrays, each matched as any of its values, and null for no constraint (0227). Kinds are
@@ -3726,11 +3731,20 @@ const apiMethods = {
         p_changed_by: changedBy.length ? changedBy : null,
         p_class: classes.length ? classes : null,
         p_counts: withCounts,
-        // Sent only with a cursor, both halves or neither.
-        ...(hasCursor
-          ? { p_before_recorded_at: beforeRecordedAt, p_before_id: Number(beforeId) }
-          : {}),
-      });
+      };
+      // Newest first through audit_trail_page(), as every release has it; oldest first through
+      // audit_trail_page_ordered(), its form that takes the order (0348). Both answer the same
+      // figures. The cursor is sent only when there is one, both halves or neither.
+      const { data, error } = oldestFirst
+        ? await supabase.rpc('audit_trail_page_ordered', {
+          ...args,
+          ...(hasCursor ? { p_cursor_recorded_at: cursorAt, p_cursor_id: Number(cursorId) } : {}),
+          p_oldest_first: true,
+        })
+        : await supabase.rpc('audit_trail_page', {
+          ...args,
+          ...(hasCursor ? { p_before_recorded_at: cursorAt, p_before_id: Number(cursorId) } : {}),
+        });
       if (error) throw error;
 
       const payload = data || {};
