@@ -9,7 +9,7 @@ import { getByTooltip, tooltipOf } from '../test/tooltips'
 /**
  * The Metrics drawer's Schemas field lists the schema versions that model a metric, or name a derived
  * one, rather than counting them: a chip each, newest first and with its version, that opens it on the
- * Schemas page. Past six, the rest is one link to the Schemas page with every version listed. With
+ * Schemas page. Past six, the rest is one link to the Schemas page on the versions that use it. With
  * none, it says so as it did.
  */
 
