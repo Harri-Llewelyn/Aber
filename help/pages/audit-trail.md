@@ -4,6 +4,8 @@ The Audit Trail records what changed, who changed it, and what it looked like be
 
 Each entity has a lane on the timeline, and each change is a marker on that lane. The lanes are grouped in sections, one for each kind of entity.
 
+The same events can be read as a list instead, one row each, in time order. [The List view](#the-list-view) says how.
+
 ## What the controls do
 
 - **The search box** matches a name or an ID, or any part of one. It takes the three IDs shown in the event drawer: an entity ID, a mutation ID or a transaction ID. A term made only of digits also matches a mutation ID and a transaction ID. It also takes the further IDs an entity goes by. Those are a Sparkplug ID, a published ID, a semantic ID, an automation ID, a capture's file and a backup's stamp. Any of a metric's semantic IDs finds the metric's whole history. A deleted entity can be found by its name or its IDs too, because the trail keeps what it had.
@@ -21,15 +23,16 @@ Each entity has a lane on the timeline, and each change is a marker on that lane
 - **While Changed by is set**, a chip in the bar names who you chose, or the first and how many more. Select the chip to show everyone's changes again. To get here from a person, select **View in Audit Trail** in their drawer on **Access Control › People**.
 - **Only an Administrator or an Auditor sees people in Changed by.** Other roles see only the machine identities Aber comes with. Each role sees only the rows it may read, whoever it picks.
 - **Show deleted entities**, in **Filters**, brings back the rows for things no longer in the database, such as a deleted schema or a deleted cell. They are hidden by default, so the page shows the plant as it stands now. Their records are kept either way. The number beside it is how many entities it would show. It appears only when there is something to show.
+- **Timeline | List**, after the filters, shows the events as a timeline or as a list. The timeline is the default. [The List view](#the-list-view) says what the list shows.
 - **Clear filters** puts every control back to its default, including the deleted entities toggle and the key's classes. Its number is how many controls are changed.
 - **Export CSV** saves the events loaded on the page. The changes are flattened into one column. Its number says how many events are loaded and, when more match, how many match in all. To export them all, load the rest first.
-- **The key**, at the right-hand end of the row above the timeline, says what each marker means. Each class has its own shape as well as its own colour, so you can tell them apart without colour vision. A circle is **Operational**, the most common. A square is **Created**, and a diamond is **Configuration**. A triangle is **Lifecycle**: deletes, archives and quarantines. A grey eye is **Read**: someone looked at something or took a copy, and nothing changed.
+- **The key**, at the right-hand end of the row above the timeline or the list, says what each marker means. Each class has its own shape as well as its own colour, so you can tell them apart without colour vision. A circle is **Operational**, the most common. A square is **Created**, and a diamond is **Configuration**. A triangle is **Lifecycle**: deletes, archives and quarantines. A grey eye is **Read**: someone looked at something or took a copy, and nothing changed.
 - **Each class in the key is also a filter.** Select a class to show only its events, and select another to add it. Select a class again to leave it out. With none selected, every class shows. The number beside a class is how many events it has under your other filters. The address keeps the classes, so a link you share opens with the same ones.
 - **Grouped** is a violet badge with a count. It replaces markers too close together to draw apart. Hover over it for a breakdown, or [zoom in](#zooming-in-on-a-stretch) and the markers separate. Its entry in the key is not a filter.
 - **A section heading**, such as **Devices · 12**, names a kind of entity and counts its lanes. Select it to close the section, and again to open it. A closed section keeps one track, holding every change of its lanes. Select a marker or a badge on that track to open the change, and the section opens with it.
 - **Collapse all**, at the start of the key's row, over the section headings, closes every section. While every section is closed it reads **Expand all**, and opens them all. Every section starts open. Aber remembers which sections you closed in this browser, so they stay closed when you come back.
 - **A lane's name** opens the drawer on the newest change to that entity. Then **Previous**, or ←, steps back through its history. An entity with no name is labelled by a short form of its ID. Point at a lane's name to see the whole name and the entity's ID. A name too long for its column is cut short, and slides to show the rest while you point at it.
-- **The event drawer** opens when you click a marker. It shows when the change was recorded, the actor, the entity ID, the mutation ID, the transaction ID and the description. **Previous** and **Next**, or ← and →, step through that lane's history. **Previous Entity** and **Next Entity**, or ↑ and ↓, move to the entity above or below, at the same point in time. They skip the entities in a closed section. Above the buttons, "Event 3 of 7 · Entity 4 of 23" says where you are.
+- **The event drawer** opens when you click a marker, or a row of the list. It shows when the change was recorded, the actor, the entity ID, the mutation ID, the transaction ID and the description. **Previous** and **Next**, or ← and →, step through that lane's history. **Previous Entity** and **Next Entity**, or ↑ and ↓, move to the entity above or below, at the same point in time. They skip the entities in a closed section. On the list they move through every entity. Above the buttons, "Event 3 of 7 · Entity 4 of 23" says where you are.
 - **A link to one event** opens its drawer, even when the event is older than the events loaded. A readings export's toast has such a link. **Previous** and **Next** step through the changes to its entity read with it.
   - A filter in the link that leaves the event out is cleared.
   - A link to an event that does not exist, or that you may not read, opens the drawer to say so.
@@ -40,8 +43,30 @@ Each entity has a lane on the timeline, and each change is a marker on that lane
 - **View in Devices**, at the foot of the drawer, opens the entity on its own page. It reads **View in Gateways**, **View in Cells**, **View in Areas** or **View in Schemas** for those kinds. A deleted entity has no page, so it has no such button.
 - **Raw audit payload** opens the entry exactly as it was recorded, for when the summary is not enough.
 - **A read of a service's logs** over a fixed window shows the window as one row, in your local time, such as "3 Nov 09:00 – 4 Nov 09:00". The raw payload keeps its two ends in UTC, as they were recorded.
-- **Show 200 More Events** at the foot loads the next 200 events, older than those already loaded. Beside it are the events loaded and the events that match, such as "200 events of 242 events for 31 entities". The last part counts the entities those events are about. **All 242 events for 31 entities shown.** appears once every matching event is loaded. Under **All time** the page loads 200 events at first. Any other window loads every event in it by itself, up to 2,000, as [Moving through time](#moving-through-time) says.
-- The page **refreshes itself** every 60 seconds, unless an Administrator changed that on the Settings page. A refresh adds new events at the top, and keeps the pages you already loaded.
+- **Show 200 More Events** at the foot loads the next 200 events, older than those already loaded. On a list sorted oldest first, it loads newer ones. Beside it are the events loaded and the events that match, such as "200 events of 242 events for 31 entities". The last part counts the entities those events are about. **All 242 events for 31 entities shown.** appears once every matching event is loaded. Under **All time** the page loads 200 events at first. Any other window loads every event in it by itself, up to 2,000, as [Moving through time](#moving-through-time) says.
+- The page **refreshes itself** every 60 seconds, unless an Administrator changed that on the Settings page. A refresh adds new events at the top, and keeps the pages you already loaded. On a list sorted oldest first, new events are added at the end, once every older event is loaded.
+
+## The List view
+
+1. Select **List** in the bar, after **Filters**. The events show as a table, one row each, newest first.
+2. Select a row to open its event in the drawer. Select the row again, or press Enter on it, to close the drawer.
+3. Select **Time** to sort the list oldest first. Select it again for newest first. A third time goes back to the list's own order, which is newest first too.
+4. Select **Timeline** to go back to the timeline.
+
+The list shows the same events as the timeline. The search, the filters, the key's classes and the time window choose them. The address keeps the view and the sort, so a link you share opens the same list.
+
+- **Time** is when the change was recorded.
+- **Entity** names what changed, as its lane on the timeline does, with its kind after it. A device, gateway, cell, area or schema that still exists is a link to its page.
+- **Category** is the event's class, with the marker the key explains.
+- **Action** is what was done, in the words of the action filter.
+- **Who** names the person or machine that made the change, where Aber knows them. An Administrator can select the name to open them on **Access Control**. Otherwise it says what kind of actor it was, such as **User** or **Ingestion daemon**.
+- **Changed fields** lists the properties the change wrote. The drawer shows each one's old and new value.
+
+**Only Time sorts.** **Entity**, **Category**, **Action**, **Who** and **Changed fields** do not sort. The filters and the key choose them instead. The sort covers every event, not only the events loaded. Oldest first, the list starts at the first event in the window, and **Show 200 More Events** loads newer ones.
+
+**One transaction's rows sit together**, under a **Same transaction** heading that says how many there are, as the drawer does.
+
+**A narrow screen shows fewer columns.** **Changed fields** goes first, then **Who**, then **Category**. The drawer still has every field.
 
 ## Moving through time
 
