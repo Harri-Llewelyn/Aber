@@ -194,7 +194,7 @@ describe('a history row with a destination', () => {
 })
 
 describe('a device new to the Quarantine queue', () => {
-  it('toasts with a link to the Quarantine tab', async () => {
+  it('toasts with a link to the device, which opens its Quarantine drawer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
     try {
       const { api } = await import('../api')
@@ -217,7 +217,7 @@ describe('a device new to the Quarantine queue', () => {
       expect(hook.history[0]).toMatchObject({
         msg: "New device 'dev123' discovered in the Quarantine queue",
         group: 'info',
-        to: '/devices/quarantine'
+        to: '/devices?search=q1'
       })
     } finally {
       vi.useRealTimers()

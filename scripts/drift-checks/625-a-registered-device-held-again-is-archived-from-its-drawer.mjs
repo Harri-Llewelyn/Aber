@@ -1,10 +1,11 @@
 import { fail, pass, read } from './lib.mjs';
 
 // -------------------------------------------------------------------------------------------------
-// 625. A registered device held again in Quarantine is archived from its row, as the help says, and
-// then deleted from Entities, since the database refuses its delete until it is archived (617). The
-// row offers Archive Device only where it offers no Reject, through the dialog the details panel uses;
-// its sentence says to archive it; an archived device leaves the queue, whose births it no longer holds.
+// 625. A registered device held again in Quarantine is archived from its row's drawer, as the help
+// says, and then deleted from Entities, since the database refuses its delete until it is archived
+// (617). The drawer offers Archive Device only where it offers no Reject, through the dialog the
+// Registered drawer uses; the row's sentence says to archive it; an archived device leaves the queue,
+// whose births it no longer holds.
 // -------------------------------------------------------------------------------------------------
 export default function check() {
   const problems625 = [];
@@ -14,13 +15,15 @@ export default function check() {
   const api = flat(read('frontend/src/api.js'));
   const help = flat(read('help/pages/devices.md'));
 
-  // The row: Archive Device for a held registered device, in the dialog the drawer's archive opens.
-  const archive = page.indexOf('onClick={() => setArchiveTarget(q)}');
-  if (archive < 0 || !page.slice(Math.max(0, archive - 400), archive).includes('{isHeldAgain(q) && (')) {
-    problems625.push("DevicesTab.jsx's Quarantine row offers no Archive Device for a device isHeldAgain(q) names");
+  // The drawer: Archive Device for a held registered device, in the dialog the Registered drawer's opens.
+  const drawer = page.slice(page.indexOf('function QuarantineDrawer('), page.indexOf('export function DevicesTab('));
+  const archive = drawer.indexOf("heldAgain ? { label: 'Archive Device'");
+  if (archive < 0 || !drawer.slice(archive).startsWith("heldAgain ? { label: 'Archive Device', icon: <IconArchive size={13} />, onClick: () => onArchive(item),")) {
+    problems625.push("DevicesTab.jsx's Quarantine drawer offers no Archive Device for a device isHeldAgain() names");
   }
-  if (!page.includes('permitted={canArchive}') || !page.includes('{archiveTarget && <ArchiveModal type="device"')) {
-    problems625.push("the Quarantine row's Archive Device is not gated on canArchive, or does not open ArchiveModal");
+  if (!drawer.slice(archive, archive + 400).includes('disabled: !canArchive') || !page.includes('onArchive={setArchiveTarget}')
+    || !page.includes('{archiveTarget && <ArchiveModal type="device"')) {
+    problems625.push("the Quarantine drawer's Archive Device is not gated on canArchive, or does not open ArchiveModal");
   }
   if (!hold.includes('archive it, then delete it from Entities')) {
     problems625.push("quarantineHold.js's HELD_AGAIN_ROW does not say to archive it, then delete it from Entities");
@@ -37,7 +40,7 @@ export default function check() {
     problems625.push("DevicesTab.jsx's Registered list leaves out an archived device held again");
   }
 
-  for (const said of ['**To be rid of a registered device that is held again**', 'use **Archive Device** on its row',
+  for (const said of ['**To be rid of a registered device that is held again**', 'use **Archive Device** in its details panel',
     'Then delete it with **Permanent Delete** on the Entities page']) {
     if (!help.includes(said)) problems625.push(`help/pages/devices.md does not say "${said}"`);
   }
@@ -45,6 +48,6 @@ export default function check() {
   if (problems625.length) {
     fail(`A registered device held again is not archived as the help says:\n${problems625.map((p) => `        ${p}`).join('\n')}`);
   } else {
-    pass('a registered device held again is archived from its Quarantine row, leaves the queue, and is deleted from Entities, as the help says');
+    pass('a registered device held again is archived from its Quarantine row\'s drawer, leaves the queue, and is deleted from Entities, as the help says');
   }
 }

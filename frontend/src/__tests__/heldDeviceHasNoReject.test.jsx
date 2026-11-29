@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { DevicesTab } from '../components/tabs/DevicesTab'
 import { api } from '../api'
@@ -10,7 +10,7 @@ import { tabLink } from '../test/tabBar'
 /**
  * A registered device held again in Quarantine is offered no Reject: it would delete the device with its
  * schemas, nameplate and links. Its way out is Approve & Onboard, and its row and the dialog say why. A
- * device nobody registered is rejected as before. The database refuses the delete too (0337), and the
+ * device nobody registered is rejected as before, from its row's drawer. The database refuses the delete too (0337), and the
  * reject path passes its sentence on as it is worded.
  */
 
@@ -63,10 +63,16 @@ describe('a registered device held again', () => {
 })
 
 describe('a device nobody registered', () => {
-  it('is offered Reject, which asks for its name, and its row says nothing of a registration', async () => {
+  it('is offered Reject in its drawer, which asks for its name, and its row says nothing of a registration', async () => {
     const row = await openQueue()
     expect(within(row).queryByText(HELD_AGAIN_ROW)).toBeNull()
-    fireEvent.click(within(row).getByRole('button', { name: 'Reject' }))
+    fireEvent.click(row)
+    const panel = await waitFor(() => {
+      const open = document.querySelector('.context-panel-open')
+      expect(open).not.toBeNull()
+      return open
+    })
+    fireEvent.click(within(panel).getByRole('button', { name: /Reject/ }))
     const dialog = await screen.findByRole('dialog', { name: /Reject Device/ })
     expect(dialog).toHaveTextContent('This deletes the device and the readings held for it')
   })

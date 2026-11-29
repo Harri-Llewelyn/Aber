@@ -12,10 +12,10 @@ import { tabLink } from '../test/tabBar'
 import { tooltipOf } from '../test/tooltips'
 
 /**
- * A registered device held again in Quarantine is archived from its row, with the dialog the details
- * panel uses, and then deleted from Entities: the database refuses its delete until it is archived
- * (0337). Archived, it leaves the queue, whose births it no longer holds, and is listed with the
- * archived devices. A device nobody registered keeps Reject and is offered no archive.
+ * A registered device held again in Quarantine is archived from its row's drawer, with the dialog the
+ * Registered drawer uses, and then deleted from Entities: the database refuses its delete until it is
+ * archived (0337). Archived, it leaves the queue, whose births it no longer holds, and is listed with
+ * the archived devices. A device nobody registered keeps Reject and is offered no archive.
  */
 
 vi.mock('../lib/supabaseClient', () => ({
@@ -46,18 +46,32 @@ async function openQueue(over, hasPermission = () => true) {
   return { row: approve.closest('tr'), showToast }
 }
 
+/** The row's drawer, opened by a click on the row: its pinned acts, by their labels. */
+async function openDrawer(row) {
+  fireEvent.click(row)
+  const panel = await waitFor(() => {
+    const open = document.querySelector('.context-panel-open')
+    expect(open).not.toBeNull()
+    return open
+  })
+  const acts = within(panel.querySelector('.context-panel-actions'))
+  return { panel, acts, labels: acts.getAllByRole('button').map(b => b.textContent.trim()) }
+}
+
 describe('the Quarantine row of a registered device held again', () => {
-  it('offers Archive Device beside Approve & Onboard, in place of Reject', async () => {
+  it('offers Archive Device beside Approve & Onboard in its drawer, in place of Reject', async () => {
     const { row } = await openQueue(REGISTERED)
     const actions = within(row.querySelector('td.row-actions')).getAllByRole('button').map(b => b.textContent)
-    expect(actions).toEqual(['Approve & Onboard', 'Archive Device'])
-    expect(within(row).getByRole('button', { name: 'Archive Device' })).toBeEnabled()
+    expect(actions).toEqual(['Approve & Onboard'])
+    const { acts, labels } = await openDrawer(row)
+    expect(labels).toEqual(['Approve & Onboard', 'Archive Device'])
+    expect(acts.getByRole('button', { name: 'Archive Device' })).toBeEnabled()
   })
 
   it('archives it through the details panel\'s dialog, with its subject and its auto-purge', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({})
     const { row, showToast } = await openQueue(REGISTERED)
-    fireEvent.click(within(row).getByRole('button', { name: 'Archive Device' }))
+    fireEvent.click((await openDrawer(row)).acts.getByRole('button', { name: 'Archive Device' }))
     const dialog = await screen.findByRole('dialog', { name: /Archive Device/ })
     expect(dialog).toHaveTextContent('CNC_01')
     fireEvent.change(within(dialog).getByLabelText('Auto-Purge'), { target: { value: '90' } })
@@ -69,7 +83,7 @@ describe('the Quarantine row of a registered device held again', () => {
 
   it('is disabled, naming the roles, for a role that may not archive', async () => {
     const { row } = await openQueue(REGISTERED, (id) => id !== PERMISSION_UUIDS.ARCHIVE_MANAGE)
-    const archive = within(row).getByRole('button', { name: 'Archive Device' })
+    const archive = (await openDrawer(row)).acts.getByRole('button', { name: 'Archive Device' })
     expect(archive).toBeDisabled()
     expect(tooltipOf(archive)).toMatch(/Administrator|Manager/)
   })
@@ -80,10 +94,10 @@ describe('the Quarantine row of a registered device held again', () => {
 })
 
 describe('the Quarantine row of a device nobody registered', () => {
-  it('keeps Reject and is offered no archive', async () => {
+  it('keeps Reject, in its drawer, and is offered no archive', async () => {
     const { row } = await openQueue()
-    expect(within(row).getByRole('button', { name: 'Reject' })).toBeInTheDocument()
-    expect(within(row).queryByRole('button', { name: 'Archive Device' })).toBeNull()
+    expect(within(row).queryByRole('button', { name: 'Reject' })).toBeNull()
+    expect((await openDrawer(row)).labels).toEqual(['Approve & Onboard', 'Reject'])
   })
 })
 

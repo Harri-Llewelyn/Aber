@@ -206,8 +206,10 @@ describe('the Quarantine tab', () => {
     const openReject = async () => {
       await show([device()], [queued])
       fireEvent.click(tab(/^Quarantine/))
-      const row = within(card()).getByText('Unknown_Robot').closest('tr')
-      fireEvent.click(within(row).getByRole('button', { name: 'Reject' }))
+      // Reject is in the row's drawer.
+      fireEvent.click(within(card()).getByText('Unknown_Robot').closest('tr'))
+      await waitFor(() => expect(panelOpen()).toBe(true))
+      fireEvent.click(within(document.querySelector('.context-panel-open')).getByRole('button', { name: /Reject/ }))
       return screen.getByRole('dialog', { name: /^Reject Device — / })
     }
 
@@ -244,14 +246,16 @@ describe('the Quarantine tab', () => {
     })
   })
 
-  it('lands a quarantined device named by another page on the Quarantine tab, with no panel', async () => {
+  it('lands a quarantined device named by another page on the Quarantine tab, with its drawer open', async () => {
     const held = device({ asset_id: queued.asset_id, asset_name: 'Unknown_Robot', is_quarantined: true })
     window.history.replaceState(null, '', deviceUrl(queued.asset_id))
     await show([device(), held], [queued], () => true)
 
     await waitFor(() => expect(tab(/^Quarantine/)).toHaveAttribute('aria-current', 'page'))
-    expect(panelOpen()).toBe(false)
-    expect(within(card()).getByText('Unknown_Robot')).toBeInTheDocument()
+    await waitFor(() => expect(panelOpen()).toBe(true))
+    expect(document.querySelector('.context-panel-open')).toHaveAccessibleName('Unknown_Robot device details')
+    expect(window.location.search).toBe(`?device=${queued.asset_id}`)
+    expect(within(card()).getByText('Unknown_Robot').closest('tr')).toHaveClass('row-selected')
   })
 })
 

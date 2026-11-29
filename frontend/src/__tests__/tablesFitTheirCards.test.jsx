@@ -60,6 +60,13 @@ const DEVICE = {
   submodel_schema_ids: ['schema-1'],
 }
 GATEWAY.devices = [DEVICE]
+/** A birth waiting in Quarantine, as `/api/v1/quarantine` reads it. */
+const QUEUED = {
+  ...DEVICE, asset_id: 'd0000002-0000-4000-8000-000000000002', id: 'd0000002-0000-4000-8000-000000000002', quarantine_id: 'd0000002-0000-4000-8000-000000000002',
+  asset_name: 'Unknown_Robot', name: 'Unknown_Robot', is_quarantined: true, status: 'QUARANTINED', reported_identity: 'robot-7',
+  quarantine_reason: 'UNKNOWN_DEVICE', discovered_at: '2026-11-20T09:00:00Z', requarantined_at: null,
+  reported_metrics: ['Axes/X/POSITION'], birth_payload: '["Axes/X/POSITION"]',
+}
 const CELL = {
   cell_id: 'cell-1', cell_name: 'Assembly Line 1', icon: 'Factory', description: null, area_id: 'area-1', plan_x: 0.3, plan_y: 0.4,
   is_archived: false, gateways: [GATEWAY], gateway_count: 1,
@@ -93,6 +100,7 @@ const CAPTURE_GATEWAY = { ...GATEWAY, is_archived: false }
 
 const ROUTES = [
   ['/api/v1/gateways', [CAPTURE_GATEWAY]], ['/api/v1/devices', [DEVICE]], ['/api/v1/cells', [CELL]], ['/api/v1/areas', [AREA]],
+  ['/api/v1/quarantine', [QUEUED]],
   ['/api/v1/schemas', [SCHEMA]], ['/api/v1/metric-catalog', CATALOG], ['/api/v1/uncatalogued-metrics', UNCATALOGUED],
   ['/api/v1/site-vocabularies', [FILE]],
 ]
@@ -117,6 +125,7 @@ const PAGES = {
   'Gateways gateways': ['/gateways', () => <GatewaysTab {...props} />],
   'Cells cells': ['/cells', () => <CellsTab {...props} />],
   'Devices Registered': ['/devices', () => <DevicesTab {...props} />],
+  'Devices Quarantine': ['/devices/quarantine', () => <DevicesTab {...props} />],
   'Schemas schemas': ['/schemas', () => <SchemasTab {...props} />],
   'Metrics Metric Catalog': ['/metrics', () => <MetricsTab {...props} />],
   'Metrics Deprecated Metrics': ['/metrics/deprecated', () => <MetricsTab {...props} />],
