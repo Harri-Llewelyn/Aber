@@ -1340,13 +1340,17 @@ export function buildEnvironment(record: DeviceRecord): BuiltShell {
   );
 
   // A metric carrying the id as its own answers before one carrying it as a further id, so adding a
-  // further id never moves a field from the metric that was answering it.
+  // further id never moves a field from the metric that was answering it. Of two at one step the first
+  // by name answers, whatever order the catalog was read in. i3x/address_space.py joins alike.
+  const catalogInNameOrder = [...catalog].sort((a, b) =>
+    String(a.name) < String(b.name) ? -1 : String(a.name) > String(b.name) ? 1 : 0
+  );
   const catalogBySemanticId = new Map<string, Record<string, unknown>>();
-  for (const metric of catalog) {
+  for (const metric of catalogInNameOrder) {
     const id = metric.semantic_id as string | null;
     if (id && !catalogBySemanticId.has(id)) catalogBySemanticId.set(id, metric);
   }
-  for (const metric of catalog) {
+  for (const metric of catalogInNameOrder) {
     if (!metric.semantic_id) continue;
     for (const id of supplementalByMetric.get(String(metric.id)) ?? []) {
       if (!catalogBySemanticId.has(id)) catalogBySemanticId.set(id, metric);
@@ -1387,21 +1391,28 @@ export function buildEnvironment(record: DeviceRecord): BuiltShell {
   const RECORDED = "Recorded against the asset by an operator.";
 
   /**
-   * One nameplate element, sourced device-first and carrying its published id. A device that publishes
-   * an empty value answers nothing, so the operator's stands. `source` is recorded in the description
-   * rather than as a sibling property, which a consumer would read as a second nameplate field.
+   * One nameplate element, carrying its template's id: what the device publishes under the field's
+   * OPC 40001 id, else the operator's value, else the birth value of `metricName`. A value of spaces is
+   * none, so the next answers. Where it came from is in the description rather than a sibling property,
+   * which a consumer would read as a second nameplate field. test-harness/fixtures/nameplate-fields.json
+   * holds this and i3X's Nameplate to one answer.
    */
   const nameplateElement = (
     idShort: string,
     operatorValue: unknown,
     opcSemanticId?: string,
+    metricName?: string,
   ) => {
-    const published = opcSemanticId ? publishedValue(opcSemanticId) : null;
-    const answered = hasText(published);
+    const answers = [
+      opcSemanticId ? publishedValue(opcSemanticId) : null,
+      operatorValue,
+      metricName ? valueFor(metricName) : null,
+    ];
+    const answering = answers.findIndex(hasText);
     const element = nameplateElements.get(idShort);
-    return templateElement(idShort, idShort, element, answered ? published : operatorValue, {
+    return templateElement(idShort, idShort, element, answers[answering] ?? null, {
       semanticId: nameplateSemanticId.get(idShort) ?? element?.semantic_id ?? null,
-      description: answered ? "Published by the device at DBIRTH." : RECORDED,
+      description: answering === 1 ? RECORDED : "Published by the device at DBIRTH.",
     });
   };
 
@@ -1439,15 +1450,11 @@ export function buildEnvironment(record: DeviceRecord): BuiltShell {
     nameplateElement("OrderCodeOfManufacturer", nameplate?.order_code_of_manufacturer),
     // SERIAL_NUMBER by name is the pre-semantic-id fallback: the demo schema publishes it under
     // that literal name, and metrics created before 0029 carry no semantic id to join on.
-    nameplateElement(
-      "SerialNumber",
-      nameplate?.serial_number ?? valueFor("SERIAL_NUMBER"),
-      OPC_MACHINERY.SerialNumber,
-    ),
+    nameplateElement("SerialNumber", nameplate?.serial_number, OPC_MACHINERY.SerialNumber, "SERIAL_NUMBER"),
     nameplateElement("YearOfConstruction", nameplate?.year_of_construction, OPC_MACHINERY.YearOfConstruction),
     nameplateElement("DateOfManufacture", nameplate?.date_of_manufacture),
     nameplateElement("HardwareVersion", nameplate?.hardware_version),
-    nameplateElement("FirmwareVersion", nameplate?.firmware_version ?? valueFor("Controller/FIRMWARE")),
+    nameplateElement("FirmwareVersion", nameplate?.firmware_version, undefined, "Controller/FIRMWARE"),
     nameplateElement("SoftwareVersion", nameplate?.software_version, OPC_MACHINERY.SoftwareRevision),
     nameplateElement("CountryOfOrigin", nameplate?.country_of_origin),
   ].filter((element) => element !== null);
