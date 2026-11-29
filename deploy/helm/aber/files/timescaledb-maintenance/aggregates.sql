@@ -420,8 +420,8 @@ BEGIN
 END $$;
 
 -- How far back each device rollup is filled: their policies refresh the last 25 hours, and
--- backfill_device_rollups() walks each back from there to its own source's oldest bucket, a chunk at
--- a time. A row a rollup, kept across boots; `reached` NULL until its first chunk, `done` once
+-- backfill_device_rollups() walks each back from inside that to its own source's oldest bucket, a
+-- chunk at a time. A row a rollup, kept across boots; `reached` NULL until its first chunk, `done` once
 -- nothing older is left to count, `chunk_ms` its last chunk's time.
 CREATE TABLE IF NOT EXISTS public.device_rollup_backfill (
     view_name   text PRIMARY KEY,
@@ -468,8 +468,9 @@ CREATE OR REPLACE PROCEDURE public.backfill_device_rollups(job_id integer, confi
 LANGUAGE plpgsql
 AS $proc$
 DECLARE
-    -- Where the refresh policies start: late_data above.
-    c_policy_reach CONSTANT interval := INTERVAL '25 hours';
+    -- Where the first chunk ends: an hour inside the policies' late_data above, since a policy
+    -- refreshes whole buckets only and so skips the hour it starts inside.
+    c_first_to CONSTANT interval := INTERVAL '24 hours';
     v_row    record;
     v_oldest timestamptz;
     v_next   record;
@@ -480,7 +481,7 @@ BEGIN
     LOOP
         SELECT h.oldest INTO v_oldest FROM public.telemetry_horizons h WHERE h.relation = v_row.source;
         SELECT * INTO v_next FROM public.device_backfill_window(
-            v_row.reached, v_oldest, v_row.chunk, pg_catalog.now() - c_policy_reach);
+            v_row.reached, v_oldest, v_row.chunk, pg_catalog.now() - c_first_to);
         IF v_next.from_ts IS NULL THEN
             UPDATE public.device_rollup_backfill SET done = true, updated_at = pg_catalog.now()
              WHERE view_name = v_row.view_name;

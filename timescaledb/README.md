@@ -355,8 +355,12 @@ device a bucket on every read: 5 to 16 s for 1,000 devices over a day. These hol
   and commits after each, until each reaches its own source's oldest bucket: a refresh over a range
   its source has dropped would empty it. `device_backfill_window()` is that step, a function of its
   inputs, and `device_rollup_backfill` holds a row a rollup: its source, its chunk, how far it has
-  reached, whether it is done, and its last chunk's time. At the storage basis (1,000 devices of 10
-  metrics), measured on a private historian:
+  reached, whether it is done, and its last chunk's time. Its first chunk ends an hour inside the
+  policies' 25 hours, as the state rollups' does: a policy refreshes whole buckets only, so it skips
+  the hour it starts inside. Until 1.11.0 the first chunk ended where the policies start, and left
+  that hour uncounted in the hourly rollup and up to 55 minutes of it in the 5-minute one (measured
+  on a private historian). At the storage basis (1,000 devices of 10 metrics), measured on a
+  private historian:
   - **5 minutes:** six hours of `telemetry_1m` a chunk (3.6 million rows) in 9.4 s, so 180 days take
     about a day.
   - **1 hour:** a week of `telemetry_1h` a chunk (1.7 million rows) in 3.9 s, so 5 years take about
