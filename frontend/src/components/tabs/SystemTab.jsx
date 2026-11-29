@@ -453,7 +453,7 @@ function ServiceTable({ rows, selectedId, onSelect, onNotify }) {
               <td className="cell-version fit-520">
                 <VersionCell service={s} />
               </td>
-              <td className="cell-endpoint">
+              <td>
                 <EndpointCell
                   url={s.endpoint_url}
                   exposure={s.exposure}
