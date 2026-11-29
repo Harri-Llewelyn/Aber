@@ -3156,11 +3156,12 @@ in "building management system".
     devices and cell, the Cells table's area, gateways and devices, the Devices table's cell (or the area
     of an Area-Wide device), the Capture Devices table's gateway, History's pickers' cells and areas.
     Alone in a cell it is as wide as its name, not the column (`td > .chip-link`). **A chip column is
-    one line high** (`TagList`'s `line`): three chips that shrink and cut their names rather than wrap,
-    then `more`'s "and N more", a link to the page filtered to them, or to the row's drawer where no
-    page lists them (a cell's gateways, an area's cells). The row never grows taller for its chips. A
-    page's callout keeps five before the rest, and the devices on no gateway open in place (+N), as no
-    list holds them. Drift check 647 refuses a cell that prints a record it looks up by id as text.
+    one line high** (`TagList`'s `line`): the whole chips that fit on one line of the cell, never a chip
+    squeezed beside another, then `more`'s "and N more", a link to the page filtered to them, or to
+    the row's drawer where no page lists them (a cell's gateways, an area's cells). At least one chip
+    shows, cut where it alone is too wide. The row never grows taller for its chips. A page's callout
+    keeps five before the rest, and the devices on no gateway open in place (+N), as no list holds
+    them. Drift check 647 refuses a cell that prints a record it looks up by id as text.
   - **A count shows its records, not a number.** Where a label would count records, it draws them as
     chips, and past a handful "and N more" opens the page filtered to them; none is the list's one
     quiet dash. A number linked to a list is not enough. The Areas and Schemas tables' Devices (the
@@ -4111,8 +4112,18 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   cut — the entry that matters most is not the one that sorts first. The Cells page pins an archived
   gateway; the Devices roster's Metric groups need no pin, since a finding is no longer in the list.
   An entry's `chip` is a `RecordChip`, drawn as it is. With `more`, the rest is one link to the page
-  that lists them ("and N more"), not "+N": the Gateways, Cells, Areas and Schemas tables' devices open
-  on the Devices page filtered to them.
+  that lists them ("and N more", named "and N more devices" by its `noun`), not "+N": the Gateways,
+  Cells, Areas and Schemas tables' devices open on the Devices page filtered to them.
+  - **`line` measures what fits.** The cell's width is watched (`useTrackWidth()`), and each chip's
+    natural width and the widest "and N more" are read once off-screen (`.tag-list-measure`), again
+    when the chips or the fonts change. It shows the whole chips that fit with room for the link, up to
+    six, and at least one (`chipsThatFit()`). Hidden chips are not drawn, so they are out of the tab
+    order and not read.
+  - **The cell's width is the table's, not the chips'.** The shown row adds nothing to its column
+    (`contain: inline-size`), and an empty sizer asks the column for room for three chips at their
+    natural width (one grid track, at least nothing and at most that), so what is shown never changes
+    the width it was counted for. Before it is measured, and in jsdom, it shows three
+    (`tagListOneLine.test.jsx` gives the widths).
 
 ---
 

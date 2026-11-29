@@ -284,7 +284,7 @@ If a second factor is required to change the platform, exporting asks for it too
 
 The Metric tab shows one metric across every device that reports it, wherever the devices sit. Use it for a question such as "how do the bearing temperatures of all our lathes compare?", when the lathes are in several areas.
 
-1. Select the **Metric** tab under the page's name. It lists the metrics that some device in service reports, with their units as symbols and the devices that report each, a chip each. Past three, **and N more** compares the metric across all of them.
+1. Select the **Metric** tab under the page's name. It lists the metrics that some device in service reports, with their units as symbols and the devices that report each, a chip each. The chips that fit sit on one line, and **and N more** compares the metric across all of them.
 2. Select a metric's name. Or select **Chart** after you pick several devices on Overview: the tab opens on the metric most of them report.
 3. Choose the period in the **time window**. **Zoom in**, **Zoom out** and a drag across a chart work as on the Device tab.
 4. To narrow the devices, select **Filters** and tick areas, cells or devices. Each list offers only what reports the metric. A device in no cell and no area is left out as soon as you choose any area or cell.
@@ -304,7 +304,7 @@ Each page has its own scale, and says so: **One scale for every device on this p
 
 The Cell tab shows one metric across every machine in a cell. Use it to find the machine that behaves differently from the rest.
 
-1. Select the **Cell** tab under the page's name. It lists the cells, each with its area and the machines in it. Each area and machine is a chip that opens it on its own page. Past three machines, **and N more** opens them all on the Devices page.
+1. Select the **Cell** tab under the page's name. It lists the cells, each with its area and the machines in it. Each area and machine is a chip that opens it on its own page. The machines that fit sit on one line, and **and N more** opens them all on the Devices page.
 2. Select a cell's name. Or open the cell on the Cells page and select **View in History**.
 3. Choose the **metric** in the toolbar. It starts on the metric most of the cell's machines report. The list says how many machines report each metric.
 4. Choose the period in the **time window**. **Zoom in**, **Zoom out** and a drag across a chart work as on the Device tab.
@@ -343,7 +343,7 @@ In a time zone that is offset by part of an hour, such as India's, each hourly s
 
 The Area tab shows one metric across the cells in an area. It is the Cell tab one level up: a chart for each cell, not for each machine. Use it to see which cell runs harder or hotter than the others.
 
-1. Select the **Area** tab under the page's name. It lists the areas, each with its cells and machines, a chip each. Past three cells, **and N more** opens the area on the Areas page, which lists them. Past three machines, **and N more** opens them all on the Devices page.
+1. Select the **Area** tab under the page's name. It lists the areas, each with its cells and machines, a chip each. Each list is one line: the chips that fit, then **and N more**. For the cells it opens the area on the Areas page, which lists them. For the machines it opens them all on the Devices page.
 2. Select an area's name. Or open the area on the Areas page and select **View in History**.
 3. Choose the **metric** in the toolbar. It starts on the metric most of the area's machines report.
 4. Choose how each cell is drawn with **Mean** or **Total**, beside the metric. It starts on **Mean**.
