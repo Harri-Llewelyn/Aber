@@ -165,7 +165,7 @@ const openCapture = async (captures = []) => {
   for (const fn of ['recentCaptureJobs', 'recentPlaybackJobs', 'playbackTargets', 'playbackStaleCredentials']) api[fn].mockResolvedValue([])
   for (const fn of ['activeCaptureJob', 'activePlaybackJob', 'playbackWorkerStatus']) api[fn].mockResolvedValue(null)
   api.listCaptures.mockResolvedValue(captures)
-  api.jobHistory.mockResolvedValue({ rows: [], remaining: 0, more: false })
+  api.jobHistory.mockResolvedValue({ rows: [], total: 0, more: false })
   api.displayNamesFor.mockResolvedValue(new Map())
   render(<CaptureTab showToast={vi.fn()} userRole="Administrator" />)
   await screen.findByText('Line 1 Gateway')
