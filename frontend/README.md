@@ -1864,7 +1864,7 @@ const [view, setView, viewHref] = useUrlTab('devices', DEVICES_TABS.map(t => t.i
 | `AreasTab` | The ISA-95 areas. Cells are filed by dragging a chip onto an area row; unfiled cells sit in a queue row above the table. Devices are never filed here: a device's area is its cell's, or its own when Area-Wide. An area's SVG plan is managed from its details panel (`common/AreaPlanPanel.jsx`); a plan is parsed as the browser parses it before upload (`utils/areaPlans.js` `readSvgPlan`), so a file that would draw as nothing, or whose stated size is not the one the browser would use, is refused with the reason. An area is archived from its panel the way a cell is, through the shared `ArchiveModal`, and hidden behind the lifecycle filter; it is deleted only from Entities' Archived tab. Its panel shows the Unified Namespace filter for everything beneath the area, and Edit Details says how many devices' topics a rename moves, while the bridge is on (`common/UnsPlace.jsx`) |
 | `CellsTab` | Cell management. Device membership is grouped from its own `/api/v1/devices` load. The area and the place on the area's plan are on the form; the place is picked by clicking the plan (`common/CellPlacementPicker.jsx`), which refuses a spot closer than `site_map.min_pin_spacing` to another pin. Its panel shows the Unified Namespace filter beneath the cell, and Edit Details what a rename moves, as the Areas page does |
 | `GatewaysTab` | Every action is in the details drawer, with one primary listed first; **Restore replaces Edit** on an archived gateway. The toolbar is Devices': search, Status and the page's toggles in the row, and Lifecycle, Type and the Playback check in the Filters panel, so it keeps to one line at 1366px. The seeded Playback gateway, found by `is_shadow`, is left off the list until **Show Playback gateway** is on (`utils/playbackGateway.js`), as replay lanes are on Devices. Its drawer opening turns that on. Something wrong with it lists it with the check off, and the check says so. It is taken out after the facets have counted, so every count includes it. It reads Playing back or Idle rather than Offline. **Release waiting** lists the gateways with a platform release to approve (`releaseWaits()`, which the drawer's Platform row reads too). It is a facet of one value, so its count is of those the other filters let through, and it is drawn only while that is above zero or it is on |
-| `DevicesTab` | One card, tabs **Registered** and **Quarantine**. A device in the Quarantine queue renders **on the Quarantine tab only** — `filteredAssets` excludes it (`isInQueue()`) before every other filter, so no filter combination can list one twice. An archived device is not in the queue, whose births it no longer holds, and is listed with the archived. A Quarantine row opens a drawer of its own (`QuarantineDrawer`, by `?device=` on that tab, where a link to a held device lands): every field the row has, each metric its birth declared (a catalogued one a link to its entry), its suggested match, and the row's acts. The row keeps **Approve & Onboard** until the narrowest step; Reject is the drawer's. A registered device held again has **Archive Device** in that drawer for Reject, the Registered drawer's `ArchiveModal`, and is then deleted from Entities. **Approve & Onboard** starts from the device's own location and gateway when it was registered before (`requarantined_at`), and from Follow Gateway when nobody registered it (`utils/quarantineHold.js`). For a `GATEWAY_MISMATCH` it names the gateway the device came through under the picker, which stays on the one it is bound to. The Filters panel's **Area** is the device's `effective_area_id`: its cell's area, or the one it or its gateway is Area-Wide in, so the Areas table's device count opens on it (`devicesInAreaUrl()`). The panel's **Export…** opens `modals/DeviceExportModal.jsx` (AAS JSON, AASX or Bundle), which Entities opens too. The panel's **Unified Namespace Topic** is the device's row in `device_uns_paths` (0214) under the chart's root, or the reason it has none in words (`utils/unsPath.js`); while the bridge is off (`VITE_UNS_MQTT_ENABLED`) it says so, and no page reads the view |
+| `DevicesTab` | One card, tabs **Registered** and **Quarantine**. A device in the Quarantine queue renders **on the Quarantine tab only** — `filteredAssets` excludes it (`isInQueue()`) before every other filter, so no filter combination can list one twice. An archived device is not in the queue, whose births it no longer holds, and is listed with the archived. A Quarantine row opens a drawer of its own (`QuarantineDrawer`, by `?device=` on that tab, where a link to a held device lands): every field the row has, each metric its birth declared (a catalogued one a link to its entry), its suggested match, and the row's acts. The row keeps **Approve & Onboard** until the narrowest step; Reject is the drawer's. A registered device held again has **Archive Device** in that drawer for Reject, the Registered drawer's `ArchiveModal`, and is then deleted from Entities. **Approve & Onboard** starts from the device's own location and gateway when it was registered before (`requarantined_at`), and from Follow Gateway when nobody registered it (`utils/quarantineHold.js`). For a `GATEWAY_MISMATCH` it names the gateway the device came through under the picker, which stays on the one it is bound to. The Filters panel's **Area** is the device's `effective_area_id`: its cell's area, or the one it or its gateway is Area-Wide in, so the Areas table's devices' "and N more" opens on it (`devicesInAreaUrl()`). The panel's **Export…** opens `modals/DeviceExportModal.jsx` (AAS JSON, AASX or Bundle), which Entities opens too. The panel's **Unified Namespace Topic** is the device's row in `device_uns_paths` (0214) under the chart's root, or the reason it has none in words (`utils/unsPath.js`); while the bridge is off (`VITE_UNS_MQTT_ENABLED`) it says so, and no page reads the view |
 | `SchemasTab` | The schema registry: each schema, its versions and the devices on it. **Building from the catalog is the form for a schema, and Upload the file** ([Schemas read and write YAML](#schemas-read-and-write-yaml)); changing one is versioning, not editing. **Metric**, under Filters, lists the versions that model a metric or name a derived one (`?metric=`), and a line under the toolbar names it, as Devices names its schema; the Metrics drawer's "and N more" opens on it |
 | `AutomationsTab` | The Automations page (tab id `automations`), ungated: rules that watch a device's readings and raise an alert, written as YAML ([Automations and its editor](#automations-and-its-editor)). The list shows each automation's alias, its triggers in words, whether it is enabled, firing now and last fired. `AutomationDetail` is one automation in the YAML editor, or a new one on an example. The page's second tab, **Built-in**, is `BuiltInAlerts` and its drawer `BuiltInAlertDrawer`: the alerts Aber raises about itself, read-only ([The Built-in tab](#the-built-in-tab-lists-the-alerts-aber-raises-about-itself)) |
 | `AuditTrailTab` | Audit trail. The log records what was true when each row was written, and the UI says so |
@@ -2458,8 +2458,8 @@ Metric tabs reuse: `common/SmallMultiples.jsx`, `common/HourHeatmap.jsx`, `commo
 `common/AlertKey.jsx`, `hooks/useChartBand.js` and `useAlertBandsFor()`.
 
 - **The cell** is picked from a table at `/history/cell` (`CellPicker`, searchable and sortable
-  as the device picker is, its Machines count a link to them on the Devices page,
-  `devicesInServiceInCellsUrl()`), by the toolbar's cell name (a `ToolbarPopover` of the others, keeping the window and the
+  as the device picker is, its machines a chip each and past three "and N more" to the Devices page on
+  the cell, `devicesInServiceInCellsUrl()`), by the toolbar's cell name (a `ToolbarPopover` of the others, keeping the window and the
   metric), or from the Cells drawer's **View in History** (`cellHistoryUrl()`, worded and drawn as the
   Devices drawer's). Its machines are its devices in service (`historyCells()`, from
   `groupDevicesByCell()` and `inServiceDevices()`, as the Site Map and Overview place them). An archived cell is listed, with a badge, so the
@@ -2556,8 +2556,8 @@ for each cell where the Cell tab has one for each machine. `__tests__/historyMet
 arithmetic and `historyAreaPage.test.jsx` the page.
 
 - **The area** is picked from a table at `/history/area` (`AreaPicker`: its cells and machines, searchable
-  and sortable, the cells' count a link to the area's drawer on the Areas page, which lists them, and the
-  machines' to the Devices page on those cells), by the toolbar's area name, or from the Areas drawer's **View in History** (`areaHistoryUrl()`,
+  and sortable, a chip each; past three, the cells' "and N more" opens the area's drawer on the Areas page,
+  which lists them, and the machines' the Devices page on those cells), by the toolbar's area name, or from the Areas drawer's **View in History** (`areaHistoryUrl()`,
   worded and drawn as the Cells and Devices drawers'; drift check 326 holds the four alike). Its cells are the
   cells in it in service (`historyAreas()`), archived ones left out. A device that is Area-Wide in it belongs
   to no cell, so is in no chart, and the status line says how many.
@@ -3086,6 +3086,10 @@ in "building management system".
   gives each filter that is set a chip in the row. It moves a count that says work is waiting, such
   as Needs attention's, to somewhere it shows while the panel is closed.
 - **Empty states** tell "none yet" from "none match".
+- **An empty cell in a list is one quiet dash**, `NO_VALUE` ("—", `utils/format.js`) in `.cell-meta`:
+  a cell's gateways or devices, an area's cells or devices, a schema's devices, an empty `TagList`.
+  The column's header says what is missing, so the cell does not say it again in words. A drawer's
+  field keeps its own words ("No devices assigned").
 - **Permission hints** name the roles that hold the permission ("Requires Administrator or Shopfloor
   Manager"), from one helper, never "Admin".
 - **Clickable cues.** A chevron at the right end means it opens a side panel, and anything that
@@ -3109,13 +3113,21 @@ in "building management system".
   a link to its page or drawer, and past a handful the rest is one link to their list.
   - **A table's cell names a record as a `RecordChip`**, as a drawer's field does: the Gateways table's
     devices and cell, the Cells table's area, gateways and devices, the Devices table's cell (or the area
-    of an Area-Wide device), the Capture Devices table's gateway. Alone in a cell it is as wide as its
-    name, not the column (`td > .chip-link`). Past a handful, `TagList`'s `more` makes
-    the rest "and N more", a link to the page filtered to them; a cell's gateways open in place, as no
-    page lists them. Drift check 647 refuses a cell that prints a record it looks up by id as text.
-  - **A count is a link to the page filtered to what it counts** (`.count-link`): a schema's devices, an
-    area's devices (the Devices page's Area filter), History's cell and area pickers' machines and
-    cells. Zero is a number with nothing to open.
+    of an Area-Wide device), the Capture Devices table's gateway, History's pickers' cells and areas.
+    Alone in a cell it is as wide as its name, not the column (`td > .chip-link`). **A chip column is
+    one line high** (`TagList`'s `line`): three chips that shrink and cut their names rather than wrap,
+    then `more`'s "and N more", a link to the page filtered to them, or to the row's drawer where no
+    page lists them (a cell's gateways, an area's cells). The row never grows taller for its chips. A
+    page's callout keeps five before the rest, and the devices on no gateway open in place (+N), as no
+    list holds them. Drift check 647 refuses a cell that prints a record it looks up by id as text.
+  - **A count shows its records, not a number.** Where a label would count records, it draws them as
+    chips, and past a handful "and N more" opens the page filtered to them; none is the list's one
+    quiet dash. A number linked to a list is not enough. The Areas and Schemas tables' Devices (the
+    Devices page's Area and Schema filters), History's pickers' machines, cells and devices, the
+    Imported table's In use (the file's drawer), and the callouts over the Gateways and Cells pages.
+    A heading over chips that are all shown may keep its count, as a group or a drawer's subtitle does.
+    Drift check 648 refuses a new `.count-link` whose words are a number of records; the few left
+    (a token count, alerts in a window, matches on another tab) are listed there with why.
   - **A drawer's list of a handful draws them and links the rest**: the Metrics drawer's Schemas (the
     Schemas page's Metric filter), a broker role's Held by (Broker credentials or Broker accounts). A
     person is a chip to Access Control only for a viewer who may open it (Imported by), as the Audit
@@ -3944,7 +3956,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Cells | cells | Cell Name, Area | | | Assigned Gateways | | Devices | Cell UUID |
   | Devices | Registered | Name, Status | | | | | Metric groups | Device UUID, Cell |
   | Devices | Quarantine | Reported Name | | Discovered At | Payload | | Gateway | Published ID, Actions |
-  | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description | Schema UUID |
+  | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description, Schema UUID | |
   | Metrics | Metric Catalog | Name, Units | Category | Standard | Description | Semantic ID | Datatype | |
   | Metrics | Deprecated Metrics | Name, Superseded By | Category | Standard | Description | Semantic ID | Datatype | Units |
   | Metrics | Derived | Name, Definition | | | Description | Kind | Units | |
@@ -3972,8 +3984,8 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   line). It works the same whether the scroller is a `.card-fill` card body or a `.table-scroll`.
 - **A badge is one line** (`.badge`, `white-space: nowrap`). Its pill radius rounds a badge that
   wraps into an oval. A long label widens its column instead, or is split into several badges that
-  wrap between them: a devices column's summary is one badge per figure, a `TagList` entry with
-  `parts`, which still counts once toward the list's limit (`badgeOneLine.test.js`).
+  wrap between them (`badgeOneLine.test.js`). A devices column has no summary of figures: each
+  device is a chip whose dot says its state.
 - **A row that opens a side panel has `row-selectable` and shows a chevron.** The CSS draws it on
   the row's last cell as a mask, reserving space on the right; a row without the class shows none.
   Row click opens the panel; a click on a button, link or input inside the row does not
@@ -4019,8 +4031,8 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   cut — the entry that matters most is not the one that sorts first. The Cells page pins an archived
   gateway; the Devices roster's Metric groups need no pin, since a finding is no longer in the list.
   An entry's `chip` is a `RecordChip`, drawn as it is. With `more`, the rest is one link to the page
-  that lists them ("and N more"), not "+N": the Gateways and Cells tables' devices open on the Devices
-  page.
+  that lists them ("and N more"), not "+N": the Gateways, Cells, Areas and Schemas tables' devices open
+  on the Devices page filtered to them.
 
 ---
 
