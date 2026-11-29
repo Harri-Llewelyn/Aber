@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../../api'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { api, JOB_HISTORY_SORT } from '../../api'
 import { useDisplayNames } from '../../hooks/useDisplayNames'
+import { useTableSort } from '../../hooks/useTableSort'
 import { Badge } from '../common/Badge'
 import { Callout } from '../common/Callout'
-import { ColumnHeader } from '../common/SortHeader'
+import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { EmptyState } from '../common/EmptyState'
 import { ListFoot } from '../common/ListFoot'
 import { LoadingState } from '../common/LoadingState'
@@ -70,37 +71,43 @@ export function jobSearchText(kind, job, { startedBy, subjectName } = {}) {
  * fifteen minutes; this is where it stays. A fragment, so the table is the card's scroller and
  * Show more stays under it on screen.
  *
+ * Its columns sort on the server (JOB_HISTORY_SORT), by the `?sort=` every table's sort is held
+ * in: a sort in the browser would sort only the jobs loaded.
+ *
  * `refreshKey` changes when a job of this kind finishes, which reads the list again.
  * `subjectName(sparkplugId)` names a played-back capture's subject. `search` narrows the list to
  * the jobs it matches (`jobSearchText()`). `jobId` lists that one job alone, with a line saying
  * so, and `onShowAll` leaves it.
  */
 export function JobHistory({ kind, refreshKey, subjectName, search = '', jobId = '', onShowAll }) {
+  const sort = useTableSort(JOB_HISTORY_SORT)
   return jobId
-    ? <OneJob kind={kind} jobId={jobId} refreshKey={refreshKey} subjectName={subjectName} onShowAll={onShowAll} />
-    : <JobList kind={kind} refreshKey={refreshKey} subjectName={subjectName} search={search} />
+    ? <OneJob kind={kind} jobId={jobId} refreshKey={refreshKey} subjectName={subjectName} sort={sort} onShowAll={onShowAll} />
+    : <JobList kind={kind} refreshKey={refreshKey} subjectName={subjectName} search={search} sort={sort} />
 }
 
 const nounOf = (kind) => (kind === 'playback' ? 'playback' : 'recording')
 
-function JobList({ kind, refreshKey, subjectName, search }) {
+function JobList({ kind, refreshKey, subjectName, search, sort }) {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [more, setMore] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState(null)
   const [paging, setPaging] = useState(false)
-  // How many rows a re-read asks for, so a job finishing does not take away what Show more added.
-  const wanted = useRef(HISTORY_PAGE)
+  // How many jobs each read asks for, from the top, in the chosen order. Show more and the search
+  // raise it, so a job finishing or a new sort reads as many again and takes nothing away.
+  const [limit, setLimit] = useState(HISTORY_PAGE)
 
   useEffect(() => {
     let alive = true
+    const order = sort.column ? { sort: { column: sort.column, descending: sort.descending } } : {}
     // A thunk, so a stub without the method reads as a failed read rather than throwing here.
-    Promise.resolve().then(() => api.jobHistory(kind, { limit: wanted.current }))
+    Promise.resolve().then(() => api.jobHistory(kind, { limit, ...order }))
       .then(page => {
         if (!alive) return
         setRows(page.rows)
-        setTotal(page.remaining)
+        setTotal(page.total)
         setMore(page.more)
         setError(null)
         setLoaded(true)
@@ -110,36 +117,25 @@ function JobList({ kind, refreshKey, subjectName, search }) {
         setError(err.message)
         setLoaded(true)
       })
+      .finally(() => { if (alive) setPaging(false) })
     return () => { alive = false }
-  }, [kind, refreshKey])
+  }, [kind, refreshKey, limit, sort])
 
   const names = useDisplayNames(useMemo(() => rows.map(r => r.requested_by), [rows]))
 
-  const readOlder = useCallback((step = HISTORY_PAGE) => {
-    const last = rows[rows.length - 1]
-    if (!last || paging) return
+  const readMore = useCallback((step = HISTORY_PAGE) => {
+    if (paging) return
     setPaging(true)
-    api.jobHistory(kind, { before: { created_at: last.created_at, id: last.id }, limit: step })
-      .then(page => {
-        const seen = new Set(rows.map(r => r.id))
-        const next = [...rows, ...page.rows.filter(r => !seen.has(r.id))]
-        wanted.current = Math.max(HISTORY_PAGE, next.length)
-        setRows(next)
-        setTotal(rows.length + page.remaining)
-        setMore(page.more)
-        setError(null)
-      })
-      .catch(err => setError(err.message))
-      .finally(() => setPaging(false))
-  }, [kind, rows, paging])
+    setLimit(l => l + step)
+  }, [paging])
 
-  // A search reads on through the older jobs until it has them all, or SEARCH_ROWS of them, so a
-  // job that is not on the first page is found, not reported missing.
+  // A search reads on through the jobs not loaded until it has them all, or SEARCH_ROWS of them, so
+  // a job that is not on the first page is found, not reported missing.
   const query = search.trim().toLowerCase()
   const capped = rows.length >= SEARCH_ROWS
   useEffect(() => {
-    if (query && more && !paging && !error && !capped) readOlder(SEARCH_STEP)
-  }, [query, more, paging, error, capped, readOlder])
+    if (query && more && !paging && !error && !capped) readMore(SEARCH_STEP)
+  }, [query, more, paging, error, capped, readMore])
   const reading = Boolean(query) && more && !capped && !error
 
   const found = useMemo(
@@ -166,7 +162,7 @@ function JobList({ kind, refreshKey, subjectName, search }) {
         />
       ) : found.length === 0 ? (
         reading
-          ? <LoadingState label={`older ${what}`} />
+          ? <LoadingState label={`${sort.column ? 'more' : 'older'} ${what}`} />
           : <EmptyState
             icon={kind === 'playback' ? <IconPlay size={36} /> : <IconRecord size={36} />}
             filtered
@@ -175,14 +171,14 @@ function JobList({ kind, refreshKey, subjectName, search }) {
           />
       ) : (
         <>
-          <JobTable kind={kind} jobs={found} names={names} subjectName={subjectName} />
+          <JobTable kind={kind} jobs={found} names={names} subjectName={subjectName} sort={sort} />
           {query ? (
             <div className="list-foot">
               <span className="list-foot-end" role="status">
                 {reading
-                  ? `Searching older ${what}…`
+                  ? `Searching ${sort.column ? 'more' : 'older'} ${what}…`
                   : more
-                    ? `Searched the newest ${rows.length.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} ${what}. Older ones are not searched.`
+                    ? searchedPart(rows.length, total, what, sort)
                     : `${found.length} of ${rows.length} ${what} match.`}
               </span>
             </div>
@@ -194,7 +190,7 @@ function JobList({ kind, refreshKey, subjectName, search }) {
               noun={nounOf(kind)}
               pending={paging}
               counted={more && total > rows.length}
-              onMore={() => readOlder()}
+              onMore={() => readMore()}
             />
           )}
         </>
@@ -207,7 +203,7 @@ function JobList({ kind, refreshKey, subjectName, search }) {
  * One job, by its id: the line that says so and how to leave it, then the job's row. A job that is
  * not finished, or whose id is no job's, is not listed, and the empty state says so.
  */
-function OneJob({ kind, jobId, refreshKey, subjectName, onShowAll }) {
+function OneJob({ kind, jobId, refreshKey, subjectName, sort, onShowAll }) {
   const [rows, setRows] = useState([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState(null)
@@ -257,27 +253,41 @@ function OneJob({ kind, jobId, refreshKey, subjectName, onShowAll }) {
           message={`No finished ${noun} has this id. One still in progress is in the strip above, and is listed here when it ends.`}
         />
       ) : (
-        <JobTable kind={kind} jobs={rows} names={names} subjectName={subjectName} />
+        <JobTable kind={kind} jobs={rows} names={names} subjectName={subjectName} sort={sort} />
       )}
     </>
   )
 }
 
-/** The table of jobs: the card's scroller, a direct child of it. */
-function JobTable({ kind, jobs, names, subjectName }) {
+/**
+ * The search's foot once it stops short of the end: the jobs it read, the newest or the first in the
+ * order chosen, out of how many.
+ */
+function searchedPart(read, total, what, sort) {
+  const counts = `${read.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} ${what}`
+  return sort.column
+    ? `Searched the first ${counts}, in this order. The rest are not searched.`
+    : `Searched the newest ${counts}. Older ones are not searched.`
+}
+
+/**
+ * The table of jobs: the card's scroller, a direct child of it. Who started a job and why it failed
+ * do not sort: the name is resolved in the browser, and a failure is free text.
+ */
+function JobTable({ kind, jobs, names, subjectName, sort }) {
   return (
     <div className="table-wrap">
       <table>
         <thead>
           <tr>
-            <ColumnHeader title="When it was started, in your time zone.">Started</ColumnHeader>
-            <ColumnHeader title={kind === 'playback'
+            <SortHeader sort={sort} column="started" title="When it was started, in your time zone.">Started</SortHeader>
+            <SortHeader sort={sort} column="subject" title={kind === 'playback'
               ? 'The subject of the capture that was played back.'
-              : 'The gateway or device that was recorded.'}>Subject</ColumnHeader>
-            <ColumnHeader title="How it ended.">Status</ColumnHeader>
-            <ColumnHeader title={kind === 'playback'
+              : 'The gateway or device that was recorded.'}>Subject</SortHeader>
+            <SortHeader sort={sort} column="status" title="How it ended.">Status</SortHeader>
+            <SortHeader sort={sort} column="length" title={kind === 'playback'
               ? 'How long it ran, and how many messages it published.'
-              : 'How long it recorded, and how much.'}>Length</ColumnHeader>
+              : 'How long it recorded, and how much.'}>Length</SortHeader>
             <ColumnHeader title="The person who started it.">Started by</ColumnHeader>
             <ColumnHeader title="What a failed one said went wrong.">Failure</ColumnHeader>
           </tr>

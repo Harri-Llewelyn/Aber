@@ -46,7 +46,7 @@ beforeEach(() => {
   api.recentPlaybackJobs.mockResolvedValue([])
   api.playbackWorkerStatus.mockResolvedValue({ held_edge_nodes: [], reported_at: new Date().toISOString() })
   api.playbackStaleCredentials.mockResolvedValue([])
-  api.jobHistory.mockResolvedValue({ rows: [], remaining: 0, more: false })
+  api.jobHistory.mockResolvedValue({ rows: [], total: 0, more: false })
   api.displayNamesFor.mockResolvedValue(new Map())
 })
 

@@ -9,6 +9,10 @@ import path from 'node:path'
  *
  * Each file names how many of its tables sort, and why each of the others does not. A sortable
  * table takes one of the hooks below, so the file holds one hook call per sortable table.
+ *
+ * A table loaded a page at a time sorts on the server (`server`): the browser holds only the rows
+ * on screen, so it never sorts them, and its read asks for the order. It names each column the
+ * server cannot order by, with the reason, and those are its only headers that do not sort.
  */
 const TABLES = {
   'components/common/AppApprovalsTable.jsx': {
@@ -47,13 +51,19 @@ const TABLES = {
   },
   'components/tabs/AutomationsTab.jsx': { sortable: 1 },
   'components/tabs/BackupsTab.jsx': {
-    sortable: 0,
-    fixed: ['Paged from the server, 30 runs at a time, newest first: a sort in the browser would sort only the runs on screen.']
+    sortable: 1,
+    server: {
+      Holds: 'A list of the components a backup holds, with no order between them; a run\'s panel lists each file.',
+      Retention: 'Worked out in the browser from the retention floor (floorIds), so the server has nothing to order a run by.'
+    }
   },
   'components/tabs/BuiltInAlerts.jsx': { sortable: 1 },
   'components/tabs/CaptureHistory.jsx': {
-    sortable: 0,
-    fixed: ['Paged from the server, 20 finished jobs at a time, newest first: a sort in the browser would sort only the jobs on screen.']
+    sortable: 1,
+    server: {
+      'Started by': 'A person\'s display name, resolved in the browser once the jobs are read, so the server has nothing to order a job by.',
+      Failure: 'Free text, what a failed job said went wrong: there is no order between two of them.'
+    }
   },
   'components/tabs/CaptureTab.jsx': { sortable: 1 },
   'components/tabs/CellsTab.jsx': { sortable: 1 },
@@ -133,4 +143,16 @@ describe('every table can be sorted, or says why it keeps one order', () => {
     if (spec.sortable > 0) expect(text).toMatch(/<SortHeader\b/)
     for (const reason of fixed) expect(reason.length).toBeGreaterThan(20)
   })
+
+  it.each(Object.entries(TABLES).filter(([, spec]) => spec.server))(
+    '%s: is loaded a page at a time, so it sorts on the server and says why each other column does not',
+    (file, spec) => {
+      const text = code(path.join(SRC, file))
+      expect(count(text, /\buseTableSort\(/g)).toBe(spec.sortable)
+      expect(text).not.toMatch(/\buse(?:Local)?SortableRows\(|\bsort\.apply\(/)
+      const unsorted = [...text.matchAll(/>([^<>{}]+)<\/ColumnHeader>/g)].map(m => m[1].trim())
+      expect(unsorted.sort()).toEqual(Object.keys(spec.server).sort())
+      for (const reason of Object.values(spec.server)) expect(reason.length).toBeGreaterThan(20)
+    }
+  )
 })

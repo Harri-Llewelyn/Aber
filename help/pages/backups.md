@@ -22,7 +22,7 @@ This page does not make backups itself. **Take a Backup** queues a request, and 
 - **Address the bucket by path** is for MinIO and most self-hosted stores. Leave it off for AWS, R2 and B2.
 - **Remove Destination** stops the copies and deletes the secret key. Copies already made stay in the bucket.
 - **The status filter**, at the left of the toolbar, shows every run, or only the runs that ended in the ways you tick: **Completed**, **Failed** or **Cancelled**.
-- **The columns cannot be sorted.** The list loads 30 runs at a time, newest first, and a sort would cover only the runs loaded. Use the filter to narrow it, or load older runs from the foot of the list.
+- **A column's heading sorts the list** by that column: **When**, **Status**, **Origin**, **Note**, **Size** or **Off site**. Click it again to reverse the order, and a third time to go back to newest first. The sort covers every run, not only the runs loaded, so the largest backups or the failed runs come first. A status sorts the most serious first, and an empty cell always sorts last. The page's address keeps the order. **Holds** and **Retention** do not sort.
 - The list shows the newest 30 runs that match the filter. The foot says how many are loaded, such as `30 runs of 57 runs`, beside **Show 27 More Runs**. That adds older runs, up to 30 at a time. At the end it says **All 57 runs shown.**
 - **A run** opens its panel when you select anywhere on its row, or press Enter or Space on it. The panel shows the whole of any failure at its top, then when the run was queued, started and finished. For a backup, it shows where its files are, each file with its size, and its off-site copy. **Release** is there too, on a pinned backup.
 - **A link to a run** opens its panel, from Entities, the search bar, a notification or a bookmark. That works even when the run is older than the runs loaded, as a pinned backup's often is. A status filter in the link that leaves the run out is cleared. A link to a run that does not exist opens the panel to say so.
@@ -103,7 +103,7 @@ With this backup the platform database can be restored to any moment, not just t
 
 ## What the list shows
 
-The list shows every run the service has finished, newest first. Runs are never deleted, so the list is the full history.
+The list shows every run the service has finished, newest first until you sort it. Runs are never deleted, so the list is the full history.
 
 - A **completed** run shows its backup. That is when it was taken, the stamp its files carry, its **Origin** (on request or scheduled), its size, what it holds and its retention.
 - **Holds** names each component: the platform database, the historian, the Vault root key, the stored files, the forge, the broker accounts, Grafana and the internal CA. The run's panel lists each file and its size.

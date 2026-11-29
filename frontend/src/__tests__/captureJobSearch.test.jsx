@@ -80,7 +80,9 @@ const playbackJob = (n, over = {}) => ({
   ...over
 })
 
-const page = (rows, { remaining = rows.length, more = false } = {}) => ({ rows, remaining, more })
+const page = (rows, { total = rows.length, more = false } = {}) => ({ rows, total, more })
+/** The first `limit` of `jobs`, as jobHistory() answers a read from the top. */
+const upTo = (jobs, limit) => page(jobs.slice(0, limit), { total: jobs.length, more: jobs.length > limit })
 
 function renderTab() {
   const props = { showToast: vi.fn(), userRole: 'Administrator' }
@@ -206,30 +208,25 @@ describe('the search on the Captures tab', () => {
 
 // =============================================================================================
 describe('a search reads on through the older jobs', () => {
-  it('asks for the next page from the last row it holds, until it has them all, and finds an older job', async () => {
-    const first = Array.from({ length: HISTORY_PAGE }, (_, n) => captureJob(n))
-    const older = [captureJob(20, { note: 'zebra crossing test' }), captureJob(21)]
-    api.jobHistory.mockImplementation((kind, { before }) => Promise.resolve(before
-      ? page(older, { remaining: 2 })
-      : page(first, { remaining: 22, more: true })))
+  it('asks again from the top for more, until it has them all, and finds an older job', async () => {
+    const all = [...Array.from({ length: HISTORY_PAGE }, (_, n) => captureJob(n)),
+      captureJob(20, { note: 'zebra crossing test' }), captureJob(21)]
+    api.jobHistory.mockImplementation((kind, { limit }) => Promise.resolve(upTo(all, limit)))
     at('/capture/captures?search=zebra')
     renderTab()
 
     await waitFor(() => expect(bodyRows()).toHaveLength(1))
-    expect(api.jobHistory).toHaveBeenLastCalledWith('capture', {
-      before: { created_at: first[19].created_at, id: first[19].id },
-      limit: SEARCH_STEP,
-    })
+    expect(api.jobHistory).toHaveBeenLastCalledWith('capture', { limit: HISTORY_PAGE + SEARCH_STEP })
     expect(api.jobHistory).toHaveBeenCalledTimes(2)
     expect(screen.getByText('1 of 22 finished recordings match.')).toBeInTheDocument()
   })
 
   it('says it is searching older jobs while it reads, rather than that nothing matches', async () => {
-    const first = Array.from({ length: HISTORY_PAGE }, (_, n) => captureJob(n))
+    const all = [...Array.from({ length: HISTORY_PAGE }, (_, n) => captureJob(n)), captureJob(20, { note: 'zebra' })]
     let release
-    api.jobHistory.mockImplementation((kind, { before }) => (before
-      ? new Promise(resolve => { release = () => resolve(page([captureJob(20, { note: 'zebra' })], { remaining: 1 })) })
-      : Promise.resolve(page(first, { remaining: 21, more: true }))))
+    api.jobHistory.mockImplementation((kind, { limit }) => (limit > HISTORY_PAGE
+      ? new Promise(resolve => { release = () => resolve(upTo(all, limit)) })
+      : Promise.resolve(upTo(all, limit))))
     at('/capture/captures?search=zebra')
     renderTab()
 
@@ -241,7 +238,7 @@ describe('a search reads on through the older jobs', () => {
 
   it('stops at the most it searches, and says how many it did not', async () => {
     const many = Array.from({ length: SEARCH_ROWS }, (_, n) => captureJob(n, { note: n === 3 ? 'zebra' : null }))
-    api.jobHistory.mockResolvedValue(page(many, { remaining: 1432, more: true }))
+    api.jobHistory.mockResolvedValue(page(many, { total: 1432, more: true }))
     at('/capture/captures?search=zebra')
     renderTab()
 
@@ -251,10 +248,8 @@ describe('a search reads on through the older jobs', () => {
   })
 
   it('reads nothing more with no search, and keeps what it read when the search is cleared', async () => {
-    const first = Array.from({ length: HISTORY_PAGE }, (_, n) => captureJob(n))
-    api.jobHistory.mockImplementation((kind, { before }) => Promise.resolve(before
-      ? page([captureJob(20, { note: 'zebra' })], { remaining: 1 })
-      : page(first, { remaining: 21, more: true })))
+    const all = [...Array.from({ length: HISTORY_PAGE }, (_, n) => captureJob(n)), captureJob(20, { note: 'zebra' })]
+    api.jobHistory.mockImplementation((kind, { limit }) => Promise.resolve(upTo(all, limit)))
     at('/capture/captures')
     renderTab()
     await waitFor(() => expect(bodyRows()).toHaveLength(HISTORY_PAGE))
