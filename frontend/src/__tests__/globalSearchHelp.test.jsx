@@ -9,7 +9,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import { TABS, tabIsVisible } from '../navigation'
-import { helpTitle, pageHelpFile } from '../help'
+import { helpTitle, loadHelp, pageHelpFile } from '../help'
 import { searchHelp } from '../help/searchIndex'
 
 vi.mock('../api', async (importOriginal) => ({
@@ -25,6 +25,9 @@ vi.mock('../help/openHelp', async (importOriginal) => {
 
 import { api } from '../api'
 import { openHelpAt } from '../help/openHelp'
+
+// Help's trees arrive once the app is drawn (src/help/index.js); these cases start with them in.
+await loadHelp()
 import { GlobalSearch, HELP_GROUP_LIMIT } from '../components/common/GlobalSearch'
 import { HelpPanel } from '../components/common/HelpPanel'
 

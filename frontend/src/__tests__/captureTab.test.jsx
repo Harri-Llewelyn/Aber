@@ -126,7 +126,7 @@ beforeEach(() => {
   // Nothing stale by default: a re-issue the worker has not picked up is its own case (#217),
   // asserted below, and every other test here is about something else.
   api.playbackStaleCredentials.mockResolvedValue([])
-  api.jobHistory.mockResolvedValue({ rows: [], remaining: 0, more: false })
+  api.jobHistory.mockResolvedValue({ rows: [], total: 0, more: false })
   api.displayNamesFor.mockResolvedValue(new Map())
 })
 
@@ -1937,7 +1937,7 @@ describe('the Captures and Playbacks tabs', () => {
     ...over
   })
 
-  const page = (rows, { remaining = rows.length, more = false } = {}) => ({ rows, remaining, more })
+  const page = (rows, { total = rows.length, more = false } = {}) => ({ rows, total, more })
 
   function history(byKind) {
     api.jobHistory.mockImplementation((kind, opts) => Promise.resolve(byKind(kind, opts)))
@@ -2023,12 +2023,11 @@ describe('the Captures and Playbacks tabs', () => {
   it.each([
     ['/capture/captures', 'capture', n => captureJob(n)],
     ['/capture/playbacks', 'playback', n => playbackJob(n)],
-  ])('%s: Show more asks for the next 20 from the last row it holds, by its start time and id', async (url, kind, job) => {
-    const first = Array.from({ length: 20 }, (_, n) => job(n))
-    const rest = [job(20), job(21), job(22)]
-    history((asked, { before }) => asked !== kind
+  ])('%s: Show more asks again from the top for 20 more', async (url, kind, job) => {
+    const all = Array.from({ length: 23 }, (_, n) => job(n))
+    history((asked, { limit }) => asked !== kind
       ? page([])
-      : before ? page(rest) : page(first, { remaining: 23, more: true }))
+      : page(all.slice(0, limit), { total: all.length, more: all.length > limit }))
     at(url)
     renderTab()
 
@@ -2043,22 +2042,8 @@ describe('the Captures and Playbacks tabs', () => {
     fireEvent.click(more)
 
     await waitFor(() => expect(bodyRows()).toHaveLength(23))
-    expect(api.jobHistory).toHaveBeenLastCalledWith(kind, {
-      // The stamp as it was read: a Date would lose its fraction of a second.
-      before: { created_at: first[19].created_at, id: first[19].id },
-      limit: 20
-    })
+    expect(api.jobHistory).toHaveBeenLastCalledWith(kind, { limit: 40 })
     expect(screen.getByText(`All 23 ${noun} shown.`)).toBeInTheDocument()
-  })
-
-  it('keeps the microseconds of the cursor it pages from', async () => {
-    const first = Array.from({ length: 20 }, (_, n) => captureJob(n))
-    history((kind, { before }) => before ? page([captureJob(20)]) : page(first, { remaining: 21, more: true }))
-    at('/capture/captures')
-    renderTab()
-    fireEvent.click(await screen.findByRole('button', { name: 'Show 1 More Recording' }))
-    await waitFor(() => expect(api.jobHistory).toHaveBeenCalledTimes(2))
-    expect(api.jobHistory.mock.calls[1][1].before.created_at).toMatch(/\.123456\+00:00$/)
   })
 
   it('shows a failed row with its message, and no message on the others', async () => {

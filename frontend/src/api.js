@@ -478,9 +478,32 @@ const MODEL_3D_BUCKET = readSetting('VITE_MODEL_3D_BUCKET', 'asset-3d-models');
  */
 const CAPTURE_BUCKET = readSetting('VITE_CAPTURE_BUCKET', 'broker-captures');
 
-/** A job's created_at as PostgREST writes it, and a job's id: all the History's cursor may hold. */
-const JOB_HISTORY_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
+/** A job's id, the one thing the History's one-job read writes into its filter. */
 const JOB_HISTORY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/*
+ * The columns a list read a page at a time sorts by, on the server: each sortable header's id, as
+ * `?sort=` carries it, and the column of the view the list reads (0347) that holds what the cell
+ * shows. Mirror check 190 holds each to a column of its view.
+ */
+export const BACKUP_RUN_SORT = Object.freeze({
+  when: 'sort_when', status: 'sort_status', origin: 'origin', note: 'sort_note', size: 'sort_size', offsite: 'sort_offsite'
+});
+export const JOB_HISTORY_SORT = Object.freeze({
+  started: 'created_at', subject: 'sort_subject', status: 'sort_status', length: 'elapsed_seconds'
+});
+
+/**
+ * A paged list's order: the column `sort` names ({ column, descending }, or null), its empty cells
+ * last either way, then the list's own order, `newest` and then id, newest first. Equal rows keep
+ * that order, as in a table sorted in the browser, and the id makes the order total, so a longer
+ * read from the top repeats and skips nothing.
+ */
+const pagedOrder = (query, columns, sort, newest) => {
+  const column = sort && Object.hasOwn(columns, sort.column) ? columns[sort.column] : null;
+  const sorted = column ? query.order(column, { ascending: !sort.descending, nullsFirst: false }) : query;
+  return sorted.order(newest, { ascending: false }).order('id', { ascending: false });
+};
 
 /**
  * Area plans. Private, and the name is fixed: scripts/storage-init.mjs and
@@ -2600,25 +2623,21 @@ const apiMethods = {
   // -------------------------------------------------------------------------------------------
 
   /**
-   * One page of finished backup runs (`backup_jobs`), newest first. Each carries the backup it
+   * The first `limit` finished backup runs (`backup_run_list`, 0347), newest first, or in the order
+   * `sort` names ({ column, descending }, a BACKUP_RUN_SORT key). Each carries the backup it
    * produced as `backup`, null for a failed or cancelled run and for one the retention window has
    * pruned. `total` is every run matching `statuses`, not only the page returned. `id` asks for that
    * one run alone (backupRun).
    */
-  listBackupRuns: async ({ statuses = ['COMPLETED', 'FAILED', 'CANCELLED'], limit = 30, id = null } = {}) => {
+  listBackupRuns: async ({ statuses = ['COMPLETED', 'FAILED', 'CANCELLED'], limit = 30, id = null, sort = null } = {}) => {
     let query = supabase
-      .from('backup_jobs')
-      .select('*, backups(*)', { count: 'exact' })
+      .from('backup_run_list')
+      .select('*', { count: 'exact' })
       .in('status', statuses);
     if (id) query = query.eq('id', id);
-    const { data, error, count } = await query
-      .order('finished_at', { ascending: false })
-      .limit(limit);
+    const { data, error, count } = await pagedOrder(query, BACKUP_RUN_SORT, sort, 'finished_at').limit(limit);
     if (error) throw new Error(error.message || 'Could not list backup runs');
-    // Embedded through backups.job_id, which is not unique, so PostgREST returns an array.
-    const rows = (data || []).map(({ backups, ...job }) => ({
-      ...job, backup: (Array.isArray(backups) ? backups[0] : backups) || null
-    }));
+    const rows = (data || []).map(run => ({ ...run, backup: run.backup || null }));
     return { runs: rows, total: count ?? rows.length };
   },
 
@@ -3207,39 +3226,27 @@ const apiMethods = {
   },
 
   /**
-   * One page of the finished capture or playback jobs (`kind` 'capture' or 'playback'), newest
-   * first, for the Capture page's History. Keyset on (created_at, id), not OFFSET, so a job that
-   * finishes meanwhile does not shift a page. `before` is the last row of the page before, its
-   * created_at exactly as read: a Date would drop the microseconds and skip or repeat a row.
-   * Resolves to `{ rows, remaining, more }`: `remaining` counts this page and every older row, and
-   * `more` says a row follows it. `job` reads that one job alone, by its id: a finished job, or no
-   * row (an id that is no job's, or a job still in progress). Read under the tables' own SELECT policies.
+   * The first `limit` finished capture or playback jobs (`kind` 'capture' or 'playback'), for the
+   * Capture page's History: `capture_job_list` or `playback_job_list` (0347), newest first, or in
+   * the order `sort` names ({ column, descending }, a JOB_HISTORY_SORT key). Each job carries
+   * `gateways` and `devices`, or `gateways` and `captures`, as an embed would. Show more asks again
+   * from the top for more, so any order pages without a cursor. Resolves to `{ rows, total, more }`:
+   * `total` counts every finished job, and `more` says a row follows the last one. `job` reads that
+   * one job alone, by its id: a finished job, or no row (an id that is no job's, or a job still in
+   * progress). Read under the tables' own SELECT policies.
    */
-  jobHistory: async (kind, { before = null, limit = 20, job = null } = {}) => {
+  jobHistory: async (kind, { limit = 20, job = null, sort = null } = {}) => {
     const playback = kind === 'playback';
-    if (job !== null && !JOB_HISTORY_ID.test(job)) return { rows: [], remaining: 0, more: false };
+    if (job !== null && !JOB_HISTORY_ID.test(job)) return { rows: [], total: 0, more: false };
     let query = supabase
-      .from(playback ? 'playback_jobs' : 'capture_jobs')
-      .select(playback
-        ? '*, gateways(name, sparkplug_id), captures(note, subject_sparkplug_id)'
-        : '*, gateways(name, sparkplug_id), devices(name, sparkplug_id)', { count: 'exact' })
+      .from(playback ? 'playback_job_list' : 'capture_job_list')
+      .select('*', { count: 'exact' })
       .in('status', ['COMPLETED', 'FAILED', 'CANCELLED']);
     if (job !== null) query = query.eq('id', job);
-    if (before) {
-      // Both halves go into the filter's text, so each must be what the database wrote.
-      if (!JOB_HISTORY_STAMP.test(before.created_at || '') || !JOB_HISTORY_ID.test(before.id || '')) {
-        throw new Error('The history can only page on from a row it read');
-      }
-      const at = `"${before.created_at}"`;
-      query = query.or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${before.id})`);
-    }
-    const { data, error, count } = await query
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(limit + 1);
+    const { data, error, count } = await pagedOrder(query, JOB_HISTORY_SORT, sort, 'created_at').limit(limit + 1);
     if (error) throw new Error(error.message || `Could not read the ${playback ? 'playback' : 'capture'} history`);
     const rows = data || [];
-    return { rows: rows.slice(0, limit), remaining: count ?? rows.length, more: rows.length > limit };
+    return { rows: rows.slice(0, limit), total: count ?? rows.length, more: rows.length > limit };
   },
 
   /**

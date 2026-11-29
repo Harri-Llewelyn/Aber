@@ -135,7 +135,8 @@ export function SystemFigures({ grafanaOpen }) {
         value={links ? `${linksUp} of 2` : <NotObserved />}
         unit={links ? 'connected' : undefined}
         detail="To the broker and the historian"
-        state={linkDown?.length ? `${linkDown.join(' and ')} not connected` : undefined}
+        // Null keeps the line, empty, so the row is as tall with a link down and the state is announced.
+        state={linkDown?.length ? `${linkDown.join(' and ')} not connected` : null}
         tone={linkDown?.length ? 'danger' : undefined}
         tip={[
           'Whether the ingestion service is subscribed to the broker and connected to the historian. With either one down, readings are not being recorded.',

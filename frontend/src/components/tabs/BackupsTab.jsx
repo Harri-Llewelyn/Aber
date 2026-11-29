@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { api } from '../../api'
+import { api, BACKUP_RUN_SORT } from '../../api'
 import { useArrivalSelection } from '../../hooks/useArrivalSelection'
+import { useTableSort } from '../../hooks/useTableSort'
 import { usePolling } from '../../hooks/usePolling'
 import { useUrlList, useUrlState } from '../../hooks/useUrlState'
 import { Callout } from '../common/Callout'
@@ -26,7 +27,7 @@ import { nextHistorianBackup } from '../../utils/historianBackupSchedule'
 import { readFlag, readSetting } from '../../config'
 import { OverflowText } from '../common/OverflowText'
 import { Tooltip } from '../common/Tooltip'
-import { ColumnHeader } from '../common/SortHeader'
+import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { PERMISSION_UUIDS } from '../../constants'
 
 /**
@@ -54,13 +55,14 @@ const BACKUP_RETENTION_FLOOR = 3
  * The databases pgBackRest backs up, in the order the page lists them; a key is also the selection
  * that opens that database's panel rather than a run's. The historian's state is read over the FDW
  * and can be unreachable, and only it takes requests: the platform backup already dumps the
- * platform database.
+ * platform database. `hue` colours its figure's marker.
  */
 const PHYSICAL = [
   {
     key: 'platform',
     read: () => api.platformBackupState(),
     name: 'Platform database',
+    hue: 'violet',
     noun: 'the platform database',
     unreachable: 'Its backup record did not answer.',
     staleHint: ' With no failure recorded, the backup sidecar is probably not running: kubectl -n aber logs supabase-db-0 -c pgbackrest says why.'
@@ -69,6 +71,7 @@ const PHYSICAL = [
     key: 'historian',
     read: () => api.historianBackupState(),
     name: 'Historian',
+    hue: 'teal',
     noun: 'the historian',
     unreachable: 'Its database did not answer: the timescaledb pod is probably down or restarting.',
     staleHint: ' Take a Backup asks for one; if its request is not picked up, the backup sidecar is not running.'
@@ -94,8 +97,10 @@ const STATUS_ALIASES = Object.freeze({ all: ANY_STATUS })
 /** The statuses a choice asks the database for. */
 const statusesFor = (chosen) => STATUS_OPTIONS
   .filter(o => chosen.length === 0 || chosen.includes(o.value)).map(o => o.status)
-/** One answer of the list: the filter and page size it was asked for. */
-const listKey = (chosen, limit) => `${statusesFor(chosen).join(',')}/${limit}`
+/** The sort a read asks the server for, from useTableSort's result: null for the list's own order. */
+const serverSort = (sort) => (sort.column ? { column: sort.column, descending: sort.descending } : null)
+/** One answer of the list: the filter, sort and page size it was asked for. */
+const listKey = (chosen, sort, limit) => `${statusesFor(chosen).join(',')}/${sort.descending ? '-' : ''}${sort.column || ''}/${limit}`
 const NO_RUNS = Object.freeze([])
 /** What the list says when a choice matches no run. */
 const emptyFor = (chosen) => (chosen.length === 1
@@ -119,6 +124,8 @@ export function BackupsTab({ showToast, hasPermission }) {
   const [activeJob, setActiveJob] = useState(null)
   const [filter, setFilter] = useUrlList('status', ANY_STATUS, { allowed: STATUS_OPTIONS.map(o => o.value), aliases: STATUS_ALIASES })
   const [limit, setLimit] = useState(PAGE_SIZE)
+  // Sorted on the server: the list is read in the order the address names, and Show more goes on in it.
+  const sort = useTableSort(BACKUP_RUN_SORT)
   const [loading, setLoading] = useState(true)
   const [paging, setPaging] = useState(false)
   const [error, setError] = useState(null)
@@ -147,7 +154,7 @@ export function BackupsTab({ showToast, hasPermission }) {
     const call = ++lastCall.current
     const on = { historian: historianOn, platform: platformOn }
     const [page, active, sum, floor, destination, ...states] = await Promise.all([
-      api.listBackupRuns({ statuses: statusesFor(filter), limit }),
+      api.listBackupRuns({ statuses: statusesFor(filter), limit, ...(serverSort(sort) && { sort: serverSort(sort) }) }),
       api.activeBackupJob(),
       api.backupRunSummary(),
       // Soft: without it the Retention cells cannot say a backup is kept as one of the newest.
@@ -157,10 +164,10 @@ export function BackupsTab({ showToast, hasPermission }) {
       // A read that fails is reported the way an unreachable historian is: it cannot be read.
       ...PHYSICAL.map(db => on[db.key] ? db.read().catch(() => null) : undefined)
     ])
-    // A response for an earlier filter or page size that lands after a later one is dropped.
+    // A response for an earlier filter, sort or page size that lands after a later one is dropped.
     if (call !== lastCall.current) return
     setRuns(page.runs)
-    setListed({ key: listKey(filter, limit), call })
+    setListed({ key: listKey(filter, sort, limit), call })
     setTotal(page.total)
     setActiveJob(active)
     setSummary(sum)
@@ -168,7 +175,7 @@ export function BackupsTab({ showToast, hasPermission }) {
     setOffsite(destination)
     setPhysical(Object.fromEntries(PHYSICAL.map((db, i) => [db.key, states[i]])))
     setError(null)
-  }, [filter, limit, historianOn, platformOn])
+  }, [filter, sort, limit, historianOn, platformOn])
 
   useEffect(() => {
     let cancelled = false
@@ -244,7 +251,7 @@ export function BackupsTab({ showToast, hasPermission }) {
   // than every loaded page, and a filter can leave it out. The last read shows until the next lands.
   const listedRun = runs.find(r => r.id === selectedId) || null
   const readAlone = !!selectedId && !listedRun && !PHYSICAL.some(db => db.key === selectedId)
-    && listed?.key === listKey(filter, limit)
+    && listed?.key === listKey(filter, sort, limit)
   useEffect(() => {
     if (!readAlone) return undefined
     let live = true
@@ -351,14 +358,14 @@ export function BackupsTab({ showToast, hasPermission }) {
               <table>
                 <thead>
                   <tr>
-                    <ColumnHeader title="When the backup was taken, or when a run without one ended. A run's panel gives every time.">When</ColumnHeader>
-                    <ColumnHeader title="How the run ended, with the reason when it failed or was withdrawn">Status</ColumnHeader>
-                    <ColumnHeader title="Whether a person asked for the run or the schedule started it">Origin</ColumnHeader>
-                    <ColumnHeader title="The note kept with the backup, saying why it was taken">Note</ColumnHeader>
-                    <ColumnHeader title="The size of every file in the backup together">Size</ColumnHeader>
+                    <SortHeader sort={sort} column="when" title="When the backup was taken, or when a run without one ended. A run's panel gives every time.">When</SortHeader>
+                    <SortHeader sort={sort} column="status" title="How the run ended, with the reason when it failed or was withdrawn">Status</SortHeader>
+                    <SortHeader sort={sort} column="origin" title="Whether a person asked for the run or the schedule started it">Origin</SortHeader>
+                    <SortHeader sort={sort} column="note" title="The note kept with the backup, saying why it was taken">Note</SortHeader>
+                    <SortHeader sort={sort} column="size" title="The size of every file in the backup together">Size</SortHeader>
                     <ColumnHeader title="The components the backup holds. A run's panel gives each file and its size.">Holds</ColumnHeader>
                     <ColumnHeader title="Why the backup is still kept, or that the retention window applies">Retention</ColumnHeader>
-                    <ColumnHeader title="Whether the encrypted copy has reached the off-site bucket. Waiting: a coming poll copies it, newest first. A dash: no destination.">Off site</ColumnHeader>
+                    <SortHeader sort={sort} column="offsite" title="Whether the encrypted copy has reached the off-site bucket. Waiting: a coming poll copies it, newest first. A dash: no destination.">Off site</SortHeader>
                     <th className="row-actions" aria-label="Actions" />
                   </tr>
                 </thead>
@@ -475,7 +482,7 @@ function backupStateSentence(summary, state) {
       ? 'No backup has succeeded yet.'
       : `None has succeeded since the first was queued ${formatDateTime(summary.firstRecordedAt)}.`
   return failed
-    ? `The last backup failed, and none has succeeded since. ${lastGood} The card opens the failed run, with its reason.`
+    ? `The last backup failed, and none has succeeded since. ${lastGood} Opens the failed run, with its reason.`
     : `No backup has succeeded in ${BACKUP_STALE_HOURS} hours. ${lastGood} If nothing is queued or running, the backup service is probably not running.`
 }
 
@@ -546,6 +553,7 @@ function RunsCard({ summary, selected, onOpen }) {
     <SummaryCard
       title="Backup runs"
       testId="card-runs"
+      hue="blue"
       value={last ? formatRelative(last.started_at) : 'No good backup yet'}
       unit={last ? 'last good backup' : undefined}
       detail={summary.runs30d ? `${summary.succeeded30d} of ${summary.runs30d} succeeded in 30 days` : 'No runs in 30 days'}
@@ -566,7 +574,7 @@ function RunsCard({ summary, selected, onOpen }) {
           last?.duration_seconds != null && !slow && `The last good backup took ${formatDuration(last.duration_seconds)}.`,
           median != null && `The median of the last ${medianRuns} is ${formatDuration(median)}.`
         ),
-        onOpen && !failed && 'The card opens the newest run.'
+        onOpen && !failed && 'Opens the newest run.'
       )}
       selected={selected}
       onOpen={onOpen || undefined}
@@ -590,6 +598,7 @@ function StorageCard({ summary }) {
     <SummaryCard
       title="Storage"
       testId="card-storage"
+      hue="slate"
       value={service?.volumeFreeBytes != null ? formatBytes(service.volumeFreeBytes) : NO_VALUE}
       unit={service?.volumeTotalBytes != null ? `free of ${formatBytes(service.volumeTotalBytes)}` : 'free'}
       detail={`${formatBytes(summary.bytesHeld ?? 0)} in ${plural(held, 'backup')} · ${offsite ? `newest off site ${formatRelative(offsite.taken_at)}` : 'none off site'}`}
@@ -671,6 +680,7 @@ function PhysicalBackupCard({ db, row: h, selected, onOpen }) {
       <SummaryCard
         title={db.name}
         testId={testId}
+        hue={db.hue}
         value="Not known"
         detail={db.unreachable}
         state="Cannot be read"
@@ -698,6 +708,7 @@ function PhysicalBackupCard({ db, row: h, selected, onOpen }) {
     <SummaryCard
       title={db.name}
       testId={testId}
+      hue={db.hue}
       badge={request && <Badge tone={request.tone} size="sm">{request.label}</Badge>}
       value={h.last_success_at ? formatRelative(h.last_success_at) : 'No backup yet'}
       unit={h.last_success_at ? `last backup, ${kindWord(h.last_success_kind)}` : undefined}

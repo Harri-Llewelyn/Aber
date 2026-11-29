@@ -10,6 +10,7 @@ import { sparkplugToXsd } from "./sparkplugToXsd.ts";
 import { QUDT_UNIT_IDS } from "./qudtUnits.ts";
 import { modelContentType, modelFileName } from "./model3dContentType.ts";
 import { assignSubmodelKeys } from "./submodelKeys.ts";
+import { brokerPublicHost } from "../publicAddresses.ts";
 import { templateElementIds, templateSemanticIds } from "../schemaTemplate.ts";
 
 // Configuration, read at module load and so per worker: main/index.ts spawns one worker per
@@ -69,7 +70,24 @@ export const LIVE_ENDPOINTS: LiveEndpoints = {
   // Trimmed as the bridge trims UNS_MQTT_TOPIC_ROOT, so the two name one topic.
   unsTopicRoot: (Deno.env.get("AAS_UNS_TOPIC_ROOT") ?? "").trim().replace(/^\/+|\/+$/g, "") || "uns",
   i3x: (Deno.env.get("AAS_I3X_URL") ?? "").trim().replace(/\/+$/, ""),
+  // The two variables enroll-gateway gives an appliance to dial the broker by, with its default port.
+  sparkplugBroker: sparkplugBrokerOf(
+    Deno.env.get("MQTT_PUBLIC_HOST") ?? "",
+    Deno.env.get("MQTT_PUBLIC_TLS_PORT") ?? "8883",
+  ),
 };
+
+/**
+ * The broker as an enrolled appliance dials it, `mqtts://<host>:<port>`, which is where its
+ * devices' Sparkplug messages are read. Blank where enrolment refuses the host (unset, or a name only
+ * the stack resolves: brokerPublicHost()), so no description names an address no consumer reaches.
+ */
+export function sparkplugBrokerOf(host: string, port: string): string {
+  const { value, problem } = brokerPublicHost(host);
+  const tlsPort = Number.parseInt(port, 10);
+  if (problem || !(tlsPort > 0)) return "";
+  return `mqtts://${value.includes(":") ? `[${value}]` : value}:${tlsPort}`;
+}
 
 /**
  * The IDTA Digital Nameplate template whose element semanticIds this mapping attaches. It selects
@@ -812,6 +830,8 @@ export interface LiveEndpoints {
   unsBroker: string;
   unsTopicRoot: string;
   i3x: string;
+  /** The broker as an enrolled appliance dials it, blank where enrolment would refuse its host. */
+  sparkplugBroker?: string;
 }
 
 /** What an Asset Interfaces Description is built from: the template's rows and each live surface. */
@@ -822,6 +842,8 @@ export interface LiveInterfaces {
   uns?: { broker: string; topic: string };
   /** The i3X server's origin, while the chart publishes one. */
   i3x?: { origin: string };
+  /** The broker and the device's Sparkplug DDATA topic, while the device has an edge node to name. */
+  sparkplug?: { broker: string; topic: string };
 }
 
 /** Any Supabase client. Deliberately structural: the authority is the caller's to choose. */
@@ -832,14 +854,15 @@ type Client = any;
  * What an Asset Interfaces Description of the device is built from, or undefined where `endpoints`
  * names no live surface. The UNS topic is the device's `device_uns_paths` row under the bridge's root,
  * as the bridge and the dashboard read it. A device the bridge skips has none, and so no UNS entry.
+ * The Sparkplug topic is the device's `device_sparkplug_topics` row; a device with no gateway has none.
  */
 export async function loadLiveInterfaces(
   client: Client,
   device: Record<string, unknown>,
   endpoints: LiveEndpoints = LIVE_ENDPOINTS,
 ): Promise<LiveInterfaces | undefined> {
-  if (!endpoints.unsBroker && !endpoints.i3x) return undefined;
-  const [{ data: elementRows }, { data: pathRows }] = await Promise.all([
+  if (!endpoints.unsBroker && !endpoints.i3x && !endpoints.sparkplugBroker) return undefined;
+  const [{ data: elementRows }, { data: pathRows }, { data: topicRows }] = await Promise.all([
     // Without rows (an error, or a database that lacks the table) no description is built.
     client.from("idta_template_elements")
       .select("template_id, template_name, template_number, path, parent_path, ordinal, id_short, model_type, value_type, semantic_id, supplemental_semantic_ids, cardinality")
@@ -847,14 +870,22 @@ export async function loadLiveInterfaces(
     endpoints.unsBroker
       ? client.from("device_uns_paths").select("uns_path").eq("device_id", device.id)
       : Promise.resolve({ data: [] }),
+    // Without rows (an error, or a database that lacks the view) there is no Sparkplug entry.
+    endpoints.sparkplugBroker
+      ? client.from("device_sparkplug_topics").select("ddata_topic").eq("device_id", device.id)
+      : Promise.resolve({ data: [] }),
   ]);
   const unsPath = pathRows?.[0]?.uns_path;
+  const ddataTopic = topicRows?.[0]?.ddata_topic;
   return {
     elements: elementRows ?? [],
     ...(endpoints.unsBroker && unsPath
       ? { uns: { broker: endpoints.unsBroker, topic: `${endpoints.unsTopicRoot}/${unsPath}` } }
       : {}),
     ...(endpoints.i3x ? { i3x: { origin: endpoints.i3x } } : {}),
+    ...(endpoints.sparkplugBroker && ddataTopic
+      ? { sparkplug: { broker: endpoints.sparkplugBroker, topic: ddataTopic } }
+      : {}),
   };
 }
 
@@ -1083,8 +1114,9 @@ function distinctIdShorts(names: readonly string[], taken = new Set<string>()): 
  * can be read on, or undefined where there is none, or where a template row it needs is missing. The
  * i3X server (HTTP) has the device and each modelled metric, each by its elementId. The UNS bridge
  * (MQTT) has each modelled metric by its topic, which is the bridge's: a name with `+` or `#` is never
- * published. Each states its security scheme, never a credential. AID 1.0 gives a property one form,
- * so i3X's is the value route; `observable` says its subscriptions push changes.
+ * published. Sparkplug B (MQTT) has each modelled metric at the device's one DDATA topic, protobuf.
+ * Each states its security scheme, never a credential. AID 1.0 gives a property one form, so i3X's
+ * is the value route; `observable` says its subscriptions push changes.
  */
 export function buildInterfacesDescription(
   id: string,
@@ -1140,13 +1172,16 @@ export function buildInterfacesDescription(
   };
 
   // One interface. `scheme` is its one security scheme's collection and elements; `form` adds the
-  // binding's own elements to each property's form.
+  // binding's own elements to each property's form. `contentType` is its payloads' (JSON unless
+  // given), and `description` what a consumer must know that the elements cannot say.
   const describe = (
     binding: Binding,
     spec: {
       idShort: string;
       title: string;
+      description?: string;
       base: string;
+      contentType?: string;
       scheme: [string, () => unknown[]];
       properties: { idShort: string; key: string; type?: string; href: string }[];
       form: () => unknown[];
@@ -1154,11 +1189,12 @@ export function buildInterfacesDescription(
   ) => {
     const [schemeName, schemeElements] = spec.scheme;
     const scheme = [spec.idShort, "EndpointMetadata", "securityDefinitions", schemeName];
-    return smc(binding, "", [
+    const contentType = spec.contentType ?? "application/json";
+    const described = smc(binding, "", [
       prop(binding, "title", spec.title),
       smc(binding, "EndpointMetadata", [
         prop(binding, "EndpointMetadata.base", spec.base),
-        prop(binding, "EndpointMetadata.contentType", "application/json"),
+        prop(binding, "EndpointMetadata.contentType", contentType),
         security(binding, "EndpointMetadata.security", scheme),
         smc(binding, "EndpointMetadata.securityDefinitions", schemeElements()),
       ]),
@@ -1170,7 +1206,7 @@ export function buildInterfacesDescription(
             prop(binding, "InteractionMetadata.properties.property_name.observable", true),
             smc(binding, "InteractionMetadata.properties.property_name.forms", [
               prop(binding, "InteractionMetadata.properties.property_name.forms.href", p.href),
-              prop(binding, "InteractionMetadata.properties.property_name.forms.contentType", "application/json"),
+              prop(binding, "InteractionMetadata.properties.property_name.forms.contentType", contentType),
               security(binding, "InteractionMetadata.properties.property_name.forms.security", scheme),
               ...spec.form(),
             ]),
@@ -1178,6 +1214,7 @@ export function buildInterfacesDescription(
         )),
       ]),
     ], spec.idShort);
+    return spec.description ? { ...described, description: [{ language: "en", text: spec.description }] } : described;
   };
 
   const sparkplugId = String(device.sparkplug_id);
@@ -1234,6 +1271,38 @@ export function buildInterfacesDescription(
       form: () => [
         prop("mqtt", "InteractionMetadata.properties.property_name.forms.mqv_controlPacket", "subscribe"),
         prop("mqtt", "InteractionMetadata.properties.property_name.forms.mqv_retain", "true"),
+        prop("mqtt", "InteractionMetadata.properties.property_name.forms.mqv_qos", "0"),
+      ],
+    }));
+  }
+
+  // The device publishes its metrics in DDATA messages on one topic, so each property's form is that
+  // topic. Sparkplug 3.0.0 publishes DDATA at QoS 0, not retained (`tck-id-topics-ddata-mqtt`), and a
+  // metric may carry its alias alone, which only the DBIRTH names (`tck-id-payloads-alias-birth-requirement`).
+  if (live.sparkplug && metrics.length > 0) {
+    const { broker, topic } = live.sparkplug;
+    interfaces.push(describe("mqtt", {
+      idShort: "SparkplugB",
+      title: "Sparkplug B",
+      description: "Each payload is Sparkplug B protobuf, and a consumer needs the device's birth " +
+        "certificate (DBIRTH, on this topic with DBIRTH for DDATA) to name its metrics, because a " +
+        "DDATA message may carry a metric by its alias alone.",
+      base: broker,
+      contentType: "application/x-protobuf",
+      scheme: ["basic_sc", () => [
+        smc("mqtt", "EndpointMetadata.securityDefinitions.basic_sc", [
+          prop("mqtt", "EndpointMetadata.securityDefinitions.basic_sc.scheme", "basic"),
+        ]),
+      ]],
+      properties: metrics.map((m, i) => ({
+        idShort: idShorts[i],
+        key: m.name,
+        type: wotType(m.datatype),
+        href: `/${topic.split("/").map(encodeURIComponent).join("/")}`,
+      })),
+      form: () => [
+        prop("mqtt", "InteractionMetadata.properties.property_name.forms.mqv_controlPacket", "subscribe"),
+        prop("mqtt", "InteractionMetadata.properties.property_name.forms.mqv_retain", "false"),
         prop("mqtt", "InteractionMetadata.properties.property_name.forms.mqv_qos", "0"),
       ],
     }));
@@ -1340,13 +1409,17 @@ export function buildEnvironment(record: DeviceRecord): BuiltShell {
   );
 
   // A metric carrying the id as its own answers before one carrying it as a further id, so adding a
-  // further id never moves a field from the metric that was answering it.
+  // further id never moves a field from the metric that was answering it. Of two at one step the first
+  // by name answers, whatever order the catalog was read in. i3x/address_space.py joins alike.
+  const catalogInNameOrder = [...catalog].sort((a, b) =>
+    String(a.name) < String(b.name) ? -1 : String(a.name) > String(b.name) ? 1 : 0
+  );
   const catalogBySemanticId = new Map<string, Record<string, unknown>>();
-  for (const metric of catalog) {
+  for (const metric of catalogInNameOrder) {
     const id = metric.semantic_id as string | null;
     if (id && !catalogBySemanticId.has(id)) catalogBySemanticId.set(id, metric);
   }
-  for (const metric of catalog) {
+  for (const metric of catalogInNameOrder) {
     if (!metric.semantic_id) continue;
     for (const id of supplementalByMetric.get(String(metric.id)) ?? []) {
       if (!catalogBySemanticId.has(id)) catalogBySemanticId.set(id, metric);
@@ -1387,21 +1460,24 @@ export function buildEnvironment(record: DeviceRecord): BuiltShell {
   const RECORDED = "Recorded against the asset by an operator.";
 
   /**
-   * One nameplate element, sourced device-first and carrying its published id. A device that publishes
-   * an empty value answers nothing, so the operator's stands. `source` is recorded in the description
-   * rather than as a sibling property, which a consumer would read as a second nameplate field.
+   * One nameplate element, carrying its template's id: what the device publishes under the field's
+   * OPC 40001 id, else the operator's value, else `publishedByName`, a birth value read by metric name.
+   * A value of spaces is none, so the next answers. Where it came from is in the description rather than
+   * a sibling property, which a consumer would read as a second nameplate field.
+   * test-harness/fixtures/nameplate-fields.json holds this and i3X's Nameplate to one answer.
    */
   const nameplateElement = (
     idShort: string,
     operatorValue: unknown,
     opcSemanticId?: string,
+    publishedByName?: unknown,
   ) => {
-    const published = opcSemanticId ? publishedValue(opcSemanticId) : null;
-    const answered = hasText(published);
+    const answers = [opcSemanticId ? publishedValue(opcSemanticId) : null, operatorValue, publishedByName];
+    const answering = answers.findIndex(hasText);
     const element = nameplateElements.get(idShort);
-    return templateElement(idShort, idShort, element, answered ? published : operatorValue, {
+    return templateElement(idShort, idShort, element, answers[answering] ?? null, {
       semanticId: nameplateSemanticId.get(idShort) ?? element?.semantic_id ?? null,
-      description: answered ? "Published by the device at DBIRTH." : RECORDED,
+      description: answering === 1 ? RECORDED : "Published by the device at DBIRTH.",
     });
   };
 
@@ -1439,15 +1515,11 @@ export function buildEnvironment(record: DeviceRecord): BuiltShell {
     nameplateElement("OrderCodeOfManufacturer", nameplate?.order_code_of_manufacturer),
     // SERIAL_NUMBER by name is the pre-semantic-id fallback: the demo schema publishes it under
     // that literal name, and metrics created before 0029 carry no semantic id to join on.
-    nameplateElement(
-      "SerialNumber",
-      nameplate?.serial_number ?? valueFor("SERIAL_NUMBER"),
-      OPC_MACHINERY.SerialNumber,
-    ),
+    nameplateElement("SerialNumber", nameplate?.serial_number, OPC_MACHINERY.SerialNumber, valueFor("SERIAL_NUMBER")),
     nameplateElement("YearOfConstruction", nameplate?.year_of_construction, OPC_MACHINERY.YearOfConstruction),
     nameplateElement("DateOfManufacture", nameplate?.date_of_manufacture),
     nameplateElement("HardwareVersion", nameplate?.hardware_version),
-    nameplateElement("FirmwareVersion", nameplate?.firmware_version ?? valueFor("Controller/FIRMWARE")),
+    nameplateElement("FirmwareVersion", nameplate?.firmware_version, undefined, valueFor("Controller/FIRMWARE")),
     nameplateElement("SoftwareVersion", nameplate?.software_version, OPC_MACHINERY.SoftwareRevision),
     nameplateElement("CountryOfOrigin", nameplate?.country_of_origin),
   ].filter((element) => element !== null);

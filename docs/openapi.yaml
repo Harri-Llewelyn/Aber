@@ -697,6 +697,38 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/DeviceUnsPath' } }
 
+  /rest/v1/device_sparkplug_topics:
+    get:
+      tags: [Location]
+      summary: Each device's Sparkplug B topic
+      description: |
+        Read-only view (0346), one row per device. `ddata_topic` is the topic the device's DDATA
+        arrives on, `spBv1.0/<group_id>/DDATA/<edge_node_id>/<topic_device_id>`. Its birth is on the
+        same topic with `DBIRTH` in place of `DDATA`. A device with no gateway has no edge node, so
+        `ddata_topic`, `group_id` and `edge_node_id` are NULL.
+
+        **The device's id is the one it publishes under**, by ingestion's rules: its issued
+        `sparkplug_id`, its own `reported_identity` once admitted from Quarantine, or its Factory+
+        Instance_UUID, as `identity_source` says it last resolved. It is not always its
+        `sparkplug_id`, which keys its readings. The group is the one its gateway last published
+        under, else the gateway's configured `sparkplug_group`.
+
+        `aas-api` names this topic in the `SparkplugB` interface of a shell's Asset Interfaces
+        Description. Runs as the caller (`security_invoker`): their policies on devices and
+        gateways apply. `anon` reads nothing.
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - name: device_id
+          in: query
+          schema: { type: string }
+          description: 'e.g. `eq.<uuid>`'
+      responses:
+        '200':
+          description: One row per device the caller may read.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DeviceSparkplugTopic' } }
+
   # ----------------------------------------------------------- Telemetry ----
   /rest/v1/telemetry:
     get:
@@ -4419,6 +4451,40 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/CaptureJob' } }
         '401': { description: 'Not authenticated; `anon` holds nothing on this table.' }
 
+  /rest/v1/capture_job_list:
+    get:
+      tags: [Storage]
+      summary: Read capture jobs as the Captures tab lists them, sortable by any column
+      description: |
+        `capture_jobs` with what each job names (`0347`): `gateways` and `devices`, each
+        `{ name, sparkplug_id }` or `null`, as an embed of the two tables would give them. Two sort
+        keys come with each row. `sort_subject` is the device's name, else the gateway's, else the
+        subject's Sparkplug ID, in natural order ("Line 9" before "Line 10"), blind to case.
+        `sort_status` ranks how the job ended, most serious first: `FAILED` 0, `CANCELLED` 1,
+        `COMPLETED` 2.
+
+        **The Captures tab reads this view a page at a time and sorts on the server**: Started by
+        `created_at`, Subject, Status, and Length by `elapsed_seconds`. It asks for the key with its
+        empty cells last, then `created_at` and `id`, newest first, so the order is total and a
+        longer `limit` from the top repeats and skips nothing. `security_invoker`: the table's own
+        policy decides who reads a row, so Administrator, Shopfloor Manager and Auditor. No role
+        writes it.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [PENDING, RECORDING, COMPLETED, FAILED, CANCELLED] }, description: 'e.g. `in.(COMPLETED,FAILED,CANCELLED)`' }
+        - $ref: '#/components/parameters/Select'
+        - name: order
+          in: query
+          schema: { type: string }
+          description: 'The chosen sort key with its empty cells last, then the list''s own order, e.g. `elapsed_seconds.desc.nullslast,created_at.desc,id.desc`.'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Capture jobs visible to the caller, with what each names and its sort keys.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CaptureJobListed' } }
+        '401': { description: 'Not authenticated; `anon` holds nothing on this view.' }
+
   /rest/v1/rpc/issue_capture_download:
     post:
       tags: [Storage]
@@ -4477,6 +4543,48 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/BackupJob' } }
         '401': { description: 'Not authenticated; `anon` holds nothing on this table.' }
+
+  /rest/v1/backup_run_list:
+    get:
+      tags: [Storage]
+      summary: Read backup runs as the Backups page lists them, sortable by any column
+      description: |
+        `backup_jobs`, one row per run (`0347`), with the backup it produced as `backup`: the
+        whole `backups` row, or `null` for a run that took none or one the retention window has
+        pruned. A run is never listed twice. PostgREST cannot order a run by a column of its
+        `backups` embed, which is one-to-many, so the sort keys come with the row, each `null`
+        where the page's cell is empty:
+
+        - `sort_when`: a completed run's backup's `taken_at`, or its `started_at` once the
+          backup is pruned; any other run's `finished_at`.
+        - `sort_status`: `FAILED` 0, `CANCELLED` 1, `COMPLETED` 2, most serious first.
+        - `sort_note`: the run's note, `null` when blank, in natural order ("Line 9" before
+          "Line 10"), blind to case.
+        - `sort_size`: the backup's `size_bytes`.
+        - `sort_offsite`: whether the copy has reached the **current** off-site destination.
+          `FAILED` 0, waiting 1, copied there 2. With no destination set, a copy made before is 2
+          and every other backup `null`.
+
+        The Backups page reads this view a page at a time and sorts on the server, by those keys
+        and `origin`. It asks for the key with its empty cells last, then `finished_at` and `id`,
+        newest first, so the order is total and a longer `limit` from the top repeats and skips
+        nothing. **Administrator only**: `security_invoker`, so the tables' policies apply, and
+        every other caller receives an empty array. No role writes it.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [PENDING, RUNNING, COMPLETED, FAILED, CANCELLED] }, description: 'e.g. `in.(COMPLETED,FAILED,CANCELLED)`' }
+        - $ref: '#/components/parameters/Select'
+        - name: order
+          in: query
+          schema: { type: string }
+          description: 'The chosen sort key with its empty cells last, then the list''s own order, e.g. `sort_size.desc.nullslast,finished_at.desc,id.desc`.'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Backup runs with their backups and sort keys, for an Administrator; an empty array for anyone else.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/BackupRunListed' } }
+        '401': { description: 'Not authenticated; `anon` holds nothing on this view.' }
 
   /rest/v1/backups:
     get:
@@ -4704,6 +4812,39 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/PlaybackJob' } }
         '401': { description: 'Not authenticated; `anon` holds nothing on this table.' }
+
+  /rest/v1/playback_job_list:
+    get:
+      tags: [Storage]
+      summary: Read playback jobs as the Playbacks tab lists them, sortable by any column
+      description: |
+        `playback_jobs` with what each job names (`0347`): its target as `gateways`
+        (`{ name, sparkplug_id }`), and its capture as `captures` (`{ note, subject_sparkplug_id }`,
+        `null` once the capture is deleted), as an embed of the two tables would give them.
+        `sort_status` ranks as in `capture_job_list`, with a stopped playback (`CANCELLED`) at 1.
+        `sort_subject` names the capture's subject as the Playbacks tab does: by the Sparkplug ID
+        the capture recorded, or for a deleted capture the first segment of its path. It is the
+        name of the device or gateway the Capture page lists with that ID (not archived, not a
+        replay lane, a device bound to a gateway), a device first, and otherwise the ID itself.
+
+        The Playbacks tab reads this view as the Captures tab reads `capture_job_list`, with the
+        same order. `security_invoker`: Administrator, Shopfloor Manager and Auditor read it, under
+        the table's own policy. No role writes it.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [PENDING, RUNNING, COMPLETED, FAILED, CANCELLED] } }
+        - $ref: '#/components/parameters/Select'
+        - name: order
+          in: query
+          schema: { type: string }
+          description: 'The chosen sort key with its empty cells last, then the list''s own order, e.g. `sort_subject.asc.nullslast,created_at.desc,id.desc`.'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Playback jobs visible to the caller, with what each names and its sort keys.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PlaybackJobListed' } }
+        '401': { description: 'Not authenticated; `anon` holds nothing on this view.' }
 
   /rest/v1/rebirth_requests:
     get:
@@ -6851,9 +6992,10 @@ paths:
         (`supabase/functions/_shared/aas/shell.ts`). A shipped `.aasx` and this endpoint therefore
         cannot describe the same machine differently — the agreement is asserted by
         `test_aas_api.py`. The one difference is deliberate: a shell served here also carries an
-        `AssetInterfacesDescription` submodel (IDTA 02017), which names the i3X server and the UNS
-        bridge's broker where a device's live readings can be read. Those are the site's own
-        endpoints, so no exported file carries it.
+        `AssetInterfacesDescription` submodel (IDTA 02017), which names the i3X server, the UNS
+        bridge's broker and the device's Sparkplug B topic (`device_sparkplug_topics`) where a
+        device's live readings can be read. Those are the site's own endpoints, so no exported file
+        carries it.
 
         **What a client sends.** A bearer token and nothing else: a person's, from **Profile →
         Copy Token**, or a machine identity's, from **Access Control**. No `apikey`. On a site the
@@ -7167,6 +7309,10 @@ paths:
 
         Append **`/$value`** for the ValueOnly form. A collection nests as an object, a list is the
         array of its items' forms, and a reference element is its Reference (`type` and `keys`).
+        A property is its value in its `valueType`'s JSON kind, as IDTA-01001's table gives it: an
+        `xs:boolean` is `true` or `false`, a number type is a number, and any other type is the
+        string. A value that does not parse as its type stays a string, and so does a whole number
+        past 2^53, which a JSON number would round. A property with no value is `null`.
 
         **A schema's Submodels keep their id when a version is published.** The id is made from the
         name the schema's first version was built with, and `administration.version` says which
@@ -7196,10 +7342,12 @@ paths:
         - bearerAuth: []
       summary: Get one submodel element by idShortPath
       description: |
-        `idShortPath` is the specification's dotted form — `Metrics.Systems_TEMPERATURE`. A
-        slash-separated path is accepted too. Only collections are traversable; a path that runs
-        into a `Property` part-way answers `404`, because asking for the child of a leaf is a
-        client mistake rather than a server fault.
+        `idShortPath` is the specification's form: a dot steps into a collection, as in
+        `Metrics.Systems_TEMPERATURE`, and `[n]` to item n of a list, counted from 0, as in
+        `I3X.EndpointMetadata.security[0]`. A list's items have no idShort, so an index is the only
+        way to one. A slash-separated path is accepted too. A path that runs into a `Property`
+        part-way, or an index past the end of a list, answers `404`, because asking for something
+        that is not there is a client mistake rather than a server fault.
 
         Omit `idShortPath` to list a submodel's elements, paginated. Append `/$value` at either
         level for the ValueOnly form.
@@ -7212,7 +7360,7 @@ paths:
           in: path
           required: true
           schema: { type: string }
-          description: Dotted, e.g. `Metrics.Systems_TEMPERATURE`.
+          description: Dotted, with `[n]` for a list's item, e.g. `Metrics.Systems_TEMPERATURE`.
       responses:
         '200':
           description: The element.
@@ -8802,6 +8950,22 @@ components:
             area; a name on its path is empty or holds `/`, `+` or `#`. NULL when `uns_path` is set.
             The same labels as `aber_ingestion_uns_skipped_total{reason}`.
 
+    DeviceSparkplugTopic:
+      type: object
+      readOnly: true
+      description: One device's Sparkplug B topic, from `public.device_sparkplug_topics` (0346).
+      properties:
+        device_id: { type: string, format: uuid }
+        group_id: { type: string, nullable: true, description: "The group the gateway last published under, else its configured `sparkplug_group`. NULL for a device with no gateway." }
+        edge_node_id: { type: string, nullable: true, description: "The gateway's `sparkplug_id`. NULL for a device with no gateway." }
+        topic_device_id:
+          type: string
+          description: >-
+            The id the device publishes under, by `identity_source`: its `sparkplug_id`, its `id`
+            (the Factory+ Instance_UUID), or else its `reported_identity`, else its `sparkplug_id`.
+          example: Vendor_Mill_07
+        ddata_topic: { type: string, nullable: true, description: 'NULL for a device with no gateway.', example: 'spBv1.0/Aber/DDATA/gwy0a1b2c3d4e5f60718293a/Vendor_Mill_07' }
+
     Entity:
       type: object
       readOnly: true
@@ -9812,6 +9976,17 @@ components:
         started_at: { type: string, format: date-time, nullable: true }
         finished_at: { type: string, format: date-time, nullable: true }
 
+    CaptureJobListed:
+      allOf:
+        - $ref: '#/components/schemas/CaptureJob'
+        - type: object
+          description: A capture job as `capture_job_list` gives it (`0347`).
+          properties:
+            sort_subject: { type: string, readOnly: true, description: 'The device''s name, else the gateway''s, else the subject''s Sparkplug ID.' }
+            sort_status: { type: integer, enum: [0, 1, 2], readOnly: true, description: 'FAILED 0, CANCELLED 1, COMPLETED 2.' }
+            gateways: { type: object, nullable: true, readOnly: true, properties: { name: { type: string }, sparkplug_id: { type: string } } }
+            devices: { type: object, nullable: true, readOnly: true, properties: { name: { type: string }, sparkplug_id: { type: string } } }
+
     BackupJob:
       type: object
       description: |
@@ -9828,6 +10003,19 @@ components:
         created_at: { type: string, format: date-time }
         started_at: { type: string, format: date-time, nullable: true }
         finished_at: { type: string, format: date-time, nullable: true }
+
+    BackupRunListed:
+      allOf:
+        - $ref: '#/components/schemas/BackupJob'
+        - type: object
+          description: A backup run as `backup_run_list` gives it (`0347`). Each sort key is `null` where the page's cell is empty.
+          properties:
+            backup: { allOf: [{ $ref: '#/components/schemas/Backup' }], nullable: true, readOnly: true }
+            sort_when: { type: string, format: date-time, nullable: true, readOnly: true }
+            sort_status: { type: integer, enum: [0, 1, 2], readOnly: true, description: 'FAILED 0, CANCELLED 1, COMPLETED 2.' }
+            sort_note: { type: string, nullable: true, readOnly: true }
+            sort_size: { type: integer, nullable: true, readOnly: true }
+            sort_offsite: { type: integer, enum: [0, 1, 2], nullable: true, readOnly: true, description: 'Failed 0, waiting 1, copied to the current destination 2.' }
 
     Backup:
       type: object
@@ -9985,6 +10173,17 @@ components:
         created_at: { type: string, format: date-time }
         started_at: { type: string, format: date-time, nullable: true }
         finished_at: { type: string, format: date-time, nullable: true }
+
+    PlaybackJobListed:
+      allOf:
+        - $ref: '#/components/schemas/PlaybackJob'
+        - type: object
+          description: A playback job as `playback_job_list` gives it (`0347`).
+          properties:
+            sort_subject: { type: string, readOnly: true, description: 'The name of the device or gateway with the Sparkplug ID the capture recorded, else that ID.' }
+            sort_status: { type: integer, enum: [0, 1, 2], readOnly: true, description: 'FAILED 0, CANCELLED 1, COMPLETED 2.' }
+            gateways: { type: object, nullable: true, readOnly: true, properties: { name: { type: string }, sparkplug_id: { type: string } } }
+            captures: { type: object, nullable: true, readOnly: true, properties: { note: { type: string, nullable: true }, subject_sparkplug_id: { type: string } } }
 
     DeviceAlert:
       type: object

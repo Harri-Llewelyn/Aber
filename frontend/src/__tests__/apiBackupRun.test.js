@@ -33,14 +33,15 @@ beforeEach(() => {
 
 describe('one backup run by its id', () => {
   it('asks the list\'s query for that id among the finished runs, and gives it with its backup', async () => {
-    calls.result = { data: [{ id: ID, status: 'COMPLETED', backups: [BACKUP] }], error: null, count: 1 };
+    calls.result = { data: [{ id: ID, status: 'COMPLETED', backup: BACKUP }], error: null, count: 1 };
     expect(await api.backupRun(ID)).toEqual({ id: ID, status: 'COMPLETED', backup: BACKUP });
     expect(calls.steps).toEqual([
-      ['from', 'backup_jobs'],
-      ['select', '*, backups(*)', { count: 'exact' }],
+      ['from', 'backup_run_list'],
+      ['select', '*', { count: 'exact' }],
       ['in', 'status', ['COMPLETED', 'FAILED', 'CANCELLED']],
       ['eq', 'id', ID],
       ['order', 'finished_at', { ascending: false }],
+      ['order', 'id', { ascending: false }],
       ['limit', 1],
     ]);
   });
@@ -63,6 +64,6 @@ describe('one backup run by its id', () => {
 
   it('leaves the list without an id as it was: no id in its query', async () => {
     await api.listBackupRuns({ statuses: ['FAILED'], limit: 30 });
-    expect(calls.steps.map(s => s[0])).toEqual(['from', 'select', 'in', 'order', 'limit']);
+    expect(calls.steps.map(s => s[0])).toEqual(['from', 'select', 'in', 'order', 'order', 'limit']);
   });
 });

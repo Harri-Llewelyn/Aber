@@ -9,8 +9,11 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { HelpPanel } from '../components/common/HelpPanel'
 import { HelpMarkdown } from '../components/common/HelpMarkdown'
-import { HELP_FILES, CONTENTS_FILE, helpTitle, pageHelpFile } from '../help'
+import { HELP_FILES, CONTENTS_FILE, helpTitle, loadHelp, pageHelpFile } from '../help'
 import { TABS } from '../navigation'
+
+// Help's trees arrive once the app is drawn (src/help/index.js); these cases start with them in.
+const TREES = await loadHelp()
 
 describe('the help corpus reaches the bundle', () => {
   it('carries a help file for every navigable page', () => {
@@ -31,17 +34,18 @@ describe('the help corpus reaches the bundle', () => {
 
   it('carries each file as a parsed tree, not as its Markdown source', () => {
     // The parser runs when the bundle is built (frontend/helpCorpus.js), so the app holds trees.
-    for (const [file, parsed] of Object.entries(HELP_FILES)) {
-      expect(Array.isArray(parsed.tokens), `${file} is not a token tree`).toBe(true)
-      expect(parsed.tokens.length, `${file} is empty`).toBeGreaterThan(2)
-      expect(JSON.stringify(parsed)).not.toMatch(/"raw":/)
+    expect(Object.keys(TREES).sort()).toEqual(Object.keys(HELP_FILES).sort())
+    for (const [file, tokens] of Object.entries(TREES)) {
+      expect(Array.isArray(tokens), `${file} is not a token tree`).toBe(true)
+      expect(tokens.length, `${file} is empty`).toBeGreaterThan(2)
+      expect(JSON.stringify(tokens)).not.toMatch(/"raw":/)
     }
   })
 
   it('draws every file without Markdown syntax showing through', () => {
     // A construct the walker did not draw would reach the reader as its own source text.
-    for (const [file, parsed] of Object.entries(HELP_FILES)) {
-      const { container, unmount } = render(<HelpMarkdown tokens={parsed.tokens} />)
+    for (const [file, tokens] of Object.entries(TREES)) {
+      const { container, unmount } = render(<HelpMarkdown tokens={tokens} />)
       // A code block's text is the reader's to copy, so a `#` comment or a pipe there is meant.
       container.querySelectorAll('pre, code').forEach((el) => el.remove())
       const text = container.textContent

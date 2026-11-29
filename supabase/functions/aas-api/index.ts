@@ -25,32 +25,12 @@ import { logFailure, REQUEST_ID_HEADER, requestIdOf, SERVER_FAILURE } from "../_
 import { conceptDescriptionRoute } from "./conceptDescriptions.ts";
 import { discoveryRoute } from "./discovery.ts";
 import { ClientMistake, identifierIn, json, paged, pageSize, problem } from "./http.ts";
+import { elementAt } from "./idShortPath.ts";
 import { registryRoute } from "./registry.ts";
 import { assetOf, devicePage, shellById, shellFor } from "./shells.ts";
 import { submodelValueOnly, valueOnly } from "./valueOnly.ts";
 
 const SERVICE_NAME = "aas-api";
-
-/**
- * Walk an `idShortPath` in the specification's dotted form (`Metrics.Systems_TEMPERATURE`). Only
- * collections are traversable; a path that runs into a Property mid-way is a 404, a client mistake
- * rather than a server fault.
- */
-// deno-lint-ignore no-explicit-any
-function elementAt(submodel: any, idShortPath: string): any | null {
-  const segments = idShortPath.split(".").filter(Boolean);
-  // deno-lint-ignore no-explicit-any
-  let pool: any[] = submodel?.submodelElements ?? [];
-  // deno-lint-ignore no-explicit-any
-  let found: any = null;
-
-  for (const segment of segments) {
-    found = pool.find((e) => e?.idShort === segment) ?? null;
-    if (!found) return null;
-    pool = found.modelType === "SubmodelElementCollection" ? (found.value ?? []) : [];
-  }
-  return found;
-}
 
 // Routing
 

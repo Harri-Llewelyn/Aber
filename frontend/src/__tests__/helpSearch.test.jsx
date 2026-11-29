@@ -7,7 +7,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { HelpPanel } from '../components/common/HelpPanel'
 import { HELP_RESULT_LIMIT, helpIndex, helpTerms, searchHelp } from '../help/searchIndex'
-import { HELP_FILES } from '../help'
+import { HELP_FILES, loadHelp } from '../help'
+
+// Help's trees arrive once the app is drawn (src/help/index.js); these cases start with them in.
+await loadHelp()
 
 const entry = (file, id, heading, kind, text) => ({ file, page: file.toUpperCase(), id, heading, kind, text: text ?? heading })
 

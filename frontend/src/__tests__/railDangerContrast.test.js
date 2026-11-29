@@ -54,6 +54,6 @@ describe.each(Object.keys(THEMES))('the rail\'s danger tone: %s', (themeName) =>
   })
 
   it('keeps its fill apart from the warning count\'s, so the two tones are two colours', () => {
-    expect(rgb(t['--danger'], t)).not.toEqual(rgb(t['--warning'], t))
+    expect(rgb(t['--danger'], t)).not.toEqual(rgb(t[tokenOf('.sidebar-item-count', 'background')], t))
   })
 })

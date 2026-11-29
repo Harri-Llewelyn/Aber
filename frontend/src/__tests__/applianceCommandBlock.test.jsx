@@ -3,9 +3,12 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ApplianceCommand, ApplianceCommandsHelp } from '../components/common/ApplianceCommand'
 import * as commands from '../utils/applianceCommands'
-import { HELP_FILES } from '../help/index'
+import { loadHelp } from '../help/index'
 import { helpTarget } from '../help/openHelp'
 import { tooltipOf } from '../test/tooltips'
+
+// Help's trees arrive once the app is drawn (src/help/index.js); these cases start with them in.
+const TREES = await loadHelp()
 
 /**
  * A command to run on an appliance is one block, the setup dialog's and the drawer's, and its text
@@ -114,7 +117,7 @@ describe('the link to the help', () => {
       walk(n?.children)
       walk(n?.items)
     })
-    walk(HELP_FILES[target.file].tokens)
+    walk(TREES[target.file])
     expect(target.file).toBe('site/remote-gateways')
     expect([...ids]).toContain(target.anchor)
   })

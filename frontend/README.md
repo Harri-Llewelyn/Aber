@@ -407,28 +407,47 @@ The catalogue holds MTConnect's unit names, and a person reads `°C` for `CELSIU
   offers. Docs-drift check 373 holds the files that read to the map and the files that write data out
   away from it, and 374 the symbols the documents name.
 
-### A page's summary is one row of cards
+### A page's summary is one row of figures
 
-Backups and Cold Storage sum up their list in one row of `common/SummaryCard.jsx` cards between the
-toolbar and the table, drawn like the Site Map's lanes: a 4px cap in the state's colour (grey while
-nothing is wrong) and a chevron on a card that opens a panel. A card that opens something is a
-`<button>`; one that opens nothing is a focusable group, so its tooltip still shows from the
-keyboard. A card that opens another application's page, as the System page's figures open their
+Backups, Cold Storage and the System page's Ingestion & Messaging tab sum up their list in one row
+of `common/SummaryCard.jsx` figures between the toolbar and the table. **The row is a band of the
+page's card, and each figure a segment of it:** a 1px rule runs between two segments, and nothing
+frames the row or any figure. Each title follows a marker: a dot in the figure's `hue` (grey without
+one), which becomes the warning or danger icon while the figure warns or fails. That segment alone
+then keeps a faint tint of its tone. Backups gives its four figures a hue each, blue, violet, teal
+and slate, chosen away from the state colours. A figure that opens something is a `<button>` that
+ends in a chevron; one that opens nothing is a focusable group, so its tooltip still shows from the
+keyboard. A figure that opens another application's page, as the System page's figures open their
 Grafana panels, is a link to a new tab, with the external-link icon where the chevron goes. A
-`wide` card takes two cards' room, for a figure in three parts. The state is in words on a `role="status"` line, and the whole card in sentences is the
-shared Tooltip and, after the title, the accessible name.
+`wide` figure takes two segments' room, for a figure in three parts. The state is in words on a
+`role="status"` line, and the whole figure in sentences is the shared Tooltip and, after the title,
+the accessible name.
 
-**Every line is one line high, cut short with an ellipsis**, so a warning changes a card's colour
-and words but never its height, and the list does not move. That is the point of the design: the
-stat strip and the full-width callouts it replaced grew a row per warning, and at 1366×768 the
-Backups list showed one run under two warnings. What a card holds is chosen for what someone acts
+This reverses the look decided for Backups on 2026-10-20 (#894): a card per figure, drawn like the
+Site Map's lanes with a 4px cap, inside the page's card. Three frames deep, the borders and gaps took
+room from the figures, and the row read as cards stacked on a card rather than one summary. #894's
+other decisions stand: the state in words, Backup runs opening the newest run, the last run's
+duration and the oldest restorable backup in the tooltip, the fixed height, and the load error and a
+backup in flight at full width. The Site Map's lanes keep their own look.
+
+A segment that opens something hovers as a table row does, with `--bg-glass`, except one that warns
+or fails, which keeps its tint alone: the two together cost its muted lines AA in the dark theme.
+The open segment carries the rail's current-page bar laid along its foot, a 3px accent border, and
+focus is the accent outline inside it, since the row clips anything outside a segment.
+
+**Every line is one line high, cut short with an ellipsis**, so a warning changes a figure's marker,
+tint and words but never its height, and the list does not move. That is the point of the design:
+the stat strip and the full-width callouts it replaced grew a row per warning, and at 1366×768 the
+Backups list showed one run under two warnings. A figure whose state comes and goes passes
+`state={null}` while it has none, which keeps its status line, empty: the row stays as tall, and
+the line is there to announce the state when it arrives. What a figure holds is chosen for what someone acts
 on; the rest (a duration, the oldest restorable backup) is in its tooltip. Anything with a button
 of its own, such as a backup in flight with Cancel, stays full width outside the row, since a
-button cannot sit inside a card that is one. The row is four across, two by two below 1100px and
+button cannot sit inside a segment that is one. The row is four across, two by two below 1100px and
 one column on a phone, by the window rather than the card, so a drawer opening beside the page
-does not move a card from under the pointer. The tints are measured in `themeContrast.test.js`; a
-badge in a card sits on `.summary-card-badge`, the card's own ground, because a badge's ink has
-too little headroom over its own tint to survive a second one.
+does not move a figure from under the pointer. The tints, the markers and the hues are measured in
+`themeContrast.test.js`; a badge in a figure sits on `.summary-card-badge`, the card's own ground,
+because a badge's ink has too little headroom over its own tint to survive a second one.
 
 ### A dialog's header names its act
 
@@ -1633,6 +1652,24 @@ The one inline stylesheet admitted is the 3D viewer's, by its hash. Check 68 of
 the new hash. `node test-harness/csp-walk.mjs` walks every page against a running stack and lists
 each refusal. `npm run dev` sends no policy, and nor does the image without the chart.
 
+### nginx sends the built files gzipped, and keeps the hashed ones a year
+
+- **Gzipped once, at build.** The Dockerfile runs `precompress.mjs` over `dist`, which writes a
+  `.gz` beside each built text file. nginx sends it to a client that accepts gzip (`gzip_static`)
+  and compresses nothing per request. Only built files are compressed, so nothing secret or echoed
+  is (no BREACH). `config.js` has none, because the chart mounts its own over it.
+- **`/assets/` is kept a year**, `Cache-Control: public, max-age=31536000, immutable`: Vite names
+  each file there by a hash of its content.
+- **A missing asset answers 404**, never the index page. A tab left open across an upgrade asks for a
+  chunk that has gone, and an HTML answer would be kept as that chunk.
+- **Everything else is `no-cache`**: the index page, a route's fallback to it, and the files whose
+  names stay the same (the icons, the 3D decoders). An upgrade is seen on the next load. `/config.js`
+  keeps its `no-store`.
+
+The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It is now 312 kB in
+2.9 s, and help's 263 kB follow in the background. `test-harness/frontend-delivery.mjs` checks
+each rule above through the ingress, in CI's stack job.
+
 ### The bundle's version and the release's are two different facts
 
 `src/version.js` states what **this bundle** is, baked at image build, and is the one setting that
@@ -1648,8 +1685,8 @@ with `subPath` and never updates in place, and the chart's `checksum/config` ann
 when it changes. The two disagree in two situations:
 
 - the browser is running an `index.html` and bundle **cached from before an upgrade**, while
-  `config.js` — served `no-store` — came fresh from the new pod. This is the common one, and a forced
-  reload is the fix;
+  `config.js` — served `no-store` — came fresh from the new pod. nginx sends the index page
+  `no-cache`, so only a cache that ignores that does this, and a forced reload is the fix;
 - `frontend.image.tag` is **pinned or overridden**, so the running image is not the one the release
   names. That survives a reload, which is how the two are told apart.
 
@@ -1710,8 +1747,8 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
   (`pendingVocabularyEntry`) opens Add Metric prefilled: an act to perform once, not a view.
 - **Nothing goes in the address that should not be in a log**: nginx writes query strings to its
   access log. Search text and ids are fine.
-- **Any path loads.** nginx serves `index.html` for any path (`try_files`), and every asset URL is
-  absolute (Vite's `base` is `/`). An address carrying the sign-in callback's `code` or `state` is
+- **Any path loads.** nginx serves `index.html` for any path but one under `/assets/` (`try_files`),
+  and every asset URL is absolute (Vite's `base` is `/`). An address carrying the sign-in callback's `code` or `state` is
   left alone for supabase-js to read.
 - **A renamed page keeps its old address.** `MOVED_PAGES` in `hooks/useAppRouting.js` maps the old
   first path segment to the new one, and the router replaces the address with the new page's, tab
@@ -1737,11 +1774,11 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | Automations | `<id>`, an automation's `id:` (`/automations/lathe-3-spindle-hot`); `new` for the starter; `built-in` for the Built-in tab | `search`, `entity` (a device's id), `sort`; `trigger`, which opens the automation that owns an alert's trigger; `open`, on `/automations/new` and `/automations/built-in`, for an automation whose id is `new` or `built-in`. Built-in: `search`, `sort`, `rule` (a built-in alert's uid, which opens its drawer) |
 | Vocabulary | the standard, as a slug (`opc-ua`), or `templates` or `imported` | `search`; on Imported, `sort` and `file`, an imported vocabulary's id, which opens its drawer and its concepts |
 | Approvals | `decided` | `kind`, `search`, `sort`; `proposal` |
-| Capture | `device`, `captures`, `playbacks` | Gateways and Devices: `stored`, `search`, `gateway`, `sort`; `subject`. Captures and Playbacks: `search`; `job` |
+| Capture | `device`, `captures`, `playbacks` | Gateways and Devices: `stored`, `search`, `gateway`, `sort`; `subject`. Captures and Playbacks: `search`, `sort`; `job` |
 | Entities | `archived`, `retired` | `find`, which the three tabs share; `kind`, the groups that start open; `sort`; `entity` |
 | System | the group, `logs` | `sort`. Logs: `service`, `level`, `search`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)) |
 | Access Control | `credentials`, `identities`, `accounts`, `roles` | Every tab: `sort`. People: `search`, `role`, `status`, `removed`. Broker credentials: `search`, `state`, `archived`. Machine identities: `search`, `withdrawn`. Broker roles: `broker-role` |
-| Backups | | `status`; `run` |
+| Backups | | `status`, `sort`; `run` |
 | Settings | the category, as a slug (`cold-storage`) | `setting`, the search bar's highlight |
 
 ### The Entities page lists every kind, and finds any id
@@ -1796,14 +1833,16 @@ apart within its kind, and what each kind's further ids are called.
 ### The Captures and Playbacks tabs: a search, and one job
 
 The two tabs (`components/tabs/CaptureHistory.jsx`) list the finished jobs of one kind, newest first,
-read a page at a time (`api.jobHistory()`).
+read a page at a time (`api.jobHistory()`). Started, Subject, Status and Length sort on the server, as
+a paged table does ([Sortable tables](#table-and-row-conventions)).
 
 - **The search is the toolbar's first control**, as on every list page, and `/` focuses it. It writes
   `?search=`. `jobSearchText()` is what it matches, one field to a line: the capture's note, the file's
   name, the subject's name and Sparkplug ID, who started the job (their name, and their id), the status
-  as the database and the tab say it, the failure a row shows, and the job's id. The search reads on
-  through the older pages, `SEARCH_STEP` rows at a time up to `SEARCH_ROWS`, so a job past the first
-  page is found and not reported missing. Past the cap the foot says how many it did not search.
+  as the database and the tab say it, the failure a row shows, and the job's id. The search reads on,
+  `SEARCH_STEP` more rows at a time up to `SEARCH_ROWS`, so a job past the first page is found and not
+  reported missing. Past the cap the foot says how many it did not search: the oldest, or with a column
+  sorted, the last in that order.
 - **`?job=<id>` lists that one job**, by `captureJobUrl(kind, id)` in `routes.js`, with a line above
   the table saying so and Show all to leave it. It reads the job alone (`jobHistory(kind, { job })`), so
   a job past the first page is there. A job still in progress, or an id that is no job's, is not listed:
@@ -1890,7 +1929,9 @@ is below it. A page or tab with nothing to filter and no buttons draws no toolba
 control is `btn-ghost`, because it changes what the page shows rather than doing something: Clear
 filters, Filters (n), and an on/off toggle such as Needs attention, which is filled
 only while it is on, so its look says whether it is. **Amber (`btn-warning`) marks a destination
-that needs finishing**: Set a destination and Complete the destination. Backups shows two filled
+that needs finishing**: Set a destination and Complete the destination. Its ink is the primary
+button's in both themes, so the two read as a pair: white on a darker amber (`--warning-strong`) in
+the light theme, dark on bright amber in the dark one. Backups shows two filled
 buttons side by side, Change destination and Take a Backup, with the main one still last. Only the
 toolbar follows this rule: a side panel keeps exactly one primary action, and Discard stays
 outlined beside Save. `toolbarActionsFilled.test.js` reads every `.filter-bar-actions` group in
@@ -3405,7 +3446,7 @@ A help page uses the words in [Words and rules](#words-and-rules), as the page i
 ### One file per page, resolved by filename
 
 [`help/pages/<tab id>.md`](../help/pages) at the top of the repository. `src/help/index.js`
-bundles every Markdown file in `help/` with one eager `import.meta.glob` of `**/*.md` there,
+names every Markdown file in `help/` with one eager `import.meta.glob` of `**/*.md` there,
 and keys each by its path under `help/` without `.md`: `pages/devices`, `guides/tutorial`,
 `site/install`, and `README` for the contents. The page for a tab is `pages/<tab id>`, or the file its entry
 in `navigation.jsx` names with `help`: Entities keeps `pages/archives`, the path code and docs cite. There is no
@@ -3441,9 +3482,10 @@ The pages are still free in CI: `ci.yml` classifies a diff with `*.md|docs/*`, a
 
 The glob imports each file with the `?help` query, and a small Vite plugin, `helpCorpus.js` beside
 `vite.config.js`, answers it. The plugin parses the file with [marked](https://marked.js.org/), a
-devDependency with no dependencies of its own, and hands the app the result as plain data:
-`{ title, titleId, tokens }`. `title` is the text of a leading `# ` heading (the guides have one,
-the page files do not), and the tree leaves that heading out because the drawer's title shows it.
+devDependency with no dependencies of its own, and hands the app the result as plain data: the glob
+gets `{ title, titleId }`, and `virtual:help-corpus` every file's `tokens` (below). `title` is the
+text of a leading `# ` heading (the guides have one, the page files do not), and the tree leaves that
+heading out because the drawer's title shows it.
 At runtime `HelpMarkdown.jsx` walks `tokens` into React elements. The parser never reaches the
 bundle (after `npm run build`, `dist/assets/*.js` has no `markedjs`), and nothing in the app uses
 `dangerouslySetInnerHTML`, so there is no HTML sink for the next thing to be piped into. Vitest
@@ -3495,6 +3537,33 @@ internet. Never a `title`. A local address, such as the laptop's `http://app.loc
 install guide names, needs no internet and is not marked. Drift check 109 holds every link in `help/` to a file and heading that
 exist, and `help/README.md` to listing every page exactly once.
 
+### The trees are fetched once the first page is drawn, then kept
+
+**Help must open when the connection has failed.** A person whose connection has failed is the one
+who needs help, so the panel cannot wait for the server when it is opened. It need not be in the
+bundle for that, though. Help was most of the entry chunk, about 1,050 kB of its 1,248, sent again
+by every release whatever it changed.
+
+**So the titles are in the bundle and the trees are not.** The plugin writes every file's `tokens`
+to one file of its own, `assets/help-<hash>.json`, named by its content, so a release that changes
+no help sends none. `prefetchHelp()` (`main.jsx`) fetches it once the browser is idle after the
+first page is drawn, and `JSON.parse` reads it, five times faster than the same data as a script.
+The trees then stay in memory for the page's life, so help opens with the server unreachable.
+nginx sends the file gzipped (263 kB) and the browser keeps it a year (*Configuration*, below).
+
+- **Opened first**, the panel says *Loading help…*. If the trees did not arrive, it says so and
+  offers **Try Again**; opening the panel again tries too. The titles, the drawer's title and a
+  link's target (`helpTarget()`) need no trees.
+- **The top bar's search** shows no Help group until the trees are in. Opening it fetches them if
+  the first fetch failed.
+- **A fetch, not a dynamic `import()`.** The HTML standard as written, and WebKit, keep a failed
+  module import for the page's life, so Try Again could fail without asking the server.
+- **The build checks the file against the glob.** The plugin walks `help/` for the trees, and a file
+  that one has and the other lacks stops the build.
+- **Under `npm run dev` and vitest** the plugin hands over the text inline (`inlineCorpus`), so
+  there is no file to fetch. A suite that reads the trees first awaits `loadHelp()`.
+  `__tests__/helpLoading.test.jsx` runs the build's path, with `fetch` answering for the server.
+
 ### Contents, Back and search
 
 The panel opens on the page's help, which follows the page as the person moves between tabs. Over
@@ -3509,8 +3578,8 @@ another language (#446) would be another set of files, and the contents and the 
 whichever set is loaded.
 
 **Search** covers every heading of every file in `help/`, and every block of prose under one: a
-paragraph, a list item, a table row. `src/help/searchIndex.js` builds the index from the bundled
-trees the first time it is asked for, so the corpus's text ships once. The matcher is written by
+paragraph, a list item, a table row. `src/help/searchIndex.js` builds the index from the trees the
+first time it is asked for once they are in, so the corpus's text ships once. The matcher is written by
 hand: lower case, split on anything that is not a letter or a digit, every term must start a word
 of the entry (prose is read with its heading's words). It gives one result per heading, ranked
 heading matches first, then prose; within each, the current page's first; then reading order. The
@@ -3519,7 +3588,7 @@ file at that heading. The index and the matcher are exported for the top bar's s
 
 | Export | What it is |
 | :--- | :--- |
-| `helpIndex()` | every entry, `{ file, page, id, heading, kind, text }`: `file` a key of `HELP_FILES`, `id` the heading it sits under (`''` before the first), `page` the file's title, `kind` `'heading'` or `'text'` |
+| `helpIndex()` | every entry, `{ file, page, id, heading, kind, text }`: `file` a key of `HELP_FILES`, `id` the heading it sits under (`''` before the first), `page` the file's title, `kind` `'heading'` or `'text'`; none before the trees are in |
 | `searchHelp(query, { currentFile, limit, index })` | ranked results, `{ file, id, heading, page, kind, snippet }`; `limit` defaults to `HELP_RESULT_LIMIT` (20) |
 | `helpTerms(text)` | the matcher's split, for highlighting |
 
@@ -4021,8 +4090,19 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     modal has no address and uses `useLocalSortableRows`.
   - **Groups sort inside themselves.** The Metric Catalog's and the Entities page's groups keep their order,
     and `useTableSort(columns).apply(rows)` sorts each group's rows.
-  - **A table loaded a page at a time from the server keeps its order** and has no sortable headers:
-    sorting in the browser would sort only the rows on screen. Backups is the one such table.
+  - **A table loaded a page at a time sorts on the server**, since a sort in the browser would sort
+    only the rows on screen. Backups and the Capture page's Captures and Playbacks are the three.
+    Each looks and behaves as every other table: the same `SortHeader`, the same `?sort=` and the same
+    three clicks. It takes `useTableSort(columns)` alone, with `columns` naming what its read can
+    order by (`BACKUP_RUN_SORT` and `JOB_HISTORY_SORT` in `api.js`), and passes the sort to the read.
+    The read orders by a view's sort key (`0347`): the column with its empty cells last either way,
+    then the list's own order, newest first, then `id`, so equal rows keep that order and a page
+    boundary never repeats or skips a row. The rows are drawn as they arrive. Show more asks for more
+    from the top in the same order, a growing `limit` rather than a cursor, which would need a cursor
+    for every column. A key holds what its cell shows: a status ranks in `severityRank()`'s order
+    (mirror check 190), and text compares in natural order (the `natural_sort` collation). A column
+    the server cannot order by, such as a name resolved in the browser or a value worked out there,
+    stays a `ColumnHeader`, and `sortableTables.test.js` says why.
   - **The arrow hangs in the header cell's right padding**, so a sortable column is no wider than it
     was and the header keeps its one line. The focus ring goes round the label and the arrow. `sortableTables.test.js` lists every file that draws a
     table, with the reason each unsortable one keeps its order, so a new table cannot ship unsorted.

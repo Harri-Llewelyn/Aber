@@ -34,6 +34,10 @@ function useSortOver(columns, value, setValue) {
  * `active` is false while the table's tab is not the one shown, for a page that keeps every tab's
  * table in one component: the hidden table then neither reads the sort nor tidies away one meant
  * for the table that is shown.
+ *
+ * A table loaded a page at a time sorts on the server: it takes this hook alone, with `columns`
+ * naming the columns its read can order by (any value: nothing here reads them), passes `column`
+ * and `descending` to the read, and never calls `apply`.
  */
 export function useTableSort(columns, { key = 'sort', active = true } = {}) {
   const valid = useCallback((value) => parseSort(value, columns) !== null, [columns])

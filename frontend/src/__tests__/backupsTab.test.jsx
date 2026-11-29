@@ -626,7 +626,7 @@ describe('the row of cards', () => {
     await screen.findByTestId('run-j-1')
     const runs = screen.getByRole('button', { name: /^Backup runs\./ })
     expect(runs).toBe(card('runs'))
-    expect(cardName('runs')).toContain('The card opens the newest run.')
+    expect(cardName('runs')).toContain('Opens the newest run.')
     fireEvent.click(runs)
     expect(runs).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('run-j-1')).toHaveClass('row-selected')
@@ -842,7 +842,7 @@ describe('whether backups are working now', () => {
     expect(card('runs')).toHaveClass('summary-card-danger')
     expect(cardName('runs')).toContain('The last backup failed, and none has succeeded since.')
     expect(cardName('runs')).toMatch(/The last good backup was taken .*2026/)
-    expect(cardName('runs')).toContain('The card opens the failed run, with its reason.')
+    expect(cardName('runs')).toContain('Opens the failed run, with its reason.')
   })
 
   it('says no backup has succeeded yet when every run so far has failed', async () => {

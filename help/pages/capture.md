@@ -8,7 +8,7 @@ Use this page to record what the broker actually carried, and play it back later
 - **On the Gateways and Devices tabs**, you record one subject at a time. A gateway's capture holds everything it publishes, including every device beneath it. A device's capture holds that one device, plus its gateway's birth certificate. It records the device under its Sparkplug ID, its Published ID if it has one, and its UUID. There is no capture of the whole broker.
 - **The search box** finds a name or a Sparkplug ID, on the Gateways and Devices tabs. **The Capture filter** beside it narrows the list to subjects with or without a capture. Both stay set when you move between Gateways and Devices. On the Devices tab, **the gateway filter** narrows the list to the devices of the gateways you tick. Each value shows how many subjects have it.
 - **The columns** are the subject, its Sparkplug ID and its Type (Remote, Third-party, Host or Simulated). The last column is the one stored capture, with its messages, size and date. **UPLOADED** marks a file that was not recorded here. **NO BIRTH** marks a capture with no birth certificate in it.
-- **A column's heading sorts the table** by that column, on the Gateways and Devices tabs. Click it again to reverse the order, and a third time to go back to the usual order. A status sorts the most serious first, and an empty cell always sorts last. The page's address keeps the order, so a link or a reload shows the table the same way.
+- **A column's heading sorts the table** by that column, on every tab. Click it again to reverse the order, and a third time to go back to the usual order. A status sorts the most serious first, and an empty cell always sorts last. The page's address keeps the order, so a link or a reload shows the table the same way.
 - **Gateway**, on the Devices tab, is a chip that opens the device's gateway on the Gateways page. A device whose gateway is not a capture subject reads **Unbound**.
 - **The table fits the window.** With less room, the Devices tab hides **Gateway** first. Then both tabs hide **Type**, then the Sparkplug ID. The details panel shows each of them.
 - **Selecting a row**, by clicking it or pressing Enter on it, opens the details panel. It shows how long the recording ran and why it stopped, the recorded rate, the devices and metrics the capture holds, and the actions.
@@ -46,9 +46,11 @@ If a playback completes but loses readings whose timestamps were too old or too 
 
 **Captures** lists every recording that has finished, newest first. **Playbacks** lists every playback that has finished, newest first. A row says when it was started, what it was about, how it ended and how long it ran. It also says who started it. A failed row says why it failed. The strips above the list show a failure for fifteen minutes; these tabs keep it.
 
-Each tab shows the newest 20. The button at the foot of the table loads the next 20: **Show 20 More Recordings** on Captures, and **Show 20 More Playbacks** on Playbacks. The columns do not sort.
+Each tab shows the newest 20. The button at the foot of the table loads the next 20: **Show 20 More Recordings** on Captures, and **Show 20 More Playbacks** on Playbacks.
 
-**Search**, first in the toolbar, narrows the list. Press **/** to reach it. It matches the note or the file name, the subject's name and Sparkplug ID, who started the job, how it ended, why it failed, and the job's ID. It also looks through older jobs that the foot's button has not loaded, up to the newest 1,000. The address keeps the search, so a link can carry it.
+**Started**, **Subject**, **Status** and **Length** sort the whole list, not only the jobs loaded. So the longest recordings, or the failed ones, come first. The button at the foot then loads the next 20 in that order. **Started by** and **Failure** do not sort.
+
+**Search**, first in the toolbar, narrows the list. Press **/** to reach it. It matches the note or the file name, the subject's name and Sparkplug ID, who started the job, how it ended, why it failed, and the job's ID. It also looks through older jobs that the foot's button has not loaded, up to the newest 1,000. With a column sorted, it looks through the first 1,000 in that order. The address keeps the search, so a link can carry it.
 
 A message about a recording or a playback opens its tab with only that job listed, under **Showing one recording** or **Showing one playback**. Select **Show all** to see the rest. A job that is still running is not listed until it ends. The strip above the table shows it meanwhile.
 

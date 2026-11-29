@@ -121,6 +121,9 @@ npm run dev:test
 # checks: what the server says about a seeded plant against the Directory, then its quality and
 # subscriptions against what the run publishes (i3x/README.md -> Testing).
 npm run dev:test -- --filter=i3x
+# How the dashboard's server sends its files, through the ingress: the entry chunk and the help
+# corpus gzipped and kept a year, a missing chunk 404, the index page no-cache. CI runs it too.
+node test-harness/frontend-delivery.mjs --base=http://127.0.0.1 --host=app.localhost
 # The dashboard under its Content-Security-Policy, in a headless Chrome: the pages before sign-in,
 # every page navigation.jsx declares, an area plan and two 3D models it makes and then deletes,
 # and sign-out. Fails listing each refusal a page or one of its workers reports. Chrome is

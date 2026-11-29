@@ -2633,6 +2633,25 @@ def _select_output_name(item: str) -> str:
     return re.search(r'"?(\w+)"?\s*$', item).group(1)
 
 
+_NOT_AN_ALIAS = {"LEFT", "RIGHT", "INNER", "FULL", "CROSS", "JOIN", "ON", "WHERE", "GROUP", "ORDER", "LIMIT", "UNION"}
+
+
+def _star_columns(sql: str, from_at: int, alias, columns: dict) -> set:
+    """
+    The columns `alias.*` (or a bare `*`) brings into a view: the columns of the table the view's FROM or
+    JOIN names under that alias, as replayed so far. A view written `j.*` takes a column added to its
+    table later on the next replay of its file.
+    """
+    end = sql.find(";", from_at)
+    body = sql[from_at:end if end >= 0 else None]
+    tables = {}
+    for t in re.finditer(r'\b(?:FROM|JOIN)\s+public\.(\w+)(?:\s+(?:AS\s+)?"?(\w+)"?)?', body, re.I):
+        name = t.group(2) if t.group(2) and t.group(2).upper() not in _NOT_AN_ALIAS else t.group(1)
+        tables[name] = t.group(1)
+    picked = [tables.get(alias)] if alias else list(tables.values())
+    return set().union(*(columns.get(table, set()) for table in picked if table)) if picked else set()
+
+
 def _relation_columns() -> dict:
     """
     The columns of every `public` table and view, replaying the live migrations in filename order.
@@ -2658,8 +2677,15 @@ def _relation_columns() -> dict:
                     item.split()[0].strip('"') for item in items if not _KEYWORD_ITEMS.match(item)
                 }
             elif m.group("view"):
-                items, _ = _split_top_level(sql, m.end(), stop_at_from=True)
-                columns[m.group("view")] = {_select_output_name(item) for item in items}
+                items, from_at = _split_top_level(sql, m.end(), stop_at_from=True)
+                view_columns = set()
+                for item in items:
+                    star = re.fullmatch(r'(?:"?(\w+)"?\.)?\*', item)
+                    if star:
+                        view_columns |= _star_columns(sql, from_at, star.group(1), columns)
+                    else:
+                        view_columns.add(_select_output_name(item))
+                columns[m.group("view")] = view_columns
             elif m.group("dropped"):
                 columns.pop(m.group("dropped"), None)
             else:
@@ -2850,7 +2876,7 @@ class TestAddressSpaceReads(unittest.TestCase):
         self.assertEqual(
             sorted(relation for relation, _ in pg.calls),
             ["areas", "cells", "device_locations", "device_nameplate", "device_schemas", "devices",
-             "gateways", "metric_catalog", "schemas", "system_settings"],
+             "gateways", "metric_catalog", "metric_semantic_id_crosswalk", "schemas", "system_settings"],
         )
 
     def test_the_history_reads_name_real_columns(self):

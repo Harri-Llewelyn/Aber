@@ -58,7 +58,7 @@ asset.
 `aasGlobalAssetId`. A shell's telemetry submodel has a second history link, to `/objects/history`
 here, which names its metrics by their elementIds. Both are made from the `sparkplug_id` by one rule,
 which [`asset-identities.json`](../test-harness/fixtures/asset-identities.json) holds `shell.ts` and
-`address_space.py` to. A device's recorded nameplate is a component here too (see
+`address_space.py` to. A device's nameplate is a component here too, resolved as the shell's is (see
 [Address space](#address-space)).
 
 ## Why it is a separate long-lived service
@@ -242,20 +242,38 @@ The mappings that are decisions rather than mechanics:
   metric's value is its latest sample, with the quality the table below gives its device; one
   never published is `GoodNoData` while its device is online. There is no metric-group level,
   because `Controller` and `Controller/EXECUTION` can both be metrics.
-- **A device's nameplate is a component too.** A device whose nameplate has a value has one
-  `Nameplate`, `i3x:nameplate:<sparkplug_id>`, a leaf component as a metric is. Its value is the
-  fields the shell's Digital Nameplate exports, from `device_nameplate`, under the template's idShorts,
-  with `AddressInformation` as an object. A field with no value, or only spaces, is null. Mirror check
-  180 holds the fields to the shell's.
-  - **It is what somebody recorded, not a reading.** It is `Good` whatever its device's state, at the
-    time it was saved, and stays out of the device's map. It has no history, and no message changes it,
-    so a subscription receives nothing for it.
+- **A device's nameplate is a component too.** A device has a `Nameplate`,
+  `i3x:nameplate:<sparkplug_id>`, a leaf component as a metric is. It is there when the recorded
+  nameplate has a value, or the device's last DBIRTH declared a metric that may answer a field. Its
+  value is the fields the shell's Digital Nameplate exports, under the template's idShorts, with
+  `AddressInformation` as an object. Mirror check 180 holds the fields to the shell's.
+  - **It takes the published value first, as the shell's nameplate does.** A field is the value the
+    device publishes under the field's OPC 40001 Machinery id, else the one recorded in
+    `device_nameplate`. `SerialNumber` and `FirmwareVersion` then fall back to the `SERIAL_NUMBER` and
+    `Controller/FIRMWARE` metrics. A field with no value, or only spaces, is null.
+    [`nameplate-fields.json`](../test-harness/fixtures/nameplate-fields.json) holds `shell.ts` and
+    `address_space.py` to one answer, case by case, and mirror check 187 holds the ids they join on.
+  - **A published value is the one its metric serves.** That is the metric component's current value,
+    filled from `telemetry_latest` after a restart, where the shell reads the birth value. For a field
+    a device states at birth, the two are one value. Ingestion keeps a DBIRTH's values in
+    `asset_config`, not the historian. So after a restart, a value published only at birth is missing
+    here until the device publishes it again, as its metric's value is. The metric that answers a
+    Machinery id is the one the shell's join picks from the whole catalogue: an own id first, then a
+    further id, each the first by name.
+  - **It is not held to its device's liveness,** as the shell's nameplate is not. It is `Good` while a
+    field has a value, whatever its device's state, at the newest time one was recorded or published.
+    With no field yet, its value is null and `GoodNoData`, as a device's is. It stays out of the
+    device's map.
+  - **It is `Uncertain` while a metric that would answer a field first has no value here.** The value it
+    gives may then not be the shell's. That is so after a restart, until the device publishes the metric
+    again, and while the historian cannot be read. With no field then, it is `GoodNoData`, or `Bad`
+    while the historian cannot be read.
+  - **It has no history, and a subscription receives nothing for it.** A published field changes with
+    its metric, so register the metric to receive the change.
   - **Its type is the template's, adapted.** `i3x:type:nameplate` is in
     `https://admin-shell.io/idta/nameplate/3/0?projection=i3X`, with the template's id as its
     `sourceTypeId`. Each field is a nullable string. The type is served while a device has a
     nameplate, as a metric's type is while its catalog row exists.
-  - **The values a device publishes are not in it.** The shell takes a field from a metric the device
-    publishes under an OPC 40001 id before the recorded one. Here that metric is a component of its own.
 
   A metric's type is its catalog row, `i3x:type:metric:<name>`, read at request time and never
   written back. Its schema is a scalar from the row's Sparkplug datatype, with these keywords:
@@ -628,7 +646,7 @@ that is not a string failing its own item with a 400. A `subscriptionId` that is
 | A device at `maxDepth: 0`, or 2 or more | The device, and each of its metrics as `<device>/<metric>`, in one batch when both change |
 | A metric, `<device>/<metric>` | That metric only, whatever its depth |
 | A gateway | That gateway only: its birth, its death, and a heartbeat that changes its live status. It composes nothing, so not its devices |
-| A device's Nameplate, `i3x:nameplate:<device>` | Nothing: no message changes it. Read it with `/objects/value` |
+| A device's Nameplate, `i3x:nameplate:<device>` | Nothing. A published field changes with its metric, which a registration of that metric receives. Read the Nameplate with `/objects/value` |
 | The site, an area, a cell, a lane or Unassigned | Nothing |
 
 **A metric's parent is read from its elementId.** A device's metrics are the components that change,

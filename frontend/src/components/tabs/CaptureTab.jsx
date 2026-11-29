@@ -284,7 +284,8 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
     ], row => !needle || row.name.toLowerCase().includes(needle)
       || (row.sparkplugId || '').toLowerCase().includes(needle))
   }, [allRows, storedFilter, gatewayFilter, search, subjectKind])
-  const [rows, sort] = useSortableRows(matchingRows, subjectKind === 'device' ? DEVICE_SORT : GATEWAY_SORT)
+  // Off on Captures and Playbacks, whose table holds its own sort (CaptureHistory.jsx) in the same key.
+  const [rows, sort] = useSortableRows(matchingRows, subjectKind === 'device' ? DEVICE_SORT : GATEWAY_SORT, { active: !!subjectKind })
 
   // A filter counts only on a tab that shows it -- otherwise switching tabs with one set would show
   // "Clear filters (1)" for a control that is not on screen. The gateway filter is on Devices only.
