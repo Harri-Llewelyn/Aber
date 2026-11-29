@@ -6252,6 +6252,15 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 }
 .trail-list-transaction-head > th .section-count { margin-left: 8px; height: 18px; }
 tbody tr.trail-list-transaction-head:hover { background: none; }
+/* With a transaction's heading the list is a table with group rows, so a hidden column stays at no
+   width; the wider steps' chevron rules would still pad Changed fields, then Who, as the last cell
+   they see. Later than those rules, and as specific, so these win. */
+@container table (max-width: 1099px) {
+  .table-fit.trail-list tr.row-selectable > td.fit-1100 { padding-right: 0; }
+}
+@container table (max-width: 879px) {
+  .table-fit.trail-list tr.row-selectable > td.fit-880 { padding-right: 0; }
+}
 .trail-list-transaction > tr:not(.trail-list-transaction-head):not(.row-selected) > td:first-child {
   box-shadow: inset 3px 0 0 var(--text-dim);
 }
