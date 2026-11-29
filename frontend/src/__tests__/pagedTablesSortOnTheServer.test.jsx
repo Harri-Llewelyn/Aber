@@ -260,4 +260,14 @@ describe('the Captures and Playbacks tabs sort on the server', () => {
     renderTab()
     expect(await screen.findByText('Searched the first 1,000 of 1,432 finished recordings, in this order. The rest are not searched.')).toBeInTheDocument()
   })
+
+  it('says it is searching more jobs, not older ones, while a sorted search reads on', async () => {
+    api.jobHistory.mockImplementation((kind, { limit }) => (limit > HISTORY_PAGE
+      ? new Promise(() => {})
+      : Promise.resolve(page(JOBS, limit))))
+    at('/capture/captures?sort=-length&search=zebra')
+    renderTab()
+    expect(await screen.findByText(/Loading more finished recordings/)).toBeInTheDocument()
+    expect(screen.queryByText(/older/)).toBeNull()
+  })
 })

@@ -162,7 +162,7 @@ function JobList({ kind, refreshKey, subjectName, search, sort }) {
         />
       ) : found.length === 0 ? (
         reading
-          ? <LoadingState label={`older ${what}`} />
+          ? <LoadingState label={`${sort.column ? 'more' : 'older'} ${what}`} />
           : <EmptyState
             icon={kind === 'playback' ? <IconPlay size={36} /> : <IconRecord size={36} />}
             filtered
@@ -176,7 +176,7 @@ function JobList({ kind, refreshKey, subjectName, search, sort }) {
             <div className="list-foot">
               <span className="list-foot-end" role="status">
                 {reading
-                  ? `Searching older ${what}…`
+                  ? `Searching ${sort.column ? 'more' : 'older'} ${what}…`
                   : more
                     ? searchedPart(rows.length, total, what, sort)
                     : `${found.length} of ${rows.length} ${what} match.`}
