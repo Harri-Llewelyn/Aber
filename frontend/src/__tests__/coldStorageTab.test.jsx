@@ -358,11 +358,11 @@ describe('how far behind the archive is', () => {
     await show([row()], 'Administrator', backlogRow({ enabled: true, overdue_seconds: 20 * 86400 }))
     await waitFor(() => expect(screen.getByText('Unexported since')).toBeInTheDocument())
     expect(backlogWarns()).toBe(true)
-    // Words and an icon as well as the colour, which is never the only signal.
+    // Words, and the warning icon as the figure's marker, as well as the colour, which is never the only signal.
     const state = screen.getByTestId('card-backlog-state')
     expect(state).toHaveAttribute('role', 'status')
     expect(state).toHaveTextContent('Behind by 20 days')
-    expect(state.querySelector('svg')).not.toBeNull()
+    expect(screen.getByTestId('card-backlog').querySelector('.summary-card-marker svg')).not.toBeNull()
     expect(screen.getByTestId('card-backlog')).toHaveAccessibleName(/20 days past the 90-day threshold.*Archive Backlog alert fires/)
   })
 

@@ -54,13 +54,14 @@ const BACKUP_RETENTION_FLOOR = 3
  * The databases pgBackRest backs up, in the order the page lists them; a key is also the selection
  * that opens that database's panel rather than a run's. The historian's state is read over the FDW
  * and can be unreachable, and only it takes requests: the platform backup already dumps the
- * platform database.
+ * platform database. `hue` colours its figure's marker.
  */
 const PHYSICAL = [
   {
     key: 'platform',
     read: () => api.platformBackupState(),
     name: 'Platform database',
+    hue: 'violet',
     noun: 'the platform database',
     unreachable: 'Its backup record did not answer.',
     staleHint: ' With no failure recorded, the backup sidecar is probably not running: kubectl -n aber logs supabase-db-0 -c pgbackrest says why.'
@@ -69,6 +70,7 @@ const PHYSICAL = [
     key: 'historian',
     read: () => api.historianBackupState(),
     name: 'Historian',
+    hue: 'teal',
     noun: 'the historian',
     unreachable: 'Its database did not answer: the timescaledb pod is probably down or restarting.',
     staleHint: ' Take a Backup asks for one; if its request is not picked up, the backup sidecar is not running.'
@@ -475,7 +477,7 @@ function backupStateSentence(summary, state) {
       ? 'No backup has succeeded yet.'
       : `None has succeeded since the first was queued ${formatDateTime(summary.firstRecordedAt)}.`
   return failed
-    ? `The last backup failed, and none has succeeded since. ${lastGood} The card opens the failed run, with its reason.`
+    ? `The last backup failed, and none has succeeded since. ${lastGood} Opens the failed run, with its reason.`
     : `No backup has succeeded in ${BACKUP_STALE_HOURS} hours. ${lastGood} If nothing is queued or running, the backup service is probably not running.`
 }
 
@@ -546,6 +548,7 @@ function RunsCard({ summary, selected, onOpen }) {
     <SummaryCard
       title="Backup runs"
       testId="card-runs"
+      hue="blue"
       value={last ? formatRelative(last.started_at) : 'No good backup yet'}
       unit={last ? 'last good backup' : undefined}
       detail={summary.runs30d ? `${summary.succeeded30d} of ${summary.runs30d} succeeded in 30 days` : 'No runs in 30 days'}
@@ -566,7 +569,7 @@ function RunsCard({ summary, selected, onOpen }) {
           last?.duration_seconds != null && !slow && `The last good backup took ${formatDuration(last.duration_seconds)}.`,
           median != null && `The median of the last ${medianRuns} is ${formatDuration(median)}.`
         ),
-        onOpen && !failed && 'The card opens the newest run.'
+        onOpen && !failed && 'Opens the newest run.'
       )}
       selected={selected}
       onOpen={onOpen || undefined}
@@ -590,6 +593,7 @@ function StorageCard({ summary }) {
     <SummaryCard
       title="Storage"
       testId="card-storage"
+      hue="slate"
       value={service?.volumeFreeBytes != null ? formatBytes(service.volumeFreeBytes) : NO_VALUE}
       unit={service?.volumeTotalBytes != null ? `free of ${formatBytes(service.volumeTotalBytes)}` : 'free'}
       detail={`${formatBytes(summary.bytesHeld ?? 0)} in ${plural(held, 'backup')} · ${offsite ? `newest off site ${formatRelative(offsite.taken_at)}` : 'none off site'}`}
@@ -671,6 +675,7 @@ function PhysicalBackupCard({ db, row: h, selected, onOpen }) {
       <SummaryCard
         title={db.name}
         testId={testId}
+        hue={db.hue}
         value="Not known"
         detail={db.unreachable}
         state="Cannot be read"
@@ -698,6 +703,7 @@ function PhysicalBackupCard({ db, row: h, selected, onOpen }) {
     <SummaryCard
       title={db.name}
       testId={testId}
+      hue={db.hue}
       badge={request && <Badge tone={request.tone} size="sm">{request.label}</Badge>}
       value={h.last_success_at ? formatRelative(h.last_success_at) : 'No backup yet'}
       unit={h.last_success_at ? `last backup, ${kindWord(h.last_success_kind)}` : undefined}
