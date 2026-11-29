@@ -106,7 +106,7 @@ TWO ENVIRONMENT-SPECIFIC KNOBS, both in values, because neither can be inferred:
   (dict "from" "e2e-validate"       "to" $gw      "port" 8000 "why" "seeds through PostgREST")
   (dict "from" "e2e-validate"       "to" "node-red"           "port" 1880 "why" "check 7 probes all three auth surfaces")
   (dict "from" "e2e-validate"       "to" "i3x-service"        "port" 8090 "why" "checks 12-12f; its wait-for-i3x initContainer probes the same port")
-  (dict "from" "e2e-validate"       "to" "ingestion"          "port" 9108 "why" "its wait-for-ingestion initContainer reads aber_ingestion_mqtt_connected off the metrics endpoint -- without it the suite publishes before the daemon has subscribed and QoS 0 drops the fixtures")
+  (dict "from" "e2e-validate"       "to" "ingestion"          "port" (int .Values.ingestion.metrics.port) "why" "its wait-for-ingestion initContainer reads aber_ingestion_mqtt_connected off the metrics endpoint -- without it the suite publishes before the daemon has subscribed and QoS 0 drops the fixtures")
   (dict "from" "e2e-aas-export"     "to" $gw      "port" 8000 "why" "invokes aas-export and signs in")
   (dict "from" "load-test"          "to" "mosquitto"          "port" $brokerPort "why" "publishes the synthetic fleet's Sparkplug, one broker account per gateway, on the listener the in-cluster clients dial")
   (dict "from" "load-test"          "to" "mosquitto"          "port" (int .Values.mosquitto.metrics.port) "why" "reads the broker's exporter: the messages it dropped rather than delivered")
@@ -746,7 +746,9 @@ component to name --
 
 IT CANNOT BREAK THE SYMMETRY CHECK, by construction. CI asserts both directions for every edge in
 the generated pairs; these are not edges and have no in-chart component at the other end. The check
-reads `-egress-<component>` / `-ingress-<component>`, and this policy is named `-extra-ingress`.
+pairs flows by the `app.kubernetes.io/component` label of a policy's podSelector and of each peer's,
+not by a policy's name, and counts only a peer that carries one: a namespace or an IP block here names
+no component, so it adds no flow to pair. A `from` naming an in-chart component is an edge, above.
 
 NetworkPolicies are a union, so this only ever widens. A raw spec, so podSelector is yours to write.
 =================================================================================================
