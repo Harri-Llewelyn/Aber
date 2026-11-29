@@ -13,6 +13,8 @@ import { ENTITY_KIND_BY_TABLE, isAutomationAlert } from './constants'
  */
 export const deviceUrl = (id, archived = false) => pageUrl('devices', { search: id, lifecycle: archived && 'archived' })
 export const gatewayUrl = (id, archived = false) => pageUrl('gateways', { search: id, lifecycle: archived && 'archived' })
+/** The gateways that should be reporting and are not, by the Gateways page's Status filter: Stale and Offline. */
+export const offlineGatewaysUrl = () => pageUrl('gateways', { status: ['STALE', 'OFFLINE'] })
 export const cellUrl = (id, archived = false) => pageUrl('cells', { search: id, lifecycle: archived && 'archived' })
 export const areaUrl = (id, archived = false) => pageUrl('areas', { search: id, lifecycle: archived && 'archived' })
 export const schemaUrl = (uuid) => pageUrl('schemas', { search: uuid })
@@ -45,6 +47,9 @@ export const devicesInCellUrl = (id) => pageUrl('devices', { cell: id, lifecycle
 
 /** The devices in service in some cells: what History's pickers count as a cell's or an area's machines. */
 export const devicesInServiceInCellsUrl = (ids) => pageUrl('devices', { cell: ids })
+
+/** The devices that resolve to no cell and no lane: the Cell filter's Unassigned (DevicesTab's CELL_FILTER_UNASSIGNED). */
+export const unassignedDevicesUrl = () => pageUrl('devices', { cell: '__unassigned__' })
 
 /** The devices in service in one area: in its cells, Area-Wide in it, or following an Area-Wide gateway there. */
 export const devicesInAreaUrl = (id) => pageUrl('devices', { area: id })

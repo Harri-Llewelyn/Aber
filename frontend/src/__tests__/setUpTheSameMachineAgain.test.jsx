@@ -147,7 +147,8 @@ const openDrawer = async (row) => {
   api.enrolmentReadiness.mockResolvedValue({ ready: true, addresses: [], installer: INSTALLER })
   api.gatewayHoldsBrokerCredential.mockResolvedValue(false)
   render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} userRole="Shopfloor_Manager" />)
-  const list = () => within(document.querySelector('.page-main'))
+  // The card, not the page: the offline banner above it names the gateway too.
+  const list = () => within(document.querySelector('.page-main .card'))
   await waitFor(() => expect(list().getByText(row.gateway_name)).toBeInTheDocument())
   fireEvent.click(list().getByText(row.gateway_name))
   return within(document.querySelector('.context-panel'))

@@ -10,8 +10,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { HistoryTab } from '../components/tabs/HistoryTab'
 import { api } from '../api'
 import { telemetryKey } from '../utils/history'
-import { devicesInServiceInCellsUrl } from '../routes'
-import { tooltipOf } from '../test/tooltips'
+import { areaUrl } from '../routes'
 
 const { plots, polls } = vi.hoisted(() => ({ plots: [], polls: [] }))
 
@@ -148,12 +147,13 @@ describe('the Cell tab and its address', () => {
     const links = [...table.querySelectorAll('tbody td:first-child a')]
     expect(links.map(l => l.textContent)).toEqual(['Empty cell', 'Turning', 'Welding'])
     expect(links[1]).toHaveAttribute('href', '/history/cell/c1?range=7d')
-    // The count of machines is a link to them on the Devices page; nothing to open at zero.
-    const machines = within(links[1].closest('tr')).getAllByRole('link')[1]
-    expect(machines).toHaveAttribute('href', devicesInServiceInCellsUrl(['c1']))
-    expect(tooltipOf(machines)).toMatch(/^Show the \d+ machines? in Turning on the Devices page$/)
-    expect(within(links[0].closest('tr')).getAllByRole('link')).toHaveLength(1)
-    expect(within(table).getAllByText('Hall B')).toHaveLength(2)
+    // The area and the machines are chips that open them; none is a dash.
+    const [, areaCell, machinesCell] = within(links[1].closest('tr')).getAllByRole('cell')
+    expect(within(areaCell).getByRole('link', { name: 'Hall B' })).toHaveAttribute('href', areaUrl('a1'))
+    expect([...machinesCell.querySelectorAll('a.chip-link')].map(a => a.getAttribute('href')).every(h => h.startsWith('/devices?search='))).toBe(true)
+    expect(machinesCell.querySelectorAll('a.chip-link').length).toBeGreaterThan(0)
+    expect(within(links[0].closest('tr')).getAllByRole('cell').at(-1)).toHaveTextContent(/^—$/)
+    expect(within(table).getAllByRole('link', { name: 'Hall B' })).toHaveLength(2)
     expect(api.readCarriedTelemetry).not.toHaveBeenCalled()
   })
 

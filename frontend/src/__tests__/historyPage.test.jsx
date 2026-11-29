@@ -123,17 +123,18 @@ describe('the device picker', () => {
   it('lists every device but a quarantined one, each a link to its charts at the window shown', async () => {
     await visit('/history/device?range=7d')
     const table = screen.getByRole('table', { name: /choose a device/i })
-    const links = within(table).getAllByRole('link')
+    const links = [...table.querySelectorAll('tbody td:first-child a')]
     expect(links.map(l => l.textContent)).toEqual(['Lathe 3', 'Mill 2', 'Press 1', 'Robot 5'])
     expect(links[0]).toHaveAttribute('href', `/history/device/${LATHE}?range=7d`)
-    expect(within(table).getAllByText('Turning')).toHaveLength(2)
-    expect(within(table).getAllByText('Hall B')).toHaveLength(2)
+    // A device's cell and area are chips that open them on their pages.
+    expect(within(table).getAllByRole('link', { name: 'Turning' })).toHaveLength(2)
+    expect(within(table).getAllByRole('link', { name: 'Hall B' })).toHaveLength(2)
     expect(api.readCarriedTelemetry).not.toHaveBeenCalled()
   })
 
   it('narrows to what the search box names, and says when nothing matches', async () => {
     await visit('/history/device?search=press')
-    expect(within(screen.getByRole('table')).getAllByRole('link').map(l => l.textContent)).toEqual(['Press 1'])
+    expect([...screen.getByRole('table').querySelectorAll('tbody td:first-child a')].map(l => l.textContent)).toEqual(['Press 1'])
     fireEvent.change(screen.getByRole('searchbox', { name: /find a device/i }), { target: { value: 'nothing like it' } })
     expect(await screen.findByText('No device matches "nothing like it".')).toBeInTheDocument()
   })

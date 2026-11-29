@@ -6,7 +6,7 @@
 import React from 'react'
 import { cleanup, render, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { cellUrl, siteMapAreaUrl } from '../routes'
+import { cellUrl, deviceUrl, siteMapAreaUrl } from '../routes'
 import { AreasTab } from '../components/tabs/AreasTab'
 import { SiteMapTab } from '../components/tabs/SiteMapTab'
 import { api } from '../api'
@@ -719,14 +719,14 @@ describe('AreasTab files cells into areas', () => {
     expect(api.post).not.toHaveBeenCalled()
   })
 
-  it('says whether an area carries a plan, and how many of its cells sit on it', async () => {
+  it('says only whether an area carries a plan', async () => {
     await renderAreas()
     const rowA = rowFor('North Shop')
     expect(within(rowA).getByText('Plan')).toBeInTheDocument()
-    expect(within(rowA).getByText('2 cells placed')).toBeInTheDocument()
+    expect(within(rowA).queryByText(/cells? placed/)).toBeNull()
     const rowB = rowFor('Press Hall')
     expect(within(rowB).getByText('Default outline')).toBeInTheDocument()
-    expect(within(rowB).getByText('No cells placed')).toBeInTheDocument()
+    expect(within(rowB).queryByText(/cells placed/)).toBeNull()
   })
 
   it('shows no banner at all once every cell is filed', async () => {
@@ -752,7 +752,7 @@ describe('AreasTab files cells into areas', () => {
   /* The Site Map's count: the devices in service in the area's cells and Area-Wide in it, with
      Area-Wide a breakdown of that total. An archived device and a replay lane are left out, the lane
      even where it resolves into a cell, and an Area-Wide gateway is counted as a gateway. */
-  it('counts the devices in service in an area, its Area-Wide ones included, as the Site Map does', async () => {
+  it('lists the devices in service in an area, its Area-Wide ones included and marked, as the Site Map counts them', async () => {
     api.get.mockImplementation(routeGet({
       devices: [
         device, bms,
@@ -768,10 +768,13 @@ describe('AreasTab files cells into areas', () => {
     }))
     await renderAreas()
     const rowA = rowFor('North Shop')
-    // A plain number; the Area-Wide breakdown keeps its badge, and is part of the number.
-    expect(within(rowA).getByText('2')).not.toHaveClass('badge')
-    expect(within(rowA).getByText('1 Area-Wide')).toHaveClass('badge')
-    expect(tooltipOf(within(rowA).getByText('1 Area-Wide'))).toBe('1 of these belongs to the area rather than to a cell in it')
+    // The devices themselves, a chip each; the archived and the lane are left out, and the one that
+    // belongs to the area rather than to a cell says so.
+    const devices = [...rowA.querySelectorAll('td:last-child a.chip-link')]
+    expect(devices.map(a => a.querySelector('.chip-name').textContent)).toEqual(['CNC_01', 'BMS_A'])
+    expect(devices[0]).toHaveAttribute('href', deviceUrl('dev-1'))
+    expect(devices[1].querySelector('.chip-flag-muted')).toHaveTextContent('AREA-WIDE')
+    expect(devices[0].querySelector('.chip-flag-muted')).toBeNull()
 
     fireEvent.click(screen.getByText('North Shop'))
     expect(within(panel()).getByText('2 Cells · 2 Gateways · 2 Devices')).toBeInTheDocument()
@@ -1204,7 +1207,10 @@ describe('AreasTab: sorting by a column (#801)', () => {
     // 4, 5 and 6: the archived cell's devices do not count, and Boiler House's Area-Wide five do.
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
     expect(names()).toEqual(['Line 10', 'Boiler House', 'Line 9'])
-    expect(within(screen.getByText('Boiler House').closest('tr')).getByText('5 Area-Wide')).toBeInTheDocument()
+    // Its devices are chips, the Area-Wide ones marked; three shown, and one link to the rest.
+    const boiler = screen.getByText('Boiler House').closest('tr')
+    expect(boiler.querySelectorAll('td:last-child a.chip-link')).toHaveLength(3)
+    expect(within(boiler).getByRole('link', { name: 'and 2 more' })).toBeInTheDocument()
 
     // The two with the default outline keep the order they came in.
     fireEvent.click(screen.getByRole('button', { name: 'Plan' }))

@@ -5,6 +5,7 @@ import { SchemasTab } from '../components/tabs/SchemasTab'
 import { api } from '../api'
 import { expectCardHeading, expectSearchFirst, expectToolbarButton } from '../test/cardHeading'
 import { tooltipOf } from '../test/tooltips'
+import { deviceUrl } from '../routes'
 
 /**
  * The schema registry. The metric catalog left this page for its own (MetricsTab.test.jsx), so
@@ -63,8 +64,8 @@ describe('the schemas card header', () => {
 })
 
 /**
- * The registry rows: the Devices column is a link that says what it counts, a row opens the
- * drawer by mouse and by keyboard, and the drawer carries the schema's icon and one primary.
+ * The registry rows: the Devices column draws the devices, a chip each, a row opens the drawer by
+ * mouse and by keyboard, and the drawer carries the schema's icon and one primary.
  */
 describe('the registry rows', () => {
   const schema = (n, name) => ({
@@ -77,24 +78,28 @@ describe('the registry rows', () => {
   const device = (id, schemaId) => ({ asset_id: id, asset_name: id, submodel_schema_ids: [schemaId] })
 
   let onSelectSchema
+  let onSelectDevice
   const renderRegistry = async () => {
     onSelectSchema = vi.fn()
+    onSelectDevice = vi.fn()
     api.get.mockImplementation((path) => Promise.resolve({
       '/api/v1/schemas': [S1, S2, S3],
       '/api/v1/metric-catalog': CATALOG,
       '/api/v1/devices': [device('d1', S1.schema_uuid), device('d2', S1.schema_uuid), device('d3', S1.schema_uuid), device('d4', S2.schema_uuid)]
     }[path] || []))
-    render(<SchemasTab showToast={vi.fn()} hasPermission={() => true} onSelectSchema={onSelectSchema} />)
+    render(<SchemasTab showToast={vi.fn()} hasPermission={() => true} onSelectSchema={onSelectSchema} onSelectDevice={onSelectDevice} />)
     await waitFor(() => expect(screen.getByText('Three_Devices')).toBeTruthy())
   }
   const devicesCell = (name) => screen.getByText(name).closest('tr').lastElementChild
 
-  it('words the Devices link "3 devices" and "1 device", with a plain dash at zero', async () => {
+  it('draws a version’s devices as chips, three before one link to the rest, with a plain dash at zero', async () => {
     await renderRegistry()
 
-    expect(devicesCell('Three_Devices').querySelector('a.count-link')).toHaveTextContent(/^3 devices$/)
-    expect(devicesCell('Three_Devices').querySelector('a.count-link')).toHaveAttribute('href', `/devices?schema=${S1.schema_uuid}`)
-    expect(devicesCell('One_Device').querySelector('a.count-link')).toHaveTextContent(/^1 device$/)
+    const chips = (name) => [...devicesCell(name).querySelectorAll('a.chip-link')]
+    expect(chips('Three_Devices').map(a => a.textContent)).toEqual(['d1', 'd2', 'd3'])
+    expect(chips('Three_Devices')[0]).toHaveAttribute('href', deviceUrl('d1'))
+    expect(devicesCell('Three_Devices').querySelector('a.count-link')).toBeNull()
+    expect(chips('One_Device').map(a => a.textContent)).toEqual(['d4'])
     expect(devicesCell('No_Devices')).toHaveTextContent(/^—$/)
     expect(devicesCell('No_Devices').querySelector('a, button')).toBeNull()
     // No pill markup anywhere in the column, and none on the card heading.
@@ -102,11 +107,11 @@ describe('the registry rows', () => {
     expect(document.querySelector('.card-heading .section-count')).toBeNull()
   })
 
-  it('opens the Devices page filtered to the schema, without opening the drawer', async () => {
+  it('opens a device from its chip, without opening the drawer', async () => {
     await renderRegistry()
 
-    fireEvent.click(screen.getByRole('link', { name: '3 devices' }))
-    expect(onSelectSchema).toHaveBeenCalledWith(S1.schema_uuid)
+    fireEvent.click(screen.getByRole('link', { name: 'd1' }))
+    expect(onSelectDevice).toHaveBeenCalledWith('d1')
     expect(document.querySelector('.row-selected')).toBeNull()
   })
 
@@ -121,8 +126,8 @@ describe('the registry rows', () => {
     fireEvent.keyDown(row, { key: ' ' })
     expect(row).not.toHaveClass('row-selected')
 
-    // Enter on the link inside the row is the link's, not the row's.
-    fireEvent.keyDown(screen.getByRole('link', { name: '3 devices' }), { key: 'Enter' })
+    // Enter on a link inside the row is the link's, not the row's.
+    fireEvent.keyDown(screen.getByRole('link', { name: 'd1' }), { key: 'Enter' })
     expect(row).not.toHaveClass('row-selected')
   })
 
@@ -173,10 +178,11 @@ describe('what a schema’s device count counts', () => {
   const devicesCell = (name) => screen.getByText(name).closest('tr').lastElementChild
   const names = () => [...document.querySelectorAll('.table-wrap tbody tr')].map(r => r.querySelector('strong').textContent)
 
-  it('counts the devices in service the link opens, and sorts by that count', async () => {
+  it('draws the devices in service, and sorts by how many there are', async () => {
     await renderCounts()
-    expect(devicesCell('Lathe_Schema').querySelector('a.count-link')).toHaveTextContent(/^1 device$/)
-    expect(devicesCell('Press_Schema').querySelector('a.count-link')).toHaveTextContent(/^2 devices$/)
+    const chips = (name) => [...devicesCell(name).querySelectorAll('a.chip-link')].map(a => a.textContent)
+    expect(chips('Lathe_Schema')).toEqual(['Lathe_01'])
+    expect(chips('Press_Schema')).toEqual(['Press_01', 'Press_02'])
     expect(tooltipOf(within(screen.getByRole('columnheader', { name: 'Devices' })).getByRole('button')))
       .toMatch(/^Devices in service using this version, not counting quarantined ones/)
 
@@ -266,9 +272,9 @@ describe('the registry sorts by a column (#801)', () => {
     expect(address()).toBe('/schemas?sort=-version')
   })
 
-  it('sorts Devices by the count the link shows, with the dash at zero sorting as none', async () => {
+  it('sorts Devices by how many the cell draws, with the dash at zero sorting as none', async () => {
     await renderSorted()
-    expect(screen.getByRole('link', { name: '2 devices' }).closest('tr')).toBe(screen.getByText('Press_Schema').closest('tr'))
+    expect(screen.getByText('Press_Schema').closest('tr').querySelectorAll('td:last-child a.chip-link')).toHaveLength(2)
 
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
     expect(names()).toEqual(['Oven_Schema', 'Robot_Schema', 'Press_Schema', 'Lathe_Schema'])

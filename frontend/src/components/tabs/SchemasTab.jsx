@@ -26,6 +26,7 @@ import { ClearFilters } from '../common/ClearFilters'
 import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
 import { RecordChip } from '../common/RecordChip'
+import { TagList } from '../common/TagList'
 import { DerivedTag } from '../common/DerivedTag'
 import {
   IconCheck, IconClipboardList, IconCpu, IconFileCode, IconLock, IconGitBranch, IconPencil, IconDownload, IconUpload, IconTrash, IconHistory
@@ -37,10 +38,11 @@ import { FilterDropdown, FilterList } from '../common/FilterChecklist'
 import { FiltersPopover } from '../common/FiltersPopover'
 import { applyFacets } from '../../utils/listFilters'
 import { useSortableRows } from '../../hooks/useTableSort'
-import { breakAfterSeparators, plural } from '../../utils/format'
+import { breakAfterSeparators, NO_VALUE, plural } from '../../utils/format'
 import { modelledMetrics, schemaIdsForDevice } from '../../utils/deviceTags'
 import { isDeviceInService } from '../../utils/inService'
 import { isShadowDevice } from '../../utils/fleetCounts'
+import { deviceChipProps } from '../../utils/deviceStatus'
 import { templateList } from '../../utils/idtaTemplates'
 
 /**
@@ -484,8 +486,8 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
                   <SortHeader sort={sort} column="name">Schema Name</SortHeader>
                   <SortHeader sort={sort} column="version" title="Lineage position and lifecycle state. Only a draft is editable.">Version</SortHeader>
                   <SortHeader sort={sort} column="change" className="fit-700" title="Why this version exists, recorded when it was created">Change Description</SortHeader>
-                  <SortHeader sort={sort} column="uuid" className="fit-id fit-520">Schema UUID</SortHeader>
-                  <SortHeader sort={sort} column="devices" title="Devices in service using this version, not counting quarantined ones. The link opens the Devices page on them.">Devices</SortHeader>
+                  <SortHeader sort={sort} column="uuid" className="fit-id fit-700">Schema UUID</SortHeader>
+                  <SortHeader sort={sort} column="devices" title="Devices in service using this version, not counting quarantined ones, each opening on the Devices page.">Devices</SortHeader>
                 </tr>
               </thead>
               <tbody>
@@ -534,20 +536,22 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
                       <td className="cell-meta schema-change-cell fit-700">
                         {sch.change_description || '—'}
                       </td>
-                      <td className="fit-id fit-520"><CopyableId value={sch.schema_uuid} label="schema UUID" onNotify={showToast} /></td>
+                      <td className="fit-id fit-700"><CopyableId value={sch.schema_uuid} label="schema UUID" onNotify={showToast} /></td>
                       <td>
-                        {/* A link to "which devices are these?": the Devices page filtered to this
-                            schema. Nothing to open at zero, so a plain dash. */}
+                        {/* The devices themselves, a chip each; past three, one link to the Devices
+                            page filtered to this schema. None is the quiet dash. */}
                         {count > 0 ? (
-                          <RouteLink
-                            className="count-link"
-                            to={devicesForSchemaUrl(sch.schema_uuid)}
-                            onNavigate={() => onSelectSchema?.(sch.schema_uuid)}
-                            title={`Show the ${plural(count, 'device')} using this schema`}
-                          >
-                            {plural(count, 'device')}
-                          </RouteLink>
-                        ) : '—'}
+                          <TagList
+                            line
+                            limit={3}
+                            tags={devicesForSchema(sch.schema_uuid).map(d => ({
+                              key: d.asset_id,
+                              label: d.asset_name,
+                              chip: <RecordChip {...deviceChipProps(d)} onNavigate={() => onSelectDevice?.(d.asset_id)} />
+                            }))}
+                            more={{ to: devicesForSchemaUrl(sch.schema_uuid), title: `Show every device using ${sch.schema_name} on the Devices page` }}
+                          />
+                        ) : <span className="cell-meta">{NO_VALUE}</span>}
                       </td>
                     </tr>
                   )

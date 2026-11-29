@@ -93,7 +93,8 @@ afterEach(() => { vi.useRealTimers?.() })
 
 const panel = () => document.querySelector('.context-panel')
 const isOpen = () => panel()?.classList.contains('context-panel-open')
-const list = () => within(document.querySelector('.page-main'))
+// The card, not the page: a page's banner above it may name the same records as chips.
+const list = () => within(document.querySelector('.page-main .card'))
 const openRow = async (name) => {
   await waitFor(() => expect(list().getByText(name)).toBeInTheDocument())
   fireEvent.click(list().getByText(name))

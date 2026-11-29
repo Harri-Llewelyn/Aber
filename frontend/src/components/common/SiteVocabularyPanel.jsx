@@ -24,6 +24,7 @@ import { PersonName } from './PersonName'
 import { RecordChip } from './RecordChip'
 import { SearchInput } from './SearchInput'
 import { SortHeader } from './SortHeader'
+import { TagList } from './TagList'
 import { Tooltip } from './Tooltip'
 import { VocabularySections } from './VocabularySections'
 import { ConfirmModal } from '../modals/ConfirmModal'
@@ -36,6 +37,11 @@ import { ImportVocabularyModal } from '../modals/ImportVocabularyModal'
 const ImportedBy = ({ id, name, linked }) => (linked && id && name
   ? <RecordChip kind="user_roles" to={personUrl(id)} name={name} />
   : <PersonName name={name} id={id} emailOnHover fallback="someone" />)
+
+/** A catalog metric that uses a file, as a chip that opens it on the Metrics page. */
+const MetricInUse = ({ metric }) => (
+  <RecordChip icon={<IconTag size={11} />} page="Metrics" to={metricUrl(metric.metric_uuid, !!metric.deprecated)} name={metric.name} />
+)
 
 /** The files table's sortable columns, each on what its cell shows. */
 const FILE_SORT = {
@@ -161,6 +167,7 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
     ...file,
     label: vocabularyLabel(file),
     imported_by_name: names.get(file.imported_by) || '',
+    in_use_metrics: metricsUsing(file, concepts, catalog),
     in_use: metricsUsing(file, concepts, catalog).length
   })), [files, concepts, catalog, names])
   const [sortedFiles, sort] = useSortableRows(rows, FILE_SORT)
@@ -237,9 +244,7 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
           label: 'In use',
           value: metricsInUse.length === 0 ? 'None' : (
             <div className="context-device-list">
-              {metricsInUse.map(m => (
-                <RecordChip key={m.metric_uuid} icon={<IconTag size={11} />} page="Metrics" to={metricUrl(m.metric_uuid, !!m.deprecated)} name={m.name} />
-              ))}
+              {metricsInUse.map(m => <MetricInUse key={m.metric_uuid} metric={m} />)}
             </div>
           ),
           full: true,
@@ -332,7 +337,7 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
                     <SortHeader sort={sort} column="imported_by" className="fit-1100" title="Who imported it.">Imported by</SortHeader>
                     <SortHeader sort={sort} column="imported_at" className="fit-1100" title="When it was imported.">Imported</SortHeader>
                     <SortHeader sort={sort} column="concept_count" className="num fit-880" title="How many concepts it holds.">Concepts</SortHeader>
-                    <SortHeader sort={sort} column="in_use" className="num fit-880" title="How many catalog metrics use one of its concepts or were started from it.">In use</SortHeader>
+                    <SortHeader sort={sort} column="in_use" className="fit-880" title="The catalog metrics that use one of its concepts or were started from it.">In use</SortHeader>
                     <SortHeader sort={sort} column="shared" className="fit-520" title="Whether an export carries the definitions. Until they are shared it carries the preferred names alone.">Definitions</SortHeader>
                   </tr>
                 </thead>
@@ -365,7 +370,16 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
                       </td>
                       <td className="cell-meta fit-1100">{formatDateTime(file.imported_at)}</td>
                       <td className="num fit-880">{file.concept_count}</td>
-                      <td className="num fit-880">{file.in_use}</td>
+                      {/* The metrics themselves, each opening on the Metrics page; past three, one
+                          link to the file's drawer, which lists them all. */}
+                      <td className="fit-880">
+                        <TagList
+                          line
+                          limit={3}
+                          tags={file.in_use_metrics.map(m => ({ key: m.metric_uuid, label: m.name, chip: <MetricInUse metric={m} /> }))}
+                          more={{ to: siteVocabularyUrl(file.id), title: `Open ${file.name}'s details, which list every metric that uses it` }}
+                        />
+                      </td>
                       <td className="fit-520">{file.definitions_shareable ? 'Shared' : 'Not shared'}</td>
                     </tr>
                   ))}

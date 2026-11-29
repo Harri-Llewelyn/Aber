@@ -57,7 +57,7 @@ const openDrawer = async (row) => {
   api.gatewayHoldsBrokerCredential.mockResolvedValue(false)
   render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} userRole="Shopfloor_Manager" />)
   await waitFor(() => expect(screen.getAllByText(row.gateway_name).length).toBeGreaterThan(0))
-  fireEvent.click(within(document.querySelector('.page-main')).getByText(row.gateway_name))
+  fireEvent.click(within(document.querySelector('.page-main .table-wrap')).getByText(row.gateway_name))
   return within(document.querySelector('.context-panel'))
 }
 

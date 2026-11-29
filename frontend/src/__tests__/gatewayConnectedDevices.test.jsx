@@ -4,7 +4,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { GatewaysTab } from '../components/tabs/GatewaysTab'
 import { api } from '../api'
 import { tooltipOf } from '../test/tooltips'
-import { deviceSummaries } from '../test/deviceSummary'
 import { deviceUrl, devicesOnGatewayUrl } from '../routes'
 
 vi.mock('../api', async () => {
@@ -54,27 +53,26 @@ describe('the gateway devices column', () => {
   it('shows every device when the fleet is small', async () => {
     await show([device(1), device(2)])
 
-    expect(deviceSummaries()).toEqual(['2 Online / 0 Offline'])
     expect(screen.getByText('CNC_01')).toBeInTheDocument()
     expect(screen.getByText('CNC_02')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^\+/ })).not.toBeInTheDocument()
   })
 
   it('collapses a large fleet instead of rendering one chip per device', async () => {
-    // Past three tags, the Online / Offline summary counting as one, the rest is one link.
+    // Past three chips, the rest is one link.
     await show(twenty)
 
     expect(screen.getByRole('link', { name: 'CNC_01' })).toHaveAttribute('href', deviceUrl('dev-1'))
     expect(screen.getByRole('link', { name: 'CNC_02' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'CNC_03' })).toBeInTheDocument()
     expect(screen.queryByText('CNC_20')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'and 18 more' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'and 17 more' })).toBeInTheDocument()
   })
 
-  it('never collapses the Online/Offline summary', async () => {
-    // It is the answer to "is this gateway healthy" -- the question the column exists to answer.
-    // Hiding it behind a "+18" would defeat the column entirely.
+  it('draws no summary of figures: each chip says its own state', async () => {
     await show(twenty)
-    expect(deviceSummaries()).toEqual(['20 Online / 0 Offline'])
+    expect(document.querySelector('.table-wrap tbody td:last-child .badge')).toBeNull()
+    expect(screen.queryByText(/\d+ Online/)).toBeNull()
   })
 
   it('pins a quarantined device however deep in the fleet it sits', async () => {
@@ -85,7 +83,7 @@ describe('the gateway devices column', () => {
 
     expect(screen.getByRole('link', { name: /CNC_20/ })).toHaveTextContent('QUARANTINED')
     // ...and it displaced a healthy device rather than widening the row.
-    expect(screen.queryByText('CNC_02')).not.toBeInTheDocument()
+    expect(screen.queryByText('CNC_03')).not.toBeInTheDocument()
   })
 
   /* A label that could be a link is one: past a handful, the rest is one link to their list, every
@@ -93,39 +91,37 @@ describe('the gateway devices column', () => {
   it('opens the rest on the Devices page, filtered to the gateway', async () => {
     await show(twenty)
 
-    const more = screen.getByRole('link', { name: 'and 18 more' })
+    const more = screen.getByRole('link', { name: 'and 17 more' })
     expect(more).toHaveAttribute('href', devicesOnGatewayUrl('gw-1'))
     expect(devicesOnGatewayUrl('gw-1')).toBe('/devices?gateway=gw-1&lifecycle=active,archived')
     expect(tooltipOf(more)).toBe('Show every device on Line_A_Gateway on the Devices page')
     expect(screen.queryByRole('button', { name: /^\+/ })).not.toBeInTheDocument()
   })
 
-  it('still reports an empty gateway plainly rather than as a zero count', async () => {
+  it('reports an empty gateway as the column’s quiet dash rather than as a zero count', async () => {
     await show([])
-    expect(screen.getByText(/No devices assigned/i)).toBeInTheDocument()
+    const cell = screen.getByText('Line_A_Gateway', { selector: 'tbody strong' }).closest('tr').lastElementChild
+    expect(cell).toHaveTextContent(/^—$/)
+    expect(cell.querySelector('.cell-meta')).toBeTruthy()
   })
 })
 
-/* The summary and the chips read the shared status helpers, as the drawer and the Devices page do:
-   Online is ONLINE, Offline is OFFLINE after a first birth, and a device never heard from is
-   Awaiting first birth. A quarantined device is in none of them, and an archived one is listed but
-   counted nowhere. */
-describe('the devices column counts by the shared status rules', () => {
+/* The chips read the shared status helpers, as the drawer and the Devices page do: a quarantined
+   device is flagged and pinned, and an archived one is listed, flagged, and counted nowhere. */
+describe('the devices column draws each device by the shared status rules', () => {
   const BORN = '2026-10-01T08:00:00Z'
   const chip = (name) => within(document.querySelector('.table-wrap tbody')).getByRole('link', { name: (n) => n.startsWith(name) })
-  const summary = () => deviceSummaries()[0]
 
-  it('counts a quarantined device in neither Online nor Offline, and draws it amber and pinned', async () => {
+  it('draws a quarantined device amber, flagged and pinned', async () => {
     // Stored ONLINE, as the quarantine insert writes it.
     await show([...twenty.slice(0, 4), device(5, { is_quarantined: true, status: 'ONLINE' })])
-    expect(summary()).toBe('4 Online / 0 Offline')
     expect(chip('CNC_05').querySelector('.chip-flag-warning')).toHaveTextContent('QUARANTINED')
     expect(tooltipOf(chip('CNC_05'))).toMatch(/^Open CNC_05 on the Devices page\. Quarantined — /)
-    // Pinned: first after the summary.
+    // Pinned: first.
     expect([...document.querySelectorAll('.table-wrap tbody .chip-name')].map(n => n.textContent).filter(n => n.startsWith('CNC'))[0]).toBe('CNC_05')
   })
 
-  it('counts a device never heard from apart, as Awaiting first birth, and an OFFLINE one after its birth as Offline', async () => {
+  it('says each device’s state in its tooltip, an OFFLINE one after its birth as Offline', async () => {
     await show([
       device(1),
       device(2, { status: 'OFFLINE', first_dbirth_at: BORN }),
@@ -133,20 +129,13 @@ describe('the devices column counts by the shared status rules', () => {
       // A missing status is not running.
       device(4, { status: null, first_dbirth_at: BORN })
     ])
-    expect(summary()).toBe('1 Online / 2 Offline / 1 Awaiting first birth')
     expect(tooltipOf(chip('CNC_01'))).toMatch(/^Open CNC_01 on the Devices page\. Online — /)
     expect(tooltipOf(chip('CNC_02'))).toMatch(/^Open CNC_02 on the Devices page\. Offline — /)
-    expect(screen.getByRole('link', { name: 'and 2 more' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'and 1 more' })).toBeInTheDocument()
   })
 
-  it('says nothing of Awaiting first birth while no device is', async () => {
-    await show([device(1), device(2, { status: 'OFFLINE', first_dbirth_at: BORN })])
-    expect(summary()).toBe('1 Online / 1 Offline')
-  })
-
-  /* The gateways embed carries `first_dbirth_at`, and the row reads its devices from it alone: no
-     flat device list is needed to tell Offline from Awaiting first birth. */
-  it('reads each device’s first birth from the gateway’s own embed', async () => {
+  /* The row reads its devices from the gateways embed alone: no flat device list is needed. */
+  it('draws each device from the gateway’s own embed', async () => {
     const gw = gateway([
       device(1, { first_dbirth_at: BORN }),
       device(2, { status: 'OFFLINE', first_dbirth_at: BORN }),
@@ -158,12 +147,11 @@ describe('the devices column counts by the shared status rules', () => {
     })
     render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} />)
     await waitFor(() => expect(screen.getByText('Line_A_Gateway')).toBeInTheDocument())
-    expect(summary()).toBe('1 Online / 1 Offline / 1 Awaiting first birth')
+    expect(['CNC_01', 'CNC_02', 'CNC_03'].map(name => chip(name).getAttribute('href'))).toEqual(['dev-1', 'dev-2', 'dev-3'].map(id => deviceUrl(id)))
   })
 
-  it('lists an archived device, marked, and leaves it out of the summary, the sort and the drawer’s count', async () => {
+  it('lists an archived device, marked, and leaves it out of the sort and the drawer’s count', async () => {
     await show([device(1), device(2, { is_archived: true, status: 'ONLINE' })])
-    expect(summary()).toBe('1 Online / 0 Offline')
     expect(chip('CNC_02').querySelector('.chip-flag')).toHaveTextContent('ARCHIVED')
 
     fireEvent.click(screen.getByText('Line_A_Gateway', { selector: 'tbody strong' }))
@@ -207,8 +195,8 @@ describe('the devices column counts by the shared status rules', () => {
     window.history.replaceState(null, '', '/gateways?playback=1')
     render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} />)
     await waitFor(() => expect(screen.getByText('Playback', { selector: 'tbody strong' })).toBeInTheDocument())
-    expect(summary()).toBe('2 Online / 0 Offline')
-    expect(screen.getByText('Lane_1')).toBeInTheDocument()
+    expect(chip('Lane_1')).toBeInTheDocument()
+    expect(chip('Lane_2')).toBeInTheDocument()
   })
 
   it('names the column Devices, and says in its title what it lists', async () => {

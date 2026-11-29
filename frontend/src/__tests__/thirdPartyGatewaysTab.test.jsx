@@ -63,7 +63,8 @@ const show = async (rows = [gateway()], { userRole = 'Shopfloor_Manager' } = {})
 }
 
 const openDrawer = (name = 'Vendor_Node') => {
-  fireEvent.click(within(document.querySelector('.page-main')).getByText(name))
+  // The card, not the page: the offline banner above it names the gateway too.
+  fireEvent.click(within(document.querySelector('.page-main .card')).getByText(name))
   return within(document.querySelector('.context-panel'))
 }
 

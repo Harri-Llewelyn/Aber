@@ -5,7 +5,6 @@ import { CellsTab } from '../components/tabs/CellsTab'
 import { GatewaysTab } from '../components/tabs/GatewaysTab'
 import { SiteMapTab } from '../components/tabs/SiteMapTab'
 import { api } from '../api'
-import { deviceSummaries } from '../test/deviceSummary'
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual('../api')
@@ -91,8 +90,8 @@ describe('CellsTab shows the gateways and devices attached to a cell', () => {
     const row = screen.getByText('Assembly Line 1').closest('tr')
     expect(within(row).getByText('Host_Gateway_NodeRED')).toBeTruthy()
     expect(within(row).getByText('Simulated_CNC_01')).toBeTruthy()
-    // The same summary the Gateways page puts on a gateway's device column.
-    expect(deviceSummaries(row)).toContain('1 Online / 0 Offline')
+    // Each device is a chip that opens it, as on the Gateways page's device column.
+    expect(within(row).getByRole('link', { name: 'Simulated_CNC_01' })).toBeTruthy()
 
     // The heartbeat is not here: per-gateway status and heartbeat age are on the Gateways page, one
     // click away through the drawer's chip.
@@ -124,7 +123,8 @@ describe('CellsTab shows the gateways and devices attached to a cell', () => {
     render(<CellsTab showToast={vi.fn()} onSelectDevice={vi.fn()} hasPermission={() => true} />)
 
     await waitFor(() => expect(screen.getByText(/1 device not linked to any cell/i)).toBeInTheDocument())
-    expect(screen.getByText(/Orphan_CNC/)).toBeInTheDocument()
+    // Named as a chip that opens it.
+    expect(screen.getByRole('link', { name: /Orphan_CNC/ })).toBeInTheDocument()
     // The banner offers both ways out of a wide scope.
     const banner = screen.getByText(/1 device not linked to any cell/i).closest('.callout-page')
     expect(banner).toHaveClass('callout', 'callout-warning')
@@ -140,8 +140,7 @@ describe('GatewaysTab reflects heartbeats and device assignment', () => {
 
     await waitFor(() => expect(screen.getByText('Host_Gateway_NodeRED')).toBeInTheDocument())
 
-    expect(deviceSummaries()).toContain('1 Online / 0 Offline')
-    expect(screen.getByText('Simulated_CNC_01')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Simulated_CNC_01' })).toBeInTheDocument()
     expect(screen.getByText('20s ago')).toBeInTheDocument()
     expect(screen.getByText('ONLINE', { selector: '.badge' })).toBeInTheDocument()
     // Cell membership is visible, so an unlinked gateway is diagnosable from here.
@@ -217,10 +216,11 @@ describe('GatewaysTab reflects heartbeats and device assignment', () => {
 
     render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} initialSearchFilter="" onClearFilter={vi.fn()} />)
 
-    await waitFor(() => expect(screen.getByText('Quiet_Gateway')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Quiet_Gateway', { selector: 'tbody strong' })).toBeInTheDocument())
 
     expect(screen.getByText('STALE', { selector: '.badge' })).toBeInTheDocument()
-    expect(screen.getByText('No devices assigned')).toBeInTheDocument()
+    // No devices: the column's one quiet dash.
+    expect(screen.getByText('Quiet_Gateway', { selector: 'tbody strong' }).closest('tr').lastElementChild).toHaveTextContent(/^—$/)
   })
 })
 

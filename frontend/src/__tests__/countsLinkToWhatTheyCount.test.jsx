@@ -1,16 +1,19 @@
 /**
- * A count of records is a link to the page filtered to what it counts, and a list of a handful is the
- * records themselves with one link to the rest: the Areas table's devices, opening the Devices page on
- * its Area filter, and a broker role's Held by on Access Control.
+ * A label that counts records shows the records, and past a handful one link to the page filtered to
+ * them: the Areas and Schemas tables' devices, the callouts over the Gateways and Cells pages, and a
+ * broker role's Held by on Access Control.
  */
 import React from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { AccessControlTab } from '../components/tabs/AccessControlTab'
 import { AreasTab } from '../components/tabs/AreasTab'
+import { CellsTab } from '../components/tabs/CellsTab'
 import { DevicesTab } from '../components/tabs/DevicesTab'
+import { GatewaysTab } from '../components/tabs/GatewaysTab'
+import { SchemasTab } from '../components/tabs/SchemasTab'
 import { api } from '../api'
-import { brokerCredentialUrl, devicesInAreaUrl, tabUrl } from '../routes'
+import { brokerCredentialUrl, devicesForSchemaUrl, devicesInAreaUrl, offlineGatewaysUrl, tabUrl, unassignedDevicesUrl } from '../routes'
 import { tooltipOf } from '../test/tooltips'
 import { openFiltersPanel } from '../test/listFilters'
 
@@ -73,15 +76,124 @@ const rowOf = async (name) => waitFor(() => {
   return strong.closest('tr')
 })
 
-describe("the Areas table's device count", () => {
-  it('opens the Devices page on the devices it counts, the Area-Wide ones with the cells', async () => {
+describe("the Areas table's devices", () => {
+  it('draws the devices in an area, its cells’ and the Area-Wide ones, and links the rest to the Devices page on the area', async () => {
+    const more = [device('d5', 'CNC_03'), device('d6', 'CNC_04')]
+    api.get.mockImplementation((path) => Promise.resolve(
+      path.startsWith('/api/v1/areas') ? AREAS
+        : path.startsWith('/api/v1/cells') ? CELLS
+          : path.startsWith('/api/v1/devices') ? [...DEVICES, ...more] : []))
     render(<AreasTab showToast={vi.fn()} hasPermission={() => true} />)
     const row = await rowOf('North Shop')
-    const count = within(row).getByRole('link', { name: '3' })
-    expect(count).toHaveAttribute('href', devicesInAreaUrl('area-a'))
+    const cell = row.querySelector('td:last-child')
+    // Five devices: the cells' first, then the Area-Wide one; three chips and one link to the rest.
+    expect([...cell.querySelectorAll('a.chip-link')].map(a => a.querySelector('.chip-name').textContent)).toEqual(['CNC_01', 'CNC_02', 'CNC_03'])
+    const rest = within(cell).getByRole('link', { name: 'and 2 more' })
+    expect(rest).toHaveAttribute('href', devicesInAreaUrl('area-a'))
     expect(devicesInAreaUrl('area-a')).toBe('/devices?area=area-a')
-    expect(tooltipOf(count)).toBe('Show the 3 devices in North Shop on the Devices page')
-    expect(within(row).getByText('1 Area-Wide')).toBeInTheDocument()
+    expect(tooltipOf(rest)).toBe('Show every device in North Shop on the Devices page')
+    // No number stands for them.
+    expect(cell.querySelector('.count-link:not([href="/devices?area=area-a"])')).toBeNull()
+  })
+
+  it('draws the quiet dash where an area has none', async () => {
+    api.get.mockImplementation((path) => Promise.resolve(
+      path.startsWith('/api/v1/areas') ? AREAS : path.startsWith('/api/v1/cells') ? CELLS : []))
+    render(<AreasTab showToast={vi.fn()} hasPermission={() => true} />)
+    const row = await rowOf('Press Hall')
+    expect(row.querySelector('td:last-child')).toHaveTextContent(/^—$/)
+  })
+})
+
+describe("the Schemas table's devices", () => {
+  it('draws three of a version’s devices, and links the rest to the Devices page on the version', async () => {
+    const schema = { schema_uuid: 's-press', schema_name: 'Press', version: 1, status: 'active', parent_schema_id: null, schema_definition: { properties: {} } }
+    const on = (n) => device(`p${n}`, `Press_0${n}`, { submodel_schema_ids: ['s-press'] })
+    api.get.mockImplementation((path) => Promise.resolve(
+      path.startsWith('/api/v1/schemas') ? [schema] : path.startsWith('/api/v1/devices') ? [1, 2, 3, 4, 5].map(on) : []))
+    render(<SchemasTab showToast={vi.fn()} hasPermission={() => true} />)
+    const row = await rowOf('Press')
+    const cell = row.querySelector('td:last-child')
+    expect([...cell.querySelectorAll('a.chip-link')].map(a => a.textContent)).toEqual(['Press_01', 'Press_02', 'Press_03'])
+    expect(within(cell).getByRole('link', { name: 'and 2 more' })).toHaveAttribute('href', devicesForSchemaUrl('s-press'))
+  })
+})
+
+describe('the callouts over the Gateways and Cells pages', () => {
+  const quiet = (id, name) => ({
+    gateway_id: id, gateway_name: name, sparkplug_id: `gwy${id}`.padEnd(24, '0'), cell_id: null, location_scope: 'site_wide',
+    status: 'OFFLINE', deployment: 'remote', is_archived: false, last_heartbeat: null, devices: [],
+  })
+
+  it('names each offline gateway as a chip, and past five links the rest to the Status filter', async () => {
+    const gateways = [1, 2, 3, 4, 5, 6].map(n => quiet(`g${n}`, `Quiet_${n}`))
+    api.get.mockImplementation((path) => Promise.resolve(path.startsWith('/api/v1/gateways') ? gateways : []))
+    render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} />)
+    const callout = await waitFor(() => {
+      const c = [...document.querySelectorAll('.callout-page')].find(el => el.textContent.includes('gateways offline'))
+      expect(c).toBeTruthy()
+      return c
+    })
+    expect(callout.querySelectorAll('a.chip-link')).toHaveLength(5)
+    expect(within(callout).getByRole('link', { name: 'Quiet_1' })).toHaveAttribute('href', '/gateways?search=g1')
+    expect(within(callout).getByRole('link', { name: 'and 1 more' })).toHaveAttribute('href', offlineGatewaysUrl())
+    expect(offlineGatewaysUrl()).toBe('/gateways?status=STALE,OFFLINE')
+  })
+
+  it('names each device with no gateway as a chip, the rest in place, as no list holds them', async () => {
+    const loose = [1, 2, 3, 4, 5, 6].map(n => device(`l${n}`, `Loose_${n}`, { active_gateway_id: null }))
+    api.get.mockImplementation((path) => Promise.resolve(path.startsWith('/api/v1/devices') ? loose : []))
+    render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} />)
+    const callout = await waitFor(() => {
+      const c = [...document.querySelectorAll('.callout-page')].find(el => el.textContent.includes('not assigned to any gateway'))
+      expect(c).toBeTruthy()
+      return c
+    })
+    expect(callout.querySelectorAll('a.chip-link')).toHaveLength(5)
+    expect(within(callout).getByRole('button', { name: '+1' })).toBeInTheDocument()
+  })
+
+  it("names each device with no cell as a chip, and past five links the rest to the Devices page's Unassigned", async () => {
+    const loose = [1, 2, 3, 4, 5, 6].map(n => device(`u${n}`, `Unfiled_${n}`, { cell_id: null, effective_cell_id: null, location_source: 'unassigned' }))
+    api.get.mockImplementation((path) => Promise.resolve(path.startsWith('/api/v1/devices') ? loose : []))
+    render(<CellsTab showToast={vi.fn()} hasPermission={() => true} />)
+    const callout = await waitFor(() => {
+      const c = [...document.querySelectorAll('.callout-page')].find(el => el.textContent.includes('not linked to any cell'))
+      expect(c).toBeTruthy()
+      return c
+    })
+    expect(callout.querySelectorAll('a.chip-link')).toHaveLength(5)
+    expect(within(callout).getByRole('link', { name: 'and 1 more' })).toHaveAttribute('href', unassignedDevicesUrl())
+    expect(unassignedDevicesUrl()).toBe('/devices?cell=__unassigned__')
+  })
+})
+
+describe('a chip column is one line high', () => {
+  it("draws three chips and one link on a line that does not wrap, the link outside the chips' grid", async () => {
+    api.get.mockImplementation((path) => Promise.resolve(
+      path.startsWith('/api/v1/areas') ? AREAS : path.startsWith('/api/v1/cells') ? CELLS
+        : path.startsWith('/api/v1/devices') ? [...DEVICES, device('d5', 'CNC_03'), device('d6', 'CNC_04')] : []))
+    render(<AreasTab showToast={vi.fn()} hasPermission={() => true} />)
+    const row = await rowOf('North Shop')
+    const line = row.querySelector('td:last-child .tag-list-line')
+    expect(line).toBeTruthy()
+    expect(line.querySelectorAll('.tag-list-entries > a.chip-link')).toHaveLength(3)
+    expect(line.querySelector(':scope > .tag-list-more')).toHaveTextContent('and 2 more')
+  })
+
+  it("opens a cell's other gateways in its drawer, as no page lists them", async () => {
+    const gw = (n, archived = false) => ({ gateway_id: `gw-${n}`, gateway_name: `Gateway_${n}`, cell_id: 'cell-1', status: 'ONLINE', is_archived: archived, last_heartbeat: new Date().toISOString() })
+    api.get.mockImplementation((path) => Promise.resolve(
+      path.startsWith('/api/v1/areas') ? AREAS
+        : path.startsWith('/api/v1/cells') ? [{ ...CELLS[0], gateways: [1, 2, 3, 4].map(n => gw(n)), gateway_count: 4 }] : []))
+    window.history.replaceState(null, '', '/cells')
+    render(<CellsTab showToast={vi.fn()} hasPermission={() => true} />)
+    const row = await rowOf('Bay 1')
+    const more = within(row).getByRole('link', { name: 'and 1 more' })
+    expect(tooltipOf(more)).toBe("Open Bay 1's details, which list every gateway in it")
+    fireEvent.click(more)
+    await waitFor(() => expect(document.querySelector('.context-panel-open')).toBeTruthy())
+    expect(within(document.querySelector('.context-panel-open')).getByRole('link', { name: 'Gateway_4' })).toBeInTheDocument()
   })
 })
 

@@ -13,7 +13,7 @@ import { DevicesTab } from '../components/tabs/DevicesTab'
 import { GatewaysTab } from '../components/tabs/GatewaysTab'
 import { VocabularyTab } from '../components/tabs/VocabularyTab'
 import { api } from '../api'
-import { areaUrl, cellUrl, deviceUrl, gatewayUrl, metricUrl, personUrl } from '../routes'
+import { areaUrl, cellUrl, deviceUrl, gatewayUrl, metricUrl, personUrl, siteVocabularyUrl } from '../routes'
 import { tooltipOf } from '../test/tooltips'
 
 vi.mock('../api', async () => {
@@ -202,6 +202,22 @@ describe('a drawer names another record as a chip that opens it', () => {
     expect(tooltipOf(chip)).toBe('Open Ada Admin on the Access Control page')
     // The files table's column draws the same chip.
     expect(within(document.querySelector('.table-wrap tbody')).getByRole('link', { name: 'Ada Admin' })).toHaveAttribute('href', personUrl('u-admin'))
+  })
+
+  it("the Imported table's In use draws the metrics that use the file, and links the rest to its drawer", async () => {
+    routes['/api/v1/site-vocabularies'] = [{ ...FILE, concept_count: 1 }]
+    routes['/api/v1/site-vocabulary-concepts'] = [{ vocabulary_id: 'v-own', semantic_id: 'https://example.test/g/1', preferred_name: 'G1' }]
+    routes['/api/v1/metric-catalog'] = [1, 2, 3, 4].map(n => ({ metric_uuid: `m${n}`, name: `Group/M${n}`, site_vocabulary_id: 'v-own', further_semantic_ids: [] }))
+    window.history.replaceState(null, '', '/vocabulary/imported')
+    render(<VocabularyTab hasPermission={() => false} onUseEntry={vi.fn()} showToast={vi.fn()} userRole="Operator" />)
+    const cell = await waitFor(() => {
+      const row = document.querySelector('.table-wrap tbody tr')
+      expect(row).toBeTruthy()
+      return row.querySelectorAll('td')[6]
+    })
+    expect([...cell.querySelectorAll('a.chip-link')].map(a => a.textContent)).toEqual(['Group/M1', 'Group/M2', 'Group/M3'])
+    expect(within(cell).getByRole('link', { name: 'Group/M1' })).toHaveAttribute('href', metricUrl('m1'))
+    expect(within(cell).getByRole('link', { name: 'and 1 more' })).toHaveAttribute('href', siteVocabularyUrl('v-own'))
   })
 
   it('stays a name for a role that may not open Access Control', async () => {

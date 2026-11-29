@@ -102,11 +102,11 @@ describe('the Imported tab', () => {
     ])
     const iso = cells(rowOf(table, 'ISO 22400 KPIs'))
     expect(iso.slice(1, 4)).toEqual(['ISO 22400-2:2014, ISO', '2.1', 'Ada Admin'])
-    // Two concepts, one of which a metric carries and one metric was started from: two metrics use it.
-    expect(iso.slice(5, 8)).toEqual(['2', '1', 'Not shared'])
+    // Two concepts; the metric that carries one is In use, a chip that opens it.
+    expect(iso.slice(5, 8)).toEqual(['2', 'OEE', 'Not shared'])
     const own = cells(rowOf(table, 'Group naming standard'))
     expect(own.slice(1, 4)).toEqual(["Site's own", '—', 'Ada Admin'])
-    expect(own.slice(5, 8)).toEqual(['1', '1', 'Shared'])
+    expect(own.slice(5, 8)).toEqual(['1', 'Other', 'Shared'])
   })
 
   it('sorts the files by a column, and again to reverse it', async () => {
