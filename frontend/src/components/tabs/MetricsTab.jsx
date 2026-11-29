@@ -1677,7 +1677,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
         >
           <div className="metric-form">
             {/* Chosen first because it decides what every control to its right offers. */}
-            <div className="form-group" style={{ flex: '0 1 150px' }}>
+            <div className="form-group metric-form-choice">
               <label className="form-label" htmlFor="metric-standard">Standard</label>
               {/* The tooltip describes the choice made, which the options cannot do for a keyboard. */}
               <Tooltip text={STANDARD_OPTIONS.find(o => o.value === newMetric.standard)?.hint
@@ -1695,7 +1695,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
               </Tooltip>
             </div>
 
-            <div className="form-group" style={{ flex: '0 1 170px' }}>
+            <div className="form-group metric-form-group">
               <label className="form-label" htmlFor="metric-group">Group</label>
               <Tooltip text="The component the metric belongs to. It is the first segment of the name the device publishes.">
                 <select
@@ -1716,7 +1716,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
             </div>
 
             {newMetric.group === NEW_GROUP && (
-              <div className="form-group" style={{ flex: '0 1 170px' }}>
+              <div className="form-group metric-form-group">
                 <label className="form-label" htmlFor="metric-new-group">New Group Name <RequiredMark /></label>
                 <Tooltip text="One segment of the name, so it cannot contain a slash.">
                   <input
@@ -1733,7 +1733,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
               </div>
             )}
 
-            <div className="form-group" style={{ flex: '0 1 110px' }}>
+            <div className="form-group metric-form-instance">
               <label className="form-label" htmlFor="metric-instance">Instance</label>
               <Tooltip text="Which one, when the component occurs more than once: the axis name, the spindle number. Blank if only one.">
                 <input
@@ -1749,7 +1749,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
             {/* One slot, five vocabularies. The Standard selector decides which fills it, so the
                 label changes with it. */}
             {isMTConnect && (
-              <div className="form-group" style={{ flex: '1 1 200px' }}>
+              <div className="form-group metric-form-name">
                 <label className="form-label" htmlFor="metric-type">Data Item Type <RequiredMark /></label>
                 <Tooltip text="SAMPLE is a continuous measurement, EVENT a discrete change of state, CONDITION a fault or warning.">
                   <select
@@ -1774,7 +1774,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
             )}
 
             {isIso && (
-              <div className="form-group" style={{ flex: '1 1 200px' }}>
+              <div className="form-group metric-form-name">
                 <label className="form-label" htmlFor="metric-type">KPI <RequiredMark /></label>
                 <Tooltip text={isoKpis.find(k => k.name === newMetric.type)?.formula
                   || 'Choosing a KPI fills in its unit, semantic id and group, which belong to the standard.'}>
@@ -1799,7 +1799,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
             )}
 
             {isOpcua && (
-              <div className="form-group" style={{ flex: '1 1 220px' }}>
+              <div className="form-group metric-form-name-wide">
                 <label className="form-label" htmlFor="metric-type">Data Point <RequiredMark /></label>
                 <Tooltip text={chosenDataPoint?.description
                   || 'Choosing a data point fills in its group, its datatype and its semantic id.'}>
@@ -1840,7 +1840,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
             )}
 
             {isAshrae && (
-              <div className="form-group" style={{ flex: '1 1 220px' }}>
+              <div className="form-group metric-form-name-wide">
                 <label className="form-label" htmlFor="metric-type">Concept <RequiredMark /></label>
                 <Tooltip text={ashraeSections.flatMap(s => s.entries).find(c => c.name === newMetric.type)?.description
                   || 'Choosing a concept fills in the group and the name. A concept names a thing, so the rest stays yours.'}>
@@ -1867,7 +1867,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
             )}
 
             {isVda && (
-              <div className="form-group" style={{ flex: '1 1 220px' }}>
+              <div className="form-group metric-form-name-wide">
                 <label className="form-label" htmlFor="metric-type">Field <RequiredMark /></label>
                 <Tooltip text={fieldByType(vdaVocabulary, newMetric.type)?.description
                   || 'Choosing a field fills in the group, the name, the datatype and the semantic id. VDA 5050 3.0 calls the vehicle a mobile robot.'}>
@@ -1894,7 +1894,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
             )}
 
             {(usingCustomType || isCustomStandard) && (
-              <div className="form-group" style={{ flex: '1 1 170px' }}>
+              <div className="form-group metric-form-name-typed">
                 <label className="form-label" htmlFor="metric-custom">{isCustomStandard ? 'Metric Name' : 'Custom Type'} <RequiredMark /></label>
                 <Tooltip text={isCustomStandard
                   ? 'A local extension, with no standard behind it. It still groups and tags like every other metric.'
@@ -1916,7 +1916,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
             {/* Every MTConnect data item declares one, an extension included. It decides whether
                 Units is offered, so it is asked before Units. */}
             {usingCustomType && (
-              <div className="form-group" style={{ flex: '0 1 150px' }}>
+              <div className="form-group metric-form-choice">
                 <label className="form-label" htmlFor="metric-custom-category">Category</label>
                 <Tooltip text="SAMPLE is a measured quantity and takes a unit. EVENT is a change of state, CONDITION a fault or warning.">
                   <select
@@ -1934,7 +1934,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
             {/* MTConnect only: a subType qualifies a data item type. An ISO KPI and an OPC UA
                 browse name are whole concepts, so there is nothing to qualify. */}
             {isMTConnect && (
-              <div className="form-group" style={{ flex: '0 1 150px' }}>
+              <div className="form-group metric-form-choice">
                 <label className="form-label" htmlFor="metric-subtype">Sub Type</label>
                 <Tooltip text="An optional qualifier, such as ACTUAL or COMMANDED. It ends the name, so the variants do not collide.">
                   <select
@@ -1951,7 +1951,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
             )}
 
             {unitsApply ? (
-              <div className="form-group" style={{ flex: '0 1 150px' }}>
+              <div className="form-group metric-form-choice">
                 <label className="form-label" htmlFor="metric-units">Units</label>
                 <Tooltip text="A vocabulary entry fills it where its standard states one; otherwise you choose it.">
                   <select
@@ -1967,10 +1967,10 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
               </div>
             ) : (
               // A type that takes no unit is a fact, as Edit Metric shows a name it cannot change.
-              <StaticField label="Units" value="None" reason={noUnitsReason} style={{ flex: '0 1 220px' }} />
+              <StaticField label="Units" value="None" reason={noUnitsReason} className="metric-form-units" />
             )}
 
-            <div className="form-group" style={{ flex: '0 1 140px' }}>
+            <div className="form-group metric-form-datatype">
               <label className="form-label" htmlFor="metric-datatype">Sparkplug Datatype <RequiredMark /></label>
               <Tooltip text="How the value is encoded on the wire. A vocabulary entry fills it where it can. It cannot change later.">
                 <select
@@ -1990,7 +1990,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
               <FieldError id="metric-datatype-error" error={addCheck.errors.datatype} />
             </div>
 
-            <div className="form-group" style={{ flex: '2 1 200px' }}>
+            <div className="form-group metric-form-text">
               <label className="form-label" htmlFor="metric-description">Description</label>
               <input id="metric-description" className="form-control" value={newMetric.description} onChange={e => setNewMetric(m => ({ ...m, description: e.target.value }))} placeholder="What this metric represents" aria-describedby={newMetric.definitionWithheld ? 'metric-description-withheld' : undefined} />
               {newMetric.definitionWithheld && (
@@ -2008,7 +2008,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
                 value={newMetric.permittedValues}
                 onChange={text => setNewMetric(m => ({ ...m, permittedValues: text }))}
                 error={addCheck.errors.permitted}
-                style={{ flex: '2 1 200px' }}
+                className="metric-form-text"
               />
             )}
 
@@ -2023,7 +2023,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
               candidates={semanticIdChoices}
               ownStandard={effectiveStandard}
               onChange={handleSemanticIdChange}
-              style={{ margin: 0, flex: '1 1 100%' }}
+              className="metric-form-row"
             />
           </div>
 

@@ -57,7 +57,17 @@ const withSchema = () =>
   show({ asset: asset({ submodel_schema_ids: ['sch-1'] }), schemas: [SCHEMA] })
 
 const table = () => document.querySelector('table')
-const colWidths = () => [...table().querySelectorAll('colgroup col')].map(c => c.style.width)
+/** The width App.css gives a column by its class: the compared table's own rule first, then the column's. */
+const widthOf = (col) => {
+  const selectors = [`.config-compared .${col.className}`, `.${col.className}`]
+  for (const selector of table().classList.contains('config-compared') ? selectors : selectors.slice(1)) {
+    const needle = `\n${selector} { width: `
+    const at = APP_CSS.indexOf(needle)
+    if (at >= 0) return APP_CSS.slice(at + needle.length, APP_CSS.indexOf(';', at))
+  }
+  return ''
+}
+const colWidths = () => [...table().querySelectorAll('colgroup col')].map(widthOf)
 
 describe('Configuration Parameters modal width', () => {
   it('is the wide step, like the other dialog holding a table', async () => {

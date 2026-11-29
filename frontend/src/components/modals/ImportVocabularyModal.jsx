@@ -282,7 +282,7 @@ export function ImportVocabularyModal({ showToast, onImported, onClose }) {
         <textarea
           id={`${uid}-licence`} className="form-control" rows={2} value={licenceNote} maxLength={LIMITS.licenceNote}
           placeholder="Single-site licence, order 4711…" disabled={pending}
-          onChange={e => setLicenceNote(e.target.value)} style={{ resize: 'vertical' }}
+          onChange={e => setLicenceNote(e.target.value)}
         />
       </div>
 
