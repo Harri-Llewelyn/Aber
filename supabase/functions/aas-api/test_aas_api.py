@@ -678,6 +678,57 @@ class TestSubmodelRoutes(unittest.TestCase):
         self.assertEqual(whole[first]["EndpointMetadata"]["security"], value)
         self.assertNotIn("modelType", json.dumps(whole))
 
+    def test_an_id_short_path_reads_name_n_as_item_n_of_a_list(self):
+        # IDTA-01002's form for a list's item, which has no idShort: `security[0]`. Past the end is 404.
+        interfaces = next((i for i in self.ids if i.endswith("/AssetInterfacesDescription")), None)
+        if interfaces is None:
+            self.skipTest("the shell has no Asset Interfaces Description: i3X and the UNS bridge are both off")
+        encoded = b64url(interfaces)
+        _, submodel = get(f"/submodels/{encoded}", TOKEN)
+        path = f"{submodel['submodelElements'][0]['idShort']}.EndpointMetadata.security"
+        _, security = get(f"/submodels/{encoded}/submodel-elements/{path}", TOKEN)
+        status, item = get(f"/submodels/{encoded}/submodel-elements/{urllib.parse.quote(f'{path}[0]')}", TOKEN)
+        self.assertEqual(status, 200, item)
+        self.assertEqual(item, security["value"][0])
+        self.assertEqual(item["modelType"], "ReferenceElement")
+        _, value = get(f"/submodels/{encoded}/submodel-elements/{urllib.parse.quote(f'{path}[0]')}/$value", TOKEN)
+        self.assertEqual(value, item["value"])
+        past = urllib.parse.quote(f"{path}[{len(security['value'])}]")
+        status, _ = get(f"/submodels/{encoded}/submodel-elements/{past}", TOKEN)
+        self.assertEqual(status, 404)
+
+    def test_value_only_writes_a_property_by_its_value_type(self):
+        # IDTA-01001's table: an xs:boolean is a JSON boolean, a whole number a JSON number, and a
+        # string type the string. The Normal form holds every value as a string, as before.
+        interfaces = next((i for i in self.ids if i.endswith("/AssetInterfacesDescription")), None)
+        if interfaces is None:
+            self.skipTest("the shell has no Asset Interfaces Description: i3X and the UNS bridge are both off")
+        encoded = b64url(interfaces)
+        _, submodel = get(f"/submodels/{encoded}", TOKEN)
+        _, form = get(f"/submodels/{encoded}/$value", TOKEN)
+
+        def beside(elements, held):
+            # Each Property of the Normal form, with what the ValueOnly form holds in its place.
+            for index, element in enumerate(elements):
+                value = held[index] if isinstance(held, list) else held[element["idShort"]]
+                if element["modelType"] == "Property":
+                    yield element, value
+                elif element["modelType"] in ("SubmodelElementCollection", "SubmodelElementList"):
+                    yield from beside(element.get("value", []), value)
+
+        kinds = set()
+        for element, value in beside(submodel["submodelElements"], form):
+            self.assertIsInstance(element["value"], str, element["idShort"])
+            if element["valueType"] == "xs:boolean":
+                self.assertIs(value, element["value"] in ("true", "1"), element["idShort"])
+            elif element["valueType"] in ("xs:int", "xs:integer", "xs:long", "xs:short", "xs:byte"):
+                self.assertEqual((type(value), value), (int, int(element["value"])), element["idShort"])
+            else:
+                self.assertEqual(value, element["value"], element["idShort"])
+            kinds.add(element["valueType"])
+        # Each interface says its properties are observable, so there is always a boolean to read.
+        self.assertIn("xs:boolean", kinds)
+
 
 @unittest.skipUnless(LIVE and SHELL_ID and HAVE_JSONSCHEMA, SKIP_REASON + ", or jsonschema is not installed")
 class TestMetamodelConformance(unittest.TestCase):

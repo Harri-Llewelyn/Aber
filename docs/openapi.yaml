@@ -7167,6 +7167,10 @@ paths:
 
         Append **`/$value`** for the ValueOnly form. A collection nests as an object, a list is the
         array of its items' forms, and a reference element is its Reference (`type` and `keys`).
+        A property is its value in its `valueType`'s JSON kind, as IDTA-01001's table gives it: an
+        `xs:boolean` is `true` or `false`, a number type is a number, and any other type is the
+        string. A value that does not parse as its type stays a string, and so does a whole number
+        past 2^53, which a JSON number would round. A property with no value is `null`.
 
         **A schema's Submodels keep their id when a version is published.** The id is made from the
         name the schema's first version was built with, and `administration.version` says which
@@ -7196,10 +7200,12 @@ paths:
         - bearerAuth: []
       summary: Get one submodel element by idShortPath
       description: |
-        `idShortPath` is the specification's dotted form — `Metrics.Systems_TEMPERATURE`. A
-        slash-separated path is accepted too. Only collections are traversable; a path that runs
-        into a `Property` part-way answers `404`, because asking for the child of a leaf is a
-        client mistake rather than a server fault.
+        `idShortPath` is the specification's form: a dot steps into a collection, as in
+        `Metrics.Systems_TEMPERATURE`, and `[n]` to item n of a list, counted from 0, as in
+        `I3X.EndpointMetadata.security[0]`. A list's items have no idShort, so an index is the only
+        way to one. A slash-separated path is accepted too. A path that runs into a `Property`
+        part-way, or an index past the end of a list, answers `404`, because asking for something
+        that is not there is a client mistake rather than a server fault.
 
         Omit `idShortPath` to list a submodel's elements, paginated. Append `/$value` at either
         level for the ValueOnly form.
@@ -7212,7 +7218,7 @@ paths:
           in: path
           required: true
           schema: { type: string }
-          description: Dotted, e.g. `Metrics.Systems_TEMPERATURE`.
+          description: Dotted, with `[n]` for a list's item, e.g. `Metrics.Systems_TEMPERATURE`.
       responses:
         '200':
           description: The element.
