@@ -36,10 +36,11 @@ import {
   applianceReportMissing, gatewayHealthProblems, healthWarnings, rowTone, foldHealthRows, TONE_DANGER, TONE_WARNING
 } from '../../utils/gatewayHealth'
 import {
-  ARRIVAL_HELP, NOT_OBSERVED, arrivalFigures, arrivalSummary, arrivalWarning, deviceLastReading, hasCount, lastReadings
+  ARRIVAL_HELP, arrivalFigures, arrivalSummary, arrivalWarning, deviceLastReading, hasCount, lastReadings
 } from '../../utils/gatewayArrivals'
 import { formatCount, formatRate } from '../../utils/systemFigures'
 import { LocationPicker, locationIncomplete } from '../common/LocationPicker'
+import { NotObserved } from '../common/NotObserved'
 import CopyableId from '../common/CopyableId'
 import { TagList } from '../common/TagList'
 import { StatusBadge, gatewayStatusTone } from '../common/StatusBadge'
@@ -118,8 +119,6 @@ const WAITING = 'waiting'
  */
 const countedDevices = (devices) => inServiceDevices(devices, { replayLanes: true })
 
-const Unobserved = () => <span className="context-field-empty">{NOT_OBSERVED}</span>
-
 /**
  * The drawer's group of what arrives from the gateway, from arrivalFigures()'s answer: three rows
  * under one heading, closed when the drawer opens, whose summary names the rate and whether a gap
@@ -129,7 +128,7 @@ const arrivalGroup = (gatewayId, figures) => {
   const { text, tone } = arrivalSummary(figures)
   const row = (label, help, value, count) => ({
     label,
-    value: value === null ? <Unobserved /> : count ? formatCount(value) : formatRate(value),
+    value: value === null ? <NotObserved /> : count ? formatCount(value) : formatRate(value),
     warning: count && hasCount(value),
     help: value === null ? `${help} ${ARRIVAL_HELP.unobserved}` : help,
   })

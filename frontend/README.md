@@ -1822,8 +1822,9 @@ content at a time; the card scrolls, the page does not. Each tab explains itself
 Under the bar is a toolbar row, the existing `.filter-bar`, drawn only when the tab has
 filters or actions: its filters first, its actions in `.filter-bar-actions` at the right. Tabs carry
 no counts. A tab with work waiting takes `attention={n}`: the label turns
-the warning colour and gains an icon and the number, only while n is above 0. A row that outgrows one
-line keeps search, status and the key toggle and moves the rest into `common/FiltersPopover.jsx`.
+the warning colour and gains an icon and the number, only while n is above 0. The row's filters are
+the search box and one Filters button (`common/FiltersPopover.jsx`), as
+[Words and rules](#words-and-rules) has it.
 
 **The tabs are links, not the WAI-ARIA tabs pattern.** The bar is a `<nav>` named for the page,
 holding an `<a href>` per tab, the open one `aria-current="page"`. The tabs pattern is for panels
@@ -1863,7 +1864,7 @@ const [view, setView, viewHref] = useUrlTab('devices', DEVICES_TABS.map(t => t.i
 | `SchemasTab` | The schema registry: each schema, its versions and the devices on it. **Building from the catalog is the form for a schema, and Upload the file** ([Schemas read and write YAML](#schemas-read-and-write-yaml)); changing one is versioning, not editing |
 | `AutomationsTab` | The Automations page (tab id `automations`), ungated: rules that watch a device's readings and raise an alert, written as YAML ([Automations and its editor](#automations-and-its-editor)). The list shows each automation's alias, its triggers in words, whether it is enabled, firing now and last fired. `AutomationDetail` is one automation in the YAML editor, or a new one on an example. The page's second tab, **Built-in**, is `BuiltInAlerts` and its drawer `BuiltInAlertDrawer`: the alerts Aber raises about itself, read-only ([The Built-in tab](#the-built-in-tab-lists-the-alerts-aber-raises-about-itself)) |
 | `AuditTrailTab` | Audit trail. The log records what was true when each row was written, and the UI says so |
-| `SystemTab` | The read-only registry of the services this deployment runs, a tab per group, with each one's version, address and reach. The Ingestion & Messaging tab opens with `SystemFigures`: what the stack is doing now, from `directory_figures` and two live counts (`utils/systemFigures.js`), each figure "not observed" when it has no fresh value, and each with a Grafana panel linked to it when this browser can reach Grafana. **Logs**, an Administrator's alone, is `SystemLogs`: a service's newest lines from `service-logs`, rendered as text, each with a copy button. The filter is read once typing settles, since each new read writes an Audit Trail row. The window is the shared `TimeWindowControl` with Day and Week only: a rolling window is sent as its range and any other as its `from` and `to`, so a refresh repeats a fixed window exactly and writes no row. The Service list follows the window, read again when it moves, and a chosen service the new list lacks is kept and said so |
+| `SystemTab` | The read-only registry of the services this deployment runs, a tab per group, with each one's version, address and reach. The Ingestion & Messaging tab opens with `SystemFigures`: what the stack is doing now, from `directory_figures_fresh` and two live counts (`utils/systemFigures.js`), each figure *Not observed* (`NotObserved`) when it has no fresh value (a Prometheus figure older than 3 minutes, `FIGURE_FRESH_MINUTES`, or a live count that could not be read), and each with a Grafana panel linked to it when this browser can reach Grafana. **Logs**, an Administrator's alone, is `SystemLogs`: a service's newest lines from `service-logs`, rendered as text, each with a copy button. The filter is read once typing settles, since each new read writes an Audit Trail row. The window is the shared `TimeWindowControl` with Day and Week only: a rolling window is sent as its range and any other as its `from` and `to`, so a refresh repeats a fixed window exactly and writes no row. The Service list follows the window, read again when it moves, and a chosen service the new list lacks is kept and said so |
 | `EntitiesTab` | The Entities page (tab id `entities`), ungated: one card, a tab for each state of one lifecycle, and one search over the three ([The Entities page](#the-entities-page-lists-every-kind-and-finds-any-id)). Each tab's rows are groups by kind, with `EntityDrawer` for the open row. **Active**: everything in service this reader may see, of every kind. **Archived**: areas, cells, gateways and devices taken out of commission, with Restore, Permanent Delete (behind a [typed gate](#typed-text-guards-removing-access-and-what-cannot-be-undone)) and, on a device, Export Bundle in the drawer, which downloads the AASX with its history (`/api/v1/devices/asset-export`). **Retired**: the tombstones `retired_entities` holds for rows that were archived and then deleted, each drawer linking to what survives it: the Audit Trail page with deleted entities shown, a gateway's forge repository, and any bundle taken while it was alive (`api.assetExportDownloadUrl`) |
 
 ---
@@ -1907,10 +1908,12 @@ History. `everyDisabledReason`, a sentence, turns the interval half off and is i
 the Refresh half still reads; History passes one while its window has ended.
 
 **Every list filter takes several values, through one shared part**, `common/FilterChecklist.jsx`,
-as Home Assistant's entity filters do. A filter that picks from a list is never a `<select>`; a
-yes-or-no choice stays a toggle button in the toolbar.
+as Home Assistant's entity filters do. A filter that picks from a list is never a `<select>`. Under
+Filters ([Words and rules](#words-and-rules)) it is a `FilterList`, and a yes-or-no choice is a
+`FilterCheck`.
 
-- **In the toolbar it is a `FilterDropdown`**: a `ToolbarPopover` button where the select was,
+- **In the toolbar it is a `FilterDropdown`**, on a page built before every filter went under
+  Filters: a `ToolbarPopover` button where the select was,
   the same width (`width`: `sm`, `md` or `lg`), so the row keeps its shape whatever is chosen. It
   reads "Any status" with nothing chosen, the value with one, and "2 statuses" with several
   (`filterWords`). A page may name a choice, as Schemas' Current is Active and Draft. Its name is
@@ -3061,6 +3064,16 @@ in "building management system".
 - **Clear filters (N).** N counts every control that is off its default, the lifecycle filter
   included, and a list filter once however many values it holds. The button (`common/ClearFilters.jsx`) sits at the right end of the toolbar, first in
   `.filter-bar-actions` when the page has buttons.
+- **Every filter is under Filters.** A list's toolbar row holds the search box and one Filters
+  button (`common/FiltersPopover.jsx`), and no other filter. Status and a page's main toggle go in
+  the panel too, as a `FilterList` or a `FilterCheck`. After the Filters button come the controls
+  that change how the list is drawn, not what it holds, such as the time window and History's
+  bucket and chart choices. Then come `.filter-bar-actions`. This was decided on 2026-11-27
+  ([#892](https://github.com/Harri-Llewelyn/Aber/issues/892)) and replaces the rule that kept
+  status and the main toggle in the row. A page that adds or changes a filter puts it under Filters
+  now. Pages built before the rule still have filters in the row, and #892 moves them. #892 also
+  gives each filter that is set a chip in the row. It moves a count that says work is waiting, such
+  as Needs attention's, to somewhere it shows while the panel is closed.
 - **Empty states** tell "none yet" from "none match".
 - **Permission hints** name the roles that hold the permission ("Requires Administrator or Shopfloor
   Manager"), from one helper, never "Admin".
@@ -3208,6 +3221,7 @@ that describes a component keeps the detail, and *Not* names what to use instead
 | `ConnectionStrip` | The row that says the page has stopped updating | |
 | `DerivedTag` | Marks a derived metric wherever one is named | |
 | `NotificationHistory` | The top bar's bell, and the list behind it | |
+| `NotObserved` | A figure with no fresh value: Not observed, never a zero or the last value | A field with no value: `StaticField`'s Not set |
 | `PersonName` | A person's display name, with their email | The account's own mark: `AccountAvatar` |
 | `Toast` | The toasts in the corner; a page calls the showToast it is given | |
 

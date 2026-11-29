@@ -9,7 +9,7 @@
  * forge refuses such a tag to people and keys (supabase/functions/_shared/forge.ts); these are for
  * the appliance that meets one anyway.
  */
-import { after, before, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -37,26 +37,6 @@ const env = () => ({
   GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 't@example.invalid',
 });
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-
-before(async () => {
-  if (SKIP) return;
-  root = posix(mkdtempSync(join(tmpdir(), 'aber-flow-sync-')));
-  writeFileSync(`${root}/gitconfig`, '');
-  nodeRed = http.createServer((req, res) => {
-    req.resume();
-    if (req.url === '/auth/token') return res.end(JSON.stringify({ access_token: 'not-a-real-key' }));
-    reloads += 1;
-    res.statusCode = 204;
-    res.end();
-  });
-  await new Promise((done) => nodeRed.listen(0, '127.0.0.1', done));
-});
-
-after(() => {
-  if (SKIP) return;
-  nodeRed.close();
-  rmSync(root, { recursive: true, force: true });
-});
 
 /** A gateway's repository at the forge, with `main` carrying one approved flow. */
 function forge(name) {
@@ -124,98 +104,122 @@ function appliance(name, repository, branch = 'main') {
   };
 }
 
-test('a tag named main is not deployed, and the next approved merge is', { skip: SKIP }, async () => {
-  const repository = forge('followed');
-  const box = appliance('followed-data', repository);
-  await box.pass();
-  assert.equal(box.running(), flow('approved-1'));
-  const approved = repository.ref('refs/heads/main');
+// The hooks and every test share one describe, which runs neither hook when a name pattern matches
+// none of its tests. At the root, Node would then run the after without waiting for the before.
+describe('an appliance beside a tag named as its branch', () => {
+  before(async () => {
+    if (SKIP) return;
+    root = posix(mkdtempSync(join(tmpdir(), 'aber-flow-sync-')));
+    writeFileSync(`${root}/gitconfig`, '');
+    nodeRed = http.createServer((req, res) => {
+      req.resume();
+      if (req.url === '/auth/token') return res.end(JSON.stringify({ access_token: 'not-a-real-key' }));
+      reloads += 1;
+      res.statusCode = 204;
+      res.end();
+    });
+    await new Promise((done) => nodeRed.listen(0, '127.0.0.1', done));
+  });
 
-  const tagged = repository.plant('main', { 'flows.json': flow('never-approved'), 'custom.yml': '- hosts: all\n' });
-  assert.notEqual(repository.ref('refs/tags/main'), approved);
-  const before = reloads;
-  const { said } = await box.pass();
-  assert.equal(box.running(), flow('approved-1'), said);
-  assert.equal(box.head(), approved, said);
-  assert.equal(existsSync(`${box.checkout}/custom.yml`), false, 'the converge script would run the tag\'s custom.yml as root');
-  assert.equal(reloads, before);
+  after(() => {
+    if (SKIP) return;
+    nodeRed.close();
+    rmSync(root, { recursive: true, force: true });
+  });
 
-  const merged = repository.approve({ 'flows.json': flow('approved-2') });
-  await box.pass();
-  assert.equal(box.running(), flow('approved-2'));
-  assert.equal(box.head(), merged);
-  assert.equal(repository.ref('refs/tags/main'), tagged);
-});
+  test('a tag named main is not deployed, and the next approved merge is', { skip: SKIP }, async () => {
+    const repository = forge('followed');
+    const box = appliance('followed-data', repository);
+    await box.pass();
+    assert.equal(box.running(), flow('approved-1'));
+    const approved = repository.ref('refs/heads/main');
 
-test('a first run beside a tag named main checks out the branch, and brings in no tag', { skip: SKIP }, async () => {
-  const repository = forge('first');
-  repository.plant('main', { 'flows.json': flow('never-approved') });
-  const box = appliance('first-data', repository);
-  const { said } = await box.pass();
-  assert.equal(box.running(), flow('approved-1'), said);
-  assert.equal(box.head(), repository.ref('refs/heads/main'));
-  assert.equal(git(box.checkout, 'tag', '--list'), '');
-});
+    const tagged = repository.plant('main', { 'flows.json': flow('never-approved'), 'custom.yml': '- hosts: all\n' });
+    assert.notEqual(repository.ref('refs/tags/main'), approved);
+    const before = reloads;
+    const { said } = await box.pass();
+    assert.equal(box.running(), flow('approved-1'), said);
+    assert.equal(box.head(), approved, said);
+    assert.equal(existsSync(`${box.checkout}/custom.yml`), false, 'the converge script would run the tag\'s custom.yml as root');
+    assert.equal(reloads, before);
 
-test('the report reaches its branch beside a tag of the same name, first and after', { skip: SKIP }, async () => {
-  const repository = forge('reported');
-  const tagged = repository.plant('appliance', { 'flows.json': flow('never-approved') });
-  const box = appliance('reported-data', repository);
-  const { said } = await box.pass();
-  assert.doesNotMatch(said, /report failed/);
-  const report = repository.ref('refs/heads/appliance');
-  assert.ok(report, said);
-  assert.equal(git(repository.bare, 'show', `${report}:flows.json`), flow('approved-1').trim());
+    const merged = repository.approve({ 'flows.json': flow('approved-2') });
+    await box.pass();
+    assert.equal(box.running(), flow('approved-2'));
+    assert.equal(box.head(), merged);
+    assert.equal(repository.ref('refs/tags/main'), tagged);
+  });
 
-  writeFileSync(`${box.data}/flows.json`, flow('edited-on-the-box'));
-  const second = await box.pass();
-  assert.doesNotMatch(second.said, /report failed/);
-  const next = repository.ref('refs/heads/appliance');
-  assert.notEqual(next, report);
-  assert.equal(git(repository.bare, 'rev-parse', `${next}^`), report);
-  assert.equal(git(repository.bare, 'show', `${next}:flows.json`), flow('edited-on-the-box').trim());
-  assert.equal(repository.ref('refs/tags/appliance'), tagged);
-});
+  test('a first run beside a tag named main checks out the branch, and brings in no tag', { skip: SKIP }, async () => {
+    const repository = forge('first');
+    repository.plant('main', { 'flows.json': flow('never-approved') });
+    const box = appliance('first-data', repository);
+    const { said } = await box.pass();
+    assert.equal(box.running(), flow('approved-1'), said);
+    assert.equal(box.head(), repository.ref('refs/heads/main'));
+    assert.equal(git(box.checkout, 'tag', '--list'), '');
+  });
 
-test('an appliance that already followed such a tag refuses the branch until its checkout is removed', { skip: SKIP }, async () => {
-  const repository = forge('taken');
-  const box = appliance('taken-data', repository);
-  await box.pass();
-  // As the puller of 1.9.0 and before left it: the tag's commit checked out and deployed.
-  const tagged = repository.plant('main', { 'flows.json': flow('never-approved') });
-  git(box.checkout, 'fetch', '-q', 'origin', 'refs/tags/main:refs/tags/main');
-  git(box.checkout, 'checkout', '-q', '--force', '--detach', tagged);
-  writeFileSync(`${box.data}/flows.json`, flow('never-approved'));
-  writeFileSync(`${box.data}/gitops/deployed.json`, JSON.stringify({ revision: tagged }));
+  test('the report reaches its branch beside a tag of the same name, first and after', { skip: SKIP }, async () => {
+    const repository = forge('reported');
+    const tagged = repository.plant('appliance', { 'flows.json': flow('never-approved') });
+    const box = appliance('reported-data', repository);
+    const { said } = await box.pass();
+    assert.doesNotMatch(said, /report failed/);
+    const report = repository.ref('refs/heads/appliance');
+    assert.ok(report, said);
+    assert.equal(git(repository.bare, 'show', `${report}:flows.json`), flow('approved-1').trim());
 
-  const refused = await box.pass();
-  assert.match(refused.said, /rewritten history/);
-  assert.equal(box.running(), flow('never-approved'), 'recovery is a person\'s decision');
+    writeFileSync(`${box.data}/flows.json`, flow('edited-on-the-box'));
+    const second = await box.pass();
+    assert.doesNotMatch(second.said, /report failed/);
+    const next = repository.ref('refs/heads/appliance');
+    assert.notEqual(next, report);
+    assert.equal(git(repository.bare, 'rev-parse', `${next}^`), report);
+    assert.equal(git(repository.bare, 'show', `${next}:flows.json`), flow('edited-on-the-box').trim());
+    assert.equal(repository.ref('refs/tags/appliance'), tagged);
+  });
 
-  rmSync(box.checkout, { recursive: true, force: true });
-  const { said } = await box.pass();
-  assert.equal(box.running(), flow('approved-1'), said);
-  assert.equal(box.head(), repository.ref('refs/heads/main'));
-});
+  test('an appliance that already followed such a tag refuses the branch until its checkout is removed', { skip: SKIP }, async () => {
+    const repository = forge('taken');
+    const box = appliance('taken-data', repository);
+    await box.pass();
+    // As the puller of 1.9.0 and before left it: the tag's commit checked out and deployed.
+    const tagged = repository.plant('main', { 'flows.json': flow('never-approved') });
+    git(box.checkout, 'fetch', '-q', 'origin', 'refs/tags/main:refs/tags/main');
+    git(box.checkout, 'checkout', '-q', '--force', '--detach', tagged);
+    writeFileSync(`${box.data}/flows.json`, flow('never-approved'));
+    writeFileSync(`${box.data}/gitops/deployed.json`, JSON.stringify({ revision: tagged }));
 
-test('an appliance told another branch refuses it, and reports what it goes on running', { skip: SKIP }, async () => {
-  const repository = forge('told');
-  const trunk = repository.plant('told', { 'flows.json': flow('on-trunk') });
-  git(repository.bare, 'update-ref', 'refs/heads/trunk', trunk);
-  git(repository.bare, 'update-ref', '-d', 'refs/tags/told');
-  const box = appliance('told-data', repository, 'trunk');
-  const { said } = await box.pass();
-  assert.match(said, /REFUSING TO SYNC: .* names the branch 'trunk'/);
-  assert.equal(box.running(), flow('enrolment'));
-  assert.equal(existsSync(box.checkout), false);
-  const report = repository.ref('refs/heads/appliance');
-  assert.ok(report, said);
-  assert.equal(git(repository.bare, 'show', `${report}:flows.json`), flow('enrolment').trim());
-});
+    const refused = await box.pass();
+    assert.match(refused.said, /rewritten history/);
+    assert.equal(box.running(), flow('never-approved'), 'recovery is a person\'s decision');
 
-test('an appliance told no branch deploys main', { skip: SKIP }, async () => {
-  const repository = forge('untold');
-  const box = appliance('untold-data', repository, null);
-  const { said } = await box.pass();
-  assert.equal(box.running(), flow('approved-1'), said);
+    rmSync(box.checkout, { recursive: true, force: true });
+    const { said } = await box.pass();
+    assert.equal(box.running(), flow('approved-1'), said);
+    assert.equal(box.head(), repository.ref('refs/heads/main'));
+  });
+
+  test('an appliance told another branch refuses it, and reports what it goes on running', { skip: SKIP }, async () => {
+    const repository = forge('told');
+    const trunk = repository.plant('told', { 'flows.json': flow('on-trunk') });
+    git(repository.bare, 'update-ref', 'refs/heads/trunk', trunk);
+    git(repository.bare, 'update-ref', '-d', 'refs/tags/told');
+    const box = appliance('told-data', repository, 'trunk');
+    const { said } = await box.pass();
+    assert.match(said, /REFUSING TO SYNC: .* names the branch 'trunk'/);
+    assert.equal(box.running(), flow('enrolment'));
+    assert.equal(existsSync(box.checkout), false);
+    const report = repository.ref('refs/heads/appliance');
+    assert.ok(report, said);
+    assert.equal(git(repository.bare, 'show', `${report}:flows.json`), flow('enrolment').trim());
+  });
+
+  test('an appliance told no branch deploys main', { skip: SKIP }, async () => {
+    const repository = forge('untold');
+    const box = appliance('untold-data', repository, null);
+    const { said } = await box.pass();
+    assert.equal(box.running(), flow('approved-1'), said);
+  });
 });

@@ -8,7 +8,7 @@
  * than ARRIVAL_FRESH_MINUTES, and a read that failed is the same as no answer.
  */
 
-import { formatCount, formatRate } from './systemFigures';
+import { NOT_OBSERVED, formatCount, formatRate } from './systemFigures';
 import { formatDateTime, formatRelative } from './format';
 
 /**
@@ -30,8 +30,8 @@ export const ARRIVAL_FRESH_MINUTES = 3;
 /** How often the drawer reads again. The figures change once a minute. */
 export const ARRIVALS_POLL_MS = 15000;
 
-/** What a figure with no value says, in words. */
-export const NOT_OBSERVED = 'Not observed';
+/** What a figure with no value says, in words: the System page's. */
+export { NOT_OBSERVED };
 
 /** The help beside each row and beside the device list, each about 35 words. */
 export const ARRIVAL_HELP = Object.freeze({

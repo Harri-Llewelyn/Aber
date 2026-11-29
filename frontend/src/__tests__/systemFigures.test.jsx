@@ -5,8 +5,10 @@ import { SystemFigures } from '../components/tabs/SystemFigures'
 import { SystemTab, grafanaReachable } from '../components/tabs/SystemTab'
 import { GRAFANA_URL, grafanaPanelUrl } from '../constants'
 import {
+  FIGURE_FRESH_MINUTES,
   FIGURE_KEYS,
   FIGURE_PANELS,
+  NOT_OBSERVED,
   formatCount,
   formatRate,
   ingestionLinks,
@@ -32,7 +34,7 @@ vi.mock('../api', async () => {
 
 /**
  * The System page's figures (0223). What has to hold: each tile says what it counts with its unit;
- * Messages lost is three numbers, never a sum; a figure with no value says "not observed", never
+ * Messages lost is three numbers, never a sum; a figure with no value says Not observed, never
  * a zero or a last value; a historian outage takes the device count and leaves the gateway count;
  * and a tile links to its Grafana panel only when this browser can open Grafana.
  */
@@ -110,52 +112,53 @@ describe('the System figures', () => {
 })
 
 describe('a figure with no value', () => {
-  it('reads "not observed" on every Prometheus tile, never a zero', async () => {
+  it('reads Not observed on every Prometheus tile, in the drawers\' words, never a zero', async () => {
     api.systemFigures.mockResolvedValue(UNOBSERVED)
     await renderFigures()
 
-    for (const id of ['messages', 'readings', 'links']) {
-      expect(within(tile(id)).getByText('not observed')).toHaveClass('system-unobserved')
+    const unobserved = `Not observed: Prometheus gave no answer for it in the last ${FIGURE_FRESH_MINUTES} minutes.`
+    for (const id of ['messages', 'readings', 'links', 'lost']) {
+      expect(within(tile(id)).getAllByText(NOT_OBSERVED)[0]).toHaveClass('context-field-empty')
       expect(tile(id)).not.toHaveTextContent(/\b0\b/)
-      expect(tile(id)).toHaveAccessibleName(/Not observed: Prometheus gave no answer/)
+      expect(tile(id).getAttribute('aria-label')).toContain(unobserved)
     }
     for (const part of ['refused', 'shed', 'missed']) {
-      expect(screen.getByTestId(`figure-lost-${part}`)).toHaveTextContent(/^not observed$/)
+      expect(screen.getByTestId(`figure-lost-${part}`)).toHaveTextContent(/^Not observed$/)
     }
     // The live reads are not Prometheus's, so they stand.
     expect(tile('gateways')).toHaveTextContent('3 of 4 enrolled')
     expect(tile('devices')).toHaveTextContent('12 devices')
   })
 
-  it('says not observed for the one part of messages lost it has no value for', async () => {
+  it('says Not observed for the one part of messages lost it has no value for', async () => {
     api.systemFigures.mockResolvedValue(OBSERVED.map(r => r.key === 'messages_shed_last_hour' ? row(r.key, null) : r))
     await renderFigures()
 
     expect(screen.getByTestId('figure-lost-refused')).toHaveTextContent(/^7$/)
-    expect(screen.getByTestId('figure-lost-shed')).toHaveTextContent(/^not observed$/)
+    expect(screen.getByTestId('figure-lost-shed')).toHaveTextContent(/^Not observed$/)
     expect(screen.getByTestId('figure-lost-missed')).toHaveTextContent(/^3$/)
   })
 
-  it('reads not observed for a figure with no row at all', async () => {
+  it('reads Not observed for a figure with no row at all', async () => {
     api.systemFigures.mockResolvedValue([])
     await renderFigures()
-    expect(within(tile('readings')).getByText('not observed')).toBeInTheDocument()
+    expect(within(tile('readings')).getByText(NOT_OBSERVED)).toBeInTheDocument()
   })
 
   it('leaves the gateway count standing when the historian is out', async () => {
     api.devicesReporting.mockRejectedValue(new Error('could not connect to server "timescaledb_server"'))
     await renderFigures()
 
-    expect(within(tile('devices')).getByText('not observed')).toBeInTheDocument()
+    expect(within(tile('devices')).getByText(NOT_OBSERVED)).toBeInTheDocument()
     expect(tile('devices')).toHaveAccessibleName(/the historian could not be read/)
     expect(tile('gateways')).toHaveTextContent('3 of 4 enrolled')
     expect(tile('readings')).toHaveTextContent('341 readings/s')
   })
 
-  it('reads not observed for the gateways when their count fails', async () => {
+  it('reads Not observed for the gateways when their count fails', async () => {
     api.gatewayCounts.mockRejectedValue(new Error('permission denied'))
     await renderFigures()
-    expect(within(tile('gateways')).getByText('not observed')).toBeInTheDocument()
+    expect(within(tile('gateways')).getByText(NOT_OBSERVED)).toBeInTheDocument()
     expect(tile('devices')).toHaveTextContent('12 devices')
   })
 })

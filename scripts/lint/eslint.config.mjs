@@ -2,8 +2,9 @@
  * The ESLint configuration, as a function of the plugins so scripts/lint-js.mjs can load them from
  * its pinned install under .cache/ rather than from a node_modules this repository does not have.
  *
- * The rules are the ones that catch bugs: eslint:recommended, React's, and the two classic hooks
- * rules. Not enabled, deliberately: React Compiler's hooks rules (this app does not use the
+ * The rules are the ones that catch bugs: eslint:recommended, React's, the two classic hooks rules
+ * and no-new-func; and two that keep a file readable by what reads it: no `title` on an HTML element
+ * (the browser's tooltip) and no name `using` (Semgrep skips a file with one). Not enabled, deliberately: React Compiler's hooks rules (this app does not use the
  * compiler) and react/no-unescaped-entities (an apostrophe in JSX text renders correctly). The
  * explicit `import React` the codebase writes is accepted though the JSX runtime does not need it.
  */
@@ -22,6 +23,8 @@ export default function config ({ js, react, hooks, globals }) {
     { ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', '.cache/**', '**/*.generated.*'] },
     { linterOptions: { reportUnusedDisableDirectives: 'error' } },
     js.configs.recommended,
+    // Semgrep reads a name `using` as the new using declaration and skips the file, so no rule reads it.
+    { rules: { 'id-denylist': ['error', 'using'] } },
     {
       files: ['frontend/**/*.{js,jsx}'],
       plugins: { react, 'react-hooks': hooks },

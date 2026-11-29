@@ -63,7 +63,8 @@ node scripts/run-python-suites.mjs --list
 npm run test:lib
 
 # The files test:lib runs, one path a line; it runs nothing. Any other argument goes to
-# `node --test`: `npm run test:lib -- --test-reporter=dot` prints one dot for each test.
+# `node --test`: `npm run test:lib -- "--test-name-pattern=the shipped policy"` runs only the tests
+# whose name, or whose suite's name, the pattern matches.
 node scripts/run-lib-tests.mjs --list
 
 # NOTICE.md names every third-party image values.yaml pins, a chart template names or a Dockerfile is

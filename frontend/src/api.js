@@ -1374,11 +1374,12 @@ const apiMethods = {
   },
 
   /**
-   * The System page's Prometheus figures (0223): one row per figure, written every minute by
-   * refresh_directory_figures(). A NULL `value` is a figure the last answer did not carry.
+   * The System page's Prometheus figures, from `directory_figures_fresh` (0345): one row per figure,
+   * written every minute by refresh_directory_figures() (0223). A NULL `value` was not observed
+   * within the last 3 minutes, and is never the last value.
    */
   systemFigures: async () => {
-    const { data, error } = await supabase.from('directory_figures').select('key,value,observed_at,detail');
+    const { data, error } = await supabase.from('directory_figures_fresh').select('key,value,observed_at,detail');
     if (error) throw new Error(error.message || 'Could not read the System figures');
     return data || [];
   },
