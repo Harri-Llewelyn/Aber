@@ -70,12 +70,17 @@ check('/ answers 200 with the index page', index.status === 200 && (index.header
 check('/ is gzipped', index.headers['content-encoding'] === 'gzip', index.headers['content-encoding'] ?? 'no Content-Encoding')
 check('/ is no-cache, so an upgrade is seen at once', index.headers['cache-control'] === 'no-cache', index.headers['cache-control'])
 
-const entry = /<script type="module"[^>]*\ssrc="(\/assets\/[^"]+\.js)"/.exec(plain(index).toString('utf8'))?.[1]
+const html = plain(index).toString('utf8')
+const entry = /<script type="module"[^>]*\ssrc="(\/assets\/[^"]+\.js)"/.exec(html)?.[1]
 check('the index page names its entry chunk', !!entry, 'no <script type="module" src="/assets/…">')
 if (entry) {
-  const code = await hashed(entry, 'application/javascript')
+  // The corpus's name is in whichever of the first page's chunks src/help/index.js is built into.
+  let code = await hashed(entry, 'application/javascript')
+  for (const [, chunk] of html.matchAll(/<link rel="modulepreload"[^>]*\shref="(\/assets\/[^"]+\.js)"/g)) {
+    code += (await get(chunk)).body.toString('utf8')
+  }
   const corpus = /assets\/help-[\w-]+\.json/.exec(code)?.[0]
-  check('the entry chunk names the help corpus', !!corpus, 'no assets/help-*.json')
+  check("the first page's chunks name the help corpus", !!corpus, 'no assets/help-*.json')
   if (corpus) await hashed(`/${corpus}`, 'application/json')
 
   const gone = await get(entry.replace('/assets/', '/assets/gone-'), { gzip: true })
