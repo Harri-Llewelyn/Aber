@@ -5,8 +5,9 @@
 #     then the SERIAL_NUMBER or Controller/FIRMWARE metric by name, and a value of spaces is none.
 #     test-harness/fixtures/nameplate-fields.json holds the two to one answer, case by case. A device
 #     that publishes a field with nothing recorded has a Nameplate, which reads its metrics' current
-#     values and fills them from telemetry_latest after a restart. The reads are held to real columns
-#     by the fake test_i3x_service uses.
+#     values and fills them from telemetry_latest after a restart. While a metric that would answer a
+#     field first has no value there, as one published only at birth has none, it is Uncertain. The
+#     reads are held to real columns by the fake test_i3x_service uses.
 
 """
 A device's i3X Nameplate takes what the device publishes first, as its shell does.
@@ -180,6 +181,30 @@ class TestItReadsTheValuesItsMetricsServe(_Values):
         self.assertEqual(result["result"]["timestamp"], "2026-11-27T10:00:00Z")
         reads = [params for relation, params in pg.calls if relation == "telemetry_latest"]
         self.assertEqual([params["asset_id"] for params in reads], [f"in.({DEVICE})"])
+
+    def test_a_value_published_only_at_birth_is_uncertain_until_it_is_published_again(self):
+        # Ingestion writes a DBIRTH's values to asset_config, not the historian, so after a restart
+        # the metric has no value here, and the recorded one may not be what the device says.
+        rows = rows_for(self.CATALOG, ["Identification/SerialNumber"], {"serial_number": "SN-RECORDED"})
+        pg = shared.ColumnCheckingPostgrest(rows)
+        [result] = self.read(pg, PLATE_ID)
+        self.assertEqual((result["result"]["quality"], result["result"]["value"]["SerialNumber"]),
+                         ("Uncertain", "SN-RECORDED"))
+        self.publish({"Identification/SerialNumber": "SN-PUBLISHED"})
+        [result] = self.read(pg, PLATE_ID)
+        self.assertEqual((result["result"]["quality"], result["result"]["value"]["SerialNumber"]),
+                         ("Good", "SN-PUBLISHED"))
+        # With nothing recorded it has no value, as the metric has none.
+        i3x_service._values.clear()
+        [result] = self.read(shared.ColumnCheckingPostgrest(
+            rows_for(self.CATALOG, ["Identification/SerialNumber"], None)), PLATE_ID)
+        self.assertEqual((result["result"]["value"], result["result"]["quality"]), (None, "GoodNoData"))
+
+    def test_a_declared_metric_that_answers_after_the_recorded_value_casts_no_doubt(self):
+        rows = rows_for([], ["SERIAL_NUMBER"], {"serial_number": "SN-RECORDED"})
+        [result] = self.read(shared.ColumnCheckingPostgrest(rows), PLATE_ID)
+        self.assertEqual((result["result"]["quality"], result["result"]["value"]["SerialNumber"]),
+                         ("Good", "SN-RECORDED"))
 
     def test_where_the_historian_cannot_be_read_it_is_uncertain(self):
         class Failing(shared.ColumnCheckingPostgrest):

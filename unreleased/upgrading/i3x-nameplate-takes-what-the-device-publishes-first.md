@@ -17,6 +17,9 @@ From 1.11.0, a device's i3X `Nameplate` gives each field as its AAS shell's Digi
   null and its quality `GoodNoData`.
 - **Its timestamp is its newest value's.** That is the newest time a field it gives was recorded or
   published. In 1.10.0 it was the time the nameplate was saved.
+- **It can be `Uncertain`.** After the i3X server restarts, a value a device published only at its birth
+  is missing until the device publishes it again. Until then, a field that falls back to the recorded
+  value makes the `Nameplate` `Uncertain`.
 
 #### In a shell
 

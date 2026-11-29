@@ -2216,13 +2216,8 @@ def _current_value(objects, space: dict, element_id: str, unfilled=frozenset()):
     plate = (space.get("_nameplates_by_eid") or {}).get(element_id)
     if plate is not None:
         sid, row = plate
-        published, answering = metrics_for(sid), space.get("nameplate_answering") or {}
-        components = ((objects.get(sid) or {}).get("metadata") or {}).get("relationships") or {}
-        unread = sid in unfilled and any(
-            name not in published and A.metric_element_id(sid, name) in components.get("HasComponent", ())
-            for name in A.nameplate_metrics(answering)
-        )
-        return A.nameplate_value(row, published, answering, unavailable=unread)
+        return A.nameplate_value(row, metrics_for(sid), space.get("nameplate_answering") or {},
+                                 declared=set(_declared(devices_by_sid[sid])), unread=sid in unfilled)
     # A metric: `<sparkplug_id>/<metric name>`, split at the first `/`.
     sid, _, name = element_id.partition("/")
     if name and sid in devices_by_sid:

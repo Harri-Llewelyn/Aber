@@ -244,8 +244,8 @@ The mappings that are decisions rather than mechanics:
   because `Controller` and `Controller/EXECUTION` can both be metrics.
 - **A device's nameplate is a component too.** A device has a `Nameplate`,
   `i3x:nameplate:<sparkplug_id>`, a leaf component as a metric is. It is there when the recorded
-  nameplate has a value, or the device's last DBIRTH declared a metric that may answer a field. Its value is the
-  fields the shell's Digital Nameplate exports, under the template's idShorts, with
+  nameplate has a value, or the device's last DBIRTH declared a metric that may answer a field. Its
+  value is the fields the shell's Digital Nameplate exports, under the template's idShorts, with
   `AddressInformation` as an object. Mirror check 180 holds the fields to the shell's.
   - **It takes the published value first, as the shell's nameplate does.** A field is the value the
     device publishes under the field's OPC 40001 Machinery id, else the one recorded in
@@ -255,14 +255,19 @@ The mappings that are decisions rather than mechanics:
     `address_space.py` to one answer, case by case, and mirror check 187 holds the ids they join on.
   - **A published value is the one its metric serves.** That is the metric component's current value,
     filled from `telemetry_latest` after a restart, where the shell reads the birth value. For a field
-    a device states at birth, the two are one value. The metric that answers a Machinery id is the one
-    the shell's join picks from the whole catalogue: an own id first, then a further id, each the first
-    by name.
+    a device states at birth, the two are one value. Ingestion keeps a DBIRTH's values in
+    `asset_config`, not the historian. So after a restart, a value published only at birth is missing
+    here until the device publishes it again, as its metric's value is. The metric that answers a
+    Machinery id is the one the shell's join picks from the whole catalogue: an own id first, then a
+    further id, each the first by name.
   - **It is not held to its device's liveness,** as the shell's nameplate is not. It is `Good` while a
     field has a value, whatever its device's state, at the newest time one was recorded or published.
-    With no field yet, its value is null and `GoodNoData`, as a device's is. It is `Uncertain`, or
-    `Bad` with no value, while a published value it needs cannot be read from the historian. It stays
-    out of the device's map.
+    With no field yet, its value is null and `GoodNoData`, as a device's is. It stays out of the
+    device's map.
+  - **It is `Uncertain` while a metric that would answer a field first has no value here.** The value it
+    gives may then not be the shell's. That is so after a restart, until the device publishes the metric
+    again, and while the historian cannot be read. With no field then, it is `GoodNoData`, or `Bad`
+    while the historian cannot be read.
   - **It has no history, and a subscription receives nothing for it.** A published field changes with
     its metric, so register the metric to receive the change.
   - **Its type is the template's, adapted.** `i3x:type:nameplate` is in

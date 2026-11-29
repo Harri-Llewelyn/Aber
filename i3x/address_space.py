@@ -571,36 +571,46 @@ def nameplate_object(device_sid: str) -> dict:
     }
 
 
-def nameplate_fields(row: Optional[dict], published: Dict[str, dict], answering: Dict[str, str]):
+def nameplate_fields(row: Optional[dict], published: Dict[str, dict], answering: Dict[str, str],
+                     declared=()):
     """
     Each field of a device's Nameplate as the shell's Digital Nameplate resolves it: the value the
     device publishes under the field's Machinery id (`answering`), else the recorded one, else the
     value of the metric the field falls back to by name. A value of spaces is none, so the next
-    answers. `published` is the device's current values by metric name. Returns the fields and the
-    time of each value that answered.
+    answers. `published` is the device's current values by metric name.
+
+    Returns the fields, the time of each value that answered, and whether a metric the device
+    `declared` that would answer first has no current value here, so the value given may not be the
+    shell's.
     """
     row = row or {}
     recorded_at = row.get("updated_at")
 
     def current(metric):
+        """(text, time, unknown): unknown is a declared metric with no current value."""
         entry = published.get(metric) if metric else None
-        return (_published_text(entry.get("value")), entry.get("timestamp")) if entry else (None, None)
+        if entry is None:
+            return None, None, bool(metric) and metric in declared
+        return _published_text(entry.get("value")), entry.get("timestamp"), False
 
-    fields, times = {}, []
+    fields, times, doubtful = {}, [], False
     for name, column in NAMEPLATE_FIELDS:
-        answers = (current(answering.get(name)), (_field_text(row.get(column)), recorded_at),
+        answers = (current(answering.get(name)), (_field_text(row.get(column)), recorded_at, False),
                    current(NAMEPLATE_NAMED_METRICS.get(name)))
-        text, at = next((answer for answer in answers if answer[0] is not None), (None, None))
-        fields[name] = text
-        if text is not None:
-            times.append(at)
+        fields[name] = None
+        for text, at, unknown in answers:
+            doubtful = doubtful or unknown
+            if text is not None:
+                fields[name] = text
+                times.append(at)
+                break
     # Only an operator records an address.
     fields[NAMEPLATE_ADDRESS] = {
         name: _field_text(row.get(column)) for name, column in NAMEPLATE_ADDRESS_FIELDS
     }
     if any(text is not None for text in fields[NAMEPLATE_ADDRESS].values()):
         times.append(recorded_at)
-    return fields, times
+    return fields, times, doubtful
 
 
 def nameplate_device(element_id: str) -> Optional[str]:
@@ -611,18 +621,20 @@ def nameplate_device(element_id: str) -> Optional[str]:
 
 
 def nameplate_value(row: Optional[dict], published: Optional[Dict[str, dict]] = None,
-                    answering: Optional[Dict[str, str]] = None, *, unavailable: bool = False) -> dict:
+                    answering: Optional[Dict[str, str]] = None, *, declared=(),
+                    unread: bool = False) -> dict:
     """
     A Nameplate's value: every field of its type, null where nothing answers it (`nameplate_fields()`).
     It is not held to its device's liveness, as the shell's nameplate is not: Good while a field has a
     value, at the newest time one was recorded or published. With none, it is null and GoodNoData, as a
-    device with no metric value is. `unavailable` means a metric that may answer a field could not be
-    read, so the map is at best Uncertain.
+    device with no metric value is. Where a declared metric that would answer first has no current
+    value (not published since this server started, or `unread`: its historian read failed), a value
+    is Uncertain, and no value is Bad if the read failed.
     """
-    fields, times = nameplate_fields(row, published or {}, answering or {})
+    fields, times, doubtful = nameplate_fields(row, published or {}, answering or {}, declared)
     quality = "Good" if times else "GoodNoData"
-    if unavailable:
-        quality = worst_quality(quality, "Uncertain" if times else "Bad")
+    if doubtful:
+        quality = "Uncertain" if times else ("Bad" if unread else quality)
     return {
         "value": fields if times else None,
         "quality": quality,
