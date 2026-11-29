@@ -163,7 +163,7 @@ describe('the Quarantine tab', () => {
     expect(card().querySelector(':scope > .tab-strip + .table-wrap')).toBeTruthy()
     expect(card().querySelector('.tab-strip .help-tip')).toBeNull()
     expect(tab(/^Quarantine/)).toHaveAccessibleName('Quarantine, 1 waiting')
-    expect(tab(/^Quarantine/)).toHaveAccessibleDescription('Births from devices Aber does not know, and from registered devices held again. Their readings are dropped until someone approves them.')
+    expect(tab(/^Quarantine/)).toHaveAccessibleDescription('Births from devices Aber does not know, and registered ones held again. Their readings are dropped until someone approves them.')
     const row = within(card()).getByText('Unknown_Robot').closest('tr')
     // Relative time, with the exact time on hover; a plain dash for the missing gateway name.
     const when = within(row).getByText('3h ago')

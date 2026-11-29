@@ -42,7 +42,7 @@ import {
  */
 export const DEVICES_TABS = [
   { id: 'registered', label: 'Registered', description: 'Devices admitted to Aber. Their status says when one publishes what its schema does not include, or nothing yet.' },
-  { id: 'quarantine', label: 'Quarantine', description: 'Births from devices Aber does not know, and from registered devices held again. Their readings are dropped until someone approves them.' },
+  { id: 'quarantine', label: 'Quarantine', description: 'Births from devices Aber does not know, and registered ones held again. Their readings are dropped until someone approves them.' },
 ]
 
 export const APPROVALS_TABS = [
