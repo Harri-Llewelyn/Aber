@@ -2288,6 +2288,11 @@ jobs:
             | grep -i 'cache-control' | grep -q 'no-store' \
             || { echo "::error::/config.js is not served no-store"; exit 1; }
 
+      # The built image's nginx.conf through the ingress: the entry chunk and the help corpus gzipped
+      # and kept a year, a missing chunk a 404 rather than the index page, the index page no-cache.
+      - name: Verify The Frontend Sends Its Files Compressed And Cached Through The Ingress
+        run: node test-harness/frontend-delivery.mjs --base=http://127.0.0.1 --host=app.localhost
+
       # The dashboard under its enforced Content-Security-Policy, in the runner's own Chrome
       # (CHROME_BIN): the pages before sign-in, every page navigation.jsx declares, an area plan and
       # two 3D models it makes through the API, then sign-out, as an Administrator account of its

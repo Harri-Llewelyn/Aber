@@ -1633,6 +1633,24 @@ The one inline stylesheet admitted is the 3D viewer's, by its hash. Check 68 of
 the new hash. `node test-harness/csp-walk.mjs` walks every page against a running stack and lists
 each refusal. `npm run dev` sends no policy, and nor does the image without the chart.
 
+### nginx sends the built files gzipped, and keeps the hashed ones a year
+
+- **Gzipped once, at build.** The Dockerfile runs `precompress.mjs` over `dist`, which writes a
+  `.gz` beside each built text file. nginx sends it to a client that accepts gzip (`gzip_static`)
+  and compresses nothing per request. Only built files are compressed, so nothing secret or echoed
+  is (no BREACH). `config.js` has none, because the chart mounts its own over it.
+- **`/assets/` is kept a year**, `Cache-Control: public, max-age=31536000, immutable`: Vite names
+  each file there by a hash of its content.
+- **A missing asset answers 404**, never the index page. A tab left open across an upgrade asks for a
+  chunk that has gone, and an HTML answer would be kept as that chunk.
+- **Everything else is `no-cache`**: the index page, a route's fallback to it, and the files whose
+  names stay the same (the icons, the 3D decoders). An upgrade is seen on the next load. `/config.js`
+  keeps its `no-store`.
+
+The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It is now 312 kB in
+2.9 s, and help's 263 kB follow in the background. `test-harness/frontend-delivery.mjs` checks
+each rule above through the ingress, in CI's stack job.
+
 ### The bundle's version and the release's are two different facts
 
 `src/version.js` states what **this bundle** is, baked at image build, and is the one setting that
@@ -1648,8 +1666,8 @@ with `subPath` and never updates in place, and the chart's `checksum/config` ann
 when it changes. The two disagree in two situations:
 
 - the browser is running an `index.html` and bundle **cached from before an upgrade**, while
-  `config.js` — served `no-store` — came fresh from the new pod. This is the common one, and a forced
-  reload is the fix;
+  `config.js` — served `no-store` — came fresh from the new pod. nginx sends the index page
+  `no-cache`, so only a cache that ignores that does this, and a forced reload is the fix;
 - `frontend.image.tag` is **pinned or overridden**, so the running image is not the one the release
   names. That survives a reload, which is how the two are told apart.
 
@@ -1710,8 +1728,8 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
   (`pendingVocabularyEntry`) opens Add Metric prefilled: an act to perform once, not a view.
 - **Nothing goes in the address that should not be in a log**: nginx writes query strings to its
   access log. Search text and ids are fine.
-- **Any path loads.** nginx serves `index.html` for any path (`try_files`), and every asset URL is
-  absolute (Vite's `base` is `/`). An address carrying the sign-in callback's `code` or `state` is
+- **Any path loads.** nginx serves `index.html` for any path but one under `/assets/` (`try_files`),
+  and every asset URL is absolute (Vite's `base` is `/`). An address carrying the sign-in callback's `code` or `state` is
   left alone for supabase-js to read.
 - **A renamed page keeps its old address.** `MOVED_PAGES` in `hooks/useAppRouting.js` maps the old
   first path segment to the new one, and the router replaces the address with the new page's, tab
@@ -3378,7 +3396,7 @@ A help page uses the words in [Words and rules](#words-and-rules), as the page i
 ### One file per page, resolved by filename
 
 [`help/pages/<tab id>.md`](../help/pages) at the top of the repository. `src/help/index.js`
-bundles every Markdown file in `help/` with one eager `import.meta.glob` of `**/*.md` there,
+names every Markdown file in `help/` with one eager `import.meta.glob` of `**/*.md` there,
 and keys each by its path under `help/` without `.md`: `pages/devices`, `guides/tutorial`,
 `site/install`, and `README` for the contents. The page for a tab is `pages/<tab id>`, or the file its entry
 in `navigation.jsx` names with `help`: Entities keeps `pages/archives`, the path code and docs cite. There is no
@@ -3414,9 +3432,10 @@ The pages are still free in CI: `ci.yml` classifies a diff with `*.md|docs/*`, a
 
 The glob imports each file with the `?help` query, and a small Vite plugin, `helpCorpus.js` beside
 `vite.config.js`, answers it. The plugin parses the file with [marked](https://marked.js.org/), a
-devDependency with no dependencies of its own, and hands the app the result as plain data:
-`{ title, titleId, tokens }`. `title` is the text of a leading `# ` heading (the guides have one,
-the page files do not), and the tree leaves that heading out because the drawer's title shows it.
+devDependency with no dependencies of its own, and hands the app the result as plain data: the glob
+gets `{ title, titleId }`, and `virtual:help-corpus` every file's `tokens` (below). `title` is the
+text of a leading `# ` heading (the guides have one, the page files do not), and the tree leaves that
+heading out because the drawer's title shows it.
 At runtime `HelpMarkdown.jsx` walks `tokens` into React elements. The parser never reaches the
 bundle (after `npm run build`, `dist/assets/*.js` has no `markedjs`), and nothing in the app uses
 `dangerouslySetInnerHTML`, so there is no HTML sink for the next thing to be piped into. Vitest
@@ -3468,6 +3487,33 @@ internet. Never a `title`. A local address, such as the laptop's `http://app.loc
 install guide names, needs no internet and is not marked. Drift check 109 holds every link in `help/` to a file and heading that
 exist, and `help/README.md` to listing every page exactly once.
 
+### The trees are fetched once the first page is drawn, then kept
+
+**Help must open when the connection has failed.** A person whose connection has failed is the one
+who needs help, so the panel cannot wait for the server when it is opened. It need not be in the
+bundle for that, though. Help was half the entry chunk: 1,106 kB of the 1,248, sent again by every
+release whatever it changed.
+
+**So the titles are in the bundle and the trees are not.** The plugin writes every file's `tokens`
+to one file of its own, `assets/help-<hash>.json`, named by its content, so a release that changes
+no help sends none. `prefetchHelp()` (`main.jsx`) fetches it once the browser is idle after the
+first page is drawn, and `JSON.parse` reads it, five times faster than the same data as a script.
+The trees then stay in memory for the page's life, so help opens with the server unreachable.
+nginx sends the file gzipped (263 kB) and the browser keeps it a year (*Configuration*, below).
+
+- **Opened first**, the panel says *Loading help…*. If the trees did not arrive, it says so and
+  offers **Try Again**; opening the panel again tries too. The titles, the drawer's title and a
+  link's target (`helpTarget()`) need no trees.
+- **The top bar's search** shows no Help group until the trees are in. Opening it fetches them if
+  the first fetch failed.
+- **A fetch, not a dynamic `import()`.** The HTML standard as written, and WebKit, keep a failed
+  module import for the page's life, so Try Again could fail without asking the server.
+- **The build checks the file against the glob.** The plugin walks `help/` for the trees, and a file
+  that one has and the other lacks stops the build.
+- **Under `npm run dev` and vitest** the plugin hands over the text inline (`inlineCorpus`), so
+  there is no file to fetch. A suite that reads the trees first awaits `loadHelp()`.
+  `__tests__/helpLoading.test.jsx` runs the build's path, with `fetch` answering for the server.
+
 ### Contents, Back and search
 
 The panel opens on the page's help, which follows the page as the person moves between tabs. Over
@@ -3482,8 +3528,8 @@ another language (#446) would be another set of files, and the contents and the 
 whichever set is loaded.
 
 **Search** covers every heading of every file in `help/`, and every block of prose under one: a
-paragraph, a list item, a table row. `src/help/searchIndex.js` builds the index from the bundled
-trees the first time it is asked for, so the corpus's text ships once. The matcher is written by
+paragraph, a list item, a table row. `src/help/searchIndex.js` builds the index from the trees the
+first time it is asked for once they are in, so the corpus's text ships once. The matcher is written by
 hand: lower case, split on anything that is not a letter or a digit, every term must start a word
 of the entry (prose is read with its heading's words). It gives one result per heading, ranked
 heading matches first, then prose; within each, the current page's first; then reading order. The
@@ -3492,7 +3538,7 @@ file at that heading. The index and the matcher are exported for the top bar's s
 
 | Export | What it is |
 | :--- | :--- |
-| `helpIndex()` | every entry, `{ file, page, id, heading, kind, text }`: `file` a key of `HELP_FILES`, `id` the heading it sits under (`''` before the first), `page` the file's title, `kind` `'heading'` or `'text'` |
+| `helpIndex()` | every entry, `{ file, page, id, heading, kind, text }`: `file` a key of `HELP_FILES`, `id` the heading it sits under (`''` before the first), `page` the file's title, `kind` `'heading'` or `'text'`; none before the trees are in |
 | `searchHelp(query, { currentFile, limit, index })` | ranked results, `{ file, id, heading, page, kind, snippet }`; `limit` defaults to `HELP_RESULT_LIMIT` (20) |
 | `helpTerms(text)` | the matcher's split, for highlighting |
 
