@@ -530,10 +530,10 @@ Values resolve **device-first**, joined on `semantic_id` rather than metric name
 publishes OPC 40001 Machinery `Manufacturer` / `SerialNumber` / `YearOfConstruction`, that is what
 the shell reports, and the table fills the gaps. The join is per device. A field is answered from the
 metrics the device's last DBIRTH declared (`devices.last_birth_metrics`), never from another device's.
-So on a site with two kinds of machine, whose serial numbers are catalogued as two metrics carrying one
-Machinery id, each device answers from the one it publishes. A metric carrying the Machinery id as a
+Take a site with two kinds of machine, whose serial numbers are catalogued as two metrics under one
+Machinery id: each device answers from the one it publishes. A metric carrying the Machinery id as a
 further semantic id answers too, after any metric of the same device that carries it as its own. A
-declared metric with no value still answers first, with nothing, so the recorded value stands. Of two
+declared metric with no value still answers first, with nothing, so the field goes on to the recorded value. Of two
 at one step, the first by name in code-unit order answers. i3X's Nameplate and the Nameplate editor
 resolve each field the same way, and
 [`nameplate-fields.json`](../test-harness/fixtures/nameplate-fields.json) holds the shell and i3X to
