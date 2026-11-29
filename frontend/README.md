@@ -407,28 +407,47 @@ The catalogue holds MTConnect's unit names, and a person reads `°C` for `CELSIU
   offers. Docs-drift check 373 holds the files that read to the map and the files that write data out
   away from it, and 374 the symbols the documents name.
 
-### A page's summary is one row of cards
+### A page's summary is one row of figures
 
-Backups and Cold Storage sum up their list in one row of `common/SummaryCard.jsx` cards between the
-toolbar and the table, drawn like the Site Map's lanes: a 4px cap in the state's colour (grey while
-nothing is wrong) and a chevron on a card that opens a panel. A card that opens something is a
-`<button>`; one that opens nothing is a focusable group, so its tooltip still shows from the
-keyboard. A card that opens another application's page, as the System page's figures open their
+Backups, Cold Storage and the System page's Ingestion & Messaging tab sum up their list in one row
+of `common/SummaryCard.jsx` figures between the toolbar and the table. **The row is a band of the
+page's card, and each figure a segment of it:** a 1px rule runs between two segments, and nothing
+frames the row or any figure. Each title follows a marker: a dot in the figure's `hue` (grey without
+one), which becomes the warning or danger icon while the figure warns or fails. That segment alone
+then keeps a faint tint of its tone. Backups gives its four figures a hue each, blue, violet, teal
+and slate, chosen away from the state colours. A figure that opens something is a `<button>` that
+ends in a chevron; one that opens nothing is a focusable group, so its tooltip still shows from the
+keyboard. A figure that opens another application's page, as the System page's figures open their
 Grafana panels, is a link to a new tab, with the external-link icon where the chevron goes. A
-`wide` card takes two cards' room, for a figure in three parts. The state is in words on a `role="status"` line, and the whole card in sentences is the
-shared Tooltip and, after the title, the accessible name.
+`wide` figure takes two segments' room, for a figure in three parts. The state is in words on a
+`role="status"` line, and the whole figure in sentences is the shared Tooltip and, after the title,
+the accessible name.
 
-**Every line is one line high, cut short with an ellipsis**, so a warning changes a card's colour
-and words but never its height, and the list does not move. That is the point of the design: the
-stat strip and the full-width callouts it replaced grew a row per warning, and at 1366×768 the
-Backups list showed one run under two warnings. What a card holds is chosen for what someone acts
+This reverses the look decided for Backups on 2026-10-20 (#894): a card per figure, drawn like the
+Site Map's lanes with a 4px cap, inside the page's card. Three frames deep, the borders and gaps took
+room from the figures, and the row read as cards stacked on a card rather than one summary. #894's
+other decisions stand: the state in words, Backup runs opening the newest run, the last run's
+duration and the oldest restorable backup in the tooltip, the fixed height, and the load error and a
+backup in flight at full width. The Site Map's lanes keep their own look.
+
+A segment that opens something hovers as a table row does, with `--bg-glass`, except one that warns
+or fails, which keeps its tint alone: the two together cost its muted lines AA in the dark theme.
+The open segment carries the rail's current-page bar laid along its foot, a 3px accent border, and
+focus is the accent outline inside it, since the row clips anything outside a segment.
+
+**Every line is one line high, cut short with an ellipsis**, so a warning changes a figure's marker,
+tint and words but never its height, and the list does not move. That is the point of the design:
+the stat strip and the full-width callouts it replaced grew a row per warning, and at 1366×768 the
+Backups list showed one run under two warnings. A figure whose state comes and goes passes
+`state={null}` while it has none, which keeps its status line, empty: the row stays as tall, and
+the line is there to announce the state when it arrives. What a figure holds is chosen for what someone acts
 on; the rest (a duration, the oldest restorable backup) is in its tooltip. Anything with a button
 of its own, such as a backup in flight with Cancel, stays full width outside the row, since a
-button cannot sit inside a card that is one. The row is four across, two by two below 1100px and
+button cannot sit inside a segment that is one. The row is four across, two by two below 1100px and
 one column on a phone, by the window rather than the card, so a drawer opening beside the page
-does not move a card from under the pointer. The tints are measured in `themeContrast.test.js`; a
-badge in a card sits on `.summary-card-badge`, the card's own ground, because a badge's ink has
-too little headroom over its own tint to survive a second one.
+does not move a figure from under the pointer. The tints, the markers and the hues are measured in
+`themeContrast.test.js`; a badge in a figure sits on `.summary-card-badge`, the card's own ground,
+because a badge's ink has too little headroom over its own tint to survive a second one.
 
 ### A dialog's header names its act
 
@@ -1890,7 +1909,9 @@ is below it. A page or tab with nothing to filter and no buttons draws no toolba
 control is `btn-ghost`, because it changes what the page shows rather than doing something: Clear
 filters, Filters (n), and an on/off toggle such as Needs attention, which is filled
 only while it is on, so its look says whether it is. **Amber (`btn-warning`) marks a destination
-that needs finishing**: Set a destination and Complete the destination. Backups shows two filled
+that needs finishing**: Set a destination and Complete the destination. Its ink is the primary
+button's in both themes, so the two read as a pair: white on a darker amber (`--warning-strong`) in
+the light theme, dark on bright amber in the dark one. Backups shows two filled
 buttons side by side, Change destination and Take a Backup, with the main one still last. Only the
 toolbar follows this rule: a side panel keeps exactly one primary action, and Discard stays
 outlined beside Save. `toolbarActionsFilled.test.js` reads every `.filter-bar-actions` group in

@@ -8,7 +8,7 @@ This page does not make backups itself. **Take a Backup** queues a request, and 
 
 **The historian in a backup holds raw telemetry for the raw window (14 days unless the site changed it) and the 1-minute, 5-minute and 1-hour rollups.** The historian is the database that stores readings, and rollups are its summaries. Raw readings older than the window are only on cold storage, which no backup includes.
 
-**Where the historian has its own physical backup, it is not in these.** A physical backup is a copy of the database's files. The components then list no historian. Instead the historian backs itself up daily, and archives every change in between. So it can be restored to any moment, not just to the last backup. The **Historian** card above the list shows that backup; see **The historian's own backup** below.
+**Where the historian has its own physical backup, it is not in these.** A physical backup is a copy of the database's files. The components then list no historian. Instead the historian backs itself up daily, and archives every change in between. So it can be restored to any moment, not just to the last backup. The **Historian** figure above the list shows that backup; see **The historian's own backup** below.
 
 ## What the controls do
 
@@ -28,37 +28,37 @@ This page does not make backups itself. **Take a Backup** queues a request, and 
 - **A link to a run** opens its panel, from Entities, the search bar, a notification or a bookmark. That works even when the run is older than the runs loaded, as a pinned backup's often is. A status filter in the link that leaves the run out is cleared. A link to a run that does not exist opens the panel to say so.
 - **View in Audit Trail**, in a run's panel, opens the Audit Trail on the run. It shows two lanes side by side: the request, and the backup it took. The backup's lane holds when it was taken, released and pruned, even once the backup is gone. A run that was cancelled or failed took no backup, so it shows the request alone. It is offered to whoever may open the Audit Trail.
 
-## The cards above the list
+## The figures above the list
 
-A row of cards sits under the toolbar. Each card gives a few figures and, on its last line, whether anything is wrong. A card that is fine has a grey bar along its top. A card that needs you turns amber or red, and its last line says why in words.
+A row of figures sits under the toolbar. Each one gives a few numbers and, on its last line, whether anything is wrong. A small coloured dot before each name tells them apart. When one needs you, its dot becomes a warning sign, it is shaded amber or red, and its last line says why in words.
 
-- **Point at a card**, or move to it with Tab, for the whole story in a tooltip. That includes the figures that are not on the card.
-- **Select a card with an arrow (›)** to open its panel beside the list. Select it again to close the panel.
-- **The cards keep their height.** A long reason is cut short on the card. The tooltip and the panel have all of it.
-- **The row** shows four cards side by side on a wide screen, two by two on a narrower one, and one under another on a phone.
+- **Point at a figure**, or move to it with Tab, for the whole story in a tooltip. That includes the numbers it does not show.
+- **Select a figure with an arrow (›)** to open its panel beside the list. A bar under it marks the one that is open. Select it again to close the panel.
+- **The figures keep their height.** A long reason is cut short. The tooltip and the panel have all of it.
+- **The row** shows four figures side by side on a wide screen, two by two on a narrower one, and one under another on a phone.
 
 ## Whether backups are working now
 
-The **Backup runs** card answers this. It shows how long ago the last good backup was taken, and how many runs succeeded in the last 30 days. Its last line says **Up to date** while backups are working. Selecting it opens the newest run.
+The **Backup runs** figure answers this. It shows how long ago the last good backup was taken, and how many runs succeeded in the last 30 days. Its last line says **Up to date** while backups are working. Selecting it opens the newest run.
 
-When the answer is no, the card says one of these:
+When the answer is no, the figure says one of these:
 
-- **Last run failed**, in red, and none has succeeded since. Select the card: it opens the failed run, with the reason. If the list's filter hides that run, the filter goes back to every run. A failure followed by a success is history: it stays in the list, and the card goes back to **Up to date**.
+- **Last run failed**, in red, and none has succeeded since. Select the figure: it opens the failed run, with the reason. If the list's filter hides that run, the filter goes back to every run. A failure followed by a success is history: it stays in the list, and the figure goes back to **Up to date**.
 - **None in 36 hours**, in amber: the nightly schedule has missed a night. A stopped backup service looks like this too, because a service that is not running records no failure. Before the first success, the hours count from the first backup queued.
 - **Slow**, in amber, with how long the last backup took beside the median. The last backup took more than half the time between scheduled backups. Backups grow with the data. One that keeps growing will run into the next, so look at what has grown.
 
-The card clears itself at the next successful backup. If the backup service has never run, there is nothing to report: the page has no cards and says no backups exist yet. The Grafana alert **Backup Stale** fires on the same 36 hours. So the problem reaches the alert counter in the top bar without anyone opening this page.
+The figure clears itself at the next successful backup. If the backup service has never run, there is nothing to report: the page has no figures and says no backups exist yet. The Grafana alert **Backup Stale** fires on the same 36 hours. So the problem reaches the alert counter in the top bar without anyone opening this page.
 
 - **The 30-day count**, such as `29 of 30 succeeded in 30 days`, counts the runs that ended in the last 30 days. A cancelled run is not counted. Any failure turns it amber with a warning icon, so a backup that fails every other night shows here.
 - **The tooltip** also gives how long the last good backup took, and the median of the last 14.
 
-**A scheduled backup missed while Aber was off is taken late, once.** If no scheduled backup was queued in the last 25 hours, the service queues one as soon as it is running. So if Aber is switched off overnight, it takes its backup when it is next up. That backup is listed as **Scheduled**, at the time it was taken. If a late backup fails, it is not tried again before the next night, and the Backup runs card reports it.
+**A scheduled backup missed while Aber was off is taken late, once.** If no scheduled backup was queued in the last 25 hours, the service queues one as soon as it is running. So if Aber is switched off overnight, it takes its backup when it is next up. That backup is listed as **Scheduled**, at the time it was taken. If a late backup fails, it is not tried again before the next night, and the Backup runs figure reports it.
 
-**A backup that is queued or running** shows in a box under the cards, across the page. A queued one has a **Cancel** button there.
+**A backup that is queued or running** shows in a box under the figures, across the page. A queued one has a **Cancel** button there.
 
-## The Storage card
+## The Storage figure
 
-The **Storage** card is about the backup volume. It opens nothing.
+The **Storage** figure is about the backup volume. It opens nothing.
 
 - **Free** is the free space on the backup volume, and its size. The backup service reports it at start, and after each backup and each prune.
 - **On local-path, the free figure is the node's whole disk.** local-path is the storage k3s uses by default. That disk is shared with the databases, so they use up the same space.
@@ -70,7 +70,7 @@ The **Storage** card is about the backup volume. It opens nothing.
 
 ## The historian's own backup
 
-Where the historian has its own physical backup, a **Historian** card sits in the row. It shows:
+Where the historian has its own physical backup, a **Historian** figure sits in the row. It shows:
 
 - **the last backup**, as an age, with its type: full or differential.
 - **when the next one is due**. It runs daily at the hour the site set. It is a full backup on its weekday, or whenever the newest full one is over a week old, and a differential otherwise.
@@ -79,23 +79,23 @@ Where the historian has its own physical backup, a **Historian** card sits in th
 - **a backup asked for here**, as a badge beside its name. It reads **queued** until the historian picks it up, which it does within a minute. Then it reads **being taken**, and then **taken** or **failed**.
 - **Not picked up** means the historian's backup container is not running.
 
-The tooltip adds the label the backup tool gave the last backup. Select the card for its panel. It shows the label, the schedule and, after a failure, the whole of the reason.
+The tooltip adds the label the backup tool gave the last backup. Select the figure for its panel. It shows the label, the schedule and, after a failure, the whole of the reason.
 
-The card's last line says **Up to date** while the backup works. It uses the same 36 hours as the main backup. When the answer is no, it says:
+The figure's last line says **Up to date** while the backup works. It uses the same 36 hours as the main backup. When the answer is no, it says:
 
 - **Failed**, in red, with how long ago and the start of the reason. None has succeeded since.
 - **None in 36 hours**, in amber. Before the first success, the hours count from when its backup was switched on.
-- **Cannot be read**, in amber, when the historian's database does not answer. The page then cannot tell whether its backup works, and says so rather than showing nothing. The card has no panel to open until the database answers.
+- **Cannot be read**, in amber, when the historian's database does not answer. The page then cannot tell whether its backup works, and says so rather than showing nothing. The figure has no panel to open until the database answers.
 
-**Take a Backup** does not wait for the historian. The main backup completes on its own, and the Historian card shows the request and then its result. The Grafana alert **Historian Backup Stale** fires on the same 36 hours. Restoring the historian is done from a shell, following the runbook.
+**Take a Backup** does not wait for the historian. The main backup completes on its own, and the Historian figure shows the request and then its result. The Grafana alert **Historian Backup Stale** fires on the same 36 hours. Restoring the historian is done from a shell, following the runbook.
 
-Without its own backup, the historian has no card, and the row holds three cards.
+Without its own backup, the historian has no figure, and the row holds three.
 
 ## The platform database's own backup
 
-Where the platform database has its own physical backup too, a **Platform database** card sits before the Historian card. The platform database holds everything but the readings: the assets, the accounts, the settings and the audit trail.
+Where the platform database has its own physical backup too, a **Platform database** figure sits before the Historian figure. The platform database holds everything but the readings: the assets, the accounts, the settings and the audit trail.
 
-- The card shows the same things as the Historian card: the last backup, when the next is due, and how much the repository holds.
+- The figure shows the same things as the Historian figure: the last backup, when the next is due, and how much the repository holds.
 - It has no request badge. **Take a Backup** already includes the platform database, so it asks this backup for nothing.
 - Its warnings are the historian's: **Failed**, **None in 36 hours** and **Cannot be read**. The Grafana alert **Platform Database Backup Stale** fires on the same 36 hours.
 

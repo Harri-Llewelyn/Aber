@@ -78,8 +78,10 @@
   /* The accent as a label on its own tint (the info, pending and provisioned badges): the same as
      --accent here, darker in the light theme. */
   --accent-text:  #00d4ff;
-  /* The ink for a button filled with --warning, the amber counterpart to --accent-contrast. Dark
-     ink measures 6.59:1 in the light theme; white would be 3.18:1. */
+  /* A filled amber (.btn-warning, the rail's counts) and its ink: the amber counterpart to
+     --accent-strong and --accent-contrast, with the same ink as theirs in both themes. Bright amber
+     carries dark ink at 10.76:1; white on it would be 1.9:1. */
+  --warning-strong:   #ffb300;
   --warning-contrast: #0b0e14;
   /* Brand marks: a document provider's own colour, identical in both themes and not derived from
      anything. Tokens so this file remains the one place any colour is written. Tint and border
@@ -98,6 +100,12 @@
   --cluster:      #a855f7;
   --cluster-bg:   rgba(168, 85, 247, 0.18);
   --cluster-text: #d8b4fe;
+  /* The marker hues on a page's row of figures (.summary-card-hue-*): which figure, not its state,
+     so each is away from success, warning and danger in OKLab, and clears 3:1 on the card. */
+  --figure-blue:   #60a5fa;
+  --figure-violet: #a78bfa;
+  --figure-teal:   #14b8a6;
+  --figure-slate:  #94a3b8;
   /* A state chart's box: an OKLCH lightness and chroma, the hue the value's own (stateHue()). Every
      hue stays inside sRGB at these, the label clears 7.4:1 on the box and the edge 5.9:1 on the card. */
   --chart-state-l:      0.40;
@@ -210,9 +218,10 @@
   /* --accent measures 3.51:1 on the 0.12 --accent-dim fill a badge paints on a white card. Sky-700,
      the filled-button fill, clears it at 5.09:1, and 4.90:1 on a hovered row. */
   --accent-text:  #0369a1;
-  /* Amber-600 is 3.18:1 under white and 5.35:1 under slate-900, so the ink stays dark here too
-     -- unlike --accent-contrast, which flips between the themes. */
-  --warning-contrast: #0f172a;
+  /* Amber-700 under white, as the primary button's ink is white here: 5.02:1, and APCA Lc 79.5.
+     Slate-900 on amber-600 passes WCAG at 5.6:1 but scores only Lc 44. */
+  --warning-strong:   #b45309;
+  --warning-contrast: #ffffff;
   /* --danger (#e11d48) measures 4.72:1 on a white card -- a pass -- but drops to 3.71:1 on
      --danger-tint. Rose-700 clears that at 4.96:1. */
   --danger-text:  #be123c;
@@ -223,6 +232,11 @@
   --cluster:      #7e22ce;
   --cluster-bg:   rgba(147, 51, 234, 0.12);
   --cluster-text: #6b21a8;
+  /* Darker than the dark theme's, to clear 3:1 on the white card. */
+  --figure-blue:   #2563eb;
+  --figure-violet: #7c3aed;
+  --figure-teal:   #0f766e;
+  --figure-slate:  #64748b;
   /* The light card's box: the label clears 13:1 on it at every hue, and the edge 3.7:1 on the card. */
   --chart-state-l:      0.90;
   --chart-state-c:      0.045;
@@ -859,7 +873,7 @@ html, body, #root {
   min-width: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: var(--warning);
+  background: var(--warning-strong);
   color: var(--warning-contrast);
   font-size: 11px;
   font-weight: 700;
@@ -955,7 +969,7 @@ a.sidebar-item { text-decoration: none; }
   min-width: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: var(--warning);
+  background: var(--warning-strong);
   color: var(--warning-contrast);
   font-size: 11px;
   font-weight: 700;
@@ -2639,10 +2653,11 @@ td.row-actions, th.row-actions {
 }
 .btn-danger:hover { background: color-mix(in srgb, var(--danger) 20%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--danger) 20%, transparent); }
 
-/* An action that is risky but not destructive: amber fill, --warning-contrast ink. Pair it with an
-   icon or a word, since colour alone is not a signal. */
+/* An action that is risky but not destructive: --warning-strong fill, --warning-contrast ink, the
+   primary button's ink in both themes. Pair it with an icon or a word, since colour alone is not a
+   signal. */
 .btn-warning {
-  background: var(--warning);
+  background: var(--warning-strong);
   color: var(--warning-contrast);
 }
 .btn-warning:hover {
@@ -3377,18 +3392,23 @@ main:focus { outline: none; }
    centred text, so the button needs to become a block to sit in the middle of it. */
 .empty-state .btn { display: inline-flex; margin-top: 12px; }
 
-/* ===== Summary cards ===== */
-/* The row of cards above the list on Backups and Cold Storage (common/SummaryCard.jsx), drawn like
-   the Site Map's lanes. Every card takes an equal share of one row; two by two below 1100px, one
-   column on a phone. Measured against the window, not the card, so a drawer opening beside the
-   page does not move a card from under the pointer that opened it. */
-.summary-row { padding-block: 10px; }
+/* ===== Summary figures ===== */
+/* The row of figures above the list on Backups, Cold Storage and the System page
+   (common/SummaryCard.jsx): one band of the page's card, its figures segments divided by 1px rules,
+   with no frame around the row or any figure. Every segment takes an equal share of one row; two by
+   two below 1100px, one column on a phone. Measured against the window, not the card, so a drawer
+   opening beside the page does not move a segment from under the pointer that opened it. */
+.summary-row { padding: 0; }
 
+/* Each segment draws the rules on its left and top into the 1px gap (`::before` below), and the row
+   clips the ones on its outer edges, so a rule only ever runs between two segments: across a row,
+   or between rows once the row wraps. */
 .summary-cards {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 1px;
+  overflow: hidden;
 }
 
 @media (max-width: 1099px) {
@@ -3399,24 +3419,35 @@ main:focus { outline: none; }
   .summary-cards { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Every line is one line high and cut short with an ellipsis, so a card is as tall in every state
-   and the row does not jump when a warning appears. The 4px cap is the state's colour, grey while
-   nothing is wrong; the tints are measured in themeContrast.test.js. */
+/* Inset as a table cell is, so the first figure lines up with the toolbar and the list. Every line
+   is one line high and cut short with an ellipsis, so a segment is as tall in every state and the
+   row does not jump when a warning appears. --summary-hue is the marker's colour. */
 .summary-card {
+  --summary-hue: var(--text-dim);
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 5px 12px 6px;
-  border: 1px solid var(--border);
-  border-top: 4px solid var(--text-dim);
-  border-radius: var(--radius-sm);
+  padding: 10px var(--inset);
+  border: none;
+  border-radius: 0;
   background: transparent;
   font: inherit;
   font-size: 12px;
   line-height: 16px;
   color: var(--text-muted);
   text-align: left;
-  transition: var(--transition);
+  transition: background 0.15s;
+}
+
+/* Borders, not a fill or a shadow, so the rules still show in forced-colours mode. */
+.summary-cards > .summary-card::before {
+  content: '';
+  position: absolute;
+  inset: -1px 0 0 -1px;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  pointer-events: none;
 }
 
 .summary-card-head {
@@ -3426,6 +3457,37 @@ main:focus { outline: none; }
   min-width: 0;
   height: 16px;
 }
+
+/* The marker before the title: a dot in the figure's hue, which tells the figures apart. While the
+   figure warns or fails it is the state's icon in the state's ink, so a state is a shape and words,
+   never the colour alone. As wide as the icon, so the title does not move when the dot becomes one. */
+.summary-card-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 12px;
+  height: 16px;
+  color: var(--summary-hue);
+}
+
+/* A border, so the dot keeps its shape in forced-colours mode. */
+.summary-card-dot {
+  width: 0;
+  height: 0;
+  border: 4px solid;
+  border-radius: 50%;
+}
+
+.summary-card-warning .summary-card-marker { color: var(--warning-text); }
+.summary-card-danger .summary-card-marker { color: var(--danger-text); }
+
+/* Backups' four figures, each in a hue of its own, chosen away from success, warning and danger;
+   themeContrast.test.js measures each on the segment's grounds in both themes. */
+.summary-card-hue-blue { --summary-hue: var(--figure-blue); }
+.summary-card-hue-violet { --summary-hue: var(--figure-violet); }
+.summary-card-hue-teal { --summary-hue: var(--figure-teal); }
+.summary-card-hue-slate { --summary-hue: var(--figure-slate); }
 
 /* Each line holds an OverflowText, which cuts it to one line. */
 .summary-card-title {
@@ -3437,7 +3499,7 @@ main:focus { outline: none; }
   text-transform: uppercase;
 }
 
-/* A badge in a card sits on the card's own ground, not on its tint as well: a badge's ink has
+/* A badge in a segment sits on the card's own ground, not on its tint as well: a badge's ink has
    little headroom over its own tint, and a warning badge on the danger tint measured 4.41:1. */
 .summary-card-badge {
   display: inline-flex;
@@ -3456,7 +3518,13 @@ main:focus { outline: none; }
   min-width: 0;
 }
 
+/* A fixed height on every line, so nothing a line holds (an italic Not observed, an icon) moves the
+   row, and an empty state line holds its place. */
+.summary-card-detail,
+.summary-card-state { height: 16px; }
+
 .summary-card-value {
+  height: 22px;
   font-size: 18px;
   line-height: 22px;
   font-weight: 600;
@@ -3464,46 +3532,50 @@ main:focus { outline: none; }
 }
 
 .summary-card-unit { font-size: 12px; font-weight: 400; color: var(--text-muted); }
-.summary-card-detail svg,
-.summary-card-state svg { margin-right: 5px; vertical-align: -2px; }
+.summary-card-detail svg { margin-right: 5px; vertical-align: -2px; }
 .summary-card-flagged { color: var(--warning-text); }
 .summary-card-state { font-weight: 600; }
 
-.summary-card-warning {
-  border-color: color-mix(in srgb, var(--warning) 40%, var(--border));
-  border-top-color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 6%, transparent);
-}
-
+/* A figure that warns or fails keeps a faint tint of its tone across its own segment. */
+.summary-card-warning { background: color-mix(in srgb, var(--warning) 6%, transparent); }
 .summary-card-warning .summary-card-state { color: var(--warning-text); }
-
-.summary-card-danger {
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
-  border-top-color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 6%, transparent);
-}
-
+.summary-card-danger { background: color-mix(in srgb, var(--danger) 6%, transparent); }
 .summary-card-danger .summary-card-state { color: var(--danger-text); }
 
 .summary-card-opens { cursor: pointer; }
 a.summary-card { text-decoration: none; }
 
-/* A card with two cards' content (the System page's Messages lost) takes two tracks; on a phone,
+/* A figure with two figures' content (the System page's Messages lost) takes two tracks; on a phone,
    one column, it takes the one. */
 .summary-card-wide { grid-column: span 2; }
 
 @media (max-width: 600px) {
   .summary-card-wide { grid-column: auto; }
 }
-.summary-card-opens:hover { box-shadow: 0 0 12px color-mix(in srgb, var(--text-muted) 18%, transparent); }
-.summary-card-warning.summary-card-opens:hover { box-shadow: 0 0 12px color-mix(in srgb, var(--warning) 20%, transparent); }
-.summary-card-danger.summary-card-opens:hover { box-shadow: 0 0 12px color-mix(in srgb, var(--danger) 20%, transparent); }
 
-/* The open card is the one the panel shows: the outline a selected lane gets. */
-.summary-card.is-selected,
-.summary-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Pointed at, a segment that opens something takes a table row's hover ground. One that warns or
+   fails keeps its tint alone: the two together cost its muted lines AA in the dark theme (4.32:1).
+   Its chevron lights, as every opener's does. */
+.summary-card-opens:hover { background-image: linear-gradient(var(--bg-glass), var(--bg-glass)); }
+.summary-card-warning.summary-card-opens:hover,
+.summary-card-danger.summary-card-opens:hover { background-image: none; }
 
-/* A card's tooltip is several facts: one paragraph each, so it reads as a list, not a wall. */
+/* The open segment is the one the panel shows: a 3px accent bar along its foot, the rail's
+   current-page bar laid flat. A border, so it shows in forced-colours mode. */
+.summary-card.is-selected::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-bottom: 3px solid var(--accent);
+  pointer-events: none;
+}
+
+/* Inside the segment, as a focused table row's is: the row clips anything outside it. */
+.summary-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* A figure's tooltip is several facts: one paragraph each, so it reads as a list, not a wall. */
 .summary-card-tip { display: block; }
 .summary-card-tip + .summary-card-tip { margin-top: 6px; }
 
@@ -8948,9 +9020,10 @@ ol.gateway-steps {
 .site-import-citation { grid-column: 1 / -1; margin-top: 0; }
 
 /* COLD STORAGE: the catalogue rows and the destination dialog. */
-/* Alone above the empty state, the backlog card is centred at about the width it has in the row. */
+/* Alone above the empty state, the backlog figure is as wide as its longest line, at most about the
+   width it has in the row, and centred: with no frame, a wider segment would leave its words off centre. */
 .cold-backlog-lead { display: flex; justify-content: center; margin-bottom: var(--stack); }
-.cold-backlog-lead > .summary-card { width: min(100%, 320px); }
+.cold-backlog-lead > .summary-card { max-width: min(100%, 320px); }
 /* The two commands sit on their own lines so a wrapped command is one a reader can select. */
 .cold-empty-commands { margin-top: 16px; font-size: 11px; line-height: 2; }
 .cold-empty-commands > div:nth-of-type(2) { margin-top: 8px; }

@@ -4,6 +4,7 @@ import path from 'node:path'
 import { tokenBlocks, themeTokens, resolveColour, over, declaration } from '../test/themeColours'
 import { AUDIT_TRAIL_CLASSES } from '../constants'
 import { NEAR_HUE_DEG } from '../utils/history'
+import { SUMMARY_HUES } from '../components/common/SummaryCard'
 
 /**
  * WCAG contrast guard for the theme tokens. A token that looks right in the theme it was authored
@@ -34,6 +35,23 @@ const contrast = (fg, bg) => {
 
 const AA_TEXT = 4.5      // body text
 const AA_LARGE = 3.0     // >=18px text, and graphical objects such as icons
+
+/** An opaque sRGB colour in OKLab, where the distance between two colours is how different they look. */
+const oklab = (colour) => {
+  const [r, g, b] = colour.map(c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4) })
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [
+    0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+  ]
+}
+const oklabDistance = (a, b) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]))
+/** How far a figure's marker hue keeps from a state colour in OKLab: three times the 0.03 at which
+ *  two fills side by side are first told apart. */
+const FIGURE_HUE_APART = 0.1
 
 /**
  * APCA 0.98G-4g, the perceptual contrast algorithm proposed for WCAG 3. WCAG 2's ratio is a poor
@@ -241,9 +259,9 @@ describe.each(Object.keys(THEMES))('theme contrast: %s', (themeName) => {
     // An alert row that links somewhere names the alert in the accent, and the row hovers --bg-glass.
     ['alert row link',                 tokenIn(paint('.alert-pill-item-link .alert-pill-item-name', 'color')), card, AA_TEXT],
     ['alert row link on hover',        tokenIn(paint('.alert-pill-item-link .alert-pill-item-name', 'color')), glass(card), AA_TEXT],
-    // A summary card on Backups or Cold Storage tints its ground when it warns: its figure, its
-    // muted lines and its state in the state's ink on that tint. A request badge sits on the
-    // card's own ground instead (`.summary-card-badge`), since its ink failed AA on the tint.
+    // A figure on Backups, Cold Storage or the System page tints its segment when it warns: its
+    // figure, its muted lines and its state in the state's ink on that tint. A request badge sits
+    // on the card's own ground instead (`.summary-card-badge`), since its ink failed AA on the tint.
     ['figure on a warning summary card',      '--text-primary', on(paint('.summary-card-warning'), card), AA_TEXT],
     ['--text-muted on a warning summary card', '--text-muted',  on(paint('.summary-card-warning'), card), AA_TEXT],
     ['state on a warning summary card',       tokenIn(paint('.summary-card-warning .summary-card-state', 'color')), on(paint('.summary-card-warning'), card), AA_TEXT],
@@ -256,6 +274,16 @@ describe.each(Object.keys(THEMES))('theme contrast: %s', (themeName) => {
     ['danger badge on a summary card',        '--danger-text',  on(paint('.badge-critical'), on(paint('.summary-card-badge'), card)), AA_TEXT],
     ['success badge on a summary card',       '--success-text', on(paint('.badge-online'), on(paint('.summary-card-badge'), card)),   AA_TEXT],
     ['info badge on a summary card',          '--accent-text',  accentDim(on(paint('.summary-card-badge'), card)),                    AA_TEXT],
+    // Pointed at, a segment that opens something takes a row's hover ground; one that warns or
+    // fails keeps its tint alone (figureSegments.test.jsx). Its marker is a graphic, at 3:1: the
+    // state's icon in the state's ink, or the dot in its hue (the hues are measured below). The open
+    // segment's foot bar is a graphic too, on the darkest tint it can sit on.
+    ['figure on a hovered segment',           '--text-primary', on(paint('.summary-card-opens:hover', 'background-image'), card), AA_TEXT],
+    ['--text-muted on a hovered segment',     '--text-muted',   on(paint('.summary-card-opens:hover', 'background-image'), card), AA_TEXT],
+    ['warning marker on its segment',         tokenIn(paint('.summary-card-warning .summary-card-marker', 'color')), on(paint('.summary-card-warning'), card), AA_LARGE],
+    ['danger marker on its segment',          tokenIn(paint('.summary-card-danger .summary-card-marker', 'color')), on(paint('.summary-card-danger'), card), AA_LARGE],
+    ['grey marker on a hovered segment',      tokenIn(paint('.summary-card', '--summary-hue')), on(paint('.summary-card-opens:hover', 'background-image'), card), AA_LARGE],
+    ['open segment\'s foot bar',              paint('.summary-card.is-selected::after', 'border-bottom').match(/var\((--[a-z0-9-]+)\)/)[1], on(paint('.summary-card-danger'), card), AA_LARGE],
   ]
 
   it.each(cases)('%s clears its threshold', (label, token, bg, threshold) => {
@@ -325,6 +353,24 @@ describe.each(Object.keys(THEMES))('theme contrast: %s', (themeName) => {
   it('would lose the Operational marker on a pressed toggle without its disc', () => {
     const ratio = contrast(rgb(paint('.trail-node-operational', 'color'), t), on(paint('.btn-primary'), card))
     expect(ratio).toBeLessThan(AA_LARGE)
+  })
+
+  /**
+   * A figure's marker hue says which figure, never its state: a graphic at 3:1 on the card and on a
+   * hovered segment (WCAG 1.4.11), and FIGURE_HUE_APART from each state colour in OKLab. The HSL
+   * wheel puts teal 14 degrees from success, which the eye still tells apart; OKLab measures that.
+   */
+  it.each(SUMMARY_HUES)('the %s figure marker clears 3:1 and keeps apart from the state colours', (hue) => {
+    const token = tokenIn(paint(`.summary-card-hue-${hue}`, '--summary-hue'))
+    const colour = rgb(t[token], t)
+    for (const [where, ground] of [['the card', card], ['a hovered segment', on(paint('.summary-card-opens:hover', 'background-image'), card)]]) {
+      const ratio = contrast(colour, ground)
+      expect(Number(ratio.toFixed(2)), `${token} on ${where} in ${themeName}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_LARGE)
+    }
+    for (const state of ['--success', '--warning', '--danger']) {
+      const apart = oklabDistance(colour, rgb(t[state], t))
+      expect(Number(apart.toFixed(3)), `${token} from ${state} in ${themeName}`).toBeGreaterThanOrEqual(FIGURE_HUE_APART)
+    }
   })
 })
 
@@ -407,23 +453,43 @@ describe.each(Object.keys(THEMES))('filled buttons: %s', (themeName) => {
        the palette moved and .btn-primary .section-count may no longer be needed`
     ).toBeLessThan(AA_TEXT)
   })
-  // The amber counterpart: Archive and Deprecate paint a button filled with --warning, and its ink
-  // must be a measured pairing rather than a hardcoded black.
+  // The amber counterpart: .btn-warning (Set a destination, Set Up Email) fills with --warning-strong
+  // under --warning-contrast, held to both metrics as the primary button is.
   it('warning button ink clears WCAG 2 AA on its fill', () => {
-    const ratio = contrast(rgb(t['--warning-contrast']), rgb(t['--warning']))
+    const ratio = contrast(rgb(t['--warning-contrast']), rgb(t['--warning-strong']))
     expect(
       Number(ratio.toFixed(2)),
-      `${themeName}: ${t['--warning-contrast']} on ${t['--warning']} is ${ratio.toFixed(2)}:1`
+      `${themeName}: ${t['--warning-contrast']} on ${t['--warning-strong']} is ${ratio.toFixed(2)}:1`
     ).toBeGreaterThanOrEqual(AA_TEXT)
   })
 
-  // White is the intuitive ink for a coloured button and is wrong on amber in both themes. Held
-  // as a negative so nobody "fixes" --warning-contrast towards it.
-  it('rejects white ink on the warning fill', () => {
+  it('warning button ink clears APCA body text on its fill', () => {
+    const lc = apca(rgb(t['--warning-contrast']), rgb(t['--warning-strong']))
+    expect(
+      Number(lc.toFixed(1)),
+      `${themeName}: ${t['--warning-contrast']} on ${t['--warning-strong']} is Lc ${lc.toFixed(1)}`
+    ).toBeGreaterThanOrEqual(APCA_BODY)
+  })
+
+  // A warning button sits beside a primary one, as Set a destination does beside Take a Backup:
+  // white beside white in the light theme, dark beside dark in the dark one.
+  it('gives a warning button the primary button\'s ink', () => {
+    expect(t['--warning-contrast']).toBe(t['--accent-contrast'])
+  })
+
+  // One token pair for every filled amber, so the rail's counts follow the button.
+  it.each(['.btn-warning', '.sidebar-item-count', '.sidebar-tab-count'])('%s fills with --warning-strong under --warning-contrast', (selector) => {
+    expect(declaration(APP_CSS, selector, 'background')).toBe('var(--warning-strong)')
+    expect(declaration(APP_CSS, selector, 'color')).toBe('var(--warning-contrast)')
+  })
+
+  // White on the bare --warning fails in both themes, which is why a filled amber has a fill of its
+  // own. Held as a negative so nobody fills a button with --warning under white ink.
+  it('rejects white ink on the bare --warning', () => {
     const ratio = contrast(rgb('#ffffff'), rgb(t['--warning']))
     expect(
       Number(ratio.toFixed(2)),
-      `${themeName}: white on --warning is only ${ratio.toFixed(2)}:1 — the ink must stay dark`
+      `${themeName}: white on --warning is only ${ratio.toFixed(2)}:1`
     ).toBeLessThan(AA_TEXT)
   })
 

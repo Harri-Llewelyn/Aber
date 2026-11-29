@@ -112,12 +112,12 @@ describe('a summary card', () => {
     expect(screen.getByRole('group', { name: `Storage. ${TIP}` })).toBe(screen.getByTestId('storage'))
   })
 
-  it('says its state in words in a status line, with an icon, and not in the colour alone', () => {
+  it('says its state in words in a status line, with an icon for a marker, and not in the colour alone', () => {
     render(<Opener onOpen={vi.fn()} />)
     const runs = screen.getByTestId('runs-state')
     expect(runs).toHaveAttribute('role', 'status')
     expect(runs).toHaveTextContent('Last run failed')
-    expect(runs.querySelector('svg')).not.toBeNull()
+    expect(screen.getByTestId('runs').querySelector('.summary-card-marker svg')).not.toBeNull()
     expect(screen.getByTestId('runs')).toHaveClass('summary-card-danger')
 
     const storage = screen.getByTestId('storage-state')
@@ -167,7 +167,8 @@ describe('a summary card', () => {
       badge={<span className="badge badge-warning">Requested: not picked up</span>} onOpen={() => {}} />)
     const badge = screen.getByText('Requested: not picked up')
     expect(badge.parentElement).toHaveClass('summary-card-badge')
-    expect(badge.closest('.summary-card-head').firstElementChild).toHaveTextContent('Historian')
+    expect(badge.parentElement.previousElementSibling).toHaveClass('summary-card-title')
+    expect(badge.parentElement.previousElementSibling).toHaveTextContent('Historian')
     expect(APP_CSS).toMatch(/\n\.summary-card-badge \{[^}]*background:\s*var\(--bg-card\)/)
   })
 
