@@ -5539,19 +5539,41 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/ReleaseCheck' } }
         '401': { description: 'Not authenticated; `anon` holds nothing on this table.' }
 
-  /rest/v1/directory_figures:
+  /rest/v1/directory_figures_fresh:
     get:
       tags: [Registry]
       summary: What the stack is doing, as the System page shows it
       description: |
-        One row per figure, written every minute by `refresh_directory_figures()` from Prometheus
-        over pg_net (`0223`): Sparkplug messages and readings per second over 5 minutes, messages
-        refused, shed and missed in the last hour (three counts that overlap, so never add them),
-        and whether ingestion is subscribed to the broker and connected to the historian.
+        One row per figure (`0345`), from `directory_figures`, which `refresh_directory_figures()`
+        writes every minute from Prometheus over pg_net (`0223`): Sparkplug messages and readings
+        per second over 5 minutes, messages refused, shed and missed in the last hour (three counts
+        that overlap, so never add them), and whether ingestion is subscribed to the broker and
+        connected to the historian.
 
-        A `null` `value` means the last answer did not carry that figure: Prometheus did not
-        answer, answered with an error, or is not deployed. It is never the previous value.
-        Every signed-in user reads it; no role writes it.
+        **Every figure is `null` unless Prometheus evaluated it within the last 3 minutes**, so a
+        stopped job, no Prometheus, or an answer that did not carry the figure reads as not
+        observed and never as the last value. Every signed-in user reads it; no role writes it.
+        **Read this view, not `directory_figures`**, which holds the same rows without the 3-minute
+        rule.
+      parameters:
+        - $ref: '#/components/parameters/Select'
+      responses:
+        '200':
+          description: The seven figures.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DirectoryFigure' } }
+        '401': { description: 'Not authenticated; `anon` holds nothing on this view.' }
+
+  /rest/v1/directory_figures:
+    get:
+      tags: [Registry]
+      summary: The rows behind `directory_figures_fresh`, without its freshness rule
+      description: |
+        The table `refresh_directory_figures()` writes (`0223`): one row per figure, rewritten every
+        minute, `null` when the last answer did not carry that figure. It does not blank a figure
+        whose answer is old, so a job that has stopped leaves the last answer here. Read
+        `directory_figures_fresh`. Every signed-in user reads it; no role writes it.
       parameters:
         - $ref: '#/components/parameters/Select'
       responses:
@@ -9215,7 +9237,8 @@ components:
           nullable: true
           description: >-
             A rate per second, a count over the last hour, or 1 and 0 for a link. `null` when the
-            last answer did not carry it.
+            last answer did not carry it, and in `directory_figures_fresh` when that answer is more
+            than 3 minutes old.
         observed_at:
           type: string
           format: date-time

@@ -22,7 +22,7 @@ export default function check() {
     directory_figures_probe:
       'one row holding the in-flight pg_net request id for refresh_directory_figures() (0223), as ' +
       'directory_liveness_probe holds liveness\'s. RLS on with no policy and nothing granted to ' +
-      'anon/authenticated; the System page reads the figures from directory_figures',
+      'anon/authenticated; the System page reads the figures from directory_figures_fresh',
     gateway_arrival_probe:
       'one row holding the in-flight pg_net request id for refresh_gateway_arrivals() (0303), as ' +
       'directory_figures_probe holds the System page\'s. RLS on with no policy and nothing granted ' +

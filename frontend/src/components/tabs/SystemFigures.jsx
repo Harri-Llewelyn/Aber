@@ -2,10 +2,12 @@ import React, { useCallback, useState } from 'react'
 import { api } from '../../api'
 import { grafanaPanelUrl } from '../../constants'
 import { usePolling } from '../../hooks/usePolling'
+import { NotObserved } from '../common/NotObserved'
 import { OverflowText } from '../common/OverflowText'
 import { SummaryCard, SummaryCards } from '../common/SummaryCard'
 import { formatClockTime } from '../../utils/format'
 import {
+  FIGURE_FRESH_MINUTES,
   FIGURE_PANELS,
   FIGURES_POLL_MS,
   NOT_OBSERVED,
@@ -19,9 +21,7 @@ import {
   messagesLost,
 } from '../../utils/systemFigures'
 
-const Unobserved = () => <span className="system-unobserved">{NOT_OBSERVED}</span>
-
-const PROMETHEUS_UNOBSERVED = 'Not observed: Prometheus gave no answer for it in the last minute.'
+const PROMETHEUS_UNOBSERVED = `${NOT_OBSERVED}: Prometheus gave no answer for it in the last ${FIGURE_FRESH_MINUTES} minutes.`
 
 /** "As of 14:30." for a Prometheus figure; nothing without a time. */
 const asOf = (row) => (row?.observed_at ? `As of ${formatClockTime(row.observed_at)}.` : null)
@@ -83,7 +83,7 @@ export function SystemFigures({ grafanaOpen }) {
       <SummaryCard
         title="Messages received"
         testId="figure-messages"
-        value={messagesValue === null ? <Unobserved /> : formatRate(messagesValue)}
+        value={messagesValue === null ? <NotObserved /> : formatRate(messagesValue)}
         unit={messagesValue === null ? undefined : 'messages/s'}
         detail="Sparkplug, over 5 minutes"
         tip={[
@@ -95,7 +95,7 @@ export function SystemFigures({ grafanaOpen }) {
       <SummaryCard
         title="Readings written"
         testId="figure-readings"
-        value={readingsValue === null ? <Unobserved /> : formatRate(readingsValue)}
+        value={readingsValue === null ? <NotObserved /> : formatRate(readingsValue)}
         unit={readingsValue === null ? undefined : 'readings/s'}
         detail="To the historian, over 5 minutes"
         href={href(FIGURE_PANELS.readings)}
@@ -112,7 +112,7 @@ export function SystemFigures({ grafanaOpen }) {
           <span className="system-lost">
             {lost.map(part => (
               <span key={part.label} data-testid={`figure-lost-${part.label}`}>
-                <OverflowText>{part.value === null ? <Unobserved /> : formatCount(part.value)}</OverflowText>
+                <OverflowText>{part.value === null ? <NotObserved /> : formatCount(part.value)}</OverflowText>
               </span>
             ))}
           </span>
@@ -132,7 +132,7 @@ export function SystemFigures({ grafanaOpen }) {
       <SummaryCard
         title="Ingestion links"
         testId="figure-links"
-        value={links ? `${linksUp} of 2` : <Unobserved />}
+        value={links ? `${linksUp} of 2` : <NotObserved />}
         unit={links ? 'connected' : undefined}
         detail="To the broker and the historian"
         state={linkDown?.length ? `${linkDown.join(' and ')} not connected` : undefined}
@@ -145,7 +145,7 @@ export function SystemFigures({ grafanaOpen }) {
       <SummaryCard
         title="Gateways online"
         testId="figure-gateways"
-        value={gateways ? gateways.online.toLocaleString('en-GB') : <Unobserved />}
+        value={gateways ? gateways.online.toLocaleString('en-GB') : <NotObserved />}
         unit={gateways ? `of ${gateways.enrolled.toLocaleString('en-GB')} enrolled` : undefined}
         detail="Reporting now"
         href={href(FIGURE_PANELS.gateways)}
@@ -157,7 +157,7 @@ export function SystemFigures({ grafanaOpen }) {
       <SummaryCard
         title="Devices reporting"
         testId="figure-devices"
-        value={devices === null ? <Unobserved /> : devices.toLocaleString('en-GB')}
+        value={devices === null ? <NotObserved /> : devices.toLocaleString('en-GB')}
         unit={devices === null ? undefined : (devices === 1 ? 'device' : 'devices')}
         detail="In the last 5 minutes"
         href={href(FIGURE_PANELS.devices)}

@@ -1,10 +1,11 @@
 /**
  * The System page's figures: what each one is, how it reads, and where its history is.
  *
- * Five come from `directory_figures`, which `refresh_directory_figures()` writes every minute from
- * Prometheus (0223); a NULL value there is a figure the last answer did not carry. Two are read
- * live: `directory_gateway_counts()` and `directory_devices_reporting()`. Anything without a value
- * reads "not observed", never a last value and never a zero.
+ * Five come from `directory_figures_fresh` (0345), the view of what `refresh_directory_figures()`
+ * writes every minute from Prometheus (0223); a NULL value there is a figure the last answer did not
+ * carry, or one older than FIGURE_FRESH_MINUTES. Two are read live: `directory_gateway_counts()` and
+ * `directory_devices_reporting()`. Anything without a value reads Not observed, never a last value
+ * and never a zero.
  */
 
 /**
@@ -36,8 +37,14 @@ export const FIGURE_PANELS = Object.freeze({
 /** How often the tiles read again. The Prometheus figures change once a minute. */
 export const FIGURES_POLL_MS = 15000
 
-/** What a figure with no value says, in words. */
-export const NOT_OBSERVED = 'not observed'
+/**
+ * How old Prometheus's answer may be, in minutes, before a figure reads Not observed. The view says
+ * the same in SQL; mirror check 185 holds the two equal.
+ */
+export const FIGURE_FRESH_MINUTES = 3
+
+/** What a figure with no value says, in words: on the System page's tiles and in a gateway's drawer. */
+export const NOT_OBSERVED = 'Not observed'
 
 const LOCALE = 'en-GB'
 
