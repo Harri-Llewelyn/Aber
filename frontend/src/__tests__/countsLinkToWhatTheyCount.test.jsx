@@ -88,7 +88,7 @@ describe("the Areas table's devices", () => {
     const cell = row.querySelector('td:last-child')
     // Five devices: the cells' first, then the Area-Wide one; three chips and one link to the rest.
     expect([...cell.querySelectorAll('a.chip-link')].map(a => a.querySelector('.chip-name').textContent)).toEqual(['CNC_01', 'CNC_02', 'CNC_03'])
-    const rest = within(cell).getByRole('link', { name: 'and 2 more' })
+    const rest = within(cell).getByRole('link', { name: 'and 2 more devices' })
     expect(rest).toHaveAttribute('href', devicesInAreaUrl('area-a'))
     expect(devicesInAreaUrl('area-a')).toBe('/devices?area=area-a')
     expect(tooltipOf(rest)).toBe('Show every device in North Shop on the Devices page')
@@ -115,7 +115,7 @@ describe("the Schemas table's devices", () => {
     const row = await rowOf('Press')
     const cell = row.querySelector('td:last-child')
     expect([...cell.querySelectorAll('a.chip-link')].map(a => a.textContent)).toEqual(['Press_01', 'Press_02', 'Press_03'])
-    expect(within(cell).getByRole('link', { name: 'and 2 more' })).toHaveAttribute('href', devicesForSchemaUrl('s-press'))
+    expect(within(cell).getByRole('link', { name: 'and 2 more devices' })).toHaveAttribute('href', devicesForSchemaUrl('s-press'))
   })
 })
 
@@ -136,7 +136,7 @@ describe('the callouts over the Gateways and Cells pages', () => {
     })
     expect(callout.querySelectorAll('a.chip-link')).toHaveLength(5)
     expect(within(callout).getByRole('link', { name: 'Quiet_1' })).toHaveAttribute('href', '/gateways?search=g1')
-    expect(within(callout).getByRole('link', { name: 'and 1 more' })).toHaveAttribute('href', offlineGatewaysUrl())
+    expect(within(callout).getByRole('link', { name: 'and 1 more gateways offline' })).toHaveAttribute('href', offlineGatewaysUrl())
     expect(offlineGatewaysUrl()).toBe('/gateways?status=STALE,OFFLINE')
   })
 
@@ -163,13 +163,13 @@ describe('the callouts over the Gateways and Cells pages', () => {
       return c
     })
     expect(callout.querySelectorAll('a.chip-link')).toHaveLength(5)
-    expect(within(callout).getByRole('link', { name: 'and 1 more' })).toHaveAttribute('href', unassignedDevicesUrl())
+    expect(within(callout).getByRole('link', { name: 'and 1 more devices' })).toHaveAttribute('href', unassignedDevicesUrl())
     expect(unassignedDevicesUrl()).toBe('/devices?cell=__unassigned__')
   })
 })
 
 describe('a chip column is one line high', () => {
-  it("draws three chips and one link on a line that does not wrap, the link outside the chips' grid", async () => {
+  it('draws the chips and the link in one row that adds nothing to its column', async () => {
     api.get.mockImplementation((path) => Promise.resolve(
       path.startsWith('/api/v1/areas') ? AREAS : path.startsWith('/api/v1/cells') ? CELLS
         : path.startsWith('/api/v1/devices') ? [...DEVICES, device('d5', 'CNC_03'), device('d6', 'CNC_04')] : []))
@@ -177,8 +177,10 @@ describe('a chip column is one line high', () => {
     const row = await rowOf('North Shop')
     const line = row.querySelector('td:last-child .tag-list-line')
     expect(line).toBeTruthy()
-    expect(line.querySelectorAll('.tag-list-entries > a.chip-link')).toHaveLength(3)
-    expect(line.querySelector(':scope > .tag-list-more')).toHaveTextContent('and 2 more')
+    // Unmeasured in jsdom, the three it asks room for.
+    expect(line.querySelectorAll('.tag-list-shown > a.chip-link')).toHaveLength(3)
+    expect(line.querySelector('.tag-list-shown > .tag-list-more')).toHaveTextContent('and 2 more')
+    expect(line.querySelector('.tag-list-sizer')).toBeTruthy()
   })
 
   it("opens a cell's other gateways in its drawer, as no page lists them", async () => {
@@ -189,7 +191,7 @@ describe('a chip column is one line high', () => {
     window.history.replaceState(null, '', '/cells')
     render(<CellsTab showToast={vi.fn()} hasPermission={() => true} />)
     const row = await rowOf('Bay 1')
-    const more = within(row).getByRole('link', { name: 'and 1 more' })
+    const more = within(row).getByRole('link', { name: 'and 1 more gateways' })
     expect(tooltipOf(more)).toBe("Open Bay 1's details, which list every gateway in it")
     fireEvent.click(more)
     await waitFor(() => expect(document.querySelector('.context-panel-open')).toBeTruthy())

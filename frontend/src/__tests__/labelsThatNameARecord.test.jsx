@@ -217,7 +217,7 @@ describe('a drawer names another record as a chip that opens it', () => {
     })
     expect([...cell.querySelectorAll('a.chip-link')].map(a => a.textContent)).toEqual(['Group/M1', 'Group/M2', 'Group/M3'])
     expect(within(cell).getByRole('link', { name: 'Group/M1' })).toHaveAttribute('href', metricUrl('m1'))
-    expect(within(cell).getByRole('link', { name: 'and 1 more' })).toHaveAttribute('href', siteVocabularyUrl('v-own'))
+    expect(within(cell).getByRole('link', { name: 'and 1 more metrics' })).toHaveAttribute('href', siteVocabularyUrl('v-own'))
   })
 
   it('stays a name for a role that may not open Access Control', async () => {

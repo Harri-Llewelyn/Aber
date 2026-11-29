@@ -375,9 +375,8 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
                       <td className="fit-880">
                         <TagList
                           line
-                          limit={3}
                           tags={file.in_use_metrics.map(m => ({ key: m.metric_uuid, label: m.name, chip: <MetricInUse metric={m} /> }))}
-                          more={{ to: siteVocabularyUrl(file.id), title: `Open ${file.name}'s details, which list every metric that uses it` }}
+                          more={{ to: siteVocabularyUrl(file.id), title: `Open ${file.name}'s details, which list every metric that uses it`, noun: 'metrics' }}
                         />
                       </td>
                       <td className="fit-520">{file.definitions_shareable ? 'Shared' : 'Not shared'}</td>

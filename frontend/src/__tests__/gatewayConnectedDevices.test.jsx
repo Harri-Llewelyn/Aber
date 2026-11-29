@@ -66,7 +66,7 @@ describe('the gateway devices column', () => {
     expect(screen.getByRole('link', { name: 'CNC_02' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'CNC_03' })).toBeInTheDocument()
     expect(screen.queryByText('CNC_20')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'and 17 more' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'and 17 more devices' })).toBeInTheDocument()
   })
 
   it('draws no summary of figures: each chip says its own state', async () => {
@@ -91,7 +91,7 @@ describe('the gateway devices column', () => {
   it('opens the rest on the Devices page, filtered to the gateway', async () => {
     await show(twenty)
 
-    const more = screen.getByRole('link', { name: 'and 17 more' })
+    const more = screen.getByRole('link', { name: 'and 17 more devices' })
     expect(more).toHaveAttribute('href', devicesOnGatewayUrl('gw-1'))
     expect(devicesOnGatewayUrl('gw-1')).toBe('/devices?gateway=gw-1&lifecycle=active,archived')
     expect(tooltipOf(more)).toBe('Show every device on Line_A_Gateway on the Devices page')
@@ -131,7 +131,7 @@ describe('the devices column draws each device by the shared status rules', () =
     ])
     expect(tooltipOf(chip('CNC_01'))).toMatch(/^Open CNC_01 on the Devices page\. Online — /)
     expect(tooltipOf(chip('CNC_02'))).toMatch(/^Open CNC_02 on the Devices page\. Offline — /)
-    expect(screen.getByRole('link', { name: 'and 1 more' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'and 1 more devices' })).toBeInTheDocument()
   })
 
   /* The row reads its devices from the gateways embed alone: no flat device list is needed. */

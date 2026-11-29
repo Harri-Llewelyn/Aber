@@ -158,7 +158,7 @@ describe('the Area tab and its address', () => {
     expect(within(cellsCell).queryByRole('link', { name: /more/ })).toBeNull()
     // Five machines: three chips, and one link to all five on the Devices page.
     expect(machinesCell.querySelectorAll('a.chip-link')).toHaveLength(3)
-    expect(within(machinesCell).getByRole('link', { name: 'and 2 more' })).toHaveAttribute('href', devicesInServiceInCellsUrl(['c3', 'c1', 'c2']))
+    expect(within(machinesCell).getByRole('link', { name: 'and 2 more machines' })).toHaveAttribute('href', devicesInServiceInCellsUrl(['c3', 'c1', 'c2']))
     expect(devicesInServiceInCellsUrl(['c3', 'c1', 'c2'])).toBe('/devices?cell=c3,c1,c2')
     // None is a dash.
     expect(within(links[0].closest('tr')).getAllByRole('cell').map(c => c.textContent)).toEqual(['Empty hall', '—', '—'])

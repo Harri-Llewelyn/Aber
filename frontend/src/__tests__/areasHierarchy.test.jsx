@@ -1210,7 +1210,7 @@ describe('AreasTab: sorting by a column (#801)', () => {
     // Its devices are chips, the Area-Wide ones marked; three shown, and one link to the rest.
     const boiler = screen.getByText('Boiler House').closest('tr')
     expect(boiler.querySelectorAll('td:last-child a.chip-link')).toHaveLength(3)
-    expect(within(boiler).getByRole('link', { name: 'and 2 more' })).toBeInTheDocument()
+    expect(within(boiler).getByRole('link', { name: 'and 2 more devices' })).toBeInTheDocument()
 
     // The two with the default outline keep the order they came in.
     fireEvent.click(screen.getByRole('button', { name: 'Plan' }))

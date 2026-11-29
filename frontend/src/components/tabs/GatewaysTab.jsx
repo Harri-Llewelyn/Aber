@@ -677,7 +677,7 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
               label: g.gateway_name,
               chip: <RecordChip kind="gateways" to={gatewayUrl(g.gateway_id)} onNavigate={() => setSelectedId(g.gateway_id)} name={g.gateway_name} note={`Its status is ${gatewayDisplayStatus(g)}.`} />
             }))}
-            more={{ to: offlineGatewaysUrl(), title: 'Show every offline or stale gateway, by the Status filter' }}
+            more={{ to: offlineGatewaysUrl(), title: 'Show every offline or stale gateway, by the Status filter', noun: 'gateways offline' }}
           />
         </Callout>
       )}
@@ -921,11 +921,11 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                                 pinned, because it calls for action. */
                              <TagList
                                line
-                               limit={3}
                                tags={deviceColumnTags(gwAssets, deviceChip)}
                                more={{
                                  to: devicesOnGatewayUrl(g.gateway_id, isShadowGateway(g)),
-                                 title: `Show every device on ${g.gateway_name} on the Devices page`
+                                 title: `Show every device on ${g.gateway_name} on the Devices page`,
+                                 noun: 'devices'
                                }}
                              />
                            )}

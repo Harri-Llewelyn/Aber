@@ -2733,21 +2733,17 @@ td.row-actions, th.row-actions {
 
 /* ===== Collapsed tag list ===== */
 .tag-list { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-/* A table's chip column is one line high: its chips shrink and cut their names, and "and N more" stays
-   whole. The row never grows taller for its chips. */
-.tag-list-line { flex-wrap: nowrap; min-width: 0; }
-/* Tracks of at most their chip's width and at least its icon and a letter or two: at its narrowest the
-   column gives each chip only that, and with room each chip is whole. A chip clips what its track
-   cannot hold, and its name ends in an ellipsis that slides on hover or focus. */
-.tag-list-entries {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(2.5rem, max-content);
-  gap: 4px;
-  align-items: center;
-  min-width: 0;
-}
-.tag-list-entries > .chip { overflow: hidden; }
+/* A table's chip column is one line high (TagList's `line`): the whole chips that fit, then "and N
+   more". The column's width is the table's, not the chips': the sizer asks it for room for three chips
+   at their natural width, an empty grid whose one track is at most that and at least nothing, and the
+   shown row adds nothing to it (inline-size containment), so what TagList shows never changes the width
+   it measured. A lone chip too wide for its cell shrinks, and its name is cut and slides. */
+.tag-list-line { min-width: 0; }
+.tag-list-sizer { display: grid; height: 0; }
+.tag-list-shown { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; contain: inline-size; }
+/* Where the chips are measured: laid out at their natural width, clipped to nothing and unseen. */
+.tag-list-measure { position: absolute; width: 0; height: 0; overflow: hidden; }
+.tag-list-measure-row { display: flex; gap: 4px; width: max-content; }
 .tag-list-more { flex: none; white-space: nowrap; }
 
 .tag-overflow {

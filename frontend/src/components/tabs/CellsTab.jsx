@@ -333,7 +333,7 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
           <TagList
             limit={5}
             tags={unlinkedDevices.map(a => ({ key: a.asset_id, label: a.asset_name, chip: deviceChip(a) }))}
-            more={{ to: unassignedDevicesUrl(), title: "Show every device with no cell, under the Cell filter's Unassigned" }}
+            more={{ to: unassignedDevicesUrl(), title: "Show every device with no cell, under the Cell filter's Unassigned", noun: 'devices' }}
           />
         </Callout>
       )}
@@ -480,8 +480,7 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                              pinned: it explains a cell whose devices have gone quiet. */
                           <TagList
                             line
-                            limit={3}
-                            more={{ to: cellUrl(c.cell_id, c.is_archived), title: `Open ${c.cell_name}'s details, which list every gateway in it`, onNavigate: () => setSelectedId(c.cell_id) }}
+                            more={{ to: cellUrl(c.cell_id, c.is_archived), title: `Open ${c.cell_name}'s details, which list every gateway in it`, noun: 'gateways', onNavigate: () => setSelectedId(c.cell_id) }}
                             tags={cellGateways.map(g => ({
                               key: g.gateway_id,
                               // The overflow tooltip reads names; these are keyed by UUID.
@@ -509,9 +508,8 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                              the Devices page on this cell's devices, a quarantined device pinned. */
                           <TagList
                             line
-                            limit={3}
                             tags={deviceColumnTags(cellAssets, deviceChip)}
-                            more={{ to: devicesInCellUrl(c.cell_id), title: `Show every device in ${c.cell_name} on the Devices page` }}
+                            more={{ to: devicesInCellUrl(c.cell_id), title: `Show every device in ${c.cell_name} on the Devices page`, noun: 'devices' }}
                           />
                         )}
                       </td>

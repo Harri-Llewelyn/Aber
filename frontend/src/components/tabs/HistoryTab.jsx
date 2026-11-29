@@ -103,7 +103,7 @@ function DevicePicker({ devices, search, win, hidden }) {
  * A picker's records, a chip each that opens it on its own page; past three, one link to the list of
  * them (`more`, `{ to, title }`). None is a dash.
  */
-const RecordsCell = ({ tags, more }) => <TagList line limit={3} tags={tags} more={more} />
+const RecordsCell = ({ tags, more }) => <TagList line tags={tags} more={more} />
 
 /** A device, a cell or an area named in a picker, as an entry of RecordsCell or a chip of its own. */
 const deviceTag = (d) => ({ key: d.asset_id, label: d.asset_name, chip: <RecordChip {...deviceChipProps(d)} /> })
@@ -158,7 +158,7 @@ function CellPicker({ cells, search, win }) {
               <td className="cell-meta">
                 <RecordsCell
                   tags={c.machines.map(deviceTag)}
-                  more={{ to: devicesInServiceInCellsUrl([c.cell_id]), title: `Show every machine in ${c.name} on the Devices page` }}
+                  more={{ to: devicesInServiceInCellsUrl([c.cell_id]), title: `Show every machine in ${c.name} on the Devices page`, noun: 'machines' }}
                 />
               </td>
             </tr>
@@ -229,7 +229,7 @@ function MetricChooser({ devices, schemas, catalog, search, win }) {
               <td className="cell-meta">
                 <RecordsCell
                   tags={(reporters.get(m.name) || []).map(deviceTag)}
-                  more={{ to: metricAddress(m.name, win, { devices: keys }), title: `Compare ${m.name} across every device that reports it` }}
+                  more={{ to: metricAddress(m.name, win, { devices: keys }), title: `Compare ${m.name} across every device that reports it`, noun: 'devices' }}
                 />
               </td>
             </tr>
@@ -284,13 +284,13 @@ function AreaPicker({ areas, search, win }) {
               <td className="cell-meta">
                 <RecordsCell
                   tags={a.cells.map(c => ({ key: c.cell_id, label: c.name, chip: cellChip(c.cell_id, c.name) }))}
-                  more={{ to: areaUrl(a.area_id, a.is_archived), title: `Open ${a.name} on the Areas page, which lists every cell in it` }}
+                  more={{ to: areaUrl(a.area_id, a.is_archived), title: `Open ${a.name} on the Areas page, which lists every cell in it`, noun: 'cells' }}
                 />
               </td>
               <td className="cell-meta">
                 <RecordsCell
                   tags={a.machines.map(deviceTag)}
-                  more={{ to: devicesInServiceInCellsUrl(a.cells.map(c => c.cell_id)), title: `Show every machine in ${a.name}'s cells on the Devices page` }}
+                  more={{ to: devicesInServiceInCellsUrl(a.cells.map(c => c.cell_id)), title: `Show every machine in ${a.name}'s cells on the Devices page`, noun: 'machines' }}
                 />
               </td>
             </tr>

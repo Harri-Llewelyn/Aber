@@ -466,9 +466,8 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
                             lists them all. A chip drags onto another area's row to file the cell. */}
                         <TagList
                           line
-                          limit={3}
                           tags={areaCells.map(c => ({ key: c.cell_id, label: c.cell_name, chip: cellChip(c) }))}
-                          more={{ to: areaUrl(a.area_id, a.is_archived), title: `Open ${a.area_name}'s details, which list every cell in it`, onNavigate: () => setSelectedId(a.area_id) }}
+                          more={{ to: areaUrl(a.area_id, a.is_archived), title: `Open ${a.area_name}'s details, which list every cell in it`, noun: 'cells', onNavigate: () => setSelectedId(a.area_id) }}
                         />
                       </td>
                       <td>
@@ -479,9 +478,8 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
                         ) : (
                           <TagList
                             line
-                            limit={3}
                             tags={deviceTags(counts)}
-                            more={{ to: devicesInAreaUrl(a.area_id), title: `Show every device in ${a.area_name} on the Devices page` }}
+                            more={{ to: devicesInAreaUrl(a.area_id), title: `Show every device in ${a.area_name} on the Devices page`, noun: 'devices' }}
                           />
                         )}
                       </td>

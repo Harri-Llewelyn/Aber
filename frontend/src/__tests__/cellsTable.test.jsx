@@ -215,7 +215,7 @@ describe('assigned gateways and devices', () => {
 
     // Five devices, shown three at a time; the rest is one link to their list.
     const row = rowFor('Assembly Line 1')
-    expect(within(row).getByRole('link', { name: 'and 2 more' })).toHaveAttribute('href', devicesInCellUrl('cell-1'))
+    expect(within(row).getByRole('link', { name: 'and 2 more devices' })).toHaveAttribute('href', devicesInCellUrl('cell-1'))
   })
 
   /* A quarantined device is pinned: it is the entry that calls for action. */

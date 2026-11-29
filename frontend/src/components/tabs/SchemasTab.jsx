@@ -543,13 +543,12 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
                         {count > 0 ? (
                           <TagList
                             line
-                            limit={3}
                             tags={devicesForSchema(sch.schema_uuid).map(d => ({
                               key: d.asset_id,
                               label: d.asset_name,
                               chip: <RecordChip {...deviceChipProps(d)} onNavigate={() => onSelectDevice?.(d.asset_id)} />
                             }))}
-                            more={{ to: devicesForSchemaUrl(sch.schema_uuid), title: `Show every device using ${sch.schema_name} on the Devices page` }}
+                            more={{ to: devicesForSchemaUrl(sch.schema_uuid), title: `Show every device using ${sch.schema_name} on the Devices page`, noun: 'devices' }}
                           />
                         ) : <span className="cell-meta">{NO_VALUE}</span>}
                       </td>

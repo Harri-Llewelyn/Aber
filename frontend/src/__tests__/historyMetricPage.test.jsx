@@ -140,7 +140,7 @@ describe('the Metric tab and its address', () => {
     const row = links[1].closest('tr')
     expect(within(row).getByText('kW')).toBeInTheDocument()
     expect(row.querySelectorAll('td:last-child a.chip-link')).toHaveLength(3)
-    expect(within(row).getByRole('link', { name: 'and 1 more' })).toHaveAttribute('href', '/history/metric/Spindle%2FLOAD?range=7d')
+    expect(within(row).getByRole('link', { name: 'and 1 more devices' })).toHaveAttribute('href', '/history/metric/Spindle%2FLOAD?range=7d')
     expect(api.readCarriedTelemetry).not.toHaveBeenCalled()
   })
 
