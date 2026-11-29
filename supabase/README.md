@@ -6382,15 +6382,16 @@ row. The Digital Nameplate reader asks it for the six OPC 40001 Machinery concep
 #### Who reads a metric's semantic id
 
 Every reader of `metric_catalog.semantic_id` was read for whether it answers "which metric carries this
-concept?". Two did and now answer across both lists, and Discovery (`aas-api`, 1.10) is a third. The rest ask
-what the metric's own id is, and keep reading it alone. Drift check 450 refuses a new reader that is not listed here.
+concept?". Two did and now answer across both lists, Discovery (`aas-api`, 1.10) is a third, and i3X's Nameplate
+(1.11) a fourth. The rest ask what the metric's own id is, and keep reading it alone. Drift check 450 refuses a new
+reader that is not listed here.
 
 | Reader | Reads | Why |
 | :--- | :--- | :--- |
 | `supabase/functions/_shared/aas/shell.ts` | **both** | The Property's `semanticId` is the own id and its `supplementalSemanticIds` the further ones. The Digital Nameplate join (`catalogBySemanticId`) finds a metric by either, the own id first. |
 | `supabase/functions/aas-api/discovery.ts` | **both** | Discovery looks for the devices that may publish a serial number or a product URI under the metrics that carry its concept as their own id or a further one, as the nameplate join reads them, then builds each one's shell and matches it. |
 | `frontend/src/api.js` | **both** | The nameplate reader reads the crosswalk, own id first, so the editor shows what the exporter will write. The catalogue read carries each metric's further ids beside the row. |
-| `i3x/i3x_service.py` | own id | A metric's i3X type is its catalogue row, in the namespace its own id is defined in (`metric_type_namespace()`). A further id names the same concept in another namespace, and the type has one. |
+| `i3x/i3x_service.py` | **both** | A metric's i3X type is its catalogue row, in the namespace its own id is defined in (`metric_type_namespace()`). A further id names the same concept in another namespace, and the type has one. A device's Nameplate reads the crosswalk's further ids for the six Machinery concepts, as the shell's nameplate join does. |
 | `ingestion/validate.py` | own id | It checks that i3X types carry the own id, as the metric's `sourceTypeId`. |
 
 The device-schema document (0295) also compares a metric's `semantic_id` with the catalogue's: that is the own

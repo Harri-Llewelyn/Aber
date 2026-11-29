@@ -1,0 +1,231 @@
+{
+  "_comment": [
+    "THE CONTRACT BETWEEN THE TWO NAMEPLATES OF ONE DEVICE: ITS AAS SHELL'S AND ITS i3X NAMEPLATE.",
+    "",
+    "Each field is resolved in two processes and two languages:",
+    "",
+    "  supabase/functions/_shared/aas/shell.ts   nameplateElement() in buildEnvironment()",
+    "                                            -- the shell's DigitalNameplate submodel",
+    "  i3x/address_space.py                      nameplate_answering_metrics(), nameplate_fields()",
+    "                                            -- the value of the device's i3X Nameplate",
+    "",
+    "Each asserts every case below in its own runner: the Deno tests (nameplate_fields_test.ts) and the",
+    "i3X unit suite (test_a_nameplate_takes_what_the_device_publishes_first.py). A client holding both",
+    "views of one device reads one nameplate, so the two must give one answer.",
+    "",
+    "The rule, field by field: the value the device publishes under the field's OPC 40001 Machinery id;",
+    "else the value recorded in device_nameplate; else, for SerialNumber and FirmwareVersion alone, the",
+    "value of the metric named SERIAL_NUMBER or Controller/FIRMWARE. A value of only spaces is none, so",
+    "the next answers; any other value is given as it is. The metric that answers a Machinery id is chosen",
+    "from the whole catalog: one carrying it as its own semantic id, else one with an own id carrying it",
+    "as a further id, the first by name at each step. A device that publishes nothing under that metric",
+    "answers nothing, whatever else it publishes.",
+    "",
+    "`catalog` is the metric_catalog rows a case needs, each with `further_ids`, its metric_semantic_ids.",
+    "`published` is the value of each metric the device publishes, by name: null for one declared with",
+    "no value. The shell reads its birth value (asset_config), i3X its current one. A number written",
+    "with a fraction is a double, as the historian stores it.",
+    "`recorded` is the device_nameplate row by column, or null for none.",
+    "`expected` is every field with a value, by the template's idShort. A field it leaves out is none.",
+    "",
+    "Adding a case here is the way to extend the rule: both suites read every case."
+  ],
+  "cases": [
+    {
+      "name": "each field the device publishes under its Machinery id, with nothing recorded",
+      "catalog": [
+        { "name": "Identification/ProductInstanceUri", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6015", "further_ids": [] },
+        { "name": "Identification/Manufacturer", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6002", "further_ids": [] },
+        { "name": "Identification/Model", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6008", "further_ids": [] },
+        { "name": "Identification/SerialNumber", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] },
+        { "name": "Identification/YearOfConstruction", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6004", "further_ids": [] },
+        { "name": "Identification/SoftwareRevision", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6011", "further_ids": [] }
+      ],
+      "published": {
+        "Identification/ProductInstanceUri": "https://acme.example/products/m-200/0042",
+        "Identification/Manufacturer": "Acme Machine Tools",
+        "Identification/Model": "M-200 Mill",
+        "Identification/SerialNumber": "SN-0042",
+        "Identification/YearOfConstruction": "2019",
+        "Identification/SoftwareRevision": "4.2.0"
+      },
+      "recorded": null,
+      "expected": {
+        "URIOfTheProduct": "https://acme.example/products/m-200/0042",
+        "ManufacturerName": "Acme Machine Tools",
+        "ManufacturerProductDesignation": "M-200 Mill",
+        "SerialNumber": "SN-0042",
+        "YearOfConstruction": "2019",
+        "SoftwareVersion": "4.2.0"
+      }
+    },
+    {
+      "name": "a published value answers before the recorded one, and the recorded ones fill the rest",
+      "catalog": [
+        { "name": "Identification/SerialNumber", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] }
+      ],
+      "published": { "Identification/SerialNumber": "SN-PUBLISHED" },
+      "recorded": {
+        "serial_number": "SN-RECORDED",
+        "manufacturer_name": "Acme Machine Tools",
+        "date_of_manufacture": "2019-03-01",
+        "hardware_version": "rev B",
+        "country_of_origin": "GB"
+      },
+      "expected": {
+        "SerialNumber": "SN-PUBLISHED",
+        "ManufacturerName": "Acme Machine Tools",
+        "DateOfManufacture": "2019-03-01",
+        "HardwareVersion": "rev B",
+        "CountryOfOrigin": "GB"
+      }
+    },
+    {
+      "name": "a published value of spaces, of nothing or none answers nothing, so the recorded one stands",
+      "catalog": [
+        { "name": "Identification/SerialNumber", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] },
+        { "name": "Identification/Manufacturer", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6002", "further_ids": [] },
+        { "name": "Identification/Model", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6008", "further_ids": [] }
+      ],
+      "published": {
+        "Identification/SerialNumber": "   ",
+        "Identification/Manufacturer": "",
+        "Identification/Model": null
+      },
+      "recorded": {
+        "serial_number": "SN-RECORDED",
+        "manufacturer_name": "Acme Machine Tools",
+        "manufacturer_product_designation": "M-200 Mill"
+      },
+      "expected": {
+        "SerialNumber": "SN-RECORDED",
+        "ManufacturerName": "Acme Machine Tools",
+        "ManufacturerProductDesignation": "M-200 Mill"
+      }
+    },
+    {
+      "name": "a recorded value of spaces is none, and any other is given as it is",
+      "catalog": [],
+      "published": {},
+      "recorded": {
+        "serial_number": "   ",
+        "software_version": "",
+        "manufacturer_name": "  Acme Machine Tools "
+      },
+      "expected": { "ManufacturerName": "  Acme Machine Tools " }
+    },
+    {
+      "name": "a metric carrying the Machinery id as a further id answers",
+      "catalog": [
+        { "name": "Machine/Serial", "semantic_id": "https://example.org/concepts/serial", "further_ids": ["nsu=http://opcfoundation.org/UA/Machinery/;i=6003"] }
+      ],
+      "published": { "Machine/Serial": "SN-FURTHER" },
+      "recorded": { "serial_number": "SN-RECORDED" },
+      "expected": { "SerialNumber": "SN-FURTHER" }
+    },
+    {
+      "name": "a metric carrying the id as its own answers before one carrying it as a further id, though the device publishes nothing under it",
+      "catalog": [
+        { "name": "Machine/Serial", "semantic_id": "https://example.org/concepts/serial", "further_ids": ["nsu=http://opcfoundation.org/UA/Machinery/;i=6003"] },
+        { "name": "Machine/Idle", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] }
+      ],
+      "published": { "Machine/Serial": "SN-FURTHER" },
+      "recorded": { "serial_number": "SN-RECORDED" },
+      "expected": { "SerialNumber": "SN-RECORDED" }
+    },
+    {
+      "name": "a metric with no id of its own answers by no further id",
+      "catalog": [
+        { "name": "Machine/NoOwnId", "semantic_id": null, "further_ids": ["nsu=http://opcfoundation.org/UA/Machinery/;i=6003"] }
+      ],
+      "published": { "Machine/NoOwnId": "SN-FURTHER" },
+      "recorded": null,
+      "expected": {}
+    },
+    {
+      "name": "of two metrics carrying the id at one step, the first by name answers",
+      "catalog": [
+        { "name": "Spindle/Serial", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] },
+        { "name": "Axis/Serial", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] },
+        { "name": "Vendor/Name", "semantic_id": "https://example.org/concepts/vendor", "further_ids": ["nsu=http://opcfoundation.org/UA/Machinery/;i=6002"] },
+        { "name": "Builder/Name", "semantic_id": "https://example.org/concepts/builder", "further_ids": ["nsu=http://opcfoundation.org/UA/Machinery/;i=6002"] }
+      ],
+      "published": {
+        "Spindle/Serial": "SN-SPINDLE",
+        "Axis/Serial": "SN-AXIS",
+        "Vendor/Name": "Vendor GmbH",
+        "Builder/Name": "Builder Ltd"
+      },
+      "recorded": null,
+      "expected": { "SerialNumber": "SN-AXIS", "ManufacturerName": "Builder Ltd" }
+    },
+    {
+      "name": "the metrics named SERIAL_NUMBER and Controller/FIRMWARE answer where nothing else does",
+      "catalog": [],
+      "published": { "SERIAL_NUMBER": "SN-DEMO-7", "Controller/FIRMWARE": "2.4.1" },
+      "recorded": null,
+      "expected": { "SerialNumber": "SN-DEMO-7", "FirmwareVersion": "2.4.1" }
+    },
+    {
+      "name": "a recorded value answers before the metrics named SERIAL_NUMBER and Controller/FIRMWARE",
+      "catalog": [],
+      "published": { "SERIAL_NUMBER": "SN-DEMO-7", "Controller/FIRMWARE": "2.4.1" },
+      "recorded": { "serial_number": "SN-RECORDED", "firmware_version": "3.0.0" },
+      "expected": { "SerialNumber": "SN-RECORDED", "FirmwareVersion": "3.0.0" }
+    },
+    {
+      "name": "a recorded value of spaces gives way to the metrics named SERIAL_NUMBER and Controller/FIRMWARE",
+      "catalog": [],
+      "published": { "SERIAL_NUMBER": "SN-DEMO-7", "Controller/FIRMWARE": "2.4.1" },
+      "recorded": { "serial_number": "  ", "firmware_version": " " },
+      "expected": { "SerialNumber": "SN-DEMO-7", "FirmwareVersion": "2.4.1" }
+    },
+    {
+      "name": "a value published under the Machinery id answers before the metric named SERIAL_NUMBER",
+      "catalog": [
+        { "name": "Identification/SerialNumber", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] }
+      ],
+      "published": { "Identification/SerialNumber": "SN-PUBLISHED", "SERIAL_NUMBER": "SN-DEMO-7" },
+      "recorded": { "serial_number": "SN-RECORDED" },
+      "expected": { "SerialNumber": "SN-PUBLISHED" }
+    },
+    {
+      "name": "a number or a truth value is written as the shell writes it",
+      "catalog": [
+        { "name": "Identification/YearOfConstruction", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6004", "further_ids": [] },
+        { "name": "Identification/SoftwareRevision", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6011", "further_ids": [] }
+      ],
+      "published": {
+        "Identification/YearOfConstruction": 2019.0,
+        "Identification/SoftwareRevision": 4.5,
+        "SERIAL_NUMBER": 12345,
+        "Controller/FIRMWARE": false
+      },
+      "recorded": null,
+      "expected": {
+        "YearOfConstruction": "2019",
+        "SoftwareVersion": "4.5",
+        "SerialNumber": "12345",
+        "FirmwareVersion": "false"
+      }
+    },
+    {
+      "name": "a field with no Machinery id is the recorded one alone, whatever a metric of its name says",
+      "catalog": [
+        { "name": "HardwareVersion", "semantic_id": null, "further_ids": [] }
+      ],
+      "published": { "HardwareVersion": "rev C", "CountryOfOrigin": "DE" },
+      "recorded": { "hardware_version": "rev B" },
+      "expected": { "HardwareVersion": "rev B" }
+    },
+    {
+      "name": "a metric that carries the id answers nothing where the device publishes nothing under it",
+      "catalog": [
+        { "name": "Identification/Manufacturer", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6002", "further_ids": [] }
+      ],
+      "published": {},
+      "recorded": { "manufacturer_name": "Acme Machine Tools" },
+      "expected": { "ManufacturerName": "Acme Machine Tools" }
+    }
+  ]
+}

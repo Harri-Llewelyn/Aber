@@ -2850,7 +2850,7 @@ class TestAddressSpaceReads(unittest.TestCase):
         self.assertEqual(
             sorted(relation for relation, _ in pg.calls),
             ["areas", "cells", "device_locations", "device_nameplate", "device_schemas", "devices",
-             "gateways", "metric_catalog", "schemas", "system_settings"],
+             "gateways", "metric_catalog", "metric_semantic_id_crosswalk", "schemas", "system_settings"],
         )
 
     def test_the_history_reads_name_real_columns(self):

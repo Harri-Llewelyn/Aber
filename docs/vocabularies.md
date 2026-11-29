@@ -529,7 +529,9 @@ its tests.
 Values resolve **device-first**, joined on `semantic_id` rather than metric name: where a device
 publishes OPC 40001 Machinery `Manufacturer` / `SerialNumber` / `YearOfConstruction`, that is what
 the shell reports, and the table fills the gaps. A metric carrying the Machinery id as a further
-semantic id answers too, after any metric that carries it as its own.
+semantic id answers too, after any metric that carries it as its own. Of two at one step, the first by
+name answers. i3X's Nameplate resolves each field the same way, and
+[`nameplate-fields.json`](../test-harness/fixtures/nameplate-fields.json) holds the two to one answer.
 
 **The editor is a modal opened from a device's drawer**, **Digital Nameplate…**, between
 **Configuration Parameters** and **Export…** (one dialog for AAS JSON, an AASX package and a
