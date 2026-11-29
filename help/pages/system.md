@@ -22,9 +22,9 @@ Administrators also have a **Logs** tab, the last one. It shows the lines each s
 - The count is from the scan made when the release was built. A vulnerability published after that date is not counted, so a zero means none were known on that date.
 - **not scanned**, in dim text, means the release did not scan that exact image. Usually the deployment sets its own image tag for that service. That is not the same as zero. A build that is not a release reads **not scanned** on every row.
 - A count is not a reason to change one service's image on its own. The fix arrives as a new Aber release, which upgrades the services together.
-- **Liveness** says whether the service is answering now: **ACTIVE**, **DOWN** or **not observed**. The page reads again every 3 seconds, so it changes without a reload.
+- **Liveness** says whether the service is answering now: **ACTIVE**, **DOWN** or **Not observed**. The page reads again every 3 seconds, so it changes without a reload.
 - **ACTIVE** and **DOWN** are observations, written every minute from the metrics store. ACTIVE means the metrics store checked the service and it answered; its tooltip gives the time. DOWN means it was checked and did not answer.
-- **not observed**, in dim text rather than a badge, means nothing in Aber watches that service, or the metrics store did not answer its last check. That is not the same as healthy.
+- **Not observed**, in muted words rather than a badge, means nothing in Aber watches that service, or the metrics store did not answer its last check. That is not the same as healthy.
 - **Reach** says **what can get to that service**, not only where it is. It is easy to miss. A service reachable only inside the cluster can look like one published to the network. They are not equally exposed, and this column says so rather than leaving you to assume.
 - Reach **network**: published outside the cluster, through the Ingress or a LoadBalancer port.
 - Reach **host only**: bound to 127.0.0.1, so reachable from the deployment host or through an SSH tunnel.

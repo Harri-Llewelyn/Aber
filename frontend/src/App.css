@@ -2281,10 +2281,12 @@ td.row-actions, th.row-actions {
    anywhere rather than widen its column. */
 .table-system .cell-version .mono { font-size: 12px; }
 
-/* Liveness's "not observed" breaks between its words, never inside one, however narrow the column. */
+/* Liveness's Not observed and Version's "not scanned" break between their words, never inside one,
+   however narrow the column. */
 .table-system .system-unobserved { overflow-wrap: normal; }
 
-/* "not observed" in the Liveness column: words, not a badge, so its badges are only observations. */
+/* Words where a value would be, not a badge, so the badges are only observations. Liveness's span
+   holds the shared NotObserved, whose own colour and italic win. */
 .system-unobserved { color: var(--text-dim); }
 
 /* The known-CVE count, or "not scanned", after a version. */

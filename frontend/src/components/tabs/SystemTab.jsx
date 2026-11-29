@@ -16,6 +16,7 @@ import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
 import CopyableId from '../common/CopyableId'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
+import { NotObserved } from '../common/NotObserved'
 import { breakAfterSeparators, formatClockTime, formatDateTime } from '../../utils/format'
 import { copyText } from '../../utils/copyText'
 import { SystemFigures } from './SystemFigures'
@@ -253,7 +254,7 @@ function LivenessCell({ status, lastHeartbeat }) {
   }
   return (
     <Tooltip text="Nothing in Aber observes this service: no exporter reports on it, and this page probes no address itself. A service Prometheus scrapes reads the same while Prometheus is not answering.">
-      <span className="system-unobserved">not observed</span>
+      <span className="system-unobserved"><NotObserved /></span>
     </Tooltip>
   )
 }

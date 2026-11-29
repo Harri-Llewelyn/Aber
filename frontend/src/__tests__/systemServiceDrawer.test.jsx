@@ -94,7 +94,7 @@ describe('a System service row', () => {
   it('pins Copy Endpoint URL where it cannot, copies the address and says so', async () => {
     const { showToast } = await show(`/system/ingestion?service=${MOSQUITTO.service_uuid}`)
     await waitFor(() => expect(openPanel()).not.toBeNull())
-    expect(fieldsOf()).toMatchObject({ Version: 'not recorded', Image: 'Not set', Reach: 'not recorded', Liveness: 'not observed' })
+    expect(fieldsOf()).toMatchObject({ Version: 'not recorded', Image: 'Not set', Reach: 'not recorded', Liveness: 'Not observed' })
     expect(drawer().queryByRole('link', { name: /Open Endpoint/ })).toBeNull()
     fireEvent.click(drawer().getByRole('button', { name: /Copy Endpoint URL/ }))
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Copied endpoint address to clipboard', 'success'))
