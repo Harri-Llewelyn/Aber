@@ -138,7 +138,7 @@ function DeliveryLog({ rows, error }) {
                   <td>{EVENT_LABELS[row.event] || row.event}</td>
                   <td>{CHANNEL_LABELS[row.channel] || row.channel}</td>
                   <td>
-                    <Tooltip text={subject}>
+                    <Tooltip text={subject} describe={false}>
                       <span className="notification-log-cut"><OverflowText>{subject}</OverflowText></span>
                     </Tooltip>
                   </td>
@@ -146,7 +146,7 @@ function DeliveryLog({ rows, error }) {
                   <td>{row.attempts}</td>
                   <td>
                     {row.last_error ? (
-                      <Tooltip text={row.last_error}>
+                      <Tooltip text={row.last_error} describe={false}>
                         <span className="notification-log-cut"><OverflowText>{row.last_error}</OverflowText></span>
                       </Tooltip>
                     ) : <span className="notification-log-none">None</span>}

@@ -147,7 +147,8 @@ function settingsJs(adminHash, credentialSecret, syncHash) {
 module.exports = {
     flowFile: 'flows.json',
     // Encrypts flows_cred.json. It comes from this appliance's .env; LOSING IT means the stored
-    // broker password cannot be decrypted and the appliance must be re-enrolled with a new bundle.
+    // broker password cannot be decrypted and the appliance must be re-enrolled with a new install
+    // command or a new bundle.
     credentialSecret: ${JSON.stringify(credentialSecret)},
     uiPort: process.env.PORT || 1880,
     // LOCAL CREDENTIALS, NOT SSO. A shopfloor appliance usually has no stable address, and OAuth2
@@ -328,7 +329,8 @@ if (resetPasswordOnly) {
 if (existsSync(MARKER) && !force) {
   const enrolled = JSON.parse(readFileSync(MARKER, 'utf8'));
   log(`already enrolled as ${enrolled.sparkplug_id} on ${enrolled.enrolled_at}; nothing to do.`);
-  // Every later start of the project lands here too, so it says what to do only for a new bundle.
+  // Every later start of the project lands here too, so it says what to do only for a new install
+  // command or bundle.
   log('This run used no token. To set this machine up again, clear this enrolment first: see "Starting over" in README.md.');
   process.exit(0);
 }

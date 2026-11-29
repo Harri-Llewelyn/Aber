@@ -125,6 +125,22 @@ async function loadDeviceLocations() {
   return new Map((data || []).map(row => [row.device_id, row]));
 }
 
+/**
+ * Directory rows, each quarantined device in service given `requarantined_at` from its own row (0328),
+ * which entity_directory does not carry: null for a device nobody registered, the time for one held
+ * again. Every role reads `devices`. Non-fatal: on failure the rows come back as they were, and the
+ * Entities page words such a device for either kind.
+ */
+async function withHeldAgain(rows) {
+  const list = rows || [];
+  const ids = list.filter(r => r?.kind === 'devices' && r.state === 'active' && r.variant === 'quarantined').map(r => r.id);
+  if (ids.length === 0) return list;
+  const { data, error } = await supabase.from('devices').select('id, requarantined_at').in('id', ids);
+  if (error) return list;
+  const heldAt = new Map((data || []).map(d => [d.id, d.requarantined_at ?? null]));
+  return list.map(r => (heldAt.has(r.id) ? { ...r, requarantined_at: heldAt.get(r.id) } : r));
+}
+
 // PostgREST rejects '' for a UUID/foreign-key column; the UI's "unassigned" option
 // submits exactly that.
 const emptyToNull = (v) => (v === '' || v === undefined ? null : v);
@@ -3447,7 +3463,7 @@ const apiMethods = {
         .select('*')
         .eq('state', 'active');
       if (error) throw error;
-      return data || [];
+      return withHeldAgain(data);
     }
 
     if (path.startsWith('/api/v1/areas')) {
@@ -5019,7 +5035,7 @@ const apiMethods = {
       p_query: text, p_limit: limit, ...(perKind && { p_per_kind: perKind }),
     });
     if (error) throw new Error(error.message || 'Could not search the entities');
-    return data || [];
+    return withHeldAgain(data);
   },
 
   delete: async (path, _options = {}) => {

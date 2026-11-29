@@ -33,7 +33,8 @@ const REJECTION = {
   error: "Enrolment token is not valid",
   details:
     "The token is unknown, expired, or has already been redeemed. Enrolment tokens are " +
-    "single-use and short-lived; generate a new bundle from the gateway's page in the dashboard.",
+    "single-use and short-lived. Issue a new install command, or a new bundle, from the gateway's " +
+    "page in the dashboard.",
 };
 
 interface GatewayIdentity {
@@ -82,8 +83,8 @@ export default async function handler(req: Request): Promise<Response> {
     return json(503, {
       error: "Enrolment is not configured on this deployment",
       details:
-        `The server is missing ${missing.join(", ")}. No token was consumed; the bundle is ` +
-        "still valid once the deployment is configured.",
+        `The server is missing ${missing.join(", ")}. No token was consumed; the install command ` +
+        "or bundle is still valid once the deployment is configured.",
     });
   }
 
@@ -158,7 +159,8 @@ export default async function handler(req: Request): Promise<Response> {
       // else will say so -- the appliance only sees a 503 and will retry into a 401.
       console.error(
         `COULD NOT RELEASE the claim on ${identity.sparkplug_id}'s enrolment token ` +
-        `(${error.message}). That bundle is now spent; re-issue it from the dashboard.`
+        `(${error.message}). That token is now spent; issue a new install command, or a new ` +
+        "bundle, from the dashboard."
       );
       return false;
     }
@@ -186,9 +188,9 @@ export default async function handler(req: Request): Promise<Response> {
         error: "Could not issue a broker credential",
         details: retryable
           ? "The broker credential service is unavailable. Your enrolment token has been " +
-            "released -- retry with the same bundle."
+            "released -- retry with the same install command or bundle."
           : "The broker credential service is unavailable, and the enrolment token could not be " +
-            "released. Generate a new bundle from the dashboard.",
+            "released. Issue a new install command, or a new bundle, from the dashboard.",
         retryable,
       });
     }
@@ -201,9 +203,9 @@ export default async function handler(req: Request): Promise<Response> {
       error: "Could not issue a broker credential",
       details: retryable
         ? "The broker credential service is unreachable. Your enrolment token has been " +
-          "released -- retry with the same bundle."
+          "released -- retry with the same install command or bundle."
         : "The broker credential service is unreachable, and the enrolment token could not be " +
-          "released. Generate a new bundle from the dashboard.",
+          "released. Issue a new install command, or a new bundle, from the dashboard.",
       retryable,
     });
   }

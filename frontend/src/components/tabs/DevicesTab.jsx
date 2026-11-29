@@ -1692,7 +1692,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           message={
             `Reject the device '${rejectTarget.asset_name}'` +
             (rejectTarget.reported_identity ? ` (published as ${rejectTarget.reported_identity})` : '') +
-            '? This deletes the device and the readings held for it, and cannot be undone. If the' +
+            '? This deletes the device and the metrics its birth declared, and cannot be undone. If the' +
             ' device publishes again, it comes back to Quarantine.'
           }
           requireTyped={rejectTarget.asset_name}

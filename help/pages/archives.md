@@ -46,7 +46,7 @@ The **Active** tab lists what is in service:
 - **UUID** is the entity's own ID. Select it to copy it. Nothing changes it, and a deleted entity's is not used again.
 - **Second IDs** are the other IDs it goes by. An ID too long for its column slides into view when you point at it.
 
-A replay lane is not listed. It is a recording of a device, rather than a device. A quarantined device is listed, and marked **Quarantined**.
+A replay lane is not listed. It is a recording of a device, rather than a device. A quarantined device is listed, and marked **Quarantined**. Point at the mark, or open its details panel, to see whether it is new to Aber or a registered device held again.
 
 **What you see depends on your role.** You see what you could already see on the other pages:
 

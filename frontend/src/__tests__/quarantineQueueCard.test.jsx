@@ -163,7 +163,7 @@ describe('the Quarantine tab', () => {
     expect(card().querySelector(':scope > .tab-strip + .table-wrap')).toBeTruthy()
     expect(card().querySelector('.tab-strip .help-tip')).toBeNull()
     expect(tab(/^Quarantine/)).toHaveAccessibleName('Quarantine, 1 waiting')
-    expect(tab(/^Quarantine/)).toHaveAccessibleDescription('Births from devices nobody has registered. Their readings are held until someone approves or rejects them.')
+    expect(tab(/^Quarantine/)).toHaveAccessibleDescription('Births from devices Aber does not know, and registered ones held again. Their readings are dropped until someone approves them.')
     const row = within(card()).getByText('Unknown_Robot').closest('tr')
     // Relative time, with the exact time on hover; a plain dash for the missing gateway name.
     const when = within(row).getByText('3h ago')
@@ -218,7 +218,7 @@ describe('the Quarantine tab', () => {
 
       expect(dialog).toHaveAccessibleDescription(
         "Reject the device 'Unknown_Robot' (published as devffffffffffffffffffff1)? This deletes the device" +
-        ' and the readings held for it, and cannot be undone. If the device publishes again, it comes back to Quarantine.')
+        ' and the metrics its birth declared, and cannot be undone. If the device publishes again, it comes back to Quarantine.')
       expect(within(dialog).getByRole('button', { name: 'Reject Device' })).toHaveClass('btn-danger')
       expect(api.post).not.toHaveBeenCalled()
     })

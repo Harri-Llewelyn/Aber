@@ -3,6 +3,7 @@ import { KNOWN_PRINCIPALS } from './serviceIdentities'
 import { SCHEMA_STATUS } from './schemaVersion'
 import { formatDate, formatDay, plural } from './format'
 import { isSparkplugId } from './sparkplugId'
+import { isHeldAgain } from './quarantineHold'
 import { inferSemanticIdType } from './standards'
 
 /**
@@ -82,6 +83,20 @@ export const entityKey = (row) => `${row.state}:${row.kind}:${row.id}`
 /** A row's state where it is not in service, as the Entities page's tabs name it, or null. */
 export const inactiveState = (row) => ({ archived: 'Archived', retired: 'Retired' })[row?.state] ?? null
 
+/**
+ * Which kind of quarantined device a row in service is, as the Devices panel tells them apart: 'again'
+ * for one registered and held again, 'new' for one nobody registered, null where the row does not say
+ * (it carries `requarantined_at` from withHeldAgain() in api.js) or is archived.
+ */
+const quarantineKind = (row) => (row?.state !== 'active' || row?.requarantined_at === undefined ? null
+  : isHeldAgain(row) ? 'again' : 'new')
+
+/** The Quarantined badge's tooltip, for each kind, in the Devices panel's words. */
+const QUARANTINED_TITLE = {
+  again: 'Registered, and held again. Its readings are dropped until it is approved',
+  new: 'Aber could not match it to a registered device. Its readings are dropped until it is approved',
+}
+
 /** The badge for what sets a row apart within its kind, or null where its kind says it all. */
 export function variantBadge(row) {
   switch (row?.variant) {
@@ -89,7 +104,7 @@ export function variantBadge(row) {
     case SCHEMA_STATUS.ARCHIVED: return { label: 'Archived version', tone: 'neutral', title: 'A newer version replaced it. A device still on it has a migration to finish.' }
     case 'derived': return { label: 'Derived', tone: 'neutral', title: DERIVED_TAG_TITLE }
     case 'deprecated': return { label: 'Deprecated', tone: 'warning', title: 'Withheld from schema authors. Schemas that model it keep it.' }
-    case 'quarantined': return { label: 'Quarantined', tone: 'warning', title: 'Its readings are held until somebody approves it' }
+    case 'quarantined': return { label: 'Quarantined', tone: 'warning', title: QUARANTINED_TITLE[quarantineKind(row)] ?? 'Its readings are dropped until somebody approves it' }
     case 'playback': return { label: 'Playback', tone: 'neutral', title: 'What a playback is published as' }
     case 'disabled': return { label: 'Disabled', tone: 'neutral', title: 'Not evaluated until it is turned on' }
     case 'withdrawn': return { label: 'Withdrawn', tone: 'warning', title: 'The API refuses every token naming it' }
@@ -113,14 +128,23 @@ export function purgeWarning(row, now = Date.now()) {
   return { id: 'purge-soon', tone: 'danger', text: `The auto-purge ${due} ${formatDate(row.auto_delete_at)}. It deletes the record for good, unless it is restored first.` }
 }
 
+/**
+ * A quarantined device's warning, in the Devices panel's words for its kind. A row that does not say
+ * which kind it is gets words true of both; an archived one's are too.
+ */
+function quarantinedWarning(row) {
+  if (row.state === 'archived') return 'Held in quarantine when it was archived. Restore returns it to the Quarantine tab on the Devices page.'
+  const kind = quarantineKind(row)
+  if (kind === 'again') return 'In quarantine: this device is registered, and is held again. The Devices page\'s Quarantine tab says why. Its readings are dropped until it is approved there.'
+  if (kind === 'new') return 'In quarantine: Aber could not match it to a registered device. Its readings are dropped until it is approved on the Devices page\'s Quarantine tab. It may be rejected there instead.'
+  return 'In quarantine: its readings are dropped until somebody approves it on the Devices page\'s Quarantine tab. One new to Aber may be rejected there instead.'
+}
+
 /** What is wrong with a row, as a drawer's `warnings`. */
 export function entityWarnings(row) {
   return [
     purgeWarning(row),
-    // The row cannot tell a device new to Aber from a registered one held again, so the words fit both.
-    row?.variant === 'quarantined' && (row.state === 'archived'
-      ? { id: 'quarantined', tone: 'warning', text: 'Held in quarantine when it was archived. Restore returns it to the Quarantine tab on the Devices page.' }
-      : { id: 'quarantined', tone: 'warning', text: 'Quarantined: its readings are held until somebody approves it on the Devices page\'s Quarantine tab. One new to Aber may be rejected there instead.' }),
+    row?.variant === 'quarantined' && { id: 'quarantined', tone: 'warning', text: quarantinedWarning(row) },
     row?.variant === 'withdrawn'
       && { id: 'withdrawn', tone: 'warning', text: 'Withdrawn: the API refuses every token that names this machine identity.' },
   ].filter(Boolean)
