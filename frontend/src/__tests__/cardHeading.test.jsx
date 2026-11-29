@@ -90,8 +90,8 @@ describe('no page puts a button in its heading', () => {
   const files = sources(SRC)
 
   it('reads the pages that use the heading, so a pass means something', () => {
-    const using = files.filter(f => fs.readFileSync(f, 'utf8').includes('<CardHeading'))
-    expect(using.length).toBeGreaterThanOrEqual(15)
+    const withHeading = files.filter(f => fs.readFileSync(f, 'utf8').includes('<CardHeading'))
+    expect(withHeading.length).toBeGreaterThanOrEqual(15)
   })
 
   it('finds no CardHeading given actions', () => {
