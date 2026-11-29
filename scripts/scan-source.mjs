@@ -17,8 +17,8 @@
  *
  *   node scripts/scan-source.mjs
  *
- * Interim until the repository is public, when CodeQL's default setup is free (#387). Needs Docker
- * and network access to fetch the rulesets.
+ * GitHub's CodeQL covers the same ground on the repository, more deeply (docs/static-analysis.md);
+ * this scan runs here and in CI. Needs Docker and network access to fetch the rulesets.
  */
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
