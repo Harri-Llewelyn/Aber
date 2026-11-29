@@ -1737,11 +1737,11 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | Automations | `<id>`, an automation's `id:` (`/automations/lathe-3-spindle-hot`); `new` for the starter; `built-in` for the Built-in tab | `search`, `entity` (a device's id), `sort`; `trigger`, which opens the automation that owns an alert's trigger; `open`, on `/automations/new` and `/automations/built-in`, for an automation whose id is `new` or `built-in`. Built-in: `search`, `sort`, `rule` (a built-in alert's uid, which opens its drawer) |
 | Vocabulary | the standard, as a slug (`opc-ua`), or `templates` or `imported` | `search`; on Imported, `sort` and `file`, an imported vocabulary's id, which opens its drawer and its concepts |
 | Approvals | `decided` | `kind`, `search`, `sort`; `proposal` |
-| Capture | `device`, `captures`, `playbacks` | Gateways and Devices: `stored`, `search`, `gateway`, `sort`; `subject`. Captures and Playbacks: `search`; `job` |
+| Capture | `device`, `captures`, `playbacks` | Gateways and Devices: `stored`, `search`, `gateway`, `sort`; `subject`. Captures and Playbacks: `search`, `sort`; `job` |
 | Entities | `archived`, `retired` | `find`, which the three tabs share; `kind`, the groups that start open; `sort`; `entity` |
 | System | the group, `logs` | `sort`. Logs: `service`, `level`, `search`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)) |
 | Access Control | `credentials`, `identities`, `accounts`, `roles` | Every tab: `sort`. People: `search`, `role`, `status`, `removed`. Broker credentials: `search`, `state`, `archived`. Machine identities: `search`, `withdrawn`. Broker roles: `broker-role` |
-| Backups | | `status`; `run` |
+| Backups | | `status`, `sort`; `run` |
 | Settings | the category, as a slug (`cold-storage`) | `setting`, the search bar's highlight |
 
 ### The Entities page lists every kind, and finds any id
@@ -1796,14 +1796,16 @@ apart within its kind, and what each kind's further ids are called.
 ### The Captures and Playbacks tabs: a search, and one job
 
 The two tabs (`components/tabs/CaptureHistory.jsx`) list the finished jobs of one kind, newest first,
-read a page at a time (`api.jobHistory()`).
+read a page at a time (`api.jobHistory()`). Started, Subject, Status and Length sort on the server, as
+a paged table does ([Sortable tables](#table-and-row-conventions)).
 
 - **The search is the toolbar's first control**, as on every list page, and `/` focuses it. It writes
   `?search=`. `jobSearchText()` is what it matches, one field to a line: the capture's note, the file's
   name, the subject's name and Sparkplug ID, who started the job (their name, and their id), the status
-  as the database and the tab say it, the failure a row shows, and the job's id. The search reads on
-  through the older pages, `SEARCH_STEP` rows at a time up to `SEARCH_ROWS`, so a job past the first
-  page is found and not reported missing. Past the cap the foot says how many it did not search.
+  as the database and the tab say it, the failure a row shows, and the job's id. The search reads on,
+  `SEARCH_STEP` more rows at a time up to `SEARCH_ROWS`, so a job past the first page is found and not
+  reported missing. Past the cap the foot says how many it did not search: the oldest, or with a column
+  sorted, the last in that order.
 - **`?job=<id>` lists that one job**, by `captureJobUrl(kind, id)` in `routes.js`, with a line above
   the table saying so and Show all to leave it. It reads the job alone (`jobHistory(kind, { job })`), so
   a job past the first page is there. A job still in progress, or an id that is no job's, is not listed:
@@ -3994,8 +3996,19 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     modal has no address and uses `useLocalSortableRows`.
   - **Groups sort inside themselves.** The Metric Catalog's and the Entities page's groups keep their order,
     and `useTableSort(columns).apply(rows)` sorts each group's rows.
-  - **A table loaded a page at a time from the server keeps its order** and has no sortable headers:
-    sorting in the browser would sort only the rows on screen. Backups is the one such table.
+  - **A table loaded a page at a time sorts on the server**, since a sort in the browser would sort
+    only the rows on screen. Backups and the Capture page's Captures and Playbacks are the three.
+    Each looks and behaves as every other table: the same `SortHeader`, the same `?sort=` and the same
+    three clicks. It takes `useTableSort(columns)` alone, with `columns` naming what its read can
+    order by (`BACKUP_RUN_SORT` and `JOB_HISTORY_SORT` in `api.js`), and passes the sort to the read.
+    The read orders by a view's sort key (`0347`): the column with its empty cells last either way,
+    then the list's own order, newest first, then `id`, so equal rows keep that order and a page
+    boundary never repeats or skips a row. The rows are drawn as they arrive. Show more asks for more
+    from the top in the same order, a growing `limit` rather than a cursor, which would need a cursor
+    for every column. A key holds what its cell shows: a status ranks in `severityRank()`'s order
+    (mirror check 190), and text compares in natural order (the `natural_sort` collation). A column
+    the server cannot order by, such as a name resolved in the browser or a value worked out there,
+    stays a `ColumnHeader`, and `sortableTables.test.js` says why.
   - **The arrow hangs in the header cell's right padding**, so a sortable column is no wider than it
     was and the header keeps its one line. The focus ring goes round the label and the arrow. `sortableTables.test.js` lists every file that draws a
     table, with the reason each unsortable one keeps its order, so a new table cannot ship unsorted.
