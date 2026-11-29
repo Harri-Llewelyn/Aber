@@ -724,9 +724,12 @@ furthest from the mistake.
 `begin_capture_upload()`, which refuses to replace a stored capture the page did not show, or any
 capture of a subject being recorded, and issues the path; then it uploads to that path; then
 `register_uploaded_capture()` repoints the row, taking the size from the object rather than the
-browser. Only then is the replaced file deleted. A refusal at any step leaves the stored capture as it
-was. "Play a file…" also refuses a file naming a device this site does not have, because a replay
-lane stands in for a device that exists here.
+browser. It refuses a manifest whose `device_ids` is missing or is not an array of strings. That list
+holds the ids of the devices the file records, or is `[]` for none, and playback makes its replay
+lanes from it. The replaced file is deleted only once the row is repointed. A refusal at any step
+leaves the stored capture as it was, and the page deletes the file a refused register leaves.
+"Play a file…" also refuses a file naming a device this site does not have, because a replay lane
+stands in for a device that exists here.
 
 **A capture is deleted with its subject.** Deleting or purging a gateway or device cascades its
 `captures` row away, and nothing then claims the file. The ingestion daemon deletes, through the

@@ -441,6 +441,9 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
   const machineMetrics = listedMetrics.filter(isMachineMetric)
   const machineMetricCount = (capture?.manifest?.metric_name_count ?? listedMetrics.length)
     - (listedMetrics.length - machineMetrics.length)
+  // Lists only: a capture uploaded through the API before its manifest was checked may carry anything.
+  const deviceIds = Array.isArray(capture?.manifest?.device_ids) ? capture.manifest.device_ids : []
+  const edgeNodeIds = Array.isArray(capture?.manifest?.edge_node_ids) ? capture.manifest.edge_node_ids : []
 
   // Only a dragged file lights the card up; a drop is offered to the roles that can store one.
   const hasFiles = e => Array.from(e.dataTransfer?.types || []).includes('Files')
@@ -751,30 +754,30 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
           ] : [])
         ] : []}
         beforeActions={(machineMetrics.length > 0
-          || capture?.manifest?.device_ids?.length > 0) && (
+          || deviceIds.length > 0) && (
           <>
           {/* What a replay will create: `ensure_shadow_devices()` mints one lane per device this
               capture recorded. It is also how a gateway's recording and one of its devices'
               recordings are told apart. Edge nodes are shown because an uploaded capture can carry
               a node this stack has never seen. */}
-          {capture?.manifest?.device_ids?.length > 0 && (
+          {deviceIds.length > 0 && (
             <div style={{ marginBottom: '12px' }}>
               <div className="context-panel-section-label">
                 Devices In This Capture
                 <span className="section-count capture-label-count">
-                  {capture.manifest.device_ids.length}
+                  {deviceIds.length}
                 </span>
                 <HelpTip label="What a playback makes of these" text="A playback of this capture creates one replay lane for each of these devices." />
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                {capture.manifest.device_ids.map(id => (
+                {deviceIds.map(id => (
                   <Badge key={id} size="sm" className="mono">{id}</Badge>
                 ))}
               </div>
-              {capture.manifest.edge_node_ids?.length > 0 && (
+              {edgeNodeIds.length > 0 && (
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>
                   Recorded under{' '}
-                  <span className="mono">{capture.manifest.edge_node_ids.join(', ')}</span>
+                  <span className="mono">{edgeNodeIds.join(', ')}</span>
                   {' '}— a playback publishes under the Playback gateway, not under this.
                 </div>
               )}

@@ -1755,6 +1755,13 @@ describe('the capture preview', () => {
     expect(await screen.findByText('Captured Metrics')).toBeInTheDocument()
     expect(screen.queryByText('Devices In This Capture')).toBeNull()
   })
+
+  it('renders the panel for an upload whose manifest lists its devices as something other than a list', async () => {
+    // An API upload stored before register_uploaded_capture() checked the manifest may hold a string.
+    await openCapture(withManifest({ device_ids: 'dev220000000000400080000', edge_node_ids: 'node-1' }))
+    expect(await screen.findByText('Captured Metrics')).toBeInTheDocument()
+    expect(screen.queryByText('Devices In This Capture')).toBeNull()
+  })
 })
 
 
