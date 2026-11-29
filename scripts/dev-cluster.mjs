@@ -556,6 +556,11 @@ async function installChart ({ tls, e2e, holdE2e = false, networkPolicy = false 
         to: [{ namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': 'rehearsal-offsite' } } }],
         ports: [{ protocol: 'TCP', port: 9000 }],
       }])}`)
+  } else {
+    // A load run interrupted under the layer leaves its own policies (scripts/load-test.mjs); with the
+    // layer off, each would shut its pod to everything but the load test.
+    run('kubectl', ['-n', NS, 'delete', 'networkpolicy', '-l',
+      `app.kubernetes.io/component=load-test,app.kubernetes.io/instance=${RELEASE}`, '--ignore-not-found'])
   }
   if (e2e) {
     // The validate Job follows browser-facing URLs, which resolve to the pod itself under the dev

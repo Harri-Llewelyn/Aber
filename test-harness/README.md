@@ -72,10 +72,10 @@ policies with it: one for what the Job reaches, and one for each pod it reaches 
 ingestion, the historian and the API gateway). They are not part of the release. `run` deletes them
 when the Job is done, and names them if the Job's wait for ingestion never ends.
 
-If a run is interrupted, its policies stay. Run `node scripts/load-test.mjs down`, or another `run`,
-before you install without `--network-policy`. A policy left behind shuts its pod to everything but
-the load test. The edges are in `deploy/helm/aber/templates/networkpolicy.yaml`, beside the e2e
-Jobs'.
+If a run is interrupted, its policies stay until `node scripts/load-test.mjs down`, another `run`, or
+an `npm run dev:up` without `--network-policy`, which deletes them first. A policy left behind shuts
+its pod to everything but the load test. The edges are in
+`deploy/helm/aber/templates/networkpolicy.yaml`, beside the e2e Jobs'.
 
 Two options change what a run does, and both are off by default:
 
