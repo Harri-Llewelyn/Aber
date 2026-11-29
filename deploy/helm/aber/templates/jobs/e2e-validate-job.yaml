@@ -149,7 +149,7 @@ spec:
           unhealthy daemon can still be scraped.
         */}}
         {{- if .Values.ingestion.enabled }}
-        {{- include "aber.waitFor" (dict "ctx" . "name" "wait-for-ingestion" "command" "wget -q -O - http://ingestion-metrics:9108/metrics 2>/dev/null | awk '/^aber_ingestion_mqtt_connected /{found=($2==1)} END{exit found?0:1}'" "describe" "the ingestion daemon to be subscribed to spBv1.0/# (every check that asserts on consumed telemetry)") | nindent 8 }}
+        {{- include "aber.waitFor" (dict "ctx" . "name" "wait-for-ingestion" "command" (printf "wget -q -O - http://ingestion-metrics:%d/metrics 2>/dev/null | awk '/^aber_ingestion_mqtt_connected /{found=($2==1)} END{exit found?0:1}'" (int .Values.ingestion.metrics.port)) "describe" "the ingestion daemon to be subscribed to spBv1.0/# (every check that asserts on consumed telemetry)") | nindent 8 }}
         {{- end }}
       containers:
         - name: validate

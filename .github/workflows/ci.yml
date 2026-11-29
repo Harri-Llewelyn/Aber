@@ -1069,6 +1069,84 @@ jobs:
           print("NetworkPolicies are symmetric and cover every load-bearing flow.")
           PY
 
+      # The same render with both metrics ports moved off their defaults. The load-test and e2e Jobs
+      # read the daemon's and the broker's exporters, and their edges must follow the ports the chart
+      # sets; a literal default renders right until a site changes one, then the waits never end.
+      - name: Verify The Test Jobs Reach The Metrics Ports The Chart Sets
+        run: |
+          helm template aber deploy/helm/aber \
+            -f deploy/helm/aber/values-dev.yaml \
+            --set networkPolicy.enabled=true --set e2e.enabled=true --set loadTest.enabled=true \
+            --set ingestion.metrics.port=9118 --set mosquitto.metrics.port=9244 \
+            > /tmp/metrics-ports.yaml
+          python3 - <<'PY'
+          import sys, yaml
+          INGESTION, BROKER = 9118, 9244
+          docs = [d for d in yaml.safe_load_all(open('/tmp/metrics-ports.yaml', encoding='utf-8')) if d]
+          COMP = 'app.kubernetes.io/component'
+          errors = []
+
+          def component(d):
+              return (d['metadata'].get('labels') or {}).get(COMP)
+
+          # The Services the URLs name, at the ports the Jobs must dial.
+          services = {d['metadata']['name']: {p['name']: p['port'] for p in d['spec'].get('ports') or []}
+                      for d in docs if d.get('kind') == 'Service'}
+          if services.get('ingestion-metrics', {}).get('metrics') != INGESTION:
+              errors.append(f"ingestion-metrics does not serve metrics on {INGESTION}: {services.get('ingestion-metrics')}")
+          if services.get('mosquitto', {}).get('metrics') != BROKER:
+              errors.append(f"mosquitto does not serve metrics on {BROKER}: {services.get('mosquitto')}")
+
+          ingestion_url = f"http://ingestion-metrics:{INGESTION}/metrics"
+          for name in ('load-test', 'e2e-validate'):
+              jobs = [d for d in docs if d.get('kind') == 'Job' and component(d) == name]
+              if len(jobs) != 1:
+                  errors.append(f"expected one {name} Job, rendered {len(jobs)}")
+                  continue
+              pod = jobs[0]['spec']['template']['spec']
+              waits = [c for c in pod.get('initContainers') or [] if c['name'] == 'wait-for-ingestion']
+              if not waits or ingestion_url not in ' '.join(waits[0]['command']):
+                  errors.append(f"{name}'s wait-for-ingestion does not poll {ingestion_url}")
+              text = yaml.safe_dump(jobs[0])
+              for default in ('9108', '9234'):
+                  if f":{default}" in text:
+                      errors.append(f"{name} still names port {default}, the default the render moved")
+              if name == 'load-test':
+                  env = {e['name']: e.get('value') for c in pod['containers'] for e in c.get('env') or []}
+                  want = {'INGESTION_METRICS_URL': ingestion_url, 'BROKER_METRICS_URL': f"http://mosquitto:{BROKER}/metrics"}
+                  for key, url in want.items():
+                      if env.get(key) != url:
+                          errors.append(f"load-test sets {key} to {env.get(key)!r}, not {url}")
+
+          # Their edges, both directions, at the moved ports.
+          egress, ingress = set(), set()
+          for d in docs:
+              if d.get('kind') != 'NetworkPolicy':
+                  continue
+              spec = d['spec']
+              me = (spec.get('podSelector') or {}).get('matchLabels', {}).get(COMP)
+              for rule in spec.get('egress') or []:
+                  for t in rule.get('to') or []:
+                      peer = (t.get('podSelector') or {}).get('matchLabels', {}).get(COMP)
+                      egress.update((me, peer, p['port']) for p in rule.get('ports') or [] if peer)
+              for rule in spec.get('ingress') or []:
+                  for f in rule.get('from') or []:
+                      peer = (f.get('podSelector') or {}).get('matchLabels', {}).get(COMP)
+                      ingress.update((peer, me, p['port']) for p in rule.get('ports') or [] if peer)
+          for flow in [('e2e-validate', 'ingestion', INGESTION), ('load-test', 'ingestion', INGESTION),
+                       ('load-test', 'mosquitto', BROKER)]:
+              if flow not in egress or flow not in ingress:
+                  errors.append(f"no edge {flow[0]} -> {flow[1]}:{flow[2]} in both directions")
+          for flow in sorted(f for f in egress | ingress if f[2] in (9108, 9234)):
+              errors.append(f"an edge still names a default port: {flow[0]} -> {flow[1]}:{flow[2]}")
+
+          for e in errors:
+              print(f"::error::{e}")
+          if errors:
+              sys.exit(1)
+          print(f"The load-test and e2e Jobs, and their edges, follow ingestion.metrics.port ({INGESTION}) and mosquitto.metrics.port ({BROKER}).")
+          PY
+
       # The forge's access control is not opt-in (#172). Gitea signs in whoever X-WEBAUTH-USER names
       # from ANY peer, so reaching gitea:3000 is authentication and not exposure -- which is why one
       # policy renders with the M4 layer OFF. A render with the default values is the only place that
