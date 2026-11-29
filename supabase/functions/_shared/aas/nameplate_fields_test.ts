@@ -51,7 +51,12 @@ function record(c: Anything): DeviceRecord {
     deprecated: false,
   }));
   return {
-    device: { id: "d1", sparkplug_id: "dev0a1b2c3d4e5f60718293a", name: "Press 1" },
+    device: {
+      id: "d1",
+      sparkplug_id: "dev0a1b2c3d4e5f60718293a",
+      name: "Press 1",
+      last_birth_metrics: Object.keys(c.published),
+    },
     config: Object.entries(c.published).map(([name, value]) => birthRow(name, value)),
     links: [],
     catalog,

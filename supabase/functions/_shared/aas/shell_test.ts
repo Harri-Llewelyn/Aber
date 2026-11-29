@@ -223,6 +223,7 @@ Deno.test("a metric carrying a Machinery ExpandedNodeId answers its nameplate fi
     { metric_name: "Machine/Manufacturer", val_string: "Published GmbH" },
     { metric_name: "Machine/SerialNumber", val_string: "SN-PUBLISHED" },
   ];
+  rows.device = { ...rows.device, last_birth_metrics: ["Machine/Manufacturer", "Machine/SerialNumber"] };
   rows.catalog = [
     ...rows.catalog,
     metric("Machine/Manufacturer", OPC_MACHINERY.Manufacturer, "Manufacturer", { datatype: 12, units: null }),

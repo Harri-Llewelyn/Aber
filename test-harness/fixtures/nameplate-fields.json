@@ -17,14 +17,16 @@
     "else the value recorded in device_nameplate; else, for SerialNumber and FirmwareVersion alone, the",
     "value of the metric named SERIAL_NUMBER or Controller/FIRMWARE. A value of only spaces is none, so",
     "the next answers; any other value is given as it is. The metric that answers a Machinery id is chosen",
-    "from the whole catalog: one carrying it as its own semantic id, else one with an own id carrying it",
-    "as a further id, the first by name at each step. A device that publishes nothing under that metric",
-    "answers nothing, whatever else it publishes.",
+    "from the metrics the device declared: one carrying it as its own semantic id, else one with an own id",
+    "carrying it as a further id, the first by name in code-unit order at each step. So a further id never",
+    "displaces an own id on the same device: a declared metric with no value answers nothing, and the",
+    "field goes on to the recorded value. A metric the device did not declare never answers.",
     "",
     "`catalog` is the metric_catalog rows a case needs, each with `further_ids`, its metric_semantic_ids.",
     "`published` is the value of each metric the device publishes, by name: null for one declared with",
-    "no value. The shell reads its birth value (asset_config), i3X its current one. A number written",
-    "with a fraction is a double, as the historian stores it.",
+    "no value. Its names are what the device's last DBIRTH declared (devices.last_birth_metrics). The",
+    "shell reads each birth value (asset_config), i3X its current one. A number written with a fraction",
+    "is a double, as the historian stores it.",
     "`recorded` is the device_nameplate row by column, or null for none.",
     "`expected` is every field with a value, by the template's idShort. A field it leaves out is none.",
     "",
@@ -124,14 +126,44 @@
       "expected": { "SerialNumber": "SN-FURTHER" }
     },
     {
-      "name": "a metric carrying the id as its own answers before one carrying it as a further id, though the device publishes nothing under it",
+      "name": "a metric carrying the id as a further id answers where the device declares none carrying it as its own",
       "catalog": [
         { "name": "Machine/Serial", "semantic_id": "https://example.org/concepts/serial", "further_ids": ["nsu=http://opcfoundation.org/UA/Machinery/;i=6003"] },
         { "name": "Machine/Idle", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] }
       ],
       "published": { "Machine/Serial": "SN-FURTHER" },
       "recorded": { "serial_number": "SN-RECORDED" },
+      "expected": { "SerialNumber": "SN-FURTHER" }
+    },
+    {
+      "name": "on one device a metric carrying the id as its own answers before one carrying it as a further id, whatever their names",
+      "catalog": [
+        { "name": "Machine/Serial", "semantic_id": "https://example.org/concepts/serial", "further_ids": ["nsu=http://opcfoundation.org/UA/Machinery/;i=6003"] },
+        { "name": "Plc/SerialNumber", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] }
+      ],
+      "published": { "Machine/Serial": "SN-FURTHER", "Plc/SerialNumber": "SN-OWN" },
+      "recorded": { "serial_number": "SN-RECORDED" },
+      "expected": { "SerialNumber": "SN-OWN" }
+    },
+    {
+      "name": "a further id never displaces an own id the device declares, though the own one has no value",
+      "catalog": [
+        { "name": "Machine/Serial", "semantic_id": "https://example.org/concepts/serial", "further_ids": ["nsu=http://opcfoundation.org/UA/Machinery/;i=6003"] },
+        { "name": "Plc/SerialNumber", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] }
+      ],
+      "published": { "Machine/Serial": "SN-FURTHER", "Plc/SerialNumber": null },
+      "recorded": { "serial_number": "SN-RECORDED" },
       "expected": { "SerialNumber": "SN-RECORDED" }
+    },
+    {
+      "name": "on a site with two kinds of machine, each device answers from the metric it declares",
+      "catalog": [
+        { "name": "DeviceIdentification/SerialNumber", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] },
+        { "name": "Identification/SerialNumber", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] }
+      ],
+      "published": { "Identification/SerialNumber": "SN-SECOND-KIND" },
+      "recorded": null,
+      "expected": { "SerialNumber": "SN-SECOND-KIND" }
     },
     {
       "name": "a metric with no id of its own answers by no further id",
@@ -158,6 +190,16 @@
       },
       "recorded": null,
       "expected": { "SerialNumber": "SN-AXIS", "ManufacturerName": "Builder Ltd" }
+    },
+    {
+      "name": "of two names that differ in case, the first in code-unit order answers: a capital before a small letter",
+      "catalog": [
+        { "name": "axis/Serial", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] },
+        { "name": "Spindle/Serial", "semantic_id": "nsu=http://opcfoundation.org/UA/Machinery/;i=6003", "further_ids": [] }
+      ],
+      "published": { "axis/Serial": "SN-AXIS", "Spindle/Serial": "SN-SPINDLE" },
+      "recorded": null,
+      "expected": { "SerialNumber": "SN-SPINDLE" }
     },
     {
       "name": "the metrics named SERIAL_NUMBER and Controller/FIRMWARE answer where nothing else does",

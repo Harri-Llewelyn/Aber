@@ -47,9 +47,9 @@ const CONTACT_INFORMATION_TEMPLATE_ID = 'https://admin-shell.io/zvei/nameplate/1
 /**
  * Which nameplate fields a device can answer for itself, and the OPC 40001 Machinery concept that
  * answers them, by its ExpandedNodeId. Mirrors OPC_MACHINERY and the exporter's resolution order in
- * supabase/functions/_shared/aas/shell.ts (a published value wins over a stored one, and a metric
- * carrying the id as its own answers before one carrying it as a further id). Keyed by
- * `device_nameplate` column.
+ * supabase/functions/_shared/aas/shell.ts (a published value wins over a stored one, and of the
+ * metrics a device declared, one carrying the id as its own answers before one carrying it as a
+ * further id). Keyed by `device_nameplate` column.
  */
 const NAMEPLATE_PUBLISHED_BY = new Map([
   ['uri_of_the_product', 'nsu=http://opcfoundation.org/UA/Machinery/;i=6015'],
@@ -3541,14 +3541,15 @@ const apiMethods = {
      * Everything the nameplate editor needs, in one round trip: the template's element list, what the
      * template asks for, the stored row, and what the device publishes for itself. The AAS exporter
      * prefers a device-published value over a stored one, so the form shows which fields the device
-     * already answers. The join is on `semantic_id`, as the exporter does it: a metric carries the concept as
-     * its own id or as a further one (`metric_semantic_id_crosswalk` answers across both, and its
-     * rows come primary first).
+     * already answers. The join is on `semantic_id`, as the exporter does it, among the metrics the
+     * device's last DBIRTH declared: one carrying the concept as its own id before one with an own id
+     * carrying it as a further one (`metric_semantic_id_crosswalk` answers across both), each the
+     * first by name in code-unit order.
      */
     if (path.match(/\/api\/v1\/devices\/(.+)\/nameplate/)) {
       const deviceId = path.match(/\/api\/v1\/devices\/(.+)\/nameplate/)[1];
       const [{ data: stored, error: storedError }, { data: template, error: templateError },
-        { data: elements, error: elementsError }, { data: catalog }] =
+        { data: elements, error: elementsError }, { data: catalog }, { data: deviceRows }] =
         await Promise.all([
           supabase.from('device_nameplate').select('*').eq('device_id', deviceId),
           supabase.from('idta_submodel_templates')
@@ -3560,17 +3561,32 @@ const apiMethods = {
             .in('template_id', [NAMEPLATE_TEMPLATE_ID, CONTACT_INFORMATION_TEMPLATE_ID]),
           supabase.from('metric_semantic_id_crosswalk')
             .select('metric_name, semantic_id, held_as')
-            .in('semantic_id', [...NAMEPLATE_PUBLISHED_BY.values()])
+            .in('semantic_id', [...NAMEPLATE_PUBLISHED_BY.values()]),
+          supabase.from('devices').select('last_birth_metrics').eq('id', deviceId)
         ]);
       if (storedError) throw storedError;
       if (templateError) throw templateError;
       if (elementsError) throw elementsError;
 
+      const declared = new Set(deviceRows?.[0]?.last_birth_metrics || []);
+      const carriers = (catalog || []).filter(row => declared.has(row.metric_name));
+      const ownCarriers = carriers.filter(row => row.held_as === 'primary');
+      // A further id answers only where no declared metric carries the concept as its own, and only
+      // for a metric with an id of its own, as the exporter reads it.
+      const furtherCarriers = carriers.filter(row => row.held_as !== 'primary'
+        && !ownCarriers.some(o => o.semantic_id === row.semantic_id));
+      const ownIdUnseen = [...new Set(furtherCarriers.map(row => row.metric_name))]
+        .filter(name => !ownCarriers.some(o => o.metric_name === name));
+      const { data: ownIds } = ownIdUnseen.length > 0
+        ? await supabase.from('metric_catalog').select('name, semantic_id').in('name', ownIdUnseen)
+        : { data: [] };
+      const withOwnId = new Set([...ownCarriers.map(row => row.metric_name),
+        ...(ownIds || []).filter(row => row.semantic_id).map(row => row.name)]);
+      const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+      const byName = rows => [...rows].sort((a, b) => byCodeUnit(String(a.metric_name), String(b.metric_name)));
       const bySemanticId = new Map();
-      const byOwnIdFirst = [...(catalog || [])]
-        .sort((a, b) => (a.held_as === 'primary' ? 0 : 1) - (b.held_as === 'primary' ? 0 : 1)
-          || String(a.metric_name).localeCompare(String(b.metric_name)));
-      for (const metric of byOwnIdFirst) {
+      for (const metric of [...byName(ownCarriers),
+        ...byName(furtherCarriers.filter(row => withOwnId.has(row.metric_name)))]) {
         if (!bySemanticId.has(metric.semantic_id)) bySemanticId.set(metric.semantic_id, metric.metric_name);
       }
       const wanted = [...NAMEPLATE_PUBLISHED_BY.values()]
