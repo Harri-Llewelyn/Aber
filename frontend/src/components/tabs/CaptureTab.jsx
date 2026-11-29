@@ -1334,8 +1334,13 @@ function SubjectRow({ row, selected, onSelect }) {
       }}
     >
       <td>{breakAfterSeparators(row.name)}</td>
+      {/* The gateway as a chip that opens it, as the drawer's Via gateway is; Unbound in words. */}
       {row.kind === 'device' && (
-        <td className="fit-1100" style={{ color: 'var(--text-muted)', fontSize: '12px' }}>{breakAfterSeparators(row.context)}</td>
+        <td className="fit-1100">
+          {row.context === UNBOUND
+            ? <span className="cell-meta">{UNBOUND}</span>
+            : <RecordChip kind="gateways" to={gatewayUrl(row.gatewayId)} name={row.context} />}
+        </td>
       )}
       <td className="fit-id fit-520"><CopyableId value={row.sparkplugId} label="Sparkplug ID" /></td>
       {/* A column rather than a badge on the name, matching the Gateways page. */}

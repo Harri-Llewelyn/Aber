@@ -441,16 +441,18 @@ describe('DevicesTab filters', () => {
 describe('GatewaysTab filters', () => {
   const renderGateways = () =>
     render(<GatewaysTab showToast={noop} hasPermission={allowAll} />)
+  // The card, not the page: the offline banner above it names every offline gateway, filtered or not.
+  const inTable = () => within(document.querySelector('.page-main .card'))
 
   it('filters on live heartbeat status rather than the stored status column', async () => {
     api.get.mockImplementation(routeGet())
     renderGateways()
-    await waitFor(() => expect(screen.getByText('Line_A_Gateway')).toBeTruthy())
+    await waitFor(() => expect(inTable().getByText('Line_A_Gateway')).toBeTruthy())
 
     // Both rows have status: 'ONLINE' stored; only one is live.
     pick('Status', 'STALE')
-    await waitFor(() => expect(screen.queryByText('Line_A_Gateway')).toBeNull())
-    expect(screen.getByText('Sim_Gateway')).toBeTruthy()
+    await waitFor(() => expect(inTable().queryByText('Line_A_Gateway')).toBeNull())
+    expect(inTable().getByText('Sim_Gateway')).toBeTruthy()
   })
 
   it('separates gateways by the type the column reports', async () => {
@@ -459,11 +461,11 @@ describe('GatewaysTab filters', () => {
     // connectors.
     api.get.mockImplementation(routeGet())
     renderGateways()
-    await waitFor(() => expect(screen.getByText('Line_A_Gateway')).toBeTruthy())
+    await waitFor(() => expect(inTable().getByText('Line_A_Gateway')).toBeTruthy())
 
     pick('Type', 'remote')
-    await waitFor(() => expect(screen.queryByText('Sim_Gateway')).toBeNull())
-    expect(screen.getByText('Line_A_Gateway')).toBeTruthy()
+    await waitFor(() => expect(inTable().queryByText('Sim_Gateway')).toBeNull())
+    expect(inTable().getByText('Line_A_Gateway')).toBeTruthy()
   })
 
   it('tells a simulated gateway apart from the host-run connector it shares a deployment with', async () => {
@@ -476,23 +478,23 @@ describe('GatewaysTab filters', () => {
       ]
     }))
     renderGateways()
-    await waitFor(() => expect(screen.getByText('Host_Connector')).toBeTruthy())
+    await waitFor(() => expect(inTable().getByText('Host_Connector')).toBeTruthy())
 
     pick('Type', 'simulated')
-    await waitFor(() => expect(screen.queryByText('Host_Connector')).toBeNull())
-    expect(screen.getByText('Sim_Fleet')).toBeTruthy()
+    await waitFor(() => expect(inTable().queryByText('Host_Connector')).toBeNull())
+    expect(inTable().getByText('Sim_Fleet')).toBeTruthy()
   })
 
   it('takes two statuses and two types, any of each, and keeps them in the address', async () => {
     api.get.mockImplementation(routeGet())
     renderGateways()
-    await waitFor(() => expect(screen.getByText('Line_A_Gateway')).toBeTruthy())
+    await waitFor(() => expect(inTable().getByText('Line_A_Gateway')).toBeTruthy())
 
     pick('Status', 'ONLINE', 'STALE')
-    expect(screen.getByText('Line_A_Gateway')).toBeTruthy()
-    expect(screen.getByText('Sim_Gateway')).toBeTruthy()
+    expect(inTable().getByText('Line_A_Gateway')).toBeTruthy()
+    expect(inTable().getByText('Sim_Gateway')).toBeTruthy()
     pick('Type', 'host')
-    await waitFor(() => expect(screen.queryByText('Line_A_Gateway')).toBeNull())
+    await waitFor(() => expect(inTable().queryByText('Line_A_Gateway')).toBeNull())
     expect(queryOf('status')).toBe('ONLINE,STALE')
     expect(queryOf('type')).toBe('host')
     expect(dropdownButton('Status')).toHaveTextContent('2 statuses')
@@ -503,8 +505,8 @@ describe('GatewaysTab filters', () => {
     window.history.replaceState({}, '', '/gateways?status=STALE&lifecycle=all')
     api.get.mockImplementation(routeGet())
     renderGateways()
-    await waitFor(() => expect(screen.getByText('Sim_Gateway')).toBeTruthy())
-    expect(screen.queryByText('Line_A_Gateway')).toBeNull()
+    await waitFor(() => expect(inTable().getByText('Sim_Gateway')).toBeTruthy())
+    expect(inTable().queryByText('Line_A_Gateway')).toBeNull()
     expect(picked('Lifecycle')).toEqual(['active', 'archived'])
     expect(queryOf('lifecycle')).toBe('active,archived')
   })
@@ -512,11 +514,11 @@ describe('GatewaysTab filters', () => {
   it('points at the gateway reporting quarantined devices', async () => {
     api.get.mockImplementation(routeGet())
     renderGateways()
-    await waitFor(() => expect(screen.getByText('Line_A_Gateway')).toBeTruthy())
+    await waitFor(() => expect(inTable().getByText('Line_A_Gateway')).toBeTruthy())
 
     fireEvent.click(screen.getByRole('button', { name: /Has quarantined devices/ }))
-    await waitFor(() => expect(screen.queryByText('Line_A_Gateway')).toBeNull())
-    expect(screen.getByText('Sim_Gateway')).toBeTruthy()
+    await waitFor(() => expect(inTable().queryByText('Line_A_Gateway')).toBeNull())
+    expect(inTable().getByText('Sim_Gateway')).toBeTruthy()
   })
 })
 

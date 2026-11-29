@@ -54,7 +54,7 @@ const show = async (row) => {
 }
 
 const openEdit = () => {
-  fireEvent.click(within(document.querySelector('.page-main')).getByText('Production_Flow'))
+  fireEvent.click(within(document.querySelector('.page-main .table-wrap')).getByText('Production_Flow'))
   fireEvent.click(within(document.querySelector('.context-panel')).getByRole('button', { name: /Edit Details/ }))
 }
 const choose = (type) => fireEvent.change(document.querySelector('#gateway-type'), { target: { value: type } })

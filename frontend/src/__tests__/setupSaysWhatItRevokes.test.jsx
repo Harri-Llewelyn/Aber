@@ -100,7 +100,8 @@ const openDrawer = async (rows) => {
     return Promise.resolve([])
   })
   render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} userRole="Shopfloor_Manager" />)
-  const list = () => within(document.querySelector('.page-main'))
+  // The card, not the page: the offline banner above it names the gateway too.
+  const list = () => within(document.querySelector('.page-main .card'))
   await waitFor(() => expect(list().getByText(NAME)).toBeInTheDocument())
   fireEvent.click(list().getByText(NAME))
   return within(document.querySelector('.context-panel'))

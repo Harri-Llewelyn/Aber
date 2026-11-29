@@ -13,11 +13,13 @@ import { ENTITY_KIND_BY_TABLE, isAutomationAlert } from './constants'
  */
 export const deviceUrl = (id, archived = false) => pageUrl('devices', { search: id, lifecycle: archived && 'archived' })
 export const gatewayUrl = (id, archived = false) => pageUrl('gateways', { search: id, lifecycle: archived && 'archived' })
+/** The gateways that should be reporting and are not, by the Gateways page's Status filter: Stale and Offline. */
+export const offlineGatewaysUrl = () => pageUrl('gateways', { status: ['STALE', 'OFFLINE'] })
 export const cellUrl = (id, archived = false) => pageUrl('cells', { search: id, lifecycle: archived && 'archived' })
 export const areaUrl = (id, archived = false) => pageUrl('areas', { search: id, lifecycle: archived && 'archived' })
 export const schemaUrl = (uuid) => pageUrl('schemas', { search: uuid })
-/** The Schemas page with every version listed, superseded ones too: the page cannot search by a metric. */
-export const allSchemaVersionsUrl = () => pageUrl('schemas', { status: 'all' })
+/** The Schemas page listing every version that models a metric or names a derived one, superseded ones too. */
+export const schemasUsingMetricUrl = (name) => pageUrl('schemas', { metric: [name], status: 'all' })
 
 /** Build Schema from Template on the Schemas page, with one template chosen, by its id. */
 export const schemaFromTemplateUrl = (templateId) => pageUrl('schemas', { template: templateId })
@@ -42,6 +44,21 @@ export const devicesForSchemaUrl = (uuid) => pageUrl('devices', { schema: uuid }
 
 /** Every device in one cell, archived ones included: the Devices page hides those by default. */
 export const devicesInCellUrl = (id) => pageUrl('devices', { cell: id, lifecycle: ['active', 'archived'] })
+
+/** The devices in service in some cells: what History's pickers count as a cell's or an area's machines. */
+export const devicesInServiceInCellsUrl = (ids) => pageUrl('devices', { cell: ids })
+
+/** The devices that resolve to no cell and no lane: the Cell filter's Unassigned (DevicesTab's CELL_FILTER_UNASSIGNED). */
+export const unassignedDevicesUrl = () => pageUrl('devices', { cell: '__unassigned__' })
+
+/** The devices in service in one area: in its cells, Area-Wide in it, or following an Area-Wide gateway there. */
+export const devicesInAreaUrl = (id) => pageUrl('devices', { area: id })
+
+/**
+ * Every device on one gateway, archived ones included, as its row on the Gateways page lists them. `lanes`
+ * shows replay lanes, which are what the Playback gateway serves.
+ */
+export const devicesOnGatewayUrl = (id, lanes = false) => pageUrl('devices', { gateway: id, lifecycle: ['active', 'archived'], replay: lanes })
 
 /** The replay lanes on one gateway, the Playback gateway: the Devices page hides lanes by default. */
 export const replayLanesUrl = (gatewayId) => pageUrl('devices', { gateway: gatewayId, replay: true })
@@ -145,6 +162,12 @@ export const personUrl = (userId, removed = false) =>
  * likewise the withdrawn.
  */
 export const identityUrl = (name, withdrawn = false) => pageUrl('access-control', { search: name, withdrawn }, 'identities')
+
+/**
+ * One gateway's broker credential on Access Control › Broker credentials, found by its MQTT username;
+ * an archived gateway's with the archived shown, as the tab hides them.
+ */
+export const brokerCredentialUrl = (username, archived = false) => pageUrl('access-control', { search: username, archived }, 'credentials')
 
 /** One app that signs people in, on Access Control › Apps, with its drawer open. */
 export const appUrl = (id) => pageUrl('access-control', { app: id }, 'apps')

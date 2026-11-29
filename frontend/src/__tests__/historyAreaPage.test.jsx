@@ -10,6 +10,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { HistoryTab } from '../components/tabs/HistoryTab'
 import { api } from '../api'
 import { telemetryKey } from '../utils/history'
+import { cellUrl, devicesInServiceInCellsUrl } from '../routes'
 
 const { plots, polls } = vi.hoisted(() => ({ plots: [], polls: [] }))
 
@@ -145,12 +146,22 @@ describe('the Area tab and its address', () => {
     expect(tabs[4]).toHaveAttribute('aria-current', 'page')
     expect(tabs[4]).toHaveAttribute('href', '/history/area')
     const table = screen.getByRole('table', { name: /choose an area/i })
-    const links = within(table).getAllByRole('link')
+    const links = [...table.querySelectorAll('tbody td:first-child a')]
     expect(links.map(l => l.textContent)).toEqual(['Empty hall', 'Hall B', 'Hall C'])
     expect(links[1]).toHaveAttribute('href', '/history/area/a1?range=7d')
     // Cells in service and the machines in them: Hall B's archived cell is not counted, nor its Area-Wide meter.
     const row = links[1].closest('tr')
-    expect(within(row).getAllByRole('cell').map(c => c.textContent)).toEqual(['Hall B', '3', '5'])
+    const [, cellsCell, machinesCell] = within(row).getAllByRole('cell')
+    // The cells themselves, in name order, each opening on the Cells page; three, so no link to the rest.
+    expect([...cellsCell.querySelectorAll('a.chip-link')].map(a => a.textContent)).toEqual(['Press line', 'Turning', 'Welding'])
+    expect(within(cellsCell).getByRole('link', { name: 'Turning' })).toHaveAttribute('href', cellUrl('c1'))
+    expect(within(cellsCell).queryByRole('link', { name: /more/ })).toBeNull()
+    // Five machines: three chips, and one link to all five on the Devices page.
+    expect(machinesCell.querySelectorAll('a.chip-link')).toHaveLength(3)
+    expect(within(machinesCell).getByRole('link', { name: 'and 2 more machines' })).toHaveAttribute('href', devicesInServiceInCellsUrl(['c3', 'c1', 'c2']))
+    expect(devicesInServiceInCellsUrl(['c3', 'c1', 'c2'])).toBe('/devices?cell=c3,c1,c2')
+    // None is a dash.
+    expect(within(links[0].closest('tr')).getAllByRole('cell').map(c => c.textContent)).toEqual(['Empty hall', '—', '—'])
     expect(api.readCarriedByGroup).not.toHaveBeenCalled()
   })
 

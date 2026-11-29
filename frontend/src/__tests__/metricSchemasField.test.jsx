@@ -3,13 +3,13 @@ import { render, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MetricsTab } from '../components/tabs/MetricsTab'
 import { api } from '../api'
-import { allSchemaVersionsUrl, metricUrl, schemaUrl } from '../routes'
+import { metricUrl, schemaUrl, schemasUsingMetricUrl } from '../routes'
 import { getByTooltip, tooltipOf } from '../test/tooltips'
 
 /**
  * The Metrics drawer's Schemas field lists the schema versions that model a metric, or name a derived
  * one, rather than counting them: a chip each, newest first and with its version, that opens it on the
- * Schemas page. Past six, the rest is one link to the Schemas page with every version listed. With
+ * Schemas page. Past six, the rest is one link to the Schemas page on the versions that use it. With
  * none, it says so as it did.
  */
 
@@ -88,7 +88,7 @@ describe("the Metrics drawer's Schemas field", () => {
     expect(within(field).queryByRole('link', { name: /more/ })).toBeNull()
   })
 
-  it('puts the rest past six in one link to the Schemas page with every version listed', async () => {
+  it('puts the rest past six in one link to the Schemas page listing the versions that use the metric', async () => {
     schemas = [1, 2, 3, 4, 5, 6, 7, 8].map(v => press(v, v)).concat(press(9, 9, 'draft'))
     const field = await openField('m1')
     expect(chips(field).map(c => c.querySelector('.chip-name').textContent)).toEqual(
@@ -96,9 +96,9 @@ describe("the Metrics drawer's Schemas field", () => {
     )
     expect(chips(field)[0].querySelector('.chip-flag')).toHaveTextContent('DRAFT')
     const more = within(field).getByRole('link', { name: 'and 3 more' })
-    expect(more).toHaveAttribute('href', allSchemaVersionsUrl())
-    expect(allSchemaVersionsUrl()).toBe('/schemas?status=all')
-    expect(tooltipOf(more)).toBe('Open the Schemas page with every version listed, to find the other 3 versions')
+    expect(more).toHaveAttribute('href', schemasUsingMetricUrl('Controller/PART_COUNT'))
+    expect(schemasUsingMetricUrl('Controller/PART_COUNT')).toBe('/schemas?metric=Controller%2FPART_COUNT&status=all')
+    expect(tooltipOf(more)).toBe('Open the Schemas page listing every version that uses Controller/PART_COUNT, to see the other 3 versions')
   })
 
   it('still says None model it when no version does', async () => {

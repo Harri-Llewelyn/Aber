@@ -5,6 +5,7 @@
  */
 import { isNeverSeen, isProvisioningOverdue } from './deviceProvisioning';
 import { isAcknowledged } from './alertAcknowledgement';
+import { deviceUrl } from '../routes';
 
 /**
  * The three lifecycle states, in the order of precedence they are resolved in. QUARANTINED
@@ -137,10 +138,9 @@ export function deviceStatusBadge(device) {
 }
 
 /**
- * Where a device sits in a devices column's summary (the Gateways and Cells tables) and in a
- * panel's devices label: `online`, `offline` (heard from, then gone quiet), `awaitingBirth` (never
- * heard from), or `quarantined`, which the summary counts in none of them. The Devices page's
- * status filters draw the same lines.
+ * Where a device sits in a panel's devices label: `online`, `offline` (heard from, then gone quiet),
+ * `awaitingBirth` (never heard from), or `quarantined`. The Devices page's status filters draw the
+ * same lines.
  */
 export function deviceSummaryState(device) {
   const status = deviceLifecycleStatus(device)
@@ -149,33 +149,11 @@ export function deviceSummaryState(device) {
   return isNeverSeen(device) ? 'awaitingBirth' : 'offline'
 }
 
-const SUMMARY_STATE_WORD = {
-  online: 'ONLINE', offline: 'OFFLINE', awaitingBirth: 'AWAITING FIRST BIRTH', quarantined: 'QUARANTINED'
-}
-
 /** How many of `devices` are in each summary state. */
 export function deviceSummaryCounts(devices = []) {
   const counts = { online: 0, offline: 0, awaitingBirth: 0, quarantined: 0 }
   for (const device of devices) counts[deviceSummaryState(device)]++
   return counts
-}
-
-/**
- * The summary's figures: Online and Offline always, Awaiting first birth only while a device is.
- * Each is drawn as a badge of its own, so the summary wraps between them.
- */
-export function deviceSummaryParts(devices = []) {
-  const { online, offline, awaitingBirth } = deviceSummaryCounts(devices)
-  return [
-    { key: 'online', content: `${online} Online` },
-    { key: 'offline', content: `${offline} Offline` },
-    awaitingBirth && { key: 'awaitingBirth', content: `${awaitingBirth} Awaiting first birth` }
-  ].filter(Boolean)
-}
-
-/** The summary in one line of words: the figures, joined. */
-export function deviceSummaryText(devices = []) {
-  return deviceSummaryParts(devices).map(p => p.content).join(' / ')
 }
 
 /**
@@ -195,29 +173,41 @@ export function devicesOnlineLabel(devices = []) {
 }
 
 /**
- * A devices column's entries for <TagList>: the summary of `counted`, pinned, then a badge for each
- * of `devices`. An archived device is listed, marked and muted, and counted by none of the summary.
- * A quarantined one in service is amber and pinned, because it calls for action.
+ * A devices column's entries for <TagList> (the Gateways, Cells and Areas tables): each of `devices` as
+ * the chip `chipFor(device)` draws, a RecordChip that opens it, whose dot and flags say its state. A
+ * quarantined one in service is pinned, because it calls for action.
  */
-export function deviceColumnTags(devices = [], counted = devices) {
-  return [
-    {
-      key: '__summary__',
-      priority: true,
-      label: deviceSummaryText(counted),
-      parts: deviceSummaryParts(counted).map(p => ({ ...p, className: 'badge badge-sm badge-neutral' }))
-    },
-    ...devices.map(d => ({
-      key: d.asset_id,
-      // The overflow tooltip reads names; the entries are keyed by UUID.
-      label: d.asset_name,
-      priority: !d.is_archived && !!d.is_quarantined,
-      className: `badge badge-sm ${d.is_archived ? 'badge-neutral' : deviceStatusBadgeClass(deviceLifecycleStatus(d))}`,
-      title: `${d.asset_name} — ${d.is_archived ? 'ARCHIVED' : SUMMARY_STATE_WORD[deviceSummaryState(d)]}`,
-      content: `${d.asset_name}${d.is_quarantined ? ' (quarantined)' : ''}${d.is_archived ? ' (archived)' : ''}`
-    }))
-  ]
+export function deviceColumnTags(devices = [], chipFor = () => null) {
+  return devices.map(d => ({
+    key: d.asset_id,
+    // The overflow tooltip reads names; the entries are keyed by UUID.
+    label: d.asset_name,
+    priority: !d.is_archived && !!d.is_quarantined,
+    chip: chipFor(d)
+  }))
 }
+
+/**
+ * The words a device's chip carries after its name in a table's column, where the drawer's dot and
+ * tooltip are not enough to say it: ARCHIVED, or QUARANTINED in amber for one in service.
+ */
+export function deviceChipFlags(device) {
+  if (device?.is_archived) return ['ARCHIVED']
+  return device?.is_quarantined ? [{ text: 'QUARANTINED', tone: 'warning' }] : []
+}
+
+/**
+ * A device's RecordChip in a table's cell, as `<RecordChip {...deviceChipProps(d, alert)} />`: it opens
+ * the device on the Devices page, with the drawer's dot and tooltip and its state in words.
+ */
+export const deviceChipProps = (device, alert = null) => ({
+  kind: 'devices',
+  to: deviceUrl(device.asset_id),
+  name: device.asset_name,
+  note: deviceChipNote(device, alert),
+  dot: deviceDotStyle(device, alert),
+  flag: deviceChipFlags(device),
+})
 
 /** Hover text explaining what the state means and where it came from. */
 export function deviceStatusTitle(status) {

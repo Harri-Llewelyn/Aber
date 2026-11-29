@@ -6,7 +6,7 @@ import { api } from '../api'
 import { expectCardHeading, expectSearchFirst, expectToolbarButton } from '../test/cardHeading'
 import { tooltipOf } from '../test/tooltips'
 import { dropdownButton, openDropdown, pick } from '../test/listFilters'
-import { deviceSummaries } from '../test/deviceSummary'
+import { devicesInCellUrl } from '../routes'
 
 /**
  * The Cells page as a table. The context drawer holds the UUID, both membership lists as linking
@@ -117,21 +117,22 @@ describe('assigned gateways and devices', () => {
     expect(within(rowFor('Assembly Line 1')).getByText('Line_A_Gateway')).toBeTruthy()
   })
 
-  /* The same column as the Gateways page's Connected Devices: a summary hidden behind a "+N" would
-     defeat the column it summarises. */
-  it('pins an Online/Offline summary ahead of the devices themselves', async () => {
+  /* The same column as the Gateways page's Devices: a chip each, whose dot and tooltip say its state,
+     and no summary of figures. */
+  it('draws each device as a chip that says its state, with no summary', async () => {
     renderCells({}, { devices: [device(), device({ asset_id: 'dev-2', asset_name: 'CNC_Mill_02', status: 'OFFLINE', first_dbirth_at: '2026-10-01T08:00:00Z' })] })
     await ready()
 
     const row = rowFor('Assembly Line 1')
-    expect(deviceSummaries(row)).toContain('1 Online / 1 Offline')
-    expect(within(row).getByText('CNC_Mill_01')).toBeTruthy()
+    expect(tooltipOf(within(row).getByRole('link', { name: 'CNC_Mill_01' }))).toMatch(/^Open CNC_Mill_01 on the Devices page\. Online — /)
+    expect(tooltipOf(within(row).getByRole('link', { name: 'CNC_Mill_02' }))).toMatch(/^Open CNC_Mill_02 on the Devices page\. Offline — /)
+    expect(within(row).queryByText(/Online$|Offline$/, { selector: '.badge' })).toBeNull()
   })
 
   /* Every count on the page counts equipment in service, as the Site Map does: an archived device
      and a replay lane are left out, the lane even where its row resolved into the cell. The
      archived device is still listed, marked. */
-  it('counts only the devices in service, in the summary, the drawer and the sort', async () => {
+  it('counts only the devices in service, in the drawer and the sort', async () => {
     const OTHER = { ...CELL, cell_id: 'cell-2', cell_name: 'Assembly Line 2', gateways: [{ ...GATEWAY, gateway_id: 'gw-2', gateway_name: 'Line_B_Gateway', cell_id: 'cell-2' }] }
     renderCells({}, {
       cells: [OTHER, CELL],
@@ -146,8 +147,7 @@ describe('assigned gateways and devices', () => {
     await ready()
 
     const row = rowFor('Assembly Line 1')
-    expect(deviceSummaries(row)).toContain('1 Online / 0 Offline')
-    expect(within(row).getByText('CNC_Old (archived)')).toBeTruthy()
+    expect(within(row).getByRole('link', { name: /CNC_Old/ })).toHaveTextContent('ARCHIVED')
 
     // Line 1 holds three device rows but one device in service, so it sorts before Line 2's two.
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
@@ -174,16 +174,16 @@ describe('assigned gateways and devices', () => {
       ]
     })
     await ready()
-    expect(deviceSummaries(rowFor('Assembly Line 1'))).toContain('1 Online / 1 Offline / 1 Awaiting first birth')
 
     fireEvent.click(within(table()).getByText('Assembly Line 1'))
     await waitFor(() => expect(panel()).toBeTruthy())
     expect(within(panel()).getByText('Devices (1/4 online · 1 quarantined · 1 awaiting first birth)')).toBeTruthy()
   })
 
-  /* One test for the filter, the badge and the help: nothing in service in the cell. A gateway
-     with no devices is not empty, and archived equipment does not make a cell full. */
-  it('calls a cell Empty only when nothing in service is in it, in the badge and the filter alike', async () => {
+  /* One test for the filter and its help: nothing in service in the cell. A gateway with no devices
+     is not empty, and archived equipment does not make a cell full. The row says no badge: its
+     Assigned Gateways and Devices cells say it. */
+  it('finds a cell Empty only when nothing in service is in it, by the filter, with no badge on the row', async () => {
     renderCells({}, {
       cells: [
         { ...CELL, cell_id: 'cell-gw', cell_name: 'Gateway Only' },
@@ -198,10 +198,7 @@ describe('assigned gateways and devices', () => {
     })
     await ready()
 
-    const badges = () => [...table().querySelectorAll('tbody tr')]
-      .filter(r => within(r).queryByText('Empty'))
-      .map(r => r.querySelector('strong').textContent)
-    expect(badges()).toEqual(['Only Archived'])
+    expect(within(table()).queryByText('Empty')).toBeNull()
 
     const filter = screen.getByRole('button', { name: /^Empty/ })
     expect(filter).toHaveTextContent('Empty (1)')
@@ -216,9 +213,9 @@ describe('assigned gateways and devices', () => {
     })
     await ready()
 
-    // Five devices plus the pinned summary, shown three at a time.
+    // Five devices, shown three at a time; the rest is one link to their list.
     const row = rowFor('Assembly Line 1')
-    expect(within(row).getByRole('button', { name: /^\+/ })).toBeTruthy()
+    expect(within(row).getByRole('link', { name: 'and 2 more devices' })).toHaveAttribute('href', devicesInCellUrl('cell-1'))
   })
 
   /* A quarantined device is pinned: it is the entry that calls for action. */
@@ -231,21 +228,23 @@ describe('assigned gateways and devices', () => {
     })
     await ready()
 
-    expect(within(rowFor('Assembly Line 1')).getByText(/Unknown_Node \(quarantined\)/)).toBeTruthy()
+    expect(within(rowFor('Assembly Line 1')).getByRole('link', { name: /Unknown_Node/ })).toHaveTextContent('QUARANTINED')
   })
 
-  it('says a cell is empty rather than leaving two blank cells', async () => {
+  it('marks a cell’s empty columns with the quiet dash rather than leaving them blank', async () => {
     renderCells({}, {
       cells: [{ ...CELL, gateways: [], gateway_count: 0 }],
       devices: []
     })
     await ready()
 
-    // A blank cell reads as contents that failed to load. This one is answering the question.
+    // A blank cell reads as contents that failed to load. The dash answers; the headers say what is missing.
     const row = rowFor('Assembly Line 1')
-    expect(within(row).getByText('No gateways assigned')).toBeTruthy()
-    expect(within(row).getByText('No devices here')).toBeTruthy()
-    expect(within(row).getByText('Empty')).toBeTruthy()
+    const tds = row.querySelectorAll('td')
+    expect([tds[4].textContent, tds[5].textContent]).toEqual(['—', '—'])
+    expect(tds[5].querySelector('.cell-meta')).toBeTruthy()
+    // No Empty badge under the name repeats them.
+    expect(within(row).queryByText('Empty')).toBeNull()
   })
 })
 

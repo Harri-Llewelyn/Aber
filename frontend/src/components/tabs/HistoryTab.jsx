@@ -14,6 +14,11 @@ import { DerivedTag } from '../common/DerivedTag'
 import { SortHeader } from '../common/SortHeader'
 import { IconChartLine, IconCpu, IconFactory, IconLayoutDashboard } from '../common/Icons'
 import { HISTORY_TABS } from '../../navigation'
+import { areaUrl, cellUrl, devicesInServiceInCellsUrl } from '../../routes'
+import { RecordChip } from '../common/RecordChip'
+import { TagList } from '../common/TagList'
+import { deviceChipProps } from '../../utils/deviceStatus'
+import { inServiceDevices } from '../../utils/inService'
 import { navigate, pathSegments, useUrl, useUrlList, useUrlState } from '../../hooks/useUrlState'
 import { useTimeWindow } from '../../hooks/useTimeWindow'
 import { useSortableRows } from '../../hooks/useTableSort'
@@ -23,7 +28,7 @@ import { unitSymbol } from '../../utils/units'
 import {
   AREA_PATH, AREA_TAB, CELL_PATH, CELL_TAB, DEFAULT_HISTORY_WINDOW, HISTORY_RANGES, HISTORY_SPANS, METRIC_PATH, METRIC_TAB, OVERVIEW_PATH,
   areaAddress, areaIdFrom, cellAddress, cellIdFrom, deviceHistoryPath, deviceMatches, historyAreas, historyCells, historyDevices,
-  historyMetrics, historyPath, metricAddress, metricNameFrom, pickedAddress, telemetryKey,
+  deviceMetrics, historyMetrics, historyPath, metricAddress, metricNameFrom, pickedAddress, telemetryKey,
 } from '../../utils/history'
 import { HistoryDevice } from './HistoryDevice'
 import { HistoryAlerts } from './HistoryAlerts'
@@ -84,8 +89,8 @@ function DevicePicker({ devices, search, win, hidden }) {
                 </RouteLink>
                 {d.is_archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
               </td>
-              <td className="cell-meta">{d.cell_name ?? '—'}</td>
-              <td className="cell-meta">{d.area_name ?? '—'}</td>
+              <td className="cell-meta"><PlaceCell chip={d.cell_id && cellChip(d.cell_id, d.cell_name)} id={d.cell_id} /></td>
+              <td className="cell-meta"><PlaceCell chip={d.area_id && areaChip(d.area_id, d.area_name)} id={d.area_id} /></td>
             </tr>
           ))}
         </tbody>
@@ -93,6 +98,22 @@ function DevicePicker({ devices, search, win, hidden }) {
     </div>
   )
 }
+
+/**
+ * A picker's records, a chip each that opens it on its own page; past three, one link to the list of
+ * them (`more`, `{ to, title }`). None is a dash.
+ */
+const RecordsCell = ({ tags, more }) => <TagList line tags={tags} more={more} />
+
+/** A device, a cell or an area named in a picker, as an entry of RecordsCell or a chip of its own. */
+const deviceTag = (d) => ({ key: d.asset_id, label: d.asset_name, chip: <RecordChip {...deviceChipProps(d)} /> })
+const cellChip = (id, name) => <RecordChip kind="cells" to={cellUrl(id)} name={name} />
+const areaChip = (id, name) => <RecordChip kind="areas" to={areaUrl(id)} name={name} />
+/**
+ * One place's chip as a one-line column draws it, so a long name is cut to its cell rather than
+ * widening a table that does not hide its columns. None is the quiet dash.
+ */
+const PlaceCell = ({ chip, id }) => <TagList line tags={chip ? [{ key: id, chip }] : []} />
 
 /** The picker's sortable columns for cells; with none chosen, the cells are in name order. */
 const CELL_SORT = {
@@ -138,8 +159,13 @@ function CellPicker({ cells, search, win }) {
                 </RouteLink>
                 {c.is_archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
               </td>
-              <td className="cell-meta">{c.area_name ?? '—'}</td>
-              <td className="cell-meta">{c.machines.length}</td>
+              <td className="cell-meta"><PlaceCell chip={c.area_id && areaChip(c.area_id, c.area_name)} id={c.area_id} /></td>
+              <td className="cell-meta">
+                <RecordsCell
+                  tags={c.machines.map(deviceTag)}
+                  more={{ to: devicesInServiceInCellsUrl([c.cell_id]), title: `Show every machine in ${c.name} on the Devices page`, noun: 'machines' }}
+                />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -166,9 +192,14 @@ const METRIC_SORT = {
  */
 function MetricChooser({ devices, schemas, catalog, search, win }) {
   const [keys] = useUrlList('devices', NONE, { allowed: null })
-  const metrics = useMemo(() => {
+  const [metrics, reporters] = useMemo(() => {
     const picked = keys.length ? devices.filter(d => keys.includes(telemetryKey(d))) : devices
-    return historyMetrics(picked, schemas, catalog)
+    // The devices that report each metric, the ones its count counts.
+    const byMetric = new Map()
+    for (const d of inServiceDevices(picked)) {
+      for (const name of deviceMetrics(d, schemas, catalog)) byMetric.set(name, [...(byMetric.get(name) || []), d])
+    }
+    return [historyMetrics(picked, schemas, catalog), byMetric]
   }, [devices, schemas, catalog, keys])
   const needle = search.trim().toLowerCase()
   const matching = useMemo(() => metrics.filter(m => !needle || m.name.toLowerCase().includes(needle)), [metrics, needle])
@@ -200,7 +231,12 @@ function MetricChooser({ devices, schemas, catalog, search, win }) {
                 {m.derived && <> <DerivedTag /></>}
               </td>
               <td className="cell-meta">{unitSymbol(m.unit) ?? '—'}</td>
-              <td className="cell-meta">{m.count}</td>
+              <td className="cell-meta">
+                <RecordsCell
+                  tags={(reporters.get(m.name) || []).map(deviceTag)}
+                  more={{ to: metricAddress(m.name, win, { devices: keys }), title: `Compare ${m.name} across every device that reports it`, noun: 'devices' }}
+                />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -250,8 +286,18 @@ function AreaPicker({ areas, search, win }) {
                 </RouteLink>
                 {a.is_archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
               </td>
-              <td className="cell-meta">{a.cells.length}</td>
-              <td className="cell-meta">{a.machines.length}</td>
+              <td className="cell-meta">
+                <RecordsCell
+                  tags={a.cells.map(c => ({ key: c.cell_id, label: c.name, chip: cellChip(c.cell_id, c.name) }))}
+                  more={{ to: areaUrl(a.area_id, a.is_archived), title: `Open ${a.name} on the Areas page, which lists every cell in it`, noun: 'cells' }}
+                />
+              </td>
+              <td className="cell-meta">
+                <RecordsCell
+                  tags={a.machines.map(deviceTag)}
+                  more={{ to: devicesInServiceInCellsUrl(a.cells.map(c => c.cell_id)), title: `Show every machine in ${a.name}'s cells on the Devices page`, noun: 'machines' }}
+                />
+              </td>
             </tr>
           ))}
         </tbody>

@@ -60,7 +60,7 @@ import {
 import {
   SCOPE_GATEWAY, SCOPE_CELL, SCOPE_AREA_WIDE, SCOPE_SITE_WIDE, SOURCE_EXPLICIT, SOURCE_FOLLOWED_AREA, SOURCE_FOLLOWED_SITE,
   SOURCE_AREA_WIDE, SOURCE_SITE_WIDE, SOURCE_UNASSIGNED, NON_CELL_SOURCES,
-  resolveDeviceLocation, needsCellAssignment, unassignedHint, followedPlaceFix, followedPlaceLine, isFollowedSource, isSiteWideSource,
+  resolveDeviceLocation, needsCellAssignment, unassignedHint, followedPlaceFix, followedPlaceLine, isAreaWideSource, isFollowedSource, isSiteWideSource,
   normaliseScope, locationSourceLabel, gatewayAcceptsCell, noCellReason
 } from '../../utils/cellResolution'
 import { AreaIcon } from '../../utils/areaIcon'
@@ -367,6 +367,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   const [cellFilter, setCellFilter] = useUrlList('cell', NONE, {
     allowed: loading ? null : [CELL_FILTER_UNASSIGNED, CELL_FILTER_SITE_WIDE, ...cells.map(c => c.cell_id)]
   })
+  // The area a device is in: its cell's, or the one it or its gateway is Area-Wide in. The Areas
+  // table's device count links here.
+  const [areaFilter, setAreaFilter] = useUrlList('area', NONE, { allowed: loading ? null : areas.map(a => a.area_id) })
   const [attentionOnly, setAttentionOnly] = useUrlState('attention', false)
   // Shadow devices. Off by default; not a lifecycle, which is the archived axis.
   const [showShadows, setShowShadows] = useUrlState('replay', false)
@@ -377,6 +380,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     setStatusFilter([])
     setTagFilter([])
     setGatewayFilter([])
+    setAreaFilter([])
     setCellFilter([])
     setAttentionOnly(false)
     setLifecycle(LIFECYCLE_DEFAULT)
@@ -389,6 +393,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     setTagFilter([])
     setSchemaFilter([])
     setGatewayFilter([])
+    setAreaFilter([])
     setCellFilter([])
     setShowShadows(false)
   }
@@ -769,6 +774,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     { key: 'schema', chosen: schemaFilter, values: a => schemasForDevice(a, schemas).map(sc => sc.schema_uuid) },
     { key: 'group', chosen: tagFilter, values: a => deviceTagList(a, schemasForDevice(a, schemas)) },
     { key: 'gateway', chosen: gatewayFilter, values: a => [a.active_gateway_id || ''] },
+    { key: 'area', chosen: areaFilter, values: a => (a.effective_area_id ? [a.effective_area_id] : []) },
     { key: 'cell', chosen: cellFilter, values: cellLanesOf },
     { key: 'status', chosen: statusFilter, values: statusesOf },
   ], (a) => {
@@ -790,7 +796,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     }
     return true
   }), [
-    assets, lifecycle, schemaFilter, schemas, tagFilter, gatewayFilter, cellFilter, gatewayById,
+    assets, lifecycle, schemaFilter, schemas, tagFilter, gatewayFilter, areaFilter, cellFilter, gatewayById,
     attentionOnly, showShadows, statusFilter, searchQuery, findingsFor, cellById,
   ])
 
@@ -846,7 +852,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   )
   // The filters inside the Filters popover, which its button counts; the bar's Clear counts all.
   const popoverFilterCount =
-    [schemaFilter, tagFilter, gatewayFilter, cellFilter].filter(l => l.length > 0).length +
+    [schemaFilter, tagFilter, gatewayFilter, areaFilter, cellFilter].filter(l => l.length > 0).length +
     (showShadows ? 1 : 0) + (lifecycleChanged(lifecycle) ? 1 : 0)
   const activeFilterCount =
     popoverFilterCount + (statusFilter.length ? 1 : 0) + (searchQuery ? 1 : 0) + (attentionOnly ? 1 : 0)
@@ -1169,6 +1175,16 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
             counts={facetCounts.gateway}
           />
 
+          <FilterList
+            label="Area"
+            plural="areas"
+            options={areas.map(ar => ({ value: ar.area_id, label: ar.area_name }))}
+            value={areaFilter}
+            onChange={setAreaFilter}
+            counts={facetCounts.area}
+            tip="The area of a device's cell, or the area it or its gateway serves whole as Area-Wide."
+          />
+
           {/* Filters on the RESOLVED cell, plus the two derived lanes. */}
           <FilterList
             label="Cell"
@@ -1326,16 +1342,18 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                         <td className="fit-520" style={{ maxWidth: '170px' }}>
                           {(() => {
                             // The resolved cell and how it was resolved: following the gateway and
-                            // set-on-device behave differently when the gateway is reassigned.
+                            // set-on-device behave differently when the gateway is reassigned. The
+                            // cell, and the area of an Area-Wide lane, are chips that open them.
                             const gw = gatewayById.get(a.active_gateway_id) || null
-                            const cellName = cellById.get(a.effective_cell_id)?.cell_name
+                            const cell = cellById.get(a.effective_cell_id)
 
                             // Every lane that resolves to no cell, not just Site-Wide: use
                             // NON_CELL_SOURCES, or a simulated device reads as Unassigned.
                             if (NON_CELL_SOURCES.has(a.location_source)) {
-                              const areaName = areaById.get(a.effective_area_id)?.area_name || 'its area'
+                              const area = isAreaWideSource(a.location_source) ? areaById.get(a.effective_area_id) : null
+                              const areaName = area?.area_name || 'its area'
                               const gwName = a.gateway_name || gw?.gateway_name || 'its gateway'
-                              return (
+                              const lane = (
                                 <Badge size="sm"
                                        title={a.location_source === SOURCE_SITE_WIDE
                                          ? 'Asserted to have no single cell — campus-wide or mobile'
@@ -1349,8 +1367,14 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                                   {locationSourceLabel(a.location_source)}
                                 </Badge>
                               )
+                              return area ? (
+                                <div className="device-location">
+                                  <RecordChip kind="areas" to={areaUrl(area.area_id)} onNavigate={() => onSelectArea?.(area.area_id)} icon={<AreaIcon area={area} size={11} />} name={area.area_name} />
+                                  {lane}
+                                </div>
+                              ) : lane
                             }
-                            if (!cellName) {
+                            if (!cell) {
                               return (
                                 <Badge tone="warning" size="sm"
                                        icon={<IconAlertTriangle size={10} />}
@@ -1361,7 +1385,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                             }
                             return (
                               <>
-                                <div>{cellName}</div>
+                                <RecordChip kind="cells" to={cellUrl(cell.cell_id)} onNavigate={() => onSelectCell?.(cell.cell_id)} icon={<CellIcon cell={cell} size={11} />} name={cell.cell_name} />
                                 {a.location_source === SOURCE_EXPLICIT && (
                                   <div className="cell-meta">Set on device</div>
                                 )}

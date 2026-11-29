@@ -145,7 +145,7 @@ An app such as Grafana can sign a person in with their Aber account. The first t
 - The three identities with no **Issue Token** button read **Not recorded**. Their services call the API directly, never through the i3X server.
 - Select the **Last Used** heading to bring the unused tokens to the top. If a token has read **Never** for weeks, and you know no script calls the API with it, revoke it.
 - **Withdraw** takes a whole machine identity out of use, with an optional reason. **Reinstate** puts it back. **New Machine Identity**, **Issue Token**, **Withdraw** and **Reinstate** are each recorded in the Audit Trail.
-- **Rules** on a broker role is the number of rules the broker reports for it. To see the rules exactly as the broker holds them, click the role's row, or press Enter or Space on it. They open in a side panel. A row ending in a chevron opens a panel. Leaving the **Broker roles** tab closes the panel.
+- **Rules** on a broker role is the number of rules the broker reports for it. To see the rules exactly as the broker holds them, click the role's row, or press Enter or Space on it. They open in a side panel. Its **Held by** lists the accounts that hold the role. A gateway's account is named for its gateway and opens on **Broker credentials**. Any other opens on **Broker accounts**. Past six, **and N more** opens that tab. A row ending in a chevron opens a panel. Leaving the **Broker roles** tab closes the panel.
 - Each role's purpose is declared in `mosquitto/dynsec-roles.json`, and checked when Aber is built.
 - Every gateway account holds the one **gateway** role. In its rules, **%u** stands for the account's own username, which is the gateway's Sparkplug ID. So each gateway can publish and receive only under its own edge node.
 

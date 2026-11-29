@@ -3,7 +3,7 @@ import {
   isDeviceInService, isGatewayInService, inServiceDevices, inServiceGateways, areaWideInService
 } from '../utils/inService'
 import {
-  deviceSummaryState, deviceSummaryCounts, deviceSummaryText, deviceColumnTags, devicesOnlineLabel
+  deviceSummaryState, deviceSummaryCounts, deviceColumnTags, deviceChipFlags, devicesOnlineLabel
 } from '../utils/deviceStatus'
 
 /**
@@ -68,11 +68,10 @@ describe('the devices column summary', () => {
     expect(deviceSummaryState(device({ status: null, first_dbirth_at: BORN }))).toBe('offline')
   })
 
-  it('names Awaiting first birth only while a device is', () => {
+  it('counts Awaiting first birth apart from Offline', () => {
     const rows = [device(), device({ status: 'OFFLINE', first_dbirth_at: BORN }), device({ is_quarantined: true })]
     expect(deviceSummaryCounts(rows)).toEqual({ online: 1, offline: 1, awaitingBirth: 0, quarantined: 1 })
-    expect(deviceSummaryText(rows)).toBe('1 Online / 1 Offline')
-    expect(deviceSummaryText([...rows, device({ status: 'OFFLINE' })])).toBe('1 Online / 1 Offline / 1 Awaiting first birth')
+    expect(deviceSummaryCounts([...rows, device({ status: 'OFFLINE' })])).toEqual({ online: 1, offline: 1, awaitingBirth: 1, quarantined: 1 })
   })
 
   /* The label the Cells drawer and the Site Map's panels share. A quarantined device arrives stored
@@ -92,19 +91,21 @@ describe('the devices column summary', () => {
     expect(devicesOnlineLabel()).toBe('Devices')
   })
 
-  it('lists an archived device marked and muted, and pins a quarantined one in amber', () => {
+  it('lists each device as the chip given for it, and pins a quarantined one', () => {
     const live = device({ asset_id: 'd1' })
     const old = device({ asset_id: 'd2', asset_name: 'CNC_02', is_archived: true })
     const held = device({ asset_id: 'd3', asset_name: 'Unknown_01', is_quarantined: true })
-    const [summary, ...chips] = deviceColumnTags([live, old, held], [live, held])
-    // One badge per figure, so the summary wraps between them; one entry, so it counts once.
-    expect(summary).toMatchObject({ priority: true, label: '1 Online / 0 Offline' })
-    expect(summary.parts.map(p => [p.content, p.className])).toEqual([
-      ['1 Online', 'badge badge-sm badge-neutral'],
-      ['0 Offline', 'badge badge-sm badge-neutral'],
-    ])
-    expect(chips[0]).toMatchObject({ className: 'badge badge-sm badge-online', title: 'CNC_01 — ONLINE', priority: false })
-    expect(chips[1]).toMatchObject({ className: 'badge badge-sm badge-neutral', title: 'CNC_02 — ARCHIVED', content: 'CNC_02 (archived)' })
-    expect(chips[2]).toMatchObject({ className: 'badge badge-sm badge-warning', content: 'Unknown_01 (quarantined)', priority: true })
+    // No summary: each chip's dot and flags say its state.
+    const chips = deviceColumnTags([live, old, held], d => `chip:${d.asset_id}`)
+    expect(chips).toHaveLength(3)
+    expect(chips[0]).toEqual({ key: 'd1', label: 'CNC_01', priority: false, chip: 'chip:d1' })
+    expect(chips[1]).toEqual({ key: 'd2', label: 'CNC_02', priority: false, chip: 'chip:d2' })
+    expect(chips[2]).toEqual({ key: 'd3', label: 'Unknown_01', priority: true, chip: 'chip:d3' })
+  })
+
+  it("flags a chip ARCHIVED, or QUARANTINED in amber, in words as well as the dot's colour", () => {
+    expect(deviceChipFlags(device({ is_archived: true, is_quarantined: true }))).toEqual(['ARCHIVED'])
+    expect(deviceChipFlags(device({ is_quarantined: true }))).toEqual([{ text: 'QUARANTINED', tone: 'warning' }])
+    expect(deviceChipFlags(device())).toEqual([])
   })
 })

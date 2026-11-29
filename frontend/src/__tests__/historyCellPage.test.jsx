@@ -10,6 +10,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { HistoryTab } from '../components/tabs/HistoryTab'
 import { api } from '../api'
 import { telemetryKey } from '../utils/history'
+import { areaUrl } from '../routes'
 
 const { plots, polls } = vi.hoisted(() => ({ plots: [], polls: [] }))
 
@@ -143,10 +144,16 @@ describe('the Cell tab and its address', () => {
     expect(tabs[3]).toHaveAttribute('aria-current', 'page')
     expect(tabs[3]).toHaveAttribute('href', '/history/cell')
     const table = screen.getByRole('table', { name: /choose a cell/i })
-    const links = within(table).getAllByRole('link')
+    const links = [...table.querySelectorAll('tbody td:first-child a')]
     expect(links.map(l => l.textContent)).toEqual(['Empty cell', 'Turning', 'Welding'])
     expect(links[1]).toHaveAttribute('href', '/history/cell/c1?range=7d')
-    expect(within(table).getAllByText('Hall B')).toHaveLength(2)
+    // The area and the machines are chips that open them; none is a dash.
+    const [, areaCell, machinesCell] = within(links[1].closest('tr')).getAllByRole('cell')
+    expect(within(areaCell).getByRole('link', { name: 'Hall B' })).toHaveAttribute('href', areaUrl('a1'))
+    expect([...machinesCell.querySelectorAll('a.chip-link')].map(a => a.getAttribute('href')).every(h => h.startsWith('/devices?search='))).toBe(true)
+    expect(machinesCell.querySelectorAll('a.chip-link').length).toBeGreaterThan(0)
+    expect(within(links[0].closest('tr')).getAllByRole('cell').at(-1)).toHaveTextContent(/^—$/)
+    expect(within(table).getAllByRole('link', { name: 'Hall B' })).toHaveLength(2)
     expect(api.readCarriedTelemetry).not.toHaveBeenCalled()
   })
 

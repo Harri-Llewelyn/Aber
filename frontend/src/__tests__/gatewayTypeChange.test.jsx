@@ -58,7 +58,7 @@ const show = async (row, { holds = false } = {}) => {
 }
 
 const openDrawer = () => {
-  fireEvent.click(within(document.querySelector('.page-main')).getByText('Production_Flow'))
+  fireEvent.click(within(document.querySelector('.page-main .table-wrap')).getByText('Production_Flow'))
   return within(document.querySelector('.context-panel'))
 }
 

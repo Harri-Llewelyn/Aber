@@ -26,19 +26,23 @@ import { ClearFilters } from '../common/ClearFilters'
 import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
 import { RecordChip } from '../common/RecordChip'
+import { TagList } from '../common/TagList'
+import { DerivedTag } from '../common/DerivedTag'
 import {
   IconCheck, IconClipboardList, IconCpu, IconFileCode, IconLock, IconGitBranch, IconPencil, IconDownload, IconUpload, IconTrash, IconHistory
 } from '../common/Icons'
 import { CardHeading } from '../common/CardHeading'
 import { useArrivalSelection } from '../../hooks/useArrivalSelection'
 import { useUrlList, useUrlState } from '../../hooks/useUrlState'
-import { FilterDropdown } from '../common/FilterChecklist'
+import { FilterDropdown, FilterList } from '../common/FilterChecklist'
+import { FiltersPopover } from '../common/FiltersPopover'
 import { applyFacets } from '../../utils/listFilters'
 import { useSortableRows } from '../../hooks/useTableSort'
-import { breakAfterSeparators, plural } from '../../utils/format'
-import { schemaIdsForDevice } from '../../utils/deviceTags'
+import { breakAfterSeparators, NO_VALUE, plural } from '../../utils/format'
+import { modelledMetrics, schemaIdsForDevice } from '../../utils/deviceTags'
 import { isDeviceInService } from '../../utils/inService'
 import { isShadowDevice } from '../../utils/fleetCounts'
+import { deviceChipProps } from '../../utils/deviceStatus'
 import { templateList } from '../../utils/idtaTemplates'
 
 /**
@@ -66,6 +70,15 @@ const sameSet = (a, b) => a.length === b.length && a.every(v => b.includes(v))
 const statusValueOf = (sc) => (STATUS_VALUES.includes(schemaStatus(sc)) ? schemaStatus(sc) : SCHEMA_STATUS.ACTIVE)
 /** The button says Current for the default. */
 const statusWords = (value) => (sameSet(value, CURRENT) ? 'Current' : null)
+
+/** No metric chosen. Hoisted: useUrlList's default is compared, not copied. */
+const NO_METRICS = Object.freeze([])
+
+/**
+ * The metrics a version uses, the Metric filter's values: those it models and the derived ones it names,
+ * as the Metrics drawer's Schemas field counts them.
+ */
+const metricsOf = (sc) => [...new Set([...(modelledMetrics(sc) ?? []), ...(sc.derived_metrics || [])])]
 
 /**
  * @param {Function} onSelectSchema Opens the Devices page filtered to a schema.
@@ -104,6 +117,10 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
     allowed: STATUS_VALUES, aliases: STATUS_ALIASES
   })
   const [schemaSearch, setSchemaSearch] = useUrlState('search')
+  // The versions that use any of these metrics: the Metrics drawer's "and N more" arrives with one.
+  const metricNames = useMemo(() => [...new Set(schemas.flatMap(metricsOf))].sort((a, b) => a.localeCompare(b)), [schemas])
+  const derivedNames = useMemo(() => new Set(schemas.flatMap(sc => sc.derived_metrics || [])), [schemas])
+  const [metricFilter, setMetricFilter] = useUrlList('metric', NO_METRICS, { allowed: loaded ? metricNames : null })
   // The versions ticked for the toolbar's Export, which exports the schemas they belong to, or every
   // schema in force with none ticked.
   const [ticked, setTicked] = useState(() => new Set())
@@ -262,9 +279,11 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
     !schemaSearchTerm || [s.schema_name, s.schema_uuid, s.change_description]
       .some(field => String(field || '').toLowerCase().includes(schemaSearchTerm))
 
-  // Status is any of its values; each value's count is over what the search lets through.
+  // Status and Metric are each any of their values, and combine; each value's count is over what the
+  // other filter and the search let through.
   const { rows: matchingSchemas, counts: facetCounts } = applyFacets(schemas, [
     { key: 'status', chosen: statusFilter, values: sc => [statusValueOf(sc)] },
+    { key: 'metric', chosen: metricFilter, values: metricsOf },
   ], matchesSchemaSearch)
 
   // Version sorts by its number. The device count is what the Devices column shows.
@@ -283,8 +302,8 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
   }, [devices])
   const [visibleSchemas, sort] = useSortableRows(matchingSchemas, sortColumns)
   // Drives the Clear button and its count. `current` is the resting state, not a filter.
-  const schemaFilterCount = (sameSet(statusFilter, CURRENT) ? 0 : 1) + (schemaSearchTerm ? 1 : 0)
-  const clearSchemaFilters = () => { setStatusFilter(CURRENT); setSchemaSearch('') }
+  const schemaFilterCount = (sameSet(statusFilter, CURRENT) ? 0 : 1) + (schemaSearchTerm ? 1 : 0) + (metricFilter.length ? 1 : 0)
+  const clearSchemaFilters = () => { setStatusFilter(CURRENT); setSchemaSearch(''); setMetricFilter([]) }
 
   /**
    * Arriving from a device drawer's Schema chip, as the search: an exact uuid opens that schema's
@@ -370,6 +389,18 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
               tip="Current is the active and draft versions: it hides superseded ones."
             />
 
+            <FiltersPopover activeCount={metricFilter.length ? 1 : 0} onClear={() => setMetricFilter([])}>
+              <FilterList
+                label="Metric"
+                plural="metrics"
+                options={metricNames.map(name => ({ value: name, label: name, tag: derivedNames.has(name) ? <DerivedTag /> : undefined }))}
+                value={metricFilter}
+                onChange={setMetricFilter}
+                counts={facetCounts.metric}
+                tip="The versions that model a metric, or name a derived one."
+              />
+            </FiltersPopover>
+
             <div className="filter-bar-actions">
               <ClearFilters count={schemaFilterCount} onClear={clearSchemaFilters} />
               <ActionButton
@@ -416,6 +447,18 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
             </div>
           </div>
 
+        {/* Named here because the metric filter sits inside the popover, out of sight, as Devices names its schema. */}
+        {metricFilter.length > 0 && (
+          <div className="card-body">
+            <div className="form-hint">
+              Showing the versions that use {metricFilter.length === 1 ? 'the metric' : 'any of the metrics'}{' '}
+              {metricFilter.map((name, i) => (
+                <React.Fragment key={name}>{i > 0 && ', '}<strong className="mono">{name}</strong></React.Fragment>
+              ))}.
+            </div>
+          </div>
+        )}
+
         {!loaded ? <LoadingState label="schemas" /> : visibleSchemas.length === 0 ? (
           <EmptyState
             icon={<IconClipboardList size={36} />}
@@ -423,7 +466,7 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
             message="No schemas registered yet — build one from the metric catalog."
             filteredMessage={schemaSearchTerm
               ? <>No schema matches <strong>{schemaSearch.trim()}</strong>.</>
-              : 'No schema versions in this lifecycle state.'}
+              : metricFilter.length ? 'No schema version in this lifecycle state uses that metric.' : 'No schema versions in this lifecycle state.'}
           />
         ) : (
           <div className="table-wrap">
@@ -443,8 +486,8 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
                   <SortHeader sort={sort} column="name">Schema Name</SortHeader>
                   <SortHeader sort={sort} column="version" title="Lineage position and lifecycle state. Only a draft is editable.">Version</SortHeader>
                   <SortHeader sort={sort} column="change" className="fit-700" title="Why this version exists, recorded when it was created">Change Description</SortHeader>
-                  <SortHeader sort={sort} column="uuid" className="fit-id fit-520">Schema UUID</SortHeader>
-                  <SortHeader sort={sort} column="devices" title="Devices in service using this version, not counting quarantined ones. The link opens the Devices page on them.">Devices</SortHeader>
+                  <SortHeader sort={sort} column="uuid" className="fit-id fit-700">Schema UUID</SortHeader>
+                  <SortHeader sort={sort} column="devices" title="Devices in service using this version, not counting quarantined ones, each opening on the Devices page.">Devices</SortHeader>
                 </tr>
               </thead>
               <tbody>
@@ -493,20 +536,21 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
                       <td className="cell-meta schema-change-cell fit-700">
                         {sch.change_description || '—'}
                       </td>
-                      <td className="fit-id fit-520"><CopyableId value={sch.schema_uuid} label="schema UUID" onNotify={showToast} /></td>
+                      <td className="fit-id fit-700"><CopyableId value={sch.schema_uuid} label="schema UUID" onNotify={showToast} /></td>
                       <td>
-                        {/* A link to "which devices are these?": the Devices page filtered to this
-                            schema. Nothing to open at zero, so a plain dash. */}
+                        {/* The devices themselves, a chip each; past three, one link to the Devices
+                            page filtered to this schema. None is the quiet dash. */}
                         {count > 0 ? (
-                          <RouteLink
-                            className="count-link"
-                            to={devicesForSchemaUrl(sch.schema_uuid)}
-                            onNavigate={() => onSelectSchema?.(sch.schema_uuid)}
-                            title={`Show the ${plural(count, 'device')} using this schema`}
-                          >
-                            {plural(count, 'device')}
-                          </RouteLink>
-                        ) : '—'}
+                          <TagList
+                            line
+                            tags={devicesForSchema(sch.schema_uuid).map(d => ({
+                              key: d.asset_id,
+                              label: d.asset_name,
+                              chip: <RecordChip {...deviceChipProps(d)} onNavigate={() => onSelectDevice?.(d.asset_id)} />
+                            }))}
+                            more={{ to: devicesForSchemaUrl(sch.schema_uuid), title: `Show every device using ${sch.schema_name} on the Devices page`, noun: 'devices' }}
+                          />
+                        ) : <span className="cell-meta">{NO_VALUE}</span>}
                       </td>
                     </tr>
                   )
