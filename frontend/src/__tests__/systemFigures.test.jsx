@@ -18,15 +18,19 @@ import {
 import { api } from '../api'
 import { tabLink } from '../test/tabBar'
 
-vi.mock('../api', () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-    systemFigures: vi.fn(),
-    gatewayCounts: vi.fn(),
-    devicesReporting: vi.fn(),
+vi.mock('../api', async () => {
+  const actual = await vi.importActual('../api')
+  return {
+    ...actual,
+    api: {
+      get: vi.fn(),
+      post: vi.fn(),
+      systemFigures: vi.fn(),
+      gatewayCounts: vi.fn(),
+      devicesReporting: vi.fn(),
+    },
   }
-}))
+})
 
 /**
  * The System page's figures (0223). What has to hold: each tile says what it counts with its unit;

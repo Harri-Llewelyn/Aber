@@ -12,6 +12,7 @@ import { AutomationsTab } from '../components/tabs/AutomationsTab'
 import { CaptureTab } from '../components/tabs/CaptureTab'
 import { AreasTab } from '../components/tabs/AreasTab'
 import { VocabularyTab } from '../components/tabs/VocabularyTab'
+import { SystemTab } from '../components/tabs/SystemTab'
 
 /**
  * Each list page's table fits its card at every width (frontend/README.md, Table and Row Conventions).
@@ -89,6 +90,10 @@ const FILE = {
   standard_publisher: 'ISO', sha256: 'a'.repeat(64), version: '2.1', licence_note: null, definitions_shareable: false, imported_by: 'u-admin',
   imported_at: '2026-11-10T09:30:00Z', concept_count: 2,
 }
+const SERVICES = [
+  { service_uuid: 'f1111111-0000-4000-8000-000000000006', service_name: 'Grafana Dashboards', service_type: 'MONITORING', endpoint_url: 'http://localhost:3002', exposure: 'NETWORK', image: 'grafana/grafana:13.2.0', status: 'ACTIVE', last_heartbeat: NOW },
+  { service_uuid: 'f1111111-0000-4000-8000-000000000003', service_name: 'Node-RED (Host-Run Gateways)', service_type: 'EDGE_NODE', endpoint_url: 'http://localhost:1880', exposure: 'HOST', image: null, status: 'UNKNOWN', last_heartbeat: null },
+]
 const LATHE = DEVICE.asset_id
 const AUTOMATIONS = {
   automations: [{ id: 'lathe-hot', alias: 'Lathe hot', description: null, enabled: true, triggers: [{ trigger: 'threshold', device: LATHE, metric: 'Spindle/TEMPERATURE', above: 80, for: '5m' }], actions: [{ action: 'alert', severity: 'warning' }] }],
@@ -103,6 +108,7 @@ const ROUTES = [
   ['/api/v1/quarantine', [QUEUED]],
   ['/api/v1/schemas', [SCHEMA]], ['/api/v1/metric-catalog', CATALOG], ['/api/v1/uncatalogued-metrics', UNCATALOGUED],
   ['/api/v1/site-vocabularies', [FILE]],
+  ['/api/v1/directory', SERVICES],
 ]
 
 beforeEach(() => {
@@ -136,6 +142,7 @@ const PAGES = {
   'Capture Devices': ['/capture/device', () => <CaptureTab {...props} />],
   'Areas areas': ['/areas', () => <AreasTab {...props} />],
   'Vocabulary Imported': ['/vocabulary/imported', () => <VocabularyTab {...props} />],
+  'System services': ['/system', () => <SystemTab {...props} />],
 }
 /** Columns a README row names that the page draws only in a state rendered here without them. */
 const ONLY_SOMETIMES = {

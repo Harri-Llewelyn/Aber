@@ -29,6 +29,7 @@ const RULES = [
       ['components/common/HelpMarkdown.jsx', "a help page's code block, whose refusal is beside its button"],
       ['components/tabs/ProfileTab.jsx', 'the access token, which is read as it is copied and never drawn'],
       ['components/tabs/SystemLogs.jsx', 'a log line, copied from its row'],
+      ['components/tabs/SystemTab.jsx', "a service's endpoint, copied by its drawer's pinned action as the row's chip copies it"],
     ],
   },
   {

@@ -18,12 +18,10 @@ import { expectCardHeading } from '../test/cardHeading'
 import { queryTabLink, tabLink, tabLinks } from '../test/tabBar'
 import { getByTooltip, tooltipOf } from '../test/tooltips'
 
-vi.mock('../api', () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn()
-  }
-}))
+vi.mock('../api', async () => {
+  const actual = await vi.importActual('../api')
+  return { ...actual, api: { get: vi.fn(), post: vi.fn() } }
+})
 
 const HEARTBEAT = '2026-07-25T10:00:00Z'
 const svc = (name, type, url) => ({
@@ -366,17 +364,19 @@ describe('SystemTab service groups', () => {
     expect(screen.queryByText('—')).not.toBeInTheDocument()
   })
 
-  // The column's badges are only observations; "nobody is looking" is dim words, not a pill.
-  it('says "not observed" as dim text, not a badge', async () => {
+  // The column's badges are only observations; "nobody is looking" is words, not a pill, in the
+  // shared Not observed the page's figures and a gateway's drawer use.
+  it('says Not observed in the shared muted words, not a badge', async () => {
     api.get.mockResolvedValue([
       { ...svc('Supabase Studio', 'GRAPHICAL_UI', 'http://127.0.0.1:54323'),
         status: 'UNKNOWN', last_heartbeat: null }
     ])
     await renderTab()
 
-    const words = screen.getByText('not observed')
-    expect(words).toHaveClass('system-unobserved')
-    expect(words.className).not.toMatch(/badge/)
+    const words = screen.getByText('Not observed')
+    expect(words).toHaveClass('context-field-empty')
+    expect(words.closest('.system-unobserved')).not.toBeNull()
+    expect(words.closest('.badge')).toBeNull()
   })
 
   it('explains WHY an unobserved service has no status', async () => {
@@ -934,7 +934,7 @@ describe('SystemTab: sorting by a column (#801)', () => {
     expect(names()).toEqual(['Alpha', 'Delta', 'Charlie', 'Bravo'])
   })
 
-  it('sorts Liveness with a DOWN service first, and "not observed" last either way', async () => {
+  it('sorts Liveness with a DOWN service first, and Not observed last either way', async () => {
     at('/system')
     api.get.mockResolvedValue([
       monitoring('Alpha', { status: 'ACTIVE' }),
