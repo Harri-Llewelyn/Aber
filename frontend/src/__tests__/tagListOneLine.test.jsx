@@ -14,6 +14,8 @@ let watchers
 const saved = {}
 const CHIP = 80
 const LINK = 70
+// Four letters of the chips' font; a chip's least is all of it but its name, and these.
+const LETTERS = 24
 
 beforeEach(() => {
   rowPx = 0
@@ -31,7 +33,10 @@ beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
     configurable: true,
     get() {
-      if (this.classList?.contains('tag-list-more')) return LINK
+      const role = this.dataset?.measure
+      if (role === 'link') return LINK
+      if (role === 'letters') return LETTERS
+      if (role === 'chip') return Number(this.firstElementChild?.dataset?.w ?? 0)
       return this.dataset?.w ? Number(this.dataset.w) : 0
     },
   })
@@ -46,7 +51,10 @@ afterEach(() => {
 })
 
 const chips = (n, w = CHIP) => Array.from({ length: n }, (_, i) => ({
-  key: `c${i + 1}`, label: `Chip ${i + 1}`, chip: <a href={`/x/${i + 1}`} className="chip" data-w={w}>{`Chip ${i + 1}`}</a>,
+  key: `c${i + 1}`,
+  label: `Chip ${i + 1}`,
+  // 80 wide, 50 of it the name: cut to four letters, 54.
+  chip: <a href={`/x/${i + 1}`} className="chip" data-w={w}><span className="overflow-text" data-w={w ? w - 30 : 0}>{`Chip ${i + 1}`}</span></a>,
 }))
 const MORE = { to: '/devices?area=a1', title: 'Show every device in Hall B on the Devices page', noun: 'devices' }
 const shown = () => [...document.querySelectorAll('.tag-list-shown > a.chip')].map(a => a.textContent)
@@ -73,11 +81,30 @@ describe('a one-line chip column', () => {
     expect(more).toHaveAttribute('href', '/devices?area=a1')
   })
 
-  it('shows one chip, to be cut, where even one and the link do not fit', () => {
-    rowPx = 50
+  it('shows one chip, its name cut to no fewer than four letters, where one whole and the link do not fit', () => {
+    // 80 and the link make 154; cut to its least, 54, and the link, 128.
+    rowPx = 150
     render(<TagList line tags={chips(5)} more={MORE} />)
     expect(shown()).toEqual(['Chip 1'])
     expect(screen.getByRole('link', { name: 'and 4 more devices' })).toBeInTheDocument()
+  })
+
+  it('shows no chip where not even a cut one fits beside the link: the count alone, as the link', () => {
+    rowPx = 100
+    render(<TagList line tags={chips(5)} more={MORE} />)
+    expect(shown()).toEqual([])
+    const link = screen.getByRole('link', { name: '5 devices' })
+    expect(link).toHaveAttribute('href', '/devices?area=a1')
+    expect(link.parentElement).toHaveClass('tag-list-shown')
+  })
+
+  it('cuts the link alone with an ellipsis rather than let it spill, and says one in the singular', () => {
+    rowPx = 20
+    render(<TagList line tags={chips(1)} more={MORE} />)
+    const link = screen.getByRole('link', { name: '1 device' })
+    // Its words are an OverflowText, the one line that cuts and slides; the link may shrink to nothing.
+    expect(link.querySelector('.overflow-text')).toHaveTextContent('1 device')
+    expect(link).toHaveClass('tag-list-more')
   })
 
   it('counts again when the cell is resized', () => {
@@ -114,10 +141,17 @@ describe('a one-line chip column', () => {
 })
 
 describe('chipsThatFit', () => {
-  it('fits whole chips with room for the link while any is left out, and never fewer than one', () => {
-    expect(chipsThatFit([80, 80, 80], 70, 3, 248)).toBe(3)
-    expect(chipsThatFit([80, 80, 80], 70, 5, 248)).toBe(2)
-    expect(chipsThatFit([80, 80, 80], 70, 5, 10)).toBe(1)
-    expect(chipsThatFit([200], 0, 1, 100)).toBe(1)
+  const fit = (widths, total, px) => chipsThatFit({ widths, link: 70, total, px, least: 40 })
+  // least: the first chip cut to its icon, dot, flags and four letters.
+  it('fits whole chips with room for the link while any is left out', () => {
+    expect(fit([80, 80, 80], 3, 248)).toBe(3)
+    expect(fit([80, 80, 80], 5, 248)).toBe(2)
+  })
+  it('cuts one chip to no less than the least, and else leaves the link alone', () => {
+    expect(fit([80, 80, 80], 5, 114)).toBe(1)
+    expect(fit([80, 80, 80], 5, 113)).toBe(0)
+    // A lone record with no link: cut while the least fits, else its count alone.
+    expect(fit([200], 1, 100)).toBe(1)
+    expect(fit([200], 1, 30)).toBe(0)
   })
 })

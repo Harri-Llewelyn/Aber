@@ -2741,10 +2741,17 @@ td.row-actions, th.row-actions {
 .tag-list-line { min-width: 0; }
 .tag-list-sizer { display: grid; height: 0; }
 .tag-list-shown { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; contain: inline-size; }
-/* Where the chips are measured: laid out at their natural width, clipped to nothing and unseen. */
+/* Where the chips are measured: laid out at their natural width, clipped to nothing and unseen. A
+   probe's four letters, in the chips' font, are how much of a cut chip's name is kept at the least. */
 .tag-list-measure { position: absolute; width: 0; height: 0; overflow: hidden; }
 .tag-list-measure-row { display: flex; gap: 4px; width: max-content; }
-.tag-list-more { flex: none; white-space: nowrap; }
+.tag-list-measure-item { display: flex; }
+/* "and N more", or the count alone: never wider than the room left, its words cut and sliding. */
+.tag-list-more { display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; }
+/* Beside a chip the link stays whole: TagList kept room for it, and the chip gives way, its name cut to
+   no fewer than four letters. A cut chip clips, so nothing in it runs into the link. */
+.tag-list-shown > .tag-list-more:not(:only-child) { flex-shrink: 0; }
+.tag-list-shown > .chip { overflow: hidden; }
 
 .tag-overflow {
   font-size: 11px;

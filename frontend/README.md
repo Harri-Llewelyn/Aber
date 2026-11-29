@@ -3158,8 +3158,11 @@ in "building management system".
     Alone in a cell it is as wide as its name, not the column (`td > .chip-link`). **A chip column is
     one line high** (`TagList`'s `line`): the whole chips that fit on one line of the cell, never a chip
     squeezed beside another, then `more`'s "and N more", a link to the page filtered to them, or to
-    the row's drawer where no page lists them (a cell's gateways, an area's cells). At least one chip
-    shows, cut where it alone is too wide. The row never grows taller for its chips. A page's callout
+    the row's drawer where no page lists them (a cell's gateways, an area's cells). A chip beside the
+    link may be cut, but never to fewer than four letters of its name; where even that and the link do
+    not fit, the cell shows no chip and its count alone, "2 devices", as the same link. That is the one
+    place a count stands for records: the cell has no room for one. The link is never wider than its
+    cell; it is cut and slides instead. The row never grows taller for its chips. A page's callout
     keeps five before the rest, and the devices on no gateway open in place (+N), as no list holds
     them. Drift check 647 refuses a cell that prints a record it looks up by id as text.
   - **A count shows its records, not a number.** Where a label would count records, it draws them as
@@ -4117,8 +4120,9 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   - **`line` measures what fits.** The cell's width is watched (`useTrackWidth()`), and each chip's
     natural width and the widest "and N more" are read once off-screen (`.tag-list-measure`), again
     when the chips or the fonts change. It shows the whole chips that fit with room for the link, up to
-    six, and at least one (`chipsThatFit()`). Hidden chips are not drawn, so they are out of the tab
-    order and not read.
+    six (`chipsThatFit()`). The first chip may be cut to its least: all of it but its name, and four
+    letters of that, as a probe in the chips' font measures them; below that, the count alone. Hidden
+    chips are not drawn, so they are out of the tab order and not read.
   - **The cell's width is the table's, not the chips'.** The shown row adds nothing to its column
     (`contain: inline-size`), and an empty sizer asks the column for room for three chips at their
     natural width (one grid track, at least nothing and at most that), so what is shown never changes

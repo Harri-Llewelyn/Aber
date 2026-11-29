@@ -343,7 +343,7 @@ In a time zone that is offset by part of an hour, such as India's, each hourly s
 
 The Area tab shows one metric across the cells in an area. It is the Cell tab one level up: a chart for each cell, not for each machine. Use it to see which cell runs harder or hotter than the others.
 
-1. Select the **Area** tab under the page's name. It lists the areas, each with its cells and machines, a chip each. Each list is one line: the chips that fit, then **and N more**. For the cells it opens the area on the Areas page, which lists them. For the machines it opens them all on the Devices page.
+1. Select the **Area** tab under the page's name. It lists the areas, each with its cells and machines, a chip each. Each list is one line: the chips that fit, then **and N more**. For the cells it opens the area on the Areas page, which lists them. For the machines it opens them all on the Devices page. Where a cell has no room for one chip, it says how many, such as **8 machines**, as the same link.
 2. Select an area's name. Or open the area on the Areas page and select **View in History**.
 3. Choose the **metric** in the toolbar. It starts on the metric most of the area's machines report.
 4. Choose how each cell is drawn with **Mean** or **Total**, beside the metric. It starts on **Mean**.

@@ -89,8 +89,8 @@ function DevicePicker({ devices, search, win, hidden }) {
                 </RouteLink>
                 {d.is_archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
               </td>
-              <td className="cell-meta">{d.cell_id ? cellChip(d.cell_id, d.cell_name) : '—'}</td>
-              <td className="cell-meta">{d.area_id ? areaChip(d.area_id, d.area_name) : '—'}</td>
+              <td className="cell-meta"><PlaceCell chip={d.cell_id && cellChip(d.cell_id, d.cell_name)} id={d.cell_id} /></td>
+              <td className="cell-meta"><PlaceCell chip={d.area_id && areaChip(d.area_id, d.area_name)} id={d.area_id} /></td>
             </tr>
           ))}
         </tbody>
@@ -109,6 +109,11 @@ const RecordsCell = ({ tags, more }) => <TagList line tags={tags} more={more} />
 const deviceTag = (d) => ({ key: d.asset_id, label: d.asset_name, chip: <RecordChip {...deviceChipProps(d)} /> })
 const cellChip = (id, name) => <RecordChip kind="cells" to={cellUrl(id)} name={name} />
 const areaChip = (id, name) => <RecordChip kind="areas" to={areaUrl(id)} name={name} />
+/**
+ * One place's chip as a one-line column draws it, so a long name is cut to its cell rather than
+ * widening a table that does not hide its columns. None is the quiet dash.
+ */
+const PlaceCell = ({ chip, id }) => <TagList line tags={chip ? [{ key: id, chip }] : []} />
 
 /** The picker's sortable columns for cells; with none chosen, the cells are in name order. */
 const CELL_SORT = {
@@ -154,7 +159,7 @@ function CellPicker({ cells, search, win }) {
                 </RouteLink>
                 {c.is_archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
               </td>
-              <td className="cell-meta">{c.area_id ? areaChip(c.area_id, c.area_name) : '—'}</td>
+              <td className="cell-meta"><PlaceCell chip={c.area_id && areaChip(c.area_id, c.area_name)} id={c.area_id} /></td>
               <td className="cell-meta">
                 <RecordsCell
                   tags={c.machines.map(deviceTag)}
