@@ -615,15 +615,16 @@ def nameplate_value(row: Optional[dict], published: Optional[Dict[str, dict]] = 
     """
     A Nameplate's value: every field of its type, null where nothing answers it (`nameplate_fields()`).
     It is not held to its device's liveness, as the shell's nameplate is not: Good while a field has a
-    value, at the newest time one was recorded or published. `unavailable` means a metric that may
-    answer a field could not be read, so the map is at best Uncertain.
+    value, at the newest time one was recorded or published. With none, it is null and GoodNoData, as a
+    device with no metric value is. `unavailable` means a metric that may answer a field could not be
+    read, so the map is at best Uncertain.
     """
     fields, times = nameplate_fields(row, published or {}, answering or {})
     quality = "Good" if times else "GoodNoData"
     if unavailable:
         quality = worst_quality(quality, "Uncertain" if times else "Bad")
     return {
-        "value": fields,
+        "value": fields if times else None,
         "quality": quality,
         "timestamp": to_rfc3339_utc(_newest(times) or (row or {}).get("updated_at"))
         or to_rfc3339_utc(datetime.now(timezone.utc)),

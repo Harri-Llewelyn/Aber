@@ -260,8 +260,9 @@ The mappings that are decisions rather than mechanics:
     by name.
   - **It is not held to its device's liveness,** as the shell's nameplate is not. It is `Good` while a
     field has a value, whatever its device's state, at the newest time one was recorded or published.
-    It is `Uncertain`, or `Bad` with no value, while a published value it needs cannot be read from
-    the historian. It stays out of the device's map.
+    With no field yet, its value is null and `GoodNoData`, as a device's is. It is `Uncertain`, or
+    `Bad` with no value, while a published value it needs cannot be read from the historian. It stays
+    out of the device's map.
   - **It has no history, and a subscription receives nothing for it.** A published field changes with
     its metric, so register the metric to receive the change.
   - **Its type is the template's, adapted.** `i3x:type:nameplate` is in

@@ -95,8 +95,9 @@ class TestTheNameplateIsTheShells(_Values):
                     rows_for(case["catalog"], case["published"], case["recorded"])
                 )
                 [result] = self.read(pg, PLATE_ID)
-                # A device whose nameplate holds nothing has none, as its shell has none.
-                value = result["result"]["value"] if result["success"] else {}
+                # A device whose nameplate holds nothing has none, or one with no value, as its shell
+                # has none.
+                value = (result["result"]["value"] if result["success"] else None) or {}
                 self.assertEqual({f: value.get(f) for f in FIELDS},
                                  {f: case["expected"].get(f) for f in FIELDS})
                 if case["expected"]:
@@ -141,11 +142,11 @@ class TestADeviceThatPublishesHasANameplate(_Values):
         self.assertEqual((result["result"]["quality"], result["result"]["timestamp"]),
                          ("Good", "2026-11-20T09:30:00Z"))
 
-    def test_with_no_value_yet_it_is_good_no_data(self):
+    def test_with_no_value_yet_it_is_null_and_good_no_data(self):
         pg = shared.ColumnCheckingPostgrest(rows_for(self.CATALOG, ["Identification/SerialNumber"], None))
+        self.publish({"Identification/SerialNumber": "   "})
         [result] = self.read(pg, PLATE_ID)
-        self.assertEqual(result["result"]["quality"], "GoodNoData")
-        self.assertIsNone(result["result"]["value"]["SerialNumber"])
+        self.assertEqual((result["result"]["value"], result["result"]["quality"]), (None, "GoodNoData"))
 
     def test_it_is_good_whatever_its_devices_state(self):
         self.publish({"Identification/SerialNumber": "SN-PUBLISHED"})

@@ -13,8 +13,8 @@ From 1.11.0, a device's i3X `Nameplate` gives each field as its AAS shell's Digi
   fills the fields the device does not publish. `SerialNumber` and `FirmwareVersion` then fall back to the
   `SERIAL_NUMBER` and `Controller/FIRMWARE` metrics, as the shell's do.
 - **More devices have a `Nameplate`.** A device with nothing recorded now has one when its last DBIRTH
-  declared a metric that may answer a field. Its fields are null until that metric has a value, and its
-  quality is then `GoodNoData`.
+  declared a metric that may answer a field. Until that metric has a value, the `Nameplate`'s value is
+  null and its quality `GoodNoData`.
 - **Its timestamp is its newest value's.** That is the newest time a field it gives was recorded or
   published. In 1.10.0 it was the time the nameplate was saved.
 
