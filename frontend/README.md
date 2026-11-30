@@ -4125,6 +4125,8 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     six (`chipsThatFit()`). The first chip may be cut to its least: all of it but its name, and four
     letters of that, as a probe in the chips' font measures them; below that, the count alone. Hidden
     chips are not drawn, so they are out of the tab order and not read.
+    A column measured while a narrower card hid it (`fit-N`, `display: none`) read every chip as 0
+    wide, so it measures again, once, when it first has a width (`tagListShownLate.test.jsx`).
   - **The cell's width is the table's, not the chips'.** The shown row adds nothing to its column
     (`contain: inline-size`), and an empty sizer asks the column for room for three chips at their
     natural width (one grid track, at least nothing and at most that), so what is shown never changes
