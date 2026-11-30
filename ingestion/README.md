@@ -2137,6 +2137,14 @@ an empty client id, and no Will Delay Interval, so the broker publishes the will
 connection closes. Nothing is queued for it while it is away; edge nodes hold what it would have
 missed ([Loss model](#loss-model)).
 
+**What Eclipse's TCK finds here.** CI runs the TCK's Host Application profile against this daemon
+([*Eclipse's Sparkplug TCK*](#eclipses-sparkplug-tck-ci)). The will, the death certificate and the
+shutdown pass. The subscription does not: the daemon subscribes to `spBv1.0/#`, and Sparkplug 3.0.0
+asks a host to subscribe to its own STATE topic as well (`tck-id-host-topic-phid-birth-sub-required`,
+`tck-id-payloads-state-subscribe`, `tck-id-message-flow-phid-sparkplug-subscription`). The daemon
+also ignores a STATE message on its own topic. So it does not publish its birth again when one says
+it is offline (`tck-id-message-flow-hid-sparkplug-state-message-delivered`).
+
 ### This daemon is the single primary host
 
 **i3X is not a second one.** It is a read-side adapter over what the historian already holds; its
@@ -2775,6 +2783,21 @@ transaction and rolls it back. Connecting proves nothing, because `service_role`
 and is then refused by the trigger — which is the exact situation this connection exists to escape.
 A failed preflight is reported at the top of the log and carried into the exit status; the suite
 still runs, because its assertions are worth reporting either way.
+
+### Eclipse's Sparkplug TCK (CI)
+
+CI's k8s-validation job runs the Sparkplug TCK's Host Application profile against an instance of
+this daemon. Its six tests are SessionEstablishment, SessionTermination, EdgeSessionTermination,
+MessageOrdering, SendCommand and MultipleBroker. The TCK checks each message against the
+specification's `tck-id`s itself, so a misreading this README shares with the unit suites cannot
+pass it. [`test-harness/README.md`, *The Sparkplug TCK*](../test-harness/README.md#the-sparkplug-tck)
+says what each test found, how the driver answers the TCK's prompts, and how to run it by hand.
+
+Two groups are not executed, by decision. SendCommand's DCMD assertions (`tck-id-topics-dcmd-*`,
+`tck-id-payloads-dcmd-*` and `tck-id-operational-behavior-data-commands-dcmd-*`) need a DCMD, and the
+daemon's one command is the rebirth NCMD. MultipleBroker's
+`tck-id-operational-behavior-host-application-multi-server-timestamp` needs a second broker, and the
+daemon connects to one.
 
 ### Liveness heartbeat
 

@@ -121,6 +121,15 @@ npm run dev:test
 # checks: what the server says about a seeded plant against the Directory, then its quality and
 # subscriptions against what the run publishes (i3x/README.md -> Testing).
 npm run dev:test -- --filter=i3x
+# Eclipse's Sparkplug TCK judging ingestion as a host application, on a HiveMQ CE broker with the
+# TCK's extension. These four tests need that broker and no stack, so the instance is given none;
+# CI runs all six in k8s-validation. test-harness/README.md -> "The Sparkplug TCK" starts the broker
+# and says what the TCK found.
+DB_PASSWORD=not-a-real-password SUPABASE_URL=http://127.0.0.1:9 \
+SUPABASE_PUBLISHABLE_KEY=not-a-real-key SUPABASE_INGESTION_KEY=not-a-real-key INGESTION_METRICS_PORT=0 \
+python test-harness/sparkplug_tck.py run --broker 127.0.0.1:1884 --host-id AberTCK \
+  --tests SessionEstablishmentTest,SessionTerminationTest,MultipleBrokerTest,MessageOrderingTest \
+  -- python ingestion/ingestion.py
 # How the dashboard's server sends its files, through the ingress: the entry chunk and the help
 # corpus gzipped and kept a year, a missing chunk 404, the index page no-cache. CI runs it too.
 node test-harness/frontend-delivery.mjs --base=http://127.0.0.1 --host=app.localhost
@@ -407,7 +416,7 @@ CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs nine jobs:
 | **frontend-build** | Vitest, the mirrored-logic drift guards, production bundle |
 | **helm-chart** | `helm lint`, render, API-schema validation, chart guard rails |
 | **edge-function-auth-test** | Auth ladders and RLS against a real Postgres |
-| **k8s-validation** | k3d cluster through `dev-cluster up --e2e --network-policy`: `helm test`, `validate.py` in-cluster, the stack lane through port-forwards, the i3X conformance suite, IDTA's AAS test engine against `aas-api`, ingress assertions, the dashboard walked in Chrome under its Content-Security-Policy, all with NetworkPolicies on |
+| **k8s-validation** | k3d cluster through `dev-cluster up --e2e --network-policy`: `helm test`, `validate.py` in-cluster, the stack lane through port-forwards, the i3X conformance suite, IDTA's AAS test engine against `aas-api`, Eclipse's Sparkplug TCK against an ingestion instance (the Host Application profile), ingress assertions, the dashboard walked in Chrome under its Content-Security-Policy, all with NetworkPolicies on |
 | **site-install-rehearsal** | `site-rehearsal install` on k3d: the checkout installed as a new site, with values from `setup.mjs`, never `values-dev.yaml`, then the i3X conformance suite through Traefik over HTTPS (*The install and upgrade rehearsals*, below) |
 | **upgrade-rehearsal** | `site-rehearsal upgrade` on k3d, twice (`es256`, `hs256`): the last release installed as published, its values completed by the checkout's `setup.mjs`, then `helm upgrade` to the checkout |
 | **secret-scan** | gitleaks over the history of the commit under test and the working tree, on every push (*The secret scans*, below) |
