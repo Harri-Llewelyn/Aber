@@ -254,20 +254,21 @@ The mappings that are decisions rather than mechanics:
     [`nameplate-fields.json`](../test-harness/fixtures/nameplate-fields.json) holds `shell.ts` and
     `address_space.py` to one answer, case by case, and mirror check 187 holds the ids they join on.
   - **A published value is the one its metric serves.** That is the metric component's current value,
-    filled from `telemetry_latest` after a restart, where the shell reads the birth value. For a field
-    a device states at birth, the two are one value. Ingestion keeps a DBIRTH's values in
-    `asset_config`, not the historian. So after a restart, a value published only at birth is missing
+    filled after a restart from `telemetry_latest`, else from the birth the shell reads. For a field a
+    device states only at birth, the two are one value: ingestion keeps a DBIRTH's values in
+    `asset_config`, not the historian, and the fill reads them there. Each is kept
     here until the device publishes it again, as its metric's value is. The metric that answers a
-    Machinery id is the one the shell's join picks from the whole catalogue: an own id first, then a
-    further id, each the first by name.
+    Machinery id is the one the shell's join picks for that device, among the metrics its last DBIRTH
+    declared: an own id first, then a further id, each the first by name in code-unit order.
   - **It is not held to its device's liveness,** as the shell's nameplate is not. It is `Good` while a
     field has a value, whatever its device's state, at the newest time one was recorded or published.
     With no field yet, its value is null and `GoodNoData`, as a device's is. It stays out of the
     device's map.
   - **It is `Uncertain` while a metric that would answer a field first has no value here.** The value it
-    gives may then not be the shell's. That is so after a restart, until the device publishes the metric
-    again, and while the historian cannot be read. With no field then, it is `GoodNoData`, or `Bad`
-    while the historian cannot be read.
+    gives may then not be the shell's. That is so after a restart for a declared metric that neither the
+    historian nor a stored birth holds, until the device publishes it, and while either cannot be read.
+    With no field then, it is `GoodNoData`, or `Bad` while either cannot be read. A birth value its
+    metric holds `Uncertain` leaves the Nameplate `Good`: it is the shell's value.
   - **It has no history, and a subscription receives nothing for it.** A published field changes with
     its metric, so register the metric to receive the change.
   - **Its type is the template's, adapted.** `i3x:type:nameplate` is in
@@ -336,10 +337,18 @@ The mappings that are decisions rather than mechanics:
   | Device quarantined | `Uncertain` | `Bad` |
   | Device `OFFLINE`, or its gateway `OFFLINE` or `STALE` | `Uncertain` | `Bad` |
   | Device online, never published | n/a | `GoodNoData` |
+  | A value from the device's stored birth that is not shown current | `Uncertain` | n/a |
   | Otherwise | `Good` | n/a |
 
   - A device's map takes the worst quality among the metrics it holds. A modelled metric that
     was never published is `GoodNoData` on its own and absent from a map that is `Good`.
+  - A value filled from the device's stored birth after a restart is shown current when both hold:
+    - The historian's raw samples begin before the birth (`telemetry_horizons`). So a DDATA that
+      changed the metric since would be in `telemetry_latest`, which lacks it.
+    - It is from the device's newest stored birth. So no later birth declared the metric without
+      a value.
+
+    Otherwise it is `Uncertain` until the device publishes the metric again.
   - `timestamp` is never null, as the guide requires: the sample's time, else the time of the
     device's last birth or death this process saw, else the time of the read.
   - A gateway's liveness is the `gateway_status` view's rule. `gateway_live_status()` mirrors it
@@ -396,6 +405,18 @@ filled value's quality follows the table: `Good` for a device online now, `Uncer
 is offline. If the read fails, what the cache lacks is `Bad` ("unavailable due to an error") and a
 map holding the rest is `Uncertain`, and the next request tries again. The filled values are
 served only as cached values are, for an element the caller's own address space contains.
+
+**A value a device states only at its birth is read from the birth.** Ingestion writes a DBIRTH's
+values to `asset_config` and only DDATA to the historian, so a serial number or a firmware version
+is in no stored series. After a complete `telemetry_latest` read, each component the device's last
+DBIRTH declared that the historian lacks is read from `asset_config`, as the caller, at the time
+the birth was stored (`updated_at`). That is one read for the devices still lacking one, capped at
+5000 rows. A read that comes back full takes nothing, since it may not hold a device's newest birth,
+and is tried again on the next request. Every caller i3X serves may read `asset_config`, as it may
+read `devices`: its row security admits any authenticated caller. A value it fills is `Good` only
+while the birth is shown current (the table above), and `Uncertain` otherwise. Nothing is taken
+from a birth while the historian cannot be read, since a DDATA it holds may have changed the value.
+If this read fails, what the cache lacks is `Bad`, as above.
 
 **Staged updates carry the same quality.** The MQTT thread never reads PostgREST. It keeps a small
 liveness map from NBIRTH, NDATA, NDEATH, DBIRTH and DDEATH, and the device and gateway rows the
@@ -1118,7 +1139,7 @@ and discover it during their own integration.
 | Replicas | **Exactly one, always.** `replicas: 1` with `strategy: Recreate` is a correctness constraint, not tuning — see [`templates/apps/i3x-service.yaml`](../deploy/helm/aber/templates/apps/i3x-service.yaml) |
 | Endpoint reachability across a restart | **None.** `Recreate` stops the old pod before starting the new one, so there is a window with no i3X endpoint at all rather than a degraded one |
 | Subscription survival across a restart | **None.** Queues, sequence numbers and open SSE streams are process memory |
-| Current values immediately after a restart | **Filled on the first read.** The MQTT cache refills from `spBv1.0/#` as devices publish, and the first `/objects/value` naming a device fills what it lacks from `telemetry_latest`, with each sample's stored time ([Address space](#address-space)). Only a metric the historian does not hold within raw retention is `GoodNoData` until it next changes. A subscription registration fills the devices it names the same way, so the first map staged for one is complete |
+| Current values immediately after a restart | **Filled on the first read.** The MQTT cache refills from `spBv1.0/#` as devices publish, and the first `/objects/value` naming a device fills what it lacks from `telemetry_latest`, with each sample's stored time ([Address space](#address-space)). A metric the device's last DBIRTH declared that the historian lacks is filled from the stored birth (`asset_config`), at the time it was stored: `Good` while the birth is shown current, `Uncertain` otherwise. Only a metric that neither holds is `GoodNoData` until it next changes. A subscription registration fills the devices it names the same way, so the first map staged for one is complete |
 | Metadata and history across a restart | **Unaffected.** Neither is held here — metadata is PostgREST's and history is TimescaleDB's, so a restart cannot lose either |
 | Client contract | `/subscriptions/sync` and `/subscriptions/stream` answer **404** for a subscriptionId this process has never seen. Create a new subscription |
 | Subscription limits | **20 per principal, 500 in total, 50 open streams**, each set in the chart. Past one, `POST /subscriptions` or `/subscriptions/stream` answers **429** naming the limit. Each subscription queues **500 batches**, a principal's queues **32 MiB** and the server's **128 MiB**; past any of them the oldest drop and `/sync` answers **206** ([Memory](#memory)). A principal is the token's `sub`, so every token minted for one service principal shares its 20 |
@@ -1298,7 +1319,9 @@ than minutes, and why `0` disables the cache outright.
   it. The gateway appliance beats every 30 s.
 - **A metric silent for longer than raw retention** (`timescaledb.retention.retainFor`, 14 days
   in the chart) is not in `telemetry_latest`, so after a restart it is `GoodNoData` until it
-  changes. A device's history maps leave it out until it changes too, unless the read before the
+  changes. Where its device's last DBIRTH stated a value, it is that value. It is `Uncertain` where
+  the birth is older than the raw samples, since a DDATA older than them may have changed it. A
+  device's history maps leave it out until it changes too, unless the read before the
   window reaches into a rollup and meets it there ([History](#history)).
 - **Writes are not implemented, and that is a decision rather than a gap.** `PUT /objects/value`
   answers 405 and `/info` declares `update.current: false`. A server that does not implement the

@@ -67,6 +67,40 @@ export function deviceIdentifiers(device) {
   return [...new Set(ids.filter(Boolean))];
 }
 
+/** device_sparkplug_topics' rows keyed by device id, or null when they could not be read. */
+export const sparkplugTopicIndex = (rows) => (Array.isArray(rows) ? new Map(rows.map(r => [r.device_id, r])) : null);
+
+/**
+ * The device drawer's Sparkplug Topic Path: the DDATA topic device_sparkplug_topics (0346) names, so
+ * its group is the one the gateway publishes under. A device with no gateway has no topic, and its
+ * group and edge node segments are wildcards. `index` is sparkplugTopicIndex()'s, null when unread;
+ * a device it does not list is unread too.
+ */
+export function sparkplugTopicField({ index, device, gateway }) {
+  const label = 'Sparkplug Topic Path';
+  const row = index?.get(device?.asset_id);
+  if (!row) return { label, value: 'Could not be read just now.' };
+  if (!row.ddata_topic) {
+    return {
+      label,
+      value: `spBv1.0/+/DDATA/+/${row.topic_device_id}`,
+      mono: true,
+      copyable: true,
+      help: 'The DDATA topic this device would publish on. It has no serving gateway, so the group and edge node segments are wildcards.'
+    };
+  }
+  const registered = gateway?.sparkplug_group;
+  return {
+    label,
+    value: row.ddata_topic,
+    mono: true,
+    copyable: true,
+    help: registered && row.group_id !== registered
+      ? `The DDATA topic this device publishes on. Its gateway publishes under group ${row.group_id}; it is registered under ${registered}.`
+      : 'The DDATA topic this device publishes on.'
+  };
+}
+
 /**
  * A device id as a lookup key: a UUID in lower case, since ingestion resolves a UUID in any letter
  * case, and any other id as it is. For matching an id a capture recorded against

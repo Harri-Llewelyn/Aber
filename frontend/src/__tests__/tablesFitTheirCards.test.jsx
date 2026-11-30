@@ -13,6 +13,7 @@ import { CaptureTab } from '../components/tabs/CaptureTab'
 import { AreasTab } from '../components/tabs/AreasTab'
 import { VocabularyTab } from '../components/tabs/VocabularyTab'
 import { SystemTab } from '../components/tabs/SystemTab'
+import { AuditTrailTab } from '../components/tabs/AuditTrailTab'
 
 /**
  * Each list page's table fits its card at every width (frontend/README.md, Table and Row Conventions).
@@ -102,6 +103,13 @@ const AUTOMATIONS = {
   active: [], history: [],
 }
 const CAPTURE_GATEWAY = { ...GATEWAY, is_archived: false }
+/** The Audit Trail's events, as api.get resolves them: a change to the device, and two rows one transaction wrote. */
+const trailEvent = (id, at, causation) => ({
+  event_id: id, id, entity_type: 'devices', entity_id: DEVICE.asset_id, event_type: 'UPDATE', action: 'UPDATE', timestamp: at,
+  recorded_at: at, changed_by: 'u-admin', actor_source: 'user', causation_id: causation, transaction_rows: causation ? 2 : 1,
+  old_data: { status: 'OFFLINE' }, new_data: { status: 'ONLINE' }, class: 'operational',
+})
+const TRAIL = [trailEvent(3, '2026-11-20T10:00:00Z', 9), trailEvent(2, '2026-11-20T10:00:00Z', 9), trailEvent(1, '2026-11-19T10:00:00Z', 8)]
 
 const ROUTES = [
   ['/api/v1/gateways', [CAPTURE_GATEWAY]], ['/api/v1/devices', [DEVICE]], ['/api/v1/cells', [CELL]], ['/api/v1/areas', [AREA]],
@@ -109,6 +117,7 @@ const ROUTES = [
   ['/api/v1/schemas', [SCHEMA]], ['/api/v1/metric-catalog', CATALOG], ['/api/v1/uncatalogued-metrics', UNCATALOGUED],
   ['/api/v1/site-vocabularies', [FILE]],
   ['/api/v1/directory', SERVICES],
+  ['/api/v1/audit-trail', TRAIL],
 ]
 
 beforeEach(() => {
@@ -143,12 +152,20 @@ const PAGES = {
   'Areas areas': ['/areas', () => <AreasTab {...props} />],
   'Vocabulary Imported': ['/vocabulary/imported', () => <VocabularyTab {...props} />],
   'System services': ['/system', () => <SystemTab {...props} />],
+  'Audit Trail events': ['/audit-trail?view=list', () => <AuditTrailTab {...props} />],
 }
 /** Columns a README row names that the page draws only in a state rendered here without them. */
 const ONLY_SOMETIMES = {
   // Drawn only on a list narrowed to one entity (`?entity=`).
   'Automations automations': ['Applies because'],
 }
+
+/**
+ * The column a README row's rows are named by, where it is not the first. That name is cut to one line
+ * and slides (OverflowText) rather than wrapping: the Audit Trail's list opens with Time, which never
+ * wraps, and its Entity is a chip or a lane's label.
+ */
+const NAMED_BY = { 'Audit Trail events': 'Entity' }
 
 /** The README's table: `{ key, stays, steps: { N: [labels] } }` for each row. */
 function readmeRows() {
@@ -228,10 +245,15 @@ describe.each(readmeRows().map(r => [r.key, r]))('%s', (key, row) => {
     // The name stays at every width, and wraps after its separators before inside a word, reading
     // as written (breakAfterSeparators).
     expect(row.stays.length).toBeGreaterThan(0)
-    expect(stepOf(named[0])).toBeNull()
-    const nameCell = rows[0].children[heads.indexOf(named[0])]
-    const name = nameCell.querySelector('strong') || nameCell.querySelector('.mono') || nameCell
-    if (/[-_./:][^-_./:]/.test(name.textContent)) expect(name.querySelector('wbr'), `${key}: "${name.textContent}"`).toBeTruthy()
+    const nameHead = NAMED_BY[key] ? named.find(th => labelOf(th) === NAMED_BY[key]) : named[0]
+    expect(stepOf(nameHead)).toBeNull()
+    const nameCell = rows[0].children[heads.indexOf(nameHead)]
+    if (NAMED_BY[key]) {
+      expect(nameCell.querySelector('.overflow-text'), `${key}: "${nameCell.textContent}" is not cut to one line`).toBeTruthy()
+    } else {
+      const name = nameCell.querySelector('strong') || nameCell.querySelector('.mono') || nameCell
+      if (/[-_./:][^-_./:]/.test(name.textContent)) expect(name.querySelector('wbr'), `${key}: "${name.textContent}"`).toBeTruthy()
+    }
     expect(zeroWidth(table.textContent)).toEqual([])
   })
 })

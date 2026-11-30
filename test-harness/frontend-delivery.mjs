@@ -3,8 +3,8 @@
  * How the dashboard's server sends its files (frontend/nginx.conf): the entry chunk and the help
  * corpus gzipped to a client that accepts gzip and whole to one that does not, the same bytes either
  * way, kept a year and varying on Accept-Encoding; a missing asset 404 and not kept; the index page
- * and a route's fallback to it no-cache; /config.js no-store and never gzipped, since the chart
- * mounts its own over the image's.
+ * and a route's fallback to it no-cache; /config.js no-store, in one Cache-Control, and never
+ * gzipped, since the chart mounts its own over the image's.
  *
  *   node test-harness/frontend-delivery.mjs [--base=http://127.0.0.1:3000] [--host=app.localhost]
  *
@@ -29,7 +29,7 @@ function get(path, { gzip = false } = {}) {
     const req = request({ host: BASE.hostname, port: BASE.port || 80, path, headers, timeout: 10000 }, (res) => {
       const chunks = []
       res.on('data', (c) => chunks.push(c))
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }))
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, rawHeaders: res.rawHeaders, body: Buffer.concat(chunks) }))
     })
     req.on('timeout', () => req.destroy(new Error(`${path} did not answer in 10 s`)))
     req.on('error', reject)
@@ -96,6 +96,9 @@ const config = await get('/config.js', { gzip: true })
 check('/config.js answers 200', config.status === 200, config.status)
 check('/config.js is never gzipped, so the mounted file is the one sent', !config.headers['content-encoding'], config.headers['content-encoding'])
 check('/config.js is no-store', /\bno-store\b/.test(String(config.headers['cache-control'])), config.headers['cache-control'])
+// node:http joins a repeated Cache-Control into one value, so the raw headers are counted.
+const cacheControls = config.rawHeaders.filter((name, i) => i % 2 === 0 && name.toLowerCase() === 'cache-control').length
+check('/config.js sends one Cache-Control', cacheControls === 1, cacheControls)
 
 if (failures.length) {
   console.error(`frontend-delivery: ${failures.length} check(s) failed`)

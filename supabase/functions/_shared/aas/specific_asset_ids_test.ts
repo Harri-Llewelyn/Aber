@@ -29,7 +29,14 @@ function record(
   } = {},
 ): DeviceRecord {
   return {
-    device: { id: "d1", sparkplug_id: "dev1", name: "Lathe 1", ...parts.device },
+    // One DBIRTH declares each metric it writes a birth value for.
+    device: {
+      id: "d1",
+      sparkplug_id: "dev1",
+      name: "Lathe 1",
+      last_birth_metrics: (parts.config ?? []).map((row) => row.metric_name),
+      ...parts.device,
+    },
     config: parts.config ?? [],
     links: [],
     catalog: parts.catalog ?? [],

@@ -559,8 +559,8 @@ class AuditTrailTotalAndSearch(unittest.TestCase):
             )
             return self.cur.fetchone()[0]
 
-        # 0228: the kinds are audit_trail_matching()'s, the tables audit_trail_page() reads the live
-        # ids from.
+        # 0228: the kinds are audit_trail_matching()'s, the tables audit_trail_page_ordered() reads the
+        # live ids from (0348).
         listed = set(re.findall(
             r"'([a-z_]+)'",
             re.search(r"entity_type IN \(([^)]*)\)", body("audit_trail_matching")).group(1)))
@@ -568,7 +568,7 @@ class AuditTrailTotalAndSearch(unittest.TestCase):
 
         # Every named type is answered by a probe: its own table, or `devices` for the two keyed
         # by a device.
-        live = re.search(r"v_live := ARRAY\((.*?)\);", body("audit_trail_page"), re.S).group(1)
+        live = re.search(r"v_live := ARRAY\((.*?)\);", body("audit_trail_page_ordered"), re.S).group(1)
         probed = set(re.findall(r"FROM public\.([a-z_]+) \w+", live))
         self.assertEqual(probed, self.PURGEABLE - self.DEVICE_KEYED)
 
@@ -797,7 +797,7 @@ class AuditTrailTotalAndSearch(unittest.TestCase):
         self.cur.execute(
             "SELECT pg_get_functiondef(p.oid) FROM pg_proc p"
             "  JOIN pg_namespace n ON n.oid = p.pronamespace"
-            " WHERE n.nspname = 'public' AND p.proname = 'audit_trail_page'"
+            " WHERE n.nspname = 'public' AND p.proname = 'audit_trail_page_ordered'"
         )
         body = self.cur.fetchone()[0]
         self.assertIn("MATERIALIZED", body,

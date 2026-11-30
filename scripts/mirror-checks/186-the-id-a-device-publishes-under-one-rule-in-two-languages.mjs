@@ -2,8 +2,8 @@ import { compare, lastDefinition, need, read } from './lib.mjs';
 
 // -------------------------------------------------------------------------------------------------
 // 186. The id a device publishes under, one rule in two languages. The dashboard's deviceIds()
-// (frontend/src/utils/sparkplugId.js) shows it as the Published ID and puts it in the drawer's topic,
-// and device_sparkplug_topics (0346) puts it in the DDATA topic aas-api names in a shell. Both follow
+// (frontend/src/utils/sparkplugId.js) shows it as the Published ID, and device_sparkplug_topics (0346)
+// puts it in the DDATA topic the device drawer shows and aas-api names in a shell. Both follow
 // identity_source, the way ingestion last resolved the device: the issued id, the UUID, or else the id
 // the device reported, else the issued id. An arm in one and not the other names two topics.
 // -------------------------------------------------------------------------------------------------

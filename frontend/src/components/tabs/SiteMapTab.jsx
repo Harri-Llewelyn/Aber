@@ -1,8 +1,8 @@
 import React, { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
-import { RouteLink } from '../common/RouteLink'
 import { OverflowText } from '../common/OverflowText'
 import { RecordChip } from '../common/RecordChip'
-import { areaUrl, cellUrl, deviceUrl, gatewayUrl, tabUrl } from '../../routes'
+import { AREA_WIDE_BRANCH, PlaceTree, areaNodes, equipmentNodes, placeIndex } from '../common/PlaceTree'
+import { areaUrl, cellUrl, tabUrl } from '../../routes'
 import { alertIndex, alertForDevice, alertState } from '../../utils/alertSubjects'
 import { api } from '../../api'
 import { REALTIME_ENABLED, STALENESS_TICK_MS, refreshInterval } from '../../constants'
@@ -11,7 +11,6 @@ import { useRealtimeTable } from '../../hooks/useRealtimeTable'
 import { useClockTick } from '../../hooks/useClockTick'
 import { useArrivalSelection } from '../../hooks/useArrivalSelection'
 import { useUrlState, queryOf } from '../../hooks/useUrlState'
-import { gatewayLiveStatus, formatHeartbeat } from '../../utils/gatewayStatus'
 import { gatewayFleetCounts } from '../../utils/fleetCounts'
 import { useSetting } from '../../hooks/useSettings'
 import { HelpTip } from '../common/HelpTip'
@@ -31,19 +30,11 @@ import {
 } from '../../utils/cellResolution'
 import { areaWideInService, inServiceDevices, inServiceGateways } from '../../utils/inService'
 import { isPlaced } from '../../utils/areaPlans'
-import { areaWarnings, cellWarnings } from '../../utils/drawerWarnings'
+import { areaWarnings } from '../../utils/drawerWarnings'
 import { cellIconComponent } from '../../utils/cellIcon'
 import { areaIconComponent } from '../../utils/areaIcon'
-import {
-  DEVICE_STATUS,
-  deviceLifecycleStatus,
-  deviceChipClass,
-  deviceChipNote,
-  deviceStatusTitle,
-  deviceDotStyle,
-  devicesOnlineLabel,
-  rollupDeviceStatus
-} from '../../utils/deviceStatus'
+import { devicesOnlineLabel } from '../../utils/deviceStatus'
+import { STATUS_LABEL, STATUS_WORD, placeDotStyle, placeState } from '../../utils/placeState'
 import {
   IconMap,
   IconLayoutDashboard,
@@ -51,10 +42,7 @@ import {
   IconArchive,
   IconShieldAlert,
   IconBot,
-  IconAlertTriangle,
-  IconAlertCircle,
   IconCheck,
-  IconZap,
   IconRadio,
   IconCpu
 } from '../common/Icons'
@@ -69,10 +57,6 @@ import {
 const COLUMNS_FOR = (n) => Math.min(3, Math.max(1, n))
 const PIN_SIZE = { 1: 40, 2: 36, 3: 28 }
 const PIN_ICON = { 1: 20, 2: 16, 3: 12 }
-
-/** What an area panel's chip says of a gateway or device that serves the whole area: a flag, and its tooltip. */
-const AREA_WIDE_FLAG = { text: 'AREA-WIDE', tone: 'muted' }
-const SERVES_THE_AREA = 'It serves the whole area.'
 
 /**
  * An area card's name: the button that opens its panel, with `tip`, the area's state, as its tooltip.
@@ -100,9 +84,10 @@ function AreaCardName({ name, tip, selected, onToggle }) {
  * The Site Map, one card: the ISA-95 ladder and the legend, the three lanes that belong to no
  * area, then every live area as its own plan with every one of its cells pinned on it; archived
  * areas are drawn only on request. Read only: assets are filed on their own pages, and cells are
- * placed on the plan from the Cells page. One context panel serves the lanes, the areas and the
- * pins: whichever was clicked last. The open panel is in the address (`?area=`, `?cell=` or
- * `?lane=`), and `?area=<id>` from another page opens on that area and scrolls to it.
+ * placed on the plan from the Cells page. One context panel serves the lanes and the areas:
+ * whichever was clicked last. A pin opens its area's panel with the cell's branch of the tree open.
+ * The open panel is in the address (`?area=` with `?cell=` for the open cell, or `?lane=`), and
+ * `?area=<id>` from another page opens on that area and scrolls to it.
  */
 export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSelectArea, showToast, onNavigateTab, activeAlerts = [] }) {
   const [cells, setCells]     = useState([])
@@ -143,29 +128,31 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
   const [showArchived, setShowArchived] = useUrlState('archived', false)
   const archivedAreas = areas.filter(a => a.is_archived)
   const visibleAreas = showArchived ? areas : areas.filter(a => !a.is_archived)
-  const hiddenAreaIds = new Set(showArchived ? [] : archivedAreas.map(a => a.area_id))
 
   /**
-   * What the panel shows: a lane by key, an area by id, or a cell by id. Ids rather than objects
-   * because this page polls, and an object would go stale. Choosing one clears the others: there
-   * is one panel.
+   * What the panel shows: a lane by key, or an area by id with the cell whose branch is open. Ids
+   * rather than objects because this page polls, and an object would go stale. Choosing a lane or an
+   * area clears the other: there is one panel.
    */
   const [openLane, setOpenLane] = useUrlState('lane', '', { allowed: [SOURCE_SITE_WIDE, SOURCE_SIMULATED, SOURCE_UNASSIGNED] })
   const [selectedCellId, setSelectedCellId] = useUrlState('cell')
   const [selectedAreaId, setSelectedAreaId] = useUrlState('area')
-  // Resolved against what is drawn, so hiding an area closes its panel or its cell's. Not before
-  // the first read, which would close a panel the address opened.
-  const selectedCell = cells.find(c => c.cell_id === selectedCellId && !hiddenAreaIds.has(c.area_id)) || null
+  // Resolved against what is drawn, so hiding an area closes its panel. Not before the first read,
+  // which would close a panel the address opened.
   const selectedArea = visibleAreas.find(a => a.area_id === selectedAreaId) || null
-  useEffect(() => {
-    if (!loading && selectedCellId && !selectedCell) setSelectedCellId(null)
-  }, [loading, selectedCellId, selectedCell, setSelectedCellId])
   useEffect(() => {
     if (!loading && selectedAreaId && !selectedArea) setSelectedAreaId(null)
   }, [loading, selectedAreaId, selectedArea, setSelectedAreaId])
-  const toggleCell = (cellId) => {
-    setOpenLane(null); setSelectedAreaId(null)
-    setSelectedCellId(id => id === cellId ? null : cellId)
+  // The area whose Area-Wide branch is open, which the address does not name: it is not a cell.
+  const [wideOpenIn, setWideOpenIn] = useState(null)
+  /** A pin, here or in the expanded plan: its area's panel, with the cell's branch open. */
+  const openCell = (cell) => {
+    setOpenLane(null); setSelectedAreaId(cell.area_id); setSelectedCellId(cell.cell_id)
+  }
+  /** A pin on a card: as openCell(), or its branch closed again when it is the open one. */
+  const toggleCell = (cell) => {
+    if (selectedAreaId === cell.area_id && selectedCellId === cell.cell_id) setSelectedCellId(null)
+    else openCell(cell)
   }
   const toggleArea = (areaId) => {
     setOpenLane(null); setSelectedCellId(null)
@@ -185,24 +172,24 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
   }
 
   // The area whose plan is open window-sized, resolved against what is drawn. A pin clicked there
-  // closes the dialog and opens its cell's panel; it opens rather than toggles, as the panel behind
-  // the dialog cannot be seen.
+  // closes the dialog and opens the area's panel at that cell; it opens rather than toggles, as the
+  // panel behind the dialog cannot be seen.
   const [expandedAreaId, setExpandedAreaId] = useState(null)
   const expandedArea = visibleAreas.find(a => a.area_id === expandedAreaId) || null
-  const openCellFromDialog = (cellId) => {
+  const openCellFromDialog = (cell) => {
     setExpandedAreaId(null)
-    setOpenLane(null); setSelectedAreaId(null); setSelectedCellId(cellId)
+    openCell(cell)
   }
 
-  // Arriving from a plan on the Areas or Cells page names one area: open its panel, draw it even
-  // when archived, and bring its card into view once it is drawn.
+  // Arriving from a plan on the Areas or Cells page names one area: open its panel, at the cell the
+  // address names with it, draw it even when archived, and bring its card into view once it is drawn.
   // The scroll waits in a ref for the render that draws the card: showing an archived area is an
   // address change, which renders apart from React state.
   const [arrivalAreaId] = useState(() => queryOf().get('area') || '')
   const scrollToAreaId = useRef(null)
   useArrivalSelection(arrivalAreaId, areas, (a, id) => a.area_id === id, (a) => {
     if (a.is_archived) setShowArchived(true)
-    setOpenLane(null); setSelectedCellId(null); setSelectedAreaId(a.area_id)
+    setOpenLane(null); setSelectedAreaId(a.area_id)
     scrollToAreaId.current = a.area_id
   })
   useLayoutEffect(() => {
@@ -231,159 +218,30 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
     [SOURCE_SIMULATED]: liveAssets.filter(a => a.location_source === SOURCE_SIMULATED)
   }), [liveAssets])
 
-  // Neither alert state names what raised the alert: the map relays one and evaluates no threshold
-  // of its own, and more than one thing writes them.
-  const STATUS_LABEL = {
-    attention: 'Needs attention — a device here is quarantined, waiting to be admitted',
-    normal: 'Normal — at least one device here is online',
-    idle: 'Nothing live — no device here is currently reporting',
-    alert: 'Alert firing — an alert is firing against a device here',
-    acknowledged: 'Alert acknowledged — an alert against a device here has been acknowledged'
-  }
-  const STATUS_WORD = {
-    attention: 'Needs attention', normal: 'Online', idle: 'Nothing live', alert: 'Alert firing',
-    acknowledged: 'Alert acknowledged'
-  }
-
-  /**
-   * The pin state of a set of devices: alert while any alert on them is nobody's, acknowledged
-   * while every one is somebody's, and otherwise the connectivity rollup.
-   */
-  const stateOf = (devices) => {
-    const states = devices.map(d => alertState(alertForDevice(alerts, d)))
-    const alert = states.includes('alert')
-    const acknowledged = !alert && states.includes('acknowledged')
-    const status = rollupDeviceStatus(devices)
-    return { status, alert, acknowledged, pin: alert ? 'alert' : acknowledged ? 'acknowledged' : status }
-  }
+  /** The pin state of a set of devices (utils/placeState.js). */
+  const stateOf = (devices) => placeState(devices, alerts)
 
   const cellGatewaysOf = (cell) => liveGateways.filter(g => g.cell_id === cell.cell_id)
   const cellDevicesOf = (cell) => devicesByCell.get(cell.cell_id) || []
   const areaWideOf = (area) => areaWideInService(area.area_id, liveAssets, liveGateways)
   const cellsOf = (area) => cells.filter(c => c.area_id === area.area_id && !c.is_archived)
 
-  const deviceChip = (a) => {
-    const status = deviceLifecycleStatus(a)
-    const alert = alertForDevice(alerts, a)
-    return (
-      <RouteLink
-        key={a.asset_id}
-        className={`chip ${deviceChipClass(a, alert)}`}
-        to={deviceUrl(a.asset_id)}
-        onNavigate={() => onSelectDevice?.(a.asset_id)}
-        style={{ userSelect: 'none' }}
-        title={`${a.asset_name} [${a.asset_id}] — ${alert ? `${alertState(alert) === 'acknowledged' ? 'ALERT ACKNOWLEDGED' : 'ALERT'}: ${alert.alert_name}${alert.summary ? ` — ${alert.summary}` : ''}` : deviceStatusTitle(status)} — Click to view on Devices page`}
-      >
-        <IconCpu size={11} />
-        <OverflowText className="chip-name">{a.asset_name}</OverflowText>
-        {status === DEVICE_STATUS.QUARANTINED && (
-          <span className="chip-flag" style={{ color: 'var(--warning-text)' }}>QUAR</span>
-        )}
-        {status === DEVICE_STATUS.OFFLINE && (
-          <span className="chip-flag">OFF</span>
-        )}
-        {/* An alert carries a flag as well as a hue: never colour alone. The glyph and wording are
-            DevicesTab's, so a device does not answer to two names on two pages. */}
-        {/* The alert's name is in the chip's tooltip, so the flag carries none of its own. */}
-        {alertState(alert) === 'acknowledged' && (
-          <span
-            className="chip-flag"
-            style={{ color: 'var(--danger-text)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-          >
-            <IconCheck size={10} /> ACKNOWLEDGED
-          </span>
-        )}
-        {alertState(alert) === 'alert' && (
-          <span
-            className="chip-flag"
-            style={{ color: 'var(--danger-text)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-          >
-            {alert.severity === 'critical'
-              ? <><IconAlertCircle size={10} /> ALARM</>
-              : <><IconAlertTriangle size={10} /> WARNING</>}
-          </span>
-        )}
-      </RouteLink>
-    )
-  }
-
-  const gatewayChip = (g) => {
-    const gwStatus = gatewayLiveStatus(g)
-    return (
-      <RouteLink
-        key={g.gateway_id}
-        className="chip chip-gw"
-        title={`Gateway ${g.gateway_name} [${g.gateway_id}] ${g.deployment === 'host' ? '(Host-run gateway)' : ''} (${gwStatus}, heartbeat ${formatHeartbeat(g.last_heartbeat)}) — ${g.device_count} device(s) — Click to view on Gateways page`}
-        to={gatewayUrl(g.gateway_id)}
-        onNavigate={() => onSelectGateway?.(g.gateway_id)}
-        style={{ borderColor: g.deployment === 'host' ? 'var(--accent)' : undefined }}
-      >
-        {/* Three outcomes, not two: a red dot on a gateway nobody has installed yet is a fault
-            report on an unfinished task. */}
-        <span className={`badge-dot ${
-          gwStatus === 'ONLINE' ? 'badge-online'
-            : gwStatus === 'PENDING_ENROLLMENT' ? 'badge-pending'
-              : gwStatus === 'AWAITING_BIRTH' ? 'badge-provisioned'
-                : 'badge-danger'}`} />
-        <OverflowText className="chip-name mono">{g.gateway_name}</OverflowText>
-        {g.deployment === 'host' && <span className="chip-flag" style={{ color: 'var(--accent-text)' }} role="img" aria-label="Runs on this host"><IconZap size={9} /></span>}
-      </RouteLink>
-    )
-  }
-
-  /** A cell as a chip that opens its panel: in the unfiled tray, and in its area's panel. */
-  const cellChip = (c, note, unplaced = false) => {
-    const state = stateOf(cellDevicesOf(c))
-    const Icon = cellIconComponent(c.icon)
-    // A ring for an acknowledged alert, as the tile dot and the device chips draw it.
-    return (
-      <RecordChip
-        key={c.cell_id}
-        title={`${STATUS_WORD[state.pin]} — ${note}`}
-        selected={selectedCellId === c.cell_id}
-        onClick={() => toggleCell(c.cell_id)}
-        dot={state.pin === 'acknowledged'
-          ? { background: 'transparent', boxShadow: 'inset 0 0 0 1.5px var(--danger)' }
-          : { background: state.pin === 'alert' ? 'var(--danger)' : state.status === 'normal' ? 'var(--success)' : state.status === 'attention' ? 'var(--warning)' : 'var(--text-dim)' }}
-        icon={<Icon size={11} />}
-        name={c.cell_name}
-        flag={unplaced && { text: 'NOT PLACED', tone: 'warning' }}
-      />
-    )
-  }
-
-  /** A gateway in the cell and area panels: a chip that opens it on the Gateways page. */
-  const panelGatewayChip = (g, areaWide = false) => (
-    <RecordChip
-      key={g.gateway_id}
-      kind="gateways"
-      to={gatewayUrl(g.gateway_id)}
-      onNavigate={() => onSelectGateway?.(g.gateway_id)}
-      name={g.gateway_name}
-      note={areaWide && SERVES_THE_AREA}
-      flag={areaWide && AREA_WIDE_FLAG}
-    />
-  )
-
-  /** A device in the cell and area panels: its state's dot, and a flag while an alert fires on it. */
-  const panelDeviceChip = (d, areaWide = false) => {
-    const alert = alertForDevice(alerts, d)
-    return (
-      <RecordChip
-        key={d.asset_id}
-        kind="devices"
-        to={deviceUrl(d.asset_id)}
-        onNavigate={() => onSelectDevice?.(d.asset_id)}
-        name={d.asset_name}
-        note={`${deviceChipNote(d, alert)}${areaWide ? ` ${SERVES_THE_AREA}` : ''}`}
-        dot={deviceDotStyle(d, alert)}
-        flag={[
-          alert && { text: alertState(alert) === 'acknowledged' ? 'ACKNOWLEDGED' : alert.severity === 'critical' ? 'ALARM' : 'WARNING', tone: 'danger' },
-          areaWide && AREA_WIDE_FLAG
-        ]}
-      />
-    )
-  }
+  // The open branch is a cell in service in the open area; any other leaves the address. Before the
+  // arrival below, which sets it again for an older link.
+  const selectedCell = selectedArea ? cellsOf(selectedArea).find(c => c.cell_id === selectedCellId) || null : null
+  useEffect(() => {
+    if (!loading && selectedCellId && !selectedCell) setSelectedCellId(null)
+  }, [loading, selectedCellId, selectedCell, setSelectedCellId])
+  // An older link names a cell alone: open its area at that cell, drawn even when archived. A cell
+  // in no area has no panel to open.
+  const [arrivalCellId] = useState(() => (queryOf().get('area') ? '' : queryOf().get('cell') || ''))
+  useArrivalSelection(arrivalCellId, cells, (c, id) => c.cell_id === id, (c) => {
+    const area = areas.find(a => a.area_id === c.area_id)
+    if (!area || c.is_archived) return
+    if (area.is_archived) setShowArchived(true)
+    openCell(c)
+    scrollToAreaId.current = area.area_id
+  })
 
   // Site-Wide first as stable context, Simulated as what not to trust, Unassigned last as the
   // thing to act on. A gateway's lane is read from its own columns: gateways have no inheritance.
@@ -458,8 +316,8 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
         Icon={cellIconComponent(c.icon)}
         label={c.cell_name}
         iconSize={PIN_ICON[columns]}
-        selected={selectedCellId === c.cell_id}
-        onClick={() => toggleCell(c.cell_id)}
+        selected={selectedCell?.cell_id === c.cell_id}
+        onClick={() => toggleCell(c)}
         title={`${c.cell_name} — ${STATUS_WORD[state.pin]} — ${gateways.length} gateway(s), ${devices.length} device(s)`}
       />
     )
@@ -467,7 +325,7 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
 
   /**
    * One area, drawn as its plan with every cell it holds pinned on it. The whole card opens the
-   * area's panel and each pin opens its cell's, so nothing is hidden behind a view you have to
+   * area's panel and each pin opens it at its cell, so nothing is hidden behind a view you have to
    * enter. The card takes focus and opens on Enter or Space, as a row does, but carries no role:
    * a role="button" around the name button and the pins would be a lie to a screen reader.
    */
@@ -552,11 +410,8 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
     )
   }
 
-  const selectedState = selectedCell ? stateOf(cellDevicesOf(selectedCell)) : null
-  const selectedCellArea = selectedCell ? areas.find(a => a.area_id === selectedCell.area_id) : null
-  const selectedAlerts = selectedCell
-    ? cellDevicesOf(selectedCell).map(d => ({ device: d, alert: alertForDevice(alerts, d) })).filter(x => x.alert)
-    : []
+  // What every tree in the panel reads: the lists this page holds, and its in-place navigation.
+  const ix = placeIndex({ cells, areas, gateways: gwList, devices: assets, alerts, onSelectDevice, onSelectGateway, onSelectCell })
 
   /**
    * The status badge of a drawer's subtitle: an alert firing outranks the connectivity rollup. An
@@ -578,7 +433,7 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
     return <Badge tone={tone} size="sm" title={STATUS_LABEL[state.pin]}>{STATUS_WORD[state.pin]}</Badge>
   }
 
-  /** The panel's contents for the open lane: what it is, and its assets as chips. */
+  /** The panel's contents for the open lane: what it is, and its gateways with their devices under them. */
   const lanePanel = openLaneView ? (() => {
     const { lane, devices: laneAssets, gateways: laneGateways } = openLaneView
     const LaneIcon = lane.icon
@@ -595,17 +450,14 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
       ),
       fields: [
         { label: 'What this lane holds', value: lane.hint, full: true },
-        laneGateways.length === 0 && laneAssets.length === 0 && { label: 'Assets', value: lane.empty, full: true },
-        laneGateways.length > 0 && {
-          label: `Gateways (${laneGateways.length})`,
-          value: <div className="context-device-list">{laneGateways.map(gatewayChip)}</div>,
-          full: true
-        },
-        laneAssets.length > 0 && {
-          label: `Devices (${laneAssets.length})`,
-          value: <div className="context-device-list">{laneAssets.map(deviceChip)}</div>,
-          full: true
-        }
+        laneGateways.length === 0 && laneAssets.length === 0
+          ? { label: 'Assets', value: lane.empty, full: true }
+          : {
+            label: devicesOnlineLabel(laneAssets, 'Gateways and Devices'),
+            value: <PlaceTree key={lane.key} nodes={equipmentNodes(lane.key, laneAssets, laneGateways, ix)} label={`The ${lane.title} lane's gateways and devices`} />,
+            full: true,
+            help: 'Its gateways, each with its devices in this lane under it. A gateway filed elsewhere is dashed, with where it is filed. A device with no gateway is at the top.'
+          }
       ].filter(Boolean),
       // Each action is offered only while the lane holds something to act on. Both are marked
       // primary; the panel draws the first one offered as the primary.
@@ -616,7 +468,7 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
     }
   })() : null
 
-  /** The panel's contents for the selected area: its cells, gateways and devices as chips. */
+  /** The panel's contents for the selected area: its cells, gateways and devices as a tree. */
   const areaPanel = selectedArea ? (() => {
     const areaCells = cellsOf(selectedArea)
     const wide = areaWideOf(selectedArea)
@@ -624,6 +476,7 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
     const gateways = [...areaCells.flatMap(cellGatewaysOf), ...wide.gateways]
     const state = stateOf(devices)
     const AreaGlyph = areaIconComponent(selectedArea.icon)
+    const nodes = areaNodes(selectedArea, areaCells, ix)
     return {
       type: 'AREA',
       title: selectedArea.area_name,
@@ -641,30 +494,23 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
       description: { value: selectedArea.description },
       fields: [
         {
-          label: 'Cells',
-          value: areaCells.length
-            ? <div className="context-device-list">{areaCells.map(c => isPlaced(c)
-              ? cellChip(c, 'click for its details')
-              : cellChip(c, 'no place on the plan yet; set one in Edit Details on the Cells page', true))}</div>
+          label: devicesOnlineLabel(devices, 'Cells, Gateways and Devices'),
+          value: nodes.length
+            ? (
+              <PlaceTree
+                key={selectedArea.area_id}
+                nodes={nodes}
+                label={`${selectedArea.area_name}: its cells, gateways and devices`}
+                open={selectedCell?.cell_id || (wideOpenIn === selectedArea.area_id ? AREA_WIDE_BRANCH : null)}
+                onOpen={(id) => {
+                  setWideOpenIn(id === AREA_WIDE_BRANCH ? selectedArea.area_id : null)
+                  setSelectedCellId(id === AREA_WIDE_BRANCH ? null : id)
+                }}
+              />
+            )
             : null,
           full: true,
-          help: 'Click one for its details. NOT PLACED marks a cell filed here with no place on the plan, so nothing pins it.'
-        },
-        {
-          label: 'Gateways',
-          value: gateways.length
-            ? <div className="context-device-list">{gateways.map(g => panelGatewayChip(g, wide.gateways.includes(g)))}</div>
-            : null,
-          full: true,
-          help: 'The gateways of its cells, then any that serve the whole area (AREA-WIDE)'
-        },
-        {
-          label: devicesOnlineLabel(devices),
-          value: devices.length
-            ? <div className="context-device-list">{devices.map(d => panelDeviceChip(d, wide.devices.includes(d)))}</div>
-            : null,
-          full: true,
-          help: 'Devices that resolve to its cells, then any that serve the whole area (AREA-WIDE), such as its building management system'
+          help: 'Its cells, each with its gateways and their devices, then what serves the whole area (Area-Wide). A pin opens its cell here. NOT PLACED marks a cell with no place on the plan.'
         }
       ],
       actions: [
@@ -678,80 +524,7 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
     }
   })() : null
 
-  /** The panel's contents for the selected cell: where it is, and what resolves to it. */
-  const SelectedCellIcon = cellIconComponent(selectedCell?.icon)
-  const SelectedCellAreaIcon = areaIconComponent(selectedCellArea?.icon)
-  const cellPanel = {
-    type: 'CELL',
-    title: selectedCell?.cell_name || '',
-    icon: selectedCell && <SelectedCellIcon size={16} />,
-    subtitle: selectedCell && (
-      <>
-        {stateBadge(selectedState, cellDevicesOf(selectedCell))}
-        <Badge size="sm">{plural(cellGatewaysOf(selectedCell).length, 'Gateway')} · {plural(cellDevicesOf(selectedCell).length, 'Device')}</Badge>
-        {selectedCell.is_archived && <ArchivedBadge size="sm" />}
-      </>
-    ),
-    warnings: [
-      // Firing against devices in this cell. Acknowledged from the alert counter in the top bar.
-      ...selectedAlerts.map(({ device, alert }) => ({
-        id: `alert-${device.asset_id}`,
-        tone: alert.severity === 'critical' ? 'danger' : 'warning',
-        text: (
-          <>
-            <strong>{alertState(alert) === 'acknowledged' ? 'Alert acknowledged' : 'Alert firing'}: {alert.alert_name}</strong>
-            {' '}— {device.asset_name}{alert.summary ? `: ${alert.summary}` : ''}
-          </>
-        )
-      })),
-      ...cellWarnings(selectedCell)
-    ],
-    recordId: selectedCell && { label: 'Cell UUID', value: selectedCell.cell_id },
-    description: selectedCell && { value: selectedCell.description },
-    fields: selectedCell ? [
-      {
-        label: 'Where',
-        // A chip that opens the area's panel, as an area's cell chips open theirs.
-        value: selectedCellArea
-          ? (
-            <RecordChip
-              icon={<SelectedCellAreaIcon size={11} />}
-              name={selectedCellArea.area_name}
-              title="Open its area's details in this panel"
-              onClick={() => toggleArea(selectedCellArea.area_id)}
-            />
-          )
-          : 'Unfiled',
-        full: true,
-        help: 'The area this cell is filed in, as set on the Cells page'
-      },
-      {
-        label: 'Gateways',
-        value: cellGatewaysOf(selectedCell).length
-          ? <div className="context-device-list">{cellGatewaysOf(selectedCell).map(g => panelGatewayChip(g))}</div>
-          : null,
-        full: true
-      },
-      {
-        label: devicesOnlineLabel(cellDevicesOf(selectedCell)),
-        value: cellDevicesOf(selectedCell).length
-          ? <div className="context-device-list">{cellDevicesOf(selectedCell).map(d => panelDeviceChip(d))}</div>
-          : null,
-        full: true,
-        help: 'Devices that resolve to this cell: its gateways\' devices, plus any filed here explicitly'
-      }
-    ].filter(Boolean) : [],
-    actions: selectedCell ? [
-      {
-        label: 'View in Cells', icon: <IconLayoutDashboard size={13} />, primary: true,
-        to: onSelectCell ? cellUrl(selectedCell.cell_id) : tabUrl('cells'),
-        onClick: () => onSelectCell ? onSelectCell(selectedCell.cell_id) : onNavigateTab?.('cells'),
-        title: 'Edit this cell, or place it on its area plan, on the Cells page'
-      }
-    ] : []
-  }
-
-  const panel = openLaneView ? lanePanel : selectedArea ? areaPanel : cellPanel
+  const panel = openLaneView ? lanePanel : areaPanel
 
   // The legend decodes the pin colours and the tile dots: in the toolbar, and again in the expanded
   // plan's header. Each entry takes focus, so its meaning is the keyboard's as well.
@@ -768,10 +541,10 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
     </div>
   )
 
-  /** The card's pin at the one-column size; a click opens the cell from the dialog. */
+  /** The card's pin at the one-column size; a click opens the area at the cell from the dialog. */
   const expandedPin = (c) => {
     const pin = cellPin(c)
-    return pin && React.cloneElement(pin, { iconSize: PIN_ICON[1], onClick: () => openCellFromDialog(c.cell_id) })
+    return pin && React.cloneElement(pin, { iconSize: PIN_ICON[1], onClick: () => openCellFromDialog(c) })
   }
 
   return (
@@ -890,7 +663,22 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
                             <IconShieldAlert size={12} /> Unfiled — in no area yet
                           </span>
                           <div className="context-device-list">
-                            {unfiledCells.map(c => cellChip(c, 'in no area; file it on the Areas page'))}
+                            {/* In no area, a cell has no panel here: each opens on the Cells page. */}
+                            {unfiledCells.map(c => {
+                              const Icon = cellIconComponent(c.icon)
+                              return (
+                                <RecordChip
+                                  key={c.cell_id}
+                                  kind="cells"
+                                  to={cellUrl(c.cell_id)}
+                                  onNavigate={onSelectCell && (() => onSelectCell(c.cell_id))}
+                                  icon={<Icon size={11} />}
+                                  name={c.cell_name}
+                                  dot={placeDotStyle(stateOf(cellDevicesOf(c)))}
+                                  note="It is in no area: file it on the Areas page."
+                                />
+                              )
+                            })}
                           </div>
                         </div>
                       </div>
@@ -904,7 +692,7 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
       </div>
 
       <ContextPanel
-        open={!!(openLaneView || selectedArea || selectedCell)}
+        open={!!(openLaneView || selectedArea)}
         onClose={closePanel}
         onCopy={showToast}
         {...panel}

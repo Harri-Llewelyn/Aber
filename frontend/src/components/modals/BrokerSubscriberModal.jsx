@@ -129,7 +129,6 @@ export function BrokerSubscriberModal({ topics = null, onClose, onCreated, showT
             placeholder="Who uses it, and why it needs the plant's readings"
             value={description}
             onChange={(e) => setDescription(oneLine(e.target.value))}
-            style={{ resize: 'vertical' }}
             aria-required="true"
             {...fieldErrorProps(check.errors.description, 'subscriber-description-error', 'subscriber-description-hint')}
           />
@@ -194,11 +193,7 @@ function SubscriberSettings({ account, topics }) {
       <div className="form-group">
         <div className="form-label" id="subscriber-topics-label">Topics It May Read</div>
         {topics && topics.length > 0 ? (
-          <ul
-            className="mono"
-            aria-labelledby="subscriber-topics-label"
-            style={{ listStyle: 'none', margin: '0 0 6px', padding: 0, fontSize: '12px' }}
-          >
+          <ul className="mono subscriber-topics" aria-labelledby="subscriber-topics-label">
             {topics.map(topic => <li key={topic}>{topic}</li>)}
           </ul>
         ) : (

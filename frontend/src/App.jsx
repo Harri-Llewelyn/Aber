@@ -77,6 +77,7 @@ import {
 import { api } from './api'
 
 import { ToastStack } from './components/common/Toast'
+import { NewerVersionBoundary } from './components/common/NewerVersion'
 import { AlertPill } from './components/common/AlertPill'
 import { NotificationHistory } from './components/common/NotificationHistory'
 import { SegmentedControl } from './components/common/SegmentedControl'
@@ -765,10 +766,12 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
         {/* What a page's search box reads to say whether `/` reaches it. */}
         <SingleKeyShortcutsContext.Provider value={singleKeyShortcuts}>
         <main className="content">
+          {/* A page whose chunk could not be loaded says so here, with Reload (NewerVersion.jsx). */}
+          <NewerVersionBoundary resetKey={tab}>
           <Suspense fallback={<div className="loading-wrap"><div className="spinner" /> Loading view…</div>}>
             {tab === 'site-map'       && <SiteMapTab activeAlerts={firingAlerts} onSelectDevice={showDevice} onSelectGateway={showGateway} onSelectCell={showCell} onSelectArea={showArea} showToast={showToast} onNavigateTab={t => setTab(t)} />}
             {tab === 'history'        && <HistoryTab showToast={showToast} userRole={userRole} onSelectDevice={showDevice} onSelectGateway={showGateway} />}
-            {tab === 'areas'          && <AreasTab showToast={showToast} onViewTrail={a => viewTrailFor(a.area_id, 'AREA')} onSelectCell={showCell} onSelectDevice={showDevice} onSelectGateway={showGateway} onShowOnSiteMap={showOnSiteMap} hasPermission={hasPermission} />}
+            {tab === 'areas'          && <AreasTab activeAlerts={firingAlerts} showToast={showToast} onViewTrail={a => viewTrailFor(a.area_id, 'AREA')} onSelectCell={showCell} onSelectDevice={showDevice} onSelectGateway={showGateway} onShowOnSiteMap={showOnSiteMap} hasPermission={hasPermission} />}
             {tab === 'cells'          && <CellsTab activeAlerts={firingAlerts} userRole={userRole} showToast={showToast} onViewTrail={c => viewTrailFor(c.cell_id, 'CELL')} onSelectDevice={showDevice} onSelectGateway={showGateway} onSelectArea={showArea} onShowOnSiteMap={showOnSiteMap} hasPermission={hasPermission} />}
             {tab === 'gateways'       && <GatewaysTab userRole={userRole} activeAlerts={firingAlerts} showToast={showToast} onViewTrail={g => viewTrailFor(g.gateway_id, 'GATEWAY')} onSelectCell={showCell} onSelectDevice={showDevice} hasPermission={hasPermission} />}
             {tab === 'devices'        && <DevicesTab showToast={showToast} userRole={userRole} onSelectGateway={showGateway} onSelectCell={showCell} onSelectArea={showArea} onSelectSchema={showSchema} onViewTrail={a => viewTrailFor(a.asset_id, 'DEVICE')} onViewApprovals={showApprovalsFor} hasPermission={hasPermission} activeAlerts={firingAlerts} unmappedMetricsTo={unmappedMetricsTo} />}
@@ -839,6 +842,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
               />
             )}
           </Suspense>
+          </NewerVersionBoundary>
         </main>
         </SingleKeyShortcutsContext.Provider>
         </HelpDrawerContext.Provider>

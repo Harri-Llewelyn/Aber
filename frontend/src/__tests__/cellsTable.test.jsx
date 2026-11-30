@@ -6,12 +6,12 @@ import { api } from '../api'
 import { expectCardHeading, expectSearchFirst, expectToolbarButton } from '../test/cardHeading'
 import { tooltipOf } from '../test/tooltips'
 import { dropdownButton, openDropdown, pick } from '../test/listFilters'
-import { devicesInCellUrl } from '../routes'
+import { devicesInServiceInCellsUrl } from '../routes'
 
 /**
- * The Cells page as a table. The context drawer holds the UUID, both membership lists as linking
- * chips, and every action; these tests pin that the row carries enough to scan by, and that what
- * the row does not carry is reachable in one click.
+ * The Cells page as a table. The context drawer holds the UUID, the cell's gateways and devices as a
+ * tree of linking chips, and every action; these tests pin that the row carries enough to scan by, and
+ * that what the row does not carry is reachable in one click.
  */
 
 vi.mock('../api', async () => {
@@ -73,12 +73,12 @@ beforeEach(() => { vi.clearAllMocks() })
 // The shape of the list
 
 describe('the cells table', () => {
-  it('renders one row per cell with the six columns', async () => {
+  it('renders one row per cell with the five columns, the Areas table\'s order', async () => {
     renderCells()
     await ready()
 
     expect([...table().querySelectorAll('thead th')].map(h => h.textContent.trim()))
-      .toEqual(['Icon', 'Cell Name', 'Area', 'Cell UUID', 'Assigned Gateways', 'Devices'])
+      .toEqual(['Icon', 'Cell', 'Area', 'Gateways', 'Devices'])
     expect(table().querySelectorAll('tbody tr')).toHaveLength(1)
   })
 
@@ -97,13 +97,14 @@ describe('the cells table', () => {
     expect(iconHeader.querySelector('.sr-only')).toBeTruthy()
   })
 
-  it('renders the UUID as a copy control rather than as plain text', async () => {
+  it('leaves the UUID to the drawer, where it is copied', async () => {
     renderCells()
     await ready()
 
-    // This is where somebody gets a cell id out of the app and into a query.
-    const uuidCell = rowFor('Assembly Line 1').querySelectorAll('td')[3]
-    expect(within(uuidCell).getByRole('button')).toHaveTextContent('cell-1')
+    expect(within(rowFor('Assembly Line 1')).queryByText('cell-1')).toBeNull()
+    fireEvent.click(within(table()).getByText('Assembly Line 1'))
+    await waitFor(() => expect(panel()).toBeTruthy())
+    expect(within(panel()).getByRole('button', { name: /cell-1/ })).toBeTruthy()
   })
 })
 
@@ -129,10 +130,10 @@ describe('assigned gateways and devices', () => {
     expect(within(row).queryByText(/Online$|Offline$/, { selector: '.badge' })).toBeNull()
   })
 
-  /* Every count on the page counts equipment in service, as the Site Map does: an archived device
-     and a replay lane are left out, the lane even where its row resolved into the cell. The
-     archived device is still listed, marked. */
-  it('counts only the devices in service, in the drawer and the sort', async () => {
+  /* Every count and list on the page is of equipment in service, as on the Site Map and the Areas
+     page: an archived device and a replay lane are left out, the lane even where its row resolved
+     into the cell. The Devices page's lifecycle filter finds the archived one. */
+  it('counts and lists only the devices in service, in the row, the drawer and the sort', async () => {
     const OTHER = { ...CELL, cell_id: 'cell-2', cell_name: 'Assembly Line 2', gateways: [{ ...GATEWAY, gateway_id: 'gw-2', gateway_name: 'Line_B_Gateway', cell_id: 'cell-2' }] }
     renderCells({}, {
       cells: [OTHER, CELL],
@@ -147,7 +148,8 @@ describe('assigned gateways and devices', () => {
     await ready()
 
     const row = rowFor('Assembly Line 1')
-    expect(within(row).getByRole('link', { name: /CNC_Old/ })).toHaveTextContent('ARCHIVED')
+    expect(within(row).queryByRole('link', { name: /CNC_Old/ })).toBeNull()
+    expect(within(row).getByRole('link', { name: /^CNC_Mill_01/ })).toBeTruthy()
 
     // Line 1 holds three device rows but one device in service, so it sorts before Line 2's two.
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
@@ -156,8 +158,8 @@ describe('assigned gateways and devices', () => {
     fireEvent.click(within(table()).getByText('Assembly Line 1'))
     await waitFor(() => expect(panel()).toBeTruthy())
     expect(within(panel()).getByText('1 Gateway · 1 Device')).toBeTruthy()
-    expect(within(panel()).getByText('Devices (1/1 online)')).toBeTruthy()
-    expect(within(panel()).getByRole('link', { name: /CNC_Old/ })).toHaveTextContent('ARCHIVED')
+    expect(within(panel()).getByText('Gateways and Devices (1/1 online)')).toBeTruthy()
+    expect(panel().querySelector('.place-tree')).not.toHaveTextContent('CNC_Old')
   })
 
   /* Online is counted as on the Gateways row and the Site Map's panel for the same cell. A
@@ -177,7 +179,7 @@ describe('assigned gateways and devices', () => {
 
     fireEvent.click(within(table()).getByText('Assembly Line 1'))
     await waitFor(() => expect(panel()).toBeTruthy())
-    expect(within(panel()).getByText('Devices (1/4 online · 1 quarantined · 1 awaiting first birth)')).toBeTruthy()
+    expect(within(panel()).getByText('Gateways and Devices (1/4 online · 1 quarantined · 1 awaiting first birth)')).toBeTruthy()
   })
 
   /* One test for the filter and its help: nothing in service in the cell. A gateway with no devices
@@ -213,9 +215,10 @@ describe('assigned gateways and devices', () => {
     })
     await ready()
 
-    // Five devices, shown three at a time; the rest is one link to their list.
+    // Five devices, three shown where nothing is measured; the rest is one link to the devices in
+    // service in the cell, as the row lists them.
     const row = rowFor('Assembly Line 1')
-    expect(within(row).getByRole('link', { name: 'and 2 more devices' })).toHaveAttribute('href', devicesInCellUrl('cell-1'))
+    expect(within(row).getByRole('link', { name: 'and 2 more devices' })).toHaveAttribute('href', devicesInServiceInCellsUrl(['cell-1']))
   })
 
   /* A quarantined device is pinned: it is the entry that calls for action. */
@@ -241,8 +244,8 @@ describe('assigned gateways and devices', () => {
     // A blank cell reads as contents that failed to load. The dash answers; the headers say what is missing.
     const row = rowFor('Assembly Line 1')
     const tds = row.querySelectorAll('td')
-    expect([tds[4].textContent, tds[5].textContent]).toEqual(['—', '—'])
-    expect(tds[5].querySelector('.cell-meta')).toBeTruthy()
+    expect([tds[3].textContent, tds[4].textContent]).toEqual(['—', '—'])
+    expect(tds[4].querySelector('.cell-meta')).toBeTruthy()
     // No Empty badge under the name repeats them.
     expect(within(row).queryByText('Empty')).toBeNull()
   })
@@ -535,9 +538,9 @@ describe('the cells table sorts by a column (#801)', () => {
     expect(address()).toBe('/cells?sort=-area')
   })
 
-  it('sorts Assigned Gateways and Devices by how many each row holds', async () => {
+  it('sorts Gateways and Devices by how many each row holds', async () => {
     await renderSorted()
-    fireEvent.click(screen.getByRole('button', { name: 'Assigned Gateways' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Gateways' }))
     expect(names()).toEqual(['Line 2', 'Line 3', 'Line 1', 'Line 4'])
 
     // The devices resolving to the cell, from the device list rather than the cell row.
@@ -550,7 +553,7 @@ describe('the cells table sorts by a column (#801)', () => {
   it('opens sorted when the address already holds a sort', async () => {
     await renderSorted('/cells?sort=-gateways')
     expect(names()).toEqual(['Line 4', 'Line 1', 'Line 3', 'Line 2'])
-    expect(screen.getByRole('columnheader', { name: 'Assigned Gateways' })).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByRole('columnheader', { name: 'Gateways' })).toHaveAttribute('aria-sort', 'descending')
     expect(address()).toBe('/cells?sort=-gateways')
   })
 })

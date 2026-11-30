@@ -244,11 +244,10 @@ describe('The Site Map hands a cell over to the Cells page', () => {
     />
   )
 
+  // The pin opens the area's panel at the cell, whose name in the tree is a link to it.
   const openPanel = async () => {
-    fireEvent.click(await screen.findByRole('button', { name: 'North Shop' }))
-    // The pin on the card: the area panel now lists the cell as a chip too.
-    fireEvent.click(within(document.querySelector('.area-card')).getByRole('button', { name: 'Assembly Line 1' }))
-    return screen.findByRole('link', { name: /View in Cells/ })
+    fireEvent.click(await waitFor(() => within(document.querySelector('.area-card')).getByRole('button', { name: 'Assembly Line 1' })))
+    return within(document.querySelector('.context-panel')).findByRole('link', { name: /^Assembly Line 1/ })
   }
 
   it('passes the clicked cell id to onSelectCell', async () => {
@@ -264,12 +263,13 @@ describe('The Site Map hands a cell over to the Cells page', () => {
 
   it('still navigates when no onSelectCell is wired, rather than doing nothing', async () => {
     api.get.mockImplementation(routes)
-    const onNavigateTab = vi.fn()
-    renderSiteMap({ onNavigateTab })
+    renderSiteMap()
 
     fireEvent.click(await openPanel())
 
-    expect(onNavigateTab).toHaveBeenCalledWith('cells')
+    expect(window.location.pathname).toBe('/cells')
+    expect(window.location.search).toBe('?search=cell-1')
+    window.history.replaceState({}, '', '/')
   })
 })
 

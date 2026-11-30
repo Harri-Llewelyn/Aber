@@ -93,7 +93,6 @@ export function ServicePrincipalDescribeModal({ principal, onClose, onChanged, s
           maxLength={PURPOSE_MAX}
           value={purpose}
           onChange={(e) => setPurpose(e.target.value)}
-          style={{ resize: 'vertical' }}
         />
         <div className="form-hint">The change is recorded in the Audit Trail with what it replaced.</div>
       </div>

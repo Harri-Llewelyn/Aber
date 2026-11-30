@@ -149,15 +149,15 @@ export function AssetConfigModal({ asset, schemas, onClose }) {
           <EmptyState icon={<IconFileText size={36} />} message="This device's schemas model no metrics, and it has reported none." />
         ) : (
           <div className="table-wrap">
-            <table className="modal-table">
+            <table className="modal-table config-compared">
               {/* Proportions, not content-sizing, so the name column is not left with whatever
                   the fixed-width badges leave. */}
               <colgroup>
-                <col style={{ width: '35%' }} />
-                <col style={{ width: '15%' }} />
-                <col style={{ width: '20%' }} />
-                <col style={{ width: '12%' }} />
-                <col style={{ width: '18%' }} />
+                <col className="config-col-name" />
+                <col className="config-col-status" />
+                <col className="config-col-value" />
+                <col className="config-col-datatype" />
+                <col className="config-col-updated" />
               </colgroup>
               <thead>
                 <tr>
@@ -192,10 +192,10 @@ export function AssetConfigModal({ asset, schemas, onClose }) {
           <table className="modal-table">
             {/* Same proportions with the Status column absent: its 15% goes to the metric name. */}
             <colgroup>
-              <col style={{ width: '45%' }} />
-              <col style={{ width: '23%' }} />
-              <col style={{ width: '13%' }} />
-              <col style={{ width: '19%' }} />
+              <col className="config-col-name" />
+              <col className="config-col-value" />
+              <col className="config-col-datatype" />
+              <col className="config-col-updated" />
             </colgroup>
             <thead>
               <tr>

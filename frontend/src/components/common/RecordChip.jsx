@@ -25,9 +25,8 @@ const flagsOf = (flag) => [].concat(flag ?? []).filter(Boolean).map(f => (typeof
  * the page; `icon` replaces the kind's (a cell's or an area's own), and null draws none. A gateway's
  * chip keeps its tinted border.
  *
- * Without `to` it is a button that acts on this page, its tooltip `title`: the Site Map's cell chip,
- * which opens the cell's panel, the Audit Trail's Changed by, which clears its filter, and the "N more"
- * that shows the rest of a list of chips.
+ * Without `to` it is a button that acts on this page, its tooltip `title`: the Audit Trail's Changed
+ * by, which clears its filter, and the "N more" that shows the rest of a list of chips.
  *
  *   <RecordChip kind="devices" to={deviceUrl(d.asset_id)} name={d.asset_name} dot={deviceDotStyle(d, alert)} />
  */

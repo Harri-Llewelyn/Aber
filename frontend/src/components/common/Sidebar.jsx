@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react'
 import { currentTabOf, groupedNav, tabHref } from '../../navigation'
 import { useHoverIntent } from '../../hooks/useHoverIntent'
 import { useUrl } from '../../hooks/useUrlState'
-import { IconChevronDown, IconChevronUp, IconChevronsDownUp } from './Icons'
+import { IconChevronsDownUp } from './Icons'
+import { DisclosureButton } from './DisclosureButton'
 import { OverflowText } from './OverflowText'
 import { RouteLink } from './RouteLink'
 import { Tooltip } from './Tooltip'
@@ -197,10 +198,10 @@ function PageLink({ page, href, current, signal, onNavigate, expanded, ariaCurre
 
 /**
  * A page with tabs, as disclosure navigation rather than a tree: the page's link, then a chevron
- * button (`aria-expanded`, `aria-controls`, its own name) that shows or hides a list of the tabs'
- * links, so Tab reaches the link, the chevron, then each tab, and no arrow keys are involved. The
- * list shows while the page is open and the rail is wide; the collapsed rail has no room for it,
- * and the page's own tab bar is one click away. The tabs carry no tooltips: one on every entry
+ * (DisclosureButton: `aria-expanded`, `aria-controls`, its own name) that shows or hides a list of
+ * the tabs' links, so Tab reaches the link, the chevron, then each tab, and no arrow keys are
+ * involved. The list shows while the page is open and the rail is wide; the collapsed rail has no
+ * room for it, and the page's own tab bar is one click away. The tabs carry no tooltips: one on every entry
  * would flash as the pointer moves down the rail. A label too long for the rail slides on hover or
  * focus, and wraps under reduced motion (App.css).
  *
@@ -232,16 +233,13 @@ function SidebarPage({ page, href, current, signal, onNavigate, currentTabId, op
           expanded={expanded}
           ariaCurrent={shown ? 'true' : 'page'}
         />
-        <button
-          type="button"
+        <DisclosureButton
           className="sidebar-disclosure"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-label={`Show the ${page.label} tabs`}
-          onClick={() => onToggle(page.id)}
-        >
-          {open ? <IconChevronUp size={14} aria-hidden="true" /> : <IconChevronDown size={14} aria-hidden="true" />}
-        </button>
+          open={open}
+          controls={listId}
+          label={`Show the ${page.label} tabs`}
+          onToggle={() => onToggle(page.id)}
+        />
       </div>
 
       <ul id={listId} className="sidebar-tabs" aria-label={`${page.label} tabs`} hidden={!shown}>

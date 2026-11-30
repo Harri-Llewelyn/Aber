@@ -200,8 +200,8 @@ describe('every drawer about a record passes its id', () => {
     'components/tabs/MetricsTab.jsx': 1, // a name devices declare that no catalog row has
     'components/tabs/PeopleSection.jsx': 1, // a person, by their email
   }
-  /** One ContextPanel whose panel is one of three objects: a lane's, which is no record, and these. */
-  const PANELS_IN_AN_OBJECT = { 'components/tabs/SiteMapTab.jsx': ['areaPanel', 'cellPanel'] }
+  /** One ContextPanel whose panel is one of two objects: a lane's, which is no record, and an area's. */
+  const PANELS_IN_AN_OBJECT = { 'components/tabs/SiteMapTab.jsx': ['areaPanel'] }
 
   const files = fs.readdirSync(path.join(SRC, 'components'), { recursive: true })
     .map(f => `components/${String(f).split(path.sep).join('/')}`)
