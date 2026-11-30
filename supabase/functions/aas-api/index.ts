@@ -24,11 +24,12 @@ import { gatewayKey } from "../_shared/gatewayKey.ts";
 import { logFailure, REQUEST_ID_HEADER, requestIdOf, SERVER_FAILURE } from "../_shared/failure.ts";
 import { conceptDescriptionRoute } from "./conceptDescriptions.ts";
 import { discoveryRoute } from "./discovery.ts";
-import { ClientMistake, identifierIn, json, paged, pageSize, problem } from "./http.ts";
+import { ClientMistake, identifierIn, json, paged, pageAfter, pageSize, problem, refuseUnknownModifiers } from "./http.ts";
 import { elementAt } from "./idShortPath.ts";
 import { registryRoute } from "./registry.ts";
-import { assetOf, devicePage, shellById, shellFor } from "./shells.ts";
-import { submodelValueOnly, valueOnly } from "./valueOnly.ts";
+import { shellPage } from "./shellSearch.ts";
+import { assetOf, devicePage, shellById, shellFor, submodelPage } from "./shells.ts";
+import { elementValueOnly, submodelValueOnly } from "./valueOnly.ts";
 
 const SERVICE_NAME = "aas-api";
 
@@ -116,29 +117,17 @@ export default async function handler(req: Request): Promise<Response> {
     const wantsValue = path.endsWith("/$value");
     const bare = wantsValue ? path.slice(0, -"/$value".length) : path;
 
-    // GET /shells: every shell this deployment publishes.
+    // GET /shells: every shell this deployment publishes, or those its idShort and assetIds name.
     if (bare === "/shells") {
-      const { page, nextCursor } = await devicePage(supabase, limit, cursor);
-      const shells = [];
-      for (const row of page) {
-        const built = await shellFor(supabase, String(row.sparkplug_id));
-        if (built) shells.push(built.shell);
-      }
-      return json(paged(shells, nextCursor));
+      const { shells, nextCursor } = await shellPage(supabase, url, limit, cursor);
+      return json(paged(shells.map((built) => built.shell), nextCursor));
     }
 
-    // GET /submodels: every submodel, across every shell.
+    // GET /submodels: every submodel, across every shell, `limit` of them a page.
     if (bare === "/submodels") {
-      const { page, nextCursor } = await devicePage(supabase, limit, cursor);
-      const submodels = [];
-      for (const row of page) {
-        const built = await shellFor(supabase, String(row.sparkplug_id));
-        if (built) submodels.push(...built.submodels);
-      }
-      return json(paged(
-        wantsValue ? submodels.map(submodelValueOnly) : submodels,
-        nextCursor,
-      ));
+      refuseUnknownModifiers(url);
+      const { page, nextCursor } = await submodelPage(supabase, limit, cursor);
+      return json(paged(wantsValue ? page.map(submodelValueOnly) : page, nextCursor));
     }
 
     // /shells/{aasIdentifier}...
@@ -160,10 +149,12 @@ export default async function handler(req: Request): Promise<Response> {
         return json(built.shell.assetInformation);
       }
 
-      // Paginated by specification even though one asset's list is always short -- a client that
-      // reads `paging_metadata` on every list must find it here too.
+      // Paged by the submodels' ids, as the Registry pages a shell's submodel descriptors.
       if (tail[0] === "submodel-refs" && tail.length === 1) {
-        return json(paged(built.shell.submodels as unknown[], null));
+        // deno-lint-ignore no-explicit-any
+        const found = pageAfter(built.shell.submodels as any[], limit, cursor, (ref) => String(ref.keys?.[0]?.value));
+        if (!found) throw new ClientMistake("cursor must be one a previous page of submodel references returned");
+        return json(paged(found.page, found.nextCursor));
       }
 
       // GET /shells/{aasId}/submodels/{submodelId}[/...]: the same submodel routes reached through
@@ -178,7 +169,7 @@ export default async function handler(req: Request): Promise<Response> {
         if (!submodel) {
           return problem(404, `Shell '${identifier}' has no submodel '${subIdentifier}'`, "404");
         }
-        return submodelResponse(submodel, tail.slice(2), wantsValue);
+        return submodelResponse(submodel, tail.slice(2), wantsValue, url, limit, cursor);
       }
 
       return problem(404, `Not found: ${path}`, "404");
@@ -201,7 +192,7 @@ export default async function handler(req: Request): Promise<Response> {
       const submodel = built ? submodelIn(built, identifier) : null;
       if (!submodel) return problem(404, `No submodel with identifier '${identifier}'`, "404");
 
-      return submodelResponse(submodel, tail, wantsValue);
+      return submodelResponse(submodel, tail, wantsValue, url, limit, cursor);
     }
 
     // GET /shell-descriptors[/...]: the Registry, a descriptor of each shell /shells serves.
@@ -267,13 +258,17 @@ export default async function handler(req: Request): Promise<Response> {
 /**
  * The submodel routes below `/submodels/{id}`, shared by both ways of reaching them. `tail` is
  * whatever followed the identifier: nothing, `submodel-elements`, or
- * `submodel-elements/{idShortPath}`.
+ * `submodel-elements/{idShortPath}`. `limit` and `cursor` page the elements.
  */
 function submodelResponse(
   submodel: Record<string, unknown>,
   tail: string[],
   wantsValue: boolean,
+  url: URL,
+  limit: number,
+  cursor: string | null,
 ): Response {
+  refuseUnknownModifiers(url);
   if (tail.length === 0) {
     return json(wantsValue ? submodelValueOnly(submodel) : submodel);
   }
@@ -284,12 +279,12 @@ function submodelResponse(
 
   const elements = (submodel.submodelElements as unknown[]) ?? [];
 
+  // Paged by idShort, which no two of a submodel's elements share.
   if (tail.length === 1) {
-    return json(paged(
-      // deno-lint-ignore no-explicit-any
-      wantsValue ? elements.map((e: any) => ({ [e.idShort]: valueOnly(e) })) : elements,
-      null,
-    ));
+    // deno-lint-ignore no-explicit-any
+    const found = pageAfter(elements as any[], limit, cursor, (element) => String(element.idShort));
+    if (!found) throw new ClientMistake("cursor must be one a previous page of submodel elements returned");
+    return json(paged(wantsValue ? found.page.map(elementValueOnly) : found.page, found.nextCursor));
   }
 
   // The remainder is an idShortPath. Rejoined with "." so a client may send the dotted form or a
@@ -300,7 +295,7 @@ function submodelResponse(
     return problem(404, `Submodel has no element at '${idShortPath}'`, "404");
   }
 
-  return json(wantsValue ? valueOnly(element) : element);
+  return json(wantsValue ? elementValueOnly(element) : element);
 }
 
 Deno.serve(handler);

@@ -75,8 +75,9 @@ export function b64urlEncode(value: string): string {
 }
 
 // Pagination. The specification's cursor is opaque to the client, so each list says what its own
-// names: the next device for the shells, submodels and shell descriptors, the last id for the
-// ConceptDescriptions and a shell's submodel descriptors.
+// names: a device for the shells and shell descriptors, a device and a place in it for the
+// submodels, and the page's last id or idShort for the ConceptDescriptions and the lists one shell
+// or submodel holds.
 
 const DEFAULT_LIMIT = 20;
 /** Each device on a page costs up to ten queries and one shell construction. That is the reason. */
@@ -98,4 +99,44 @@ export function paged(result: unknown[], cursor: string | null) {
     paging_metadata: cursor ? { cursor } : {},
     result,
   };
+}
+
+/**
+ * One page of a list built whole, in its own order, after the item whose key the cursor names. The
+ * cursor is the page's last key, base64url-encoded, and is null on the last page. A cursor that
+ * names no item answers null, for the caller to refuse in its own words.
+ */
+export function pageAfter<T>(
+  items: T[],
+  limit: number,
+  cursor: string | null,
+  keyOf: (item: T) => string,
+): { page: T[]; nextCursor: string | null } | null {
+  let start = 0;
+  if (cursor !== null) {
+    const after = b64urlDecode(cursor);
+    const at = after === null ? -1 : items.findIndex((item) => keyOf(item) === after);
+    if (at < 0) return null;
+    start = at + 1;
+  }
+  const page = items.slice(start, start + limit);
+  const more = start + limit < items.length;
+  return { page, nextCursor: more ? b64urlEncode(keyOf(page[page.length - 1])) : null };
+}
+
+// Serialization modifiers
+
+/** IDTA-01002's values for `level` and `extent`, the two a submodel route reads. */
+const LEVELS = ["deep", "core"];
+const EXTENTS = ["withBlobValue", "withoutBlobValue"];
+
+/**
+ * Refuse a `level` or `extent` outside the values IDTA-01002 defines. Every answer is the whole
+ * element, as `deep` asks, and no submodel holds a Blob, so either extent answers the same.
+ */
+export function refuseUnknownModifiers(url: URL): void {
+  const level = url.searchParams.get("level");
+  if (level !== null && !LEVELS.includes(level)) throw new ClientMistake(`level must be one of ${LEVELS.join(", ")}`);
+  const extent = url.searchParams.get("extent");
+  if (extent !== null && !EXTENTS.includes(extent)) throw new ClientMistake(`extent must be one of ${EXTENTS.join(", ")}`);
 }

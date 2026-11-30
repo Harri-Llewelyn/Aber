@@ -193,7 +193,7 @@ class TestACompleteNameplate(NameplateCase):
         status, street = get_json(f"{base}/submodel-elements/AddressInformation.Street", TOKEN)
         self.assertEqual((status, street["modelType"]), (200, "MultiLanguageProperty"))
         status, value = get_json(f"{base}/submodel-elements/AddressInformation.Street/$value", TOKEN)
-        self.assertEqual((status, value), (200, [{"en": FILLED["address_street"]}]))
+        self.assertEqual((status, value), (200, {"Street": [{"en": FILLED["address_street"]}]}))
         status, values = get_json(f"{base}/$value", TOKEN)
         self.assertEqual(status, 200)
         self.assertEqual(values["AddressInformation"]["CityTown"], [{"en": FILLED["address_city_town"]}])

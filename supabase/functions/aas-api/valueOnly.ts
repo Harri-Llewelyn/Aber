@@ -82,6 +82,17 @@ export function valueOnly(element: any): unknown {
   }
 }
 
+/**
+ * One element on its own, as an element route answers it: `{ "<idShort>": form }`, so the answer is
+ * a JSON object whatever the element. A list's item has no idShort, so it is its form alone.
+ */
+// deno-lint-ignore no-explicit-any
+export function elementValueOnly(element: any): unknown {
+  return typeof element?.idShort === "string" && element.idShort !== ""
+    ? { [element.idShort]: valueOnly(element) }
+    : valueOnly(element);
+}
+
 // deno-lint-ignore no-explicit-any
 export function submodelValueOnly(submodel: any): Record<string, unknown> {
   const out: Record<string, unknown> = {};

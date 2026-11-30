@@ -8,7 +8,7 @@
  */
 
 import type { BuiltShell } from "../_shared/aas/shell.ts";
-import { b64urlDecode, b64urlEncode, identifierIn, json, paged, problem } from "./http.ts";
+import { b64urlDecode, b64urlEncode, identifierIn, json, paged, pageAfter, problem } from "./http.ts";
 import { buildShells, type Client, devicePage, shellById } from "./shells.ts";
 
 /**
@@ -97,16 +97,9 @@ function listingFilter(url: URL): ((descriptor: Descriptor) => boolean) | Respon
  * cursor is the page's last id, base64url-encoded, and is left out on the last page.
  */
 function submodelDescriptorPage(all: Anything[], limit: number, cursor: string | null): Response {
-  let start = 0;
-  if (cursor !== null) {
-    const after = b64urlDecode(cursor);
-    const at = after === null ? -1 : all.findIndex((descriptor) => descriptor.id === after);
-    if (at < 0) return problem(400, "cursor must be one a previous page of submodel descriptors returned", "400");
-    start = at + 1;
-  }
-  const result = all.slice(start, start + limit);
-  const more = start + limit < all.length;
-  return json(paged(result, more ? b64urlEncode(result[result.length - 1].id) : null));
+  const found = pageAfter(all, limit, cursor, (descriptor) => String(descriptor.id));
+  if (!found) return problem(400, "cursor must be one a previous page of submodel descriptors returned", "400");
+  return json(paged(found.page, found.nextCursor));
 }
 
 /**

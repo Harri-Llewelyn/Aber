@@ -20,7 +20,7 @@ import {
   type SpecificAssetId,
 } from "../_shared/aas/shell.ts";
 import { b64urlDecode, ClientMistake, identifierIn, json, paged, problem } from "./http.ts";
-import { buildShells, type Client, deviceCursor, devicePage, shellById } from "./shells.ts";
+import { buildShells, type Client, deviceCursor, devicePage, type DeviceScope, shellById } from "./shells.ts";
 
 const ROOT = "/lookup/shells";
 
@@ -113,13 +113,20 @@ async function rows(query: Anything): Promise<Record<string, unknown>[]> {
   return data ?? [];
 }
 
-/** The ids of the devices Discovery indexes, of those whose `column` is one of `values`: not archived, not a lane. */
-async function indexedDevices(client: Client, column: string, values: string[]): Promise<string[]> {
+/**
+ * The ids of the devices Discovery indexes, of those whose `column` is one of `values`: not archived,
+ * not a lane. With `lanes`, the lanes too, as `/shells` lists them.
+ */
+async function indexedDevices(
+  client: Client,
+  column: string,
+  values: string[],
+  { lanes = false }: DeviceScope = {},
+): Promise<string[]> {
   const ids: string[] = [];
   for (const chunk of chunks([...new Set(values)], IDS_PER_READ)) {
-    const found = await rows(
-      client.from("devices").select("id").in(column, chunk).eq("is_archived", false).is("shadow_of", null),
-    );
+    const query = client.from("devices").select("id").in(column, chunk).eq("is_archived", false);
+    const found = await rows(lanes ? query : query.is("shadow_of", null));
     ids.push(...found.map((row) => String(row.id)));
   }
   return ids;
@@ -166,12 +173,12 @@ async function devicesPublishing(client: Client, metrics: string[], value: strin
  * The indexed devices whose shell may carry `link`: more than do, never fewer. Each is built and
  * matched after. A name no shell carries has none.
  */
-async function devicesThatMayCarry(client: Client, link: AssetLink): Promise<string[]> {
+async function devicesThatMayCarry(client: Client, link: AssetLink, scope: DeviceScope = {}): Promise<string[]> {
   const { name, value } = link;
   if (name === GLOBAL_ASSET_ID) {
-    return value.startsWith(BASE_IRI) ? indexedDevices(client, "sparkplug_id", [value.slice(BASE_IRI.length)]) : [];
+    return value.startsWith(BASE_IRI) ? indexedDevices(client, "sparkplug_id", [value.slice(BASE_IRI.length)], scope) : [];
   }
-  if (name === SPECIFIC_ASSET_ID_NAMES.sparkplugId) return indexedDevices(client, "sparkplug_id", [value]);
+  if (name === SPECIFIC_ASSET_ID_NAMES.sparkplugId) return indexedDevices(client, "sparkplug_id", [value], scope);
 
   const column = NAMEPLATE_COLUMNS[name];
   if (!column) return [];
@@ -182,8 +189,8 @@ async function devicesThatMayCarry(client: Client, link: AssetLink): Promise<str
     ),
   ]);
   const [byId, byWireId] = await Promise.all([
-    indexedDevices(client, "id", recorded.map((row) => String(row.device_id))),
-    indexedDevices(client, "sparkplug_id", published),
+    indexedDevices(client, "id", recorded.map((row) => String(row.device_id)), scope),
+    indexedDevices(client, "sparkplug_id", published, scope),
   ]);
   return [...new Set([...byId, ...byWireId])];
 }
@@ -203,29 +210,61 @@ export async function shellIdsByAssetLinks(
     const built = await buildShells(client, page.map((row: { id: unknown }) => String(row.id)));
     return { ids: built.filter((shell) => shell !== null).map((shell) => String(shell!.shell.id)), nextCursor };
   }
-  const cursor = deviceCursor(rawCursor);
+  deviceCursor(rawCursor);
+  const candidates = await devicesThatMayCarryEvery(client, links);
+  const { shells, nextCursor } = await matchingShells(
+    client,
+    candidates,
+    (shell) => carriesEvery(shell, links),
+    limit,
+    rawCursor,
+  );
+  return { ids: shells.map((shell) => String(shell.shell.id)), nextCursor };
+}
 
-  // Every link must hold, so the candidates are those every link names.
+/**
+ * The indexed devices whose shell may carry every one of `links`: those every link names. With
+ * `lanes`, the lanes too, as `/shells` reads the same filter.
+ */
+export async function devicesThatMayCarryEvery(
+  client: Client,
+  links: AssetLink[],
+  scope: DeviceScope = {},
+): Promise<string[]> {
   let candidates: string[] | null = null;
   for (const link of links) {
-    const may = new Set(await devicesThatMayCarry(client, link));
+    const may = new Set(await devicesThatMayCarry(client, link, scope));
     candidates = candidates === null ? [...may] : candidates.filter((id) => may.has(id));
-    if (candidates.length === 0) return { ids: [], nextCursor: null };
+    if (candidates.length === 0) return [];
   }
-  const ordered = candidates!.filter((id) => cursor === null || id > cursor).sort();
+  return candidates ?? [];
+}
 
-  // One match past the page says whether there is another page.
-  const matched: { deviceId: string; shellId: string }[] = [];
+/**
+ * One page of the shells of `candidates`, device ids, that `keeps`, in device order after the cursor,
+ * and the cursor of the next: the page's last device. The candidates are built a round at a time, until
+ * one match past the page says whether there is another page.
+ */
+export async function matchingShells(
+  client: Client,
+  candidates: string[],
+  keeps: (shell: BuiltShell) => boolean,
+  limit: number,
+  rawCursor: string | null,
+): Promise<{ shells: BuiltShell[]; nextCursor: string | null }> {
+  const cursor = deviceCursor(rawCursor);
+  const ordered = [...new Set(candidates)].filter((id) => cursor === null || id > cursor).sort();
+  const matched: { deviceId: string; shell: BuiltShell }[] = [];
   for (const round of chunks(ordered, CANDIDATES_PER_ROUND)) {
     const built = await buildShells(client, round);
     built.forEach((shell, at) => {
-      if (shell && carriesEvery(shell, links)) matched.push({ deviceId: round[at], shellId: String(shell.shell.id) });
+      if (shell && keeps(shell)) matched.push({ deviceId: round[at], shell });
     });
     if (matched.length > limit) break;
   }
   const page = matched.slice(0, limit);
   return {
-    ids: page.map((match) => match.shellId),
+    shells: page.map((match) => match.shell),
     nextCursor: matched.length > limit ? page[page.length - 1].deviceId : null,
   };
 }
