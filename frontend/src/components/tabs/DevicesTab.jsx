@@ -10,7 +10,7 @@ import { trackRequest } from '../../lib/apiActivity'
 import { PERMISSION_UUIDS, REALTIME_ENABLED, refreshInterval } from '../../constants'
 import { usePolling } from '../../hooks/usePolling'
 import { requiresRolesTitle } from '../../hooks/usePermissions'
-import { breakAfterSeparators, formatDateTime, formatRelative, plural } from '../../utils/format'
+import { NO_VALUE, breakAfterSeparators, formatDateTime, formatRelative, plural } from '../../utils/format'
 import { namesListed } from '../../utils/drawerWarnings'
 import { useRealtimeTable } from '../../hooks/useRealtimeTable'
 import { edgeFunctionErrorMessage } from '../../utils/edgeFunctionError'
@@ -34,6 +34,8 @@ import { StaticField } from '../common/StaticField'
 import { Tooltip } from '../common/Tooltip'
 import { usePendingAction } from '../../hooks/usePendingAction'
 import { TagList } from '../common/TagList'
+import { gatewayDotStyle } from '../common/StatusBadge'
+import { GATEWAY_STATUS_LABELS, gatewayDisplayStatus } from '../../utils/gatewayStatus'
 import { Model3DUploader } from '../common/Model3DUploader'
 import { QuarantinePayloadCell } from '../common/QuarantinePayloadCell'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
@@ -725,6 +727,26 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     [areas]
   )
 
+  /**
+   * The gateway serving a device, as a chip that opens it on the Gateways page, its live status the
+   * dot and the tooltip's words: the roster's Gateway column and the drawer's Serving Gateway.
+   */
+  const gatewayChip = (device) => {
+    const gw = gatewayById.get(device.active_gateway_id) || null
+    const status = gw && !gw.is_archived ? gatewayDisplayStatus(gw) : null
+    return (
+      <RecordChip
+        kind="gateways"
+        to={gatewayUrl(device.active_gateway_id)}
+        onNavigate={() => onSelectGateway?.(device.active_gateway_id)}
+        name={gw?.gateway_name || device.gateway_name || device.active_gateway_id}
+        dot={status ? gatewayDotStyle(status) : gw && { background: 'var(--text-muted)' }}
+        note={status && `Its status is ${GATEWAY_STATUS_LABELS[status] ?? status}.`}
+        flag={gw?.is_archived && { text: 'ARCHIVED', tone: 'warning' }}
+      />
+    )
+  }
+
   // A device an operator needs to act on: quarantined, past its provisioning window with no birth
   // (24h+), carrying a finding (unmodelled metrics, a value out of vocabulary), or with a location
   // finding. No device resolves to an archived cell: the database refuses the archive while one does.
@@ -803,11 +825,14 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   // Each column sorts on what its cell shows. Status puts a firing alert first, the worst severity
   // first, then an acknowledged one, then the lifecycle badge (statusSortRank(), as Gateways sorts);
   // a suppressed alert is no alert. An archived device has no lifecycle state (archived is its own
-  // axis, utils/deviceStatus.js), so it goes last either way, as does a device with no modelled group
-  // or no cell resolved.
+  // axis, utils/deviceStatus.js), so it goes last either way, as does a device with no modelled group,
+  // no cell resolved or no gateway. Gateway sorts by the gateway's name.
   const rosterSortColumns = useMemo(() => ({
     name: { type: 'text', value: a => a.asset_name },
-    uuid: { type: 'text', value: a => a.asset_id },
+    gateway: {
+      type: 'text',
+      value: a => (a.active_gateway_id ? gatewayById.get(a.active_gateway_id)?.gateway_name || a.gateway_name || null : null)
+    },
     status: {
       type: 'rank',
       value: a => (a.is_archived ? null : statusSortRank(alertFor(a), deviceStatusBadge(a).tone))
@@ -822,7 +847,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
         ? locationSourceLabel(a.location_source)
         : cellById.get(a.effective_cell_id)?.cell_name || null)
     }
-  }), [alertFor, schemas, cellById])
+  }), [alertFor, schemas, cellById, gatewayById])
   const [filteredAssets, rosterSort] = useSortableRows(matchingAssets, rosterSortColumns, { active: view === 'registered' })
   const [quarantineRows, quarantineSort] = useSortableRows(quarantine, QUARANTINE_SORT, { active: view === 'quarantine' })
 
@@ -1248,10 +1273,10 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
               <thead>
                 <tr>
                   <SortHeader sort={rosterSort} column="name">Name</SortHeader>
-                  <SortHeader sort={rosterSort} column="uuid" className="fit-id fit-520" title="The id to quote in a query, a ticket or an API call. The Sparkplug id is derived from it.">Device UUID</SortHeader>
-                  <SortHeader sort={rosterSort} column="status" title="Its lifecycle state, any alert, and any finding. Sorts by the alert, then the lifecycle state.">Status</SortHeader>
-                  <SortHeader sort={rosterSort} column="group" className="fit-700" style={{ width: 'auto' }} title="The metric groups the device's schemas model: the part of each metric name before its first /.">Metric groups</SortHeader>
                   <SortHeader sort={rosterSort} column="cell" className="fit-520" title="The device's own cell if it has one, otherwise its gateway's. A cell set on the device stays if the gateway moves.">Cell</SortHeader>
+                  <SortHeader sort={rosterSort} column="gateway" className="fit-880" title="The gateway serving it, its dot the gateway's live status.">Gateway</SortHeader>
+                  <SortHeader sort={rosterSort} column="status" title="Its lifecycle state, any alert, and any finding. Sorts by the alert, then the lifecycle state.">Status</SortHeader>
+                  <SortHeader sort={rosterSort} column="group" className="fit-1100" style={{ width: 'auto' }} title="The metric groups the device's schemas model: the part of each metric name before its first /.">Metric groups</SortHeader>
                 </tr>
               </thead>
               <tbody>
@@ -1287,59 +1312,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                             <ArchivedBadge size="sm" className="cell-tag" />
                           )}
                         </td>
-                        <td className="fit-id fit-520">
-                          <CopyableId value={a.asset_id} label="Device UUID" onNotify={showToast} />
-                        </td>
-                        <td>
-                          {a.is_archived ? (
-                            <div className="badge-col">
-                              <ArchivedBadge size="sm" />
-                              {findingBadges}
-                            </div>
-                          ) : (
-                            // Resolved by utils/deviceStatus.js, so this cell, the drawer and the
-                            // Site Map chip agree.
-                            (() => {
-                              const badge = deviceStatusBadge(a)
-                              const alert = alertFor(a)
-                              return (
-                                <div className="badge-col">
-                                  {/* The triangle replaces the dot only once the wait is overdue:
-                                      a device registered a minute ago is not a fault. */}
-                                  <Badge
-                                    tone={badge.tone}
-                                    size="sm"
-                                    dot={!badge.overdue}
-                                    icon={badge.overdue ? <IconAlertTriangle size={11} /> : undefined}
-                                    title={badge.title}
-                                  >
-                                    {badge.label}
-                                  </Badge>
-                                  {/* The alert sits beside the lifecycle state, not instead of it,
-                                      as on the Gateways page. */}
-                                  <AlertBadge alert={alert} />
-                                  {/* The findings follow the state and the alert: they are facts about
-                                      the device's data, not about the connection. */}
-                                  {findingBadges}
-                                </div>
-                              )
-                            })()
-                          )}
-                        </td>
-                        <td className="fit-700">
-                          {(() => {
-                            const tags = deviceTagList(a, schemasForDevice(a, schemas))
-                            if (tags.length === 0) return '—'
-
-                            // Collapsed past four: a tri-standard schema yields six or more groups.
-                            return <TagList limit={4} tags={tags.map(tag => ({
-                              key: tag,
-                              className: 'badge badge-sm badge-neutral',
-                              content: tag
-                            }))} />
-                          })()}
-                        </td>
-                        <td className="fit-520" style={{ maxWidth: '170px' }}>
+                        <td className="fit-520 device-record-cell">
                           {(() => {
                             // The resolved cell and how it was resolved: following the gateway and
                             // set-on-device behave differently when the gateway is reassigned. The
@@ -1399,6 +1372,59 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                               </>
                             )
                           })()}
+                        </td>
+                        <td className="fit-880 device-record-cell">
+                          {a.active_gateway_id ? gatewayChip(a) : <span className="cell-meta">{NO_VALUE}</span>}
+                        </td>
+                        <td>
+                          {a.is_archived ? (
+                            <div className="badge-col">
+                              <ArchivedBadge size="sm" />
+                              {findingBadges}
+                            </div>
+                          ) : (
+                            // Resolved by utils/deviceStatus.js, so this cell, the drawer and the
+                            // Site Map chip agree.
+                            (() => {
+                              const badge = deviceStatusBadge(a)
+                              const alert = alertFor(a)
+                              return (
+                                <div className="badge-col">
+                                  {/* The triangle replaces the dot only once the wait is overdue:
+                                      a device registered a minute ago is not a fault. */}
+                                  <Badge
+                                    tone={badge.tone}
+                                    size="sm"
+                                    dot={!badge.overdue}
+                                    icon={badge.overdue ? <IconAlertTriangle size={11} /> : undefined}
+                                    title={badge.title}
+                                  >
+                                    {badge.label}
+                                  </Badge>
+                                  {/* The alert sits beside the lifecycle state, not instead of it,
+                                      as on the Gateways page. */}
+                                  <AlertBadge alert={alert} />
+                                  {/* The findings follow the state and the alert: they are facts about
+                                      the device's data, not about the connection. */}
+                                  {findingBadges}
+                                </div>
+                              )
+                            })()
+                          )}
+                        </td>
+                        <td className="fit-1100">
+                          {/* Names in their own case, not records: one line of those that fit, then
+                              "and N more", which opens the device's details. */}
+                          <TagList
+                            line
+                            tags={deviceTagList(a, schemasForDevice(a, schemas)).map(tag => ({ key: tag, className: 'chip', content: tag }))}
+                            more={{
+                              to: deviceUrl(a.asset_id),
+                              title: `Open ${a.asset_name}'s details, which list every metric group`,
+                              noun: 'metric groups',
+                              onNavigate: () => setSelectedId(a.asset_id)
+                            }}
+                          />
                         </td>
                       </tr>
                     </React.Fragment>
@@ -1838,20 +1864,6 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                 : "The DDATA topic this device publishes on. No Sparkplug group is recorded on its gateway, so that segment is a wildcard."
           },
           {
-            // A link, not a picker: rebinding lives in Edit Details behind an explicit save.
-            label: 'Serving Gateway',
-            full: true,
-            value: selectedDevice.active_gateway_id ? (
-              <RecordChip
-                kind="gateways"
-                to={gatewayUrl(selectedDevice.active_gateway_id)}
-                onNavigate={() => onSelectGateway?.(selectedDevice.active_gateway_id)}
-                name={selectedGateway?.gateway_name || selectedDevice.gateway_name || selectedDevice.active_gateway_id}
-              />
-            ) : null,
-            help: "The edge node carrying this device's data. Reassign it in Edit Details."
-          },
-          {
             // One row for where the device is: Area › Cell, the lane standing in for a cell, or
             // Unassigned. The resolved location, not the explicit override; "(from gateway)" marks
             // a device that follows its gateway, which moves when the gateway does.
@@ -1907,6 +1919,14 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           },
           // Where the location puts its readings in the Unified Namespace, or why nowhere.
           ...(selectedUns ? [selectedUns] : []),
+          {
+            // A link, not a picker: rebinding lives in Edit Details behind an explicit save. After
+            // where the device is, as the roster's Cell column comes before its Gateway.
+            label: 'Serving Gateway',
+            full: true,
+            value: selectedDevice.active_gateway_id ? gatewayChip(selectedDevice) : null,
+            help: "The edge node carrying this device's data. Reassign it in Edit Details."
+          },
           {
             // Resolved through schemasForDevice: every `device_submodels` row
             // (`submodel_schema_ids`), since a device may carry several.

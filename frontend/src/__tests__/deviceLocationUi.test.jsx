@@ -95,7 +95,7 @@ beforeEach(() => vi.clearAllMocks())
 describe('the cell column', () => {
   // Scoped to the roster's Cell column. The only table is the roster while Registered is the tab.
   const cellColumn = () =>
-    within(screen.getByRole('table')).getAllByRole('row')[1].querySelectorAll('td')[4]
+    within(screen.getByRole('table')).getAllByRole('row')[1].querySelectorAll('td')[1]
 
   it('shows the resolved cell for a device that follows its gateway, with no "set on device" note', async () => {
     await show([device()])

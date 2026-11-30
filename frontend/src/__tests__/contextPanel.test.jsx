@@ -707,7 +707,7 @@ describe('Tables shed what the panel now carries', () => {
     // No picker anywhere in the panel -- the write is gone from the read surface entirely.
     expect(within(panel()).queryByTitle(/Rebind this device/i)).toBeNull()
 
-    const link = getByTooltip('Open Host_Gateway_NodeRED on the Gateways page', panel())
+    const link = getByTooltip(/^Open Host_Gateway_NodeRED on the Gateways page./, panel())
     // An anchor: the Gateways page's address names the gateway, so middle-click and "copy link
     // address" work, and a plain click navigates in place.
     expect(link.tagName).toBe('A')
@@ -1124,7 +1124,7 @@ describe('Context panel layout invariants', () => {
     expect(fields).toHaveLength(1)
     expect([...fields[0].querySelectorAll('dt')].map(dt => dt.textContent)).toEqual([
       'Device UUID', 'Description', 'Sparkplug Device ID', 'Sparkplug Topic Path',
-      'Serving Gateway', 'Location', 'Unified Namespace Topic', 'Schema', 'Metric groups'
+      'Location', 'Unified Namespace Topic', 'Serving Gateway', 'Schema', 'Metric groups'
     ])
 
     // No facts, and nothing of the model in the drawer.

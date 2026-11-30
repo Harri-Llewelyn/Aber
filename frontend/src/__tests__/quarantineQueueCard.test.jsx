@@ -341,9 +341,9 @@ describe('the Registered tab', () => {
     expect(row).toHaveClass('row-selectable')
     expect(row).toHaveAttribute('tabindex', '0')
 
-    const copy = within(row).getByRole('button', { name: /Device UUID/i })
-    fireEvent.keyDown(copy, { key: 'Enter' })
-    fireEvent.keyDown(copy, { key: ' ' })
+    const control = within(row).getAllByRole('link')[0]
+    fireEvent.keyDown(control, { key: 'Enter' })
+    fireEvent.keyDown(control, { key: ' ' })
     expect(panelOpen()).toBe(false)
 
     fireEvent.keyDown(row, { key: 'Enter' })

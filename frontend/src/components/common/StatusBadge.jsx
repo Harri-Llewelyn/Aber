@@ -32,6 +32,26 @@ export function gatewayStatusTone(status) {
   return 'warning'
 }
 
+/** Each tone's colour as a filled dot, the colour a device chip's dot takes for the same state. */
+const DOT_COLOURS = {
+  success: 'var(--success)',
+  warning: 'var(--warning)',
+  info: 'var(--accent)',
+  pending: 'var(--accent)',
+  provisioned: 'var(--accent)',
+  neutral: 'var(--text-muted)'
+}
+
+/**
+ * A gateway's live status as a record chip's dot (RecordChip's `dot`), the dot its StatusBadge draws.
+ * Waiting on a machine is a ring, as that badge is dashed where waiting on a person is solid.
+ */
+export function gatewayDotStyle(status) {
+  const tone = gatewayStatusTone(status)
+  const colour = DOT_COLOURS[tone] || DOT_COLOURS.warning
+  return tone === 'provisioned' ? { background: 'transparent', boxShadow: `inset 0 0 0 1.5px ${colour}` } : { background: colour }
+}
+
 /**
  * The gateway status chip, drawn through Badge. A status that is not its own explanation says why in its tooltip.
  * `size` is Badge's: "sm" in a table cell.

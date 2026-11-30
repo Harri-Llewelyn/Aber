@@ -8438,6 +8438,10 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
   gap: 4px 6px;
 }
 
+/* The Devices table's Cell and Gateway: a chip is as wide as its name, so a long one is cut here,
+   ending in an ellipsis, rather than taking the room of the columns beside it. */
+.table-fit td.device-record-cell { max-width: 200px; }
+
 /* The device export dialog's formats: a radio and its name, with the hint indented beneath. */
 .device-export-formats {
   display: flex;
@@ -8631,6 +8635,9 @@ ol.gateway-steps {
 }
 
 .table-group-label-muted { color: var(--text-muted); }
+/* A metric group's heading is its name, in its own case (MotionDevice), as the Devices table's tags
+   are: capitals are kept for a state. */
+.metric-table .table-group-label { text-transform: none; letter-spacing: 0; font-size: 13px; }
 
 .schema-change-cell { max-width: 280px; }
 

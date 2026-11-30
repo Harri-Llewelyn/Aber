@@ -117,7 +117,7 @@ describe('the roster', () => {
     await show()
 
     const heads = [...document.querySelectorAll('.page-main thead th')].map(h => h.textContent)
-    expect(heads).toEqual(['Name', 'Device UUID', 'Status', 'Metric groups', 'Cell'])
+    expect(heads).toEqual(['Name', 'Cell', 'Gateway', 'Status', 'Metric groups'])
 
     const groups = cellOf('Press_01', 'Metric groups')
     expect(groups.textContent).toBe('AxesController')
