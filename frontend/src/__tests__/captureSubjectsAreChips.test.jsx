@@ -140,7 +140,11 @@ describe('the Captures and Playbacks tabs', () => {
     await waitFor(() => expect(within(bodyRows()[0]).queryByRole('link', { name: /CNC Spindle/ })).not.toBeNull())
     const [known, gone] = bodyRows()
     expect(within(known).getByRole('link', { name: /CNC Spindle/ })).toHaveAttribute('href', captureSubjectUrl('device', 'dev-1'))
-    expect(within(gone).getByText('dev880000000000400080000')).toHaveClass('mono')
+    // One line, cut to its cell and sliding on hover or focus, as a chip is.
+    const id = within(gone).getByText('dev880000000000400080000')
+    expect(id.closest('.overflow-text')).toBeTruthy()
+    expect(id.closest('[tabindex="0"]')).toHaveClass('capture-history-subject-text', 'mono')
+    expect(id.closest('.tag-list-shown')).toBeTruthy()
   })
 
   it.each([

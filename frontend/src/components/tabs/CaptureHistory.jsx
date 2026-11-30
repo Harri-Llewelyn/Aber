@@ -10,6 +10,7 @@ import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { EmptyState } from '../common/EmptyState'
 import { ListFoot } from '../common/ListFoot'
 import { LoadingState } from '../common/LoadingState'
+import { OverflowText } from '../common/OverflowText'
 import { PersonName } from '../common/PersonName'
 import { RecordChip } from '../common/RecordChip'
 import { TagList } from '../common/TagList'
@@ -363,6 +364,21 @@ const StartedAt = ({ ts }) => (
 const OneChip = ({ id, chip }) => <TagList line tags={[{ key: id, chip }]} />
 
 /**
+ * A subject the page does not list, as text cut to its cell as a chip is: one line, sliding on hover
+ * or focus, its tooltip whole. An id is monospace.
+ */
+const SubjectText = ({ id, text, mono = false }) => (
+  <OneChip
+    id={id}
+    chip={(
+      <Tooltip text={text} describe={false}>
+        <span tabIndex={0} className={`capture-history-subject-text${mono ? ' mono' : ''}`}><OverflowText>{text}</OverflowText></span>
+      </Tooltip>
+    )}
+  />
+)
+
+/**
  * What a job was about: a recording's subject, or the subject of the capture a playback played. A
  * subject the page lists is a chip that opens it on its tab of this page, drawer open; any other is
  * its name, or the Sparkplug ID it was recorded under.
@@ -377,9 +393,10 @@ function subjectOf(kind, job, findSubject) {
       />
     )
   }
-  if (kind === 'capture') return job.devices?.name || job.gateways?.name || job.subject_sparkplug_id
+  const name = kind === 'capture' ? job.devices?.name || job.gateways?.name : null
+  if (name) return <SubjectText id={job.id} text={name} />
   // A deleted capture leaves its file's path, whose first segment is the subject.
-  return <span className="mono">{playedIdOf(job)}</span>
+  return <SubjectText id={job.id} text={kind === 'capture' ? job.subject_sparkplug_id : playedIdOf(job)} mono />
 }
 
 /** How long it ran, and how much: a recording's size, a playback's messages. */
