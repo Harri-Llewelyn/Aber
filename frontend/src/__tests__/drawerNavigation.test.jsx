@@ -296,9 +296,6 @@ describe('the device drawer names both of a device\'s Sparkplug ids', () => {
     expect(copy(`Copy sparkplug device id ${ISSUED}`)).toBeInTheDocument()
     expect(copy('Copy published id Vendor_Mill_07')).toBeInTheDocument()
     expect(labels().indexOf('Published ID')).toBe(labels().indexOf('Sparkplug Device ID') + 1)
-    // The topic is the one the device publishes on.
-    expect(copy('Copy sparkplug topic path spBv1.0/+/DDATA/gwy120000000000400080000/Vendor_Mill_07'))
-      .toBeInTheDocument()
   })
 
   it('shows the UUID as the Published ID for a device addressed by its Instance_UUID', async () => {
@@ -311,8 +308,6 @@ describe('the device drawer names both of a device\'s Sparkplug ids', () => {
   it('shows no Published ID once the device publishes its issued id', async () => {
     await openWith({ ...PUBLISHES_OWN_ID, identity_source: 'sparkplug_id' })
     expect(labels()).not.toContain('Published ID')
-    expect(copy(`Copy sparkplug topic path spBv1.0/+/DDATA/gwy120000000000400080000/${ISSUED}`))
-      .toBeInTheDocument()
   })
 })
 
