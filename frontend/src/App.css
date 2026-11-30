@@ -2017,7 +2017,7 @@ tbody tr.table-group-foot:hover { background: none; }
 @container entities (max-width: 760px) {
   .table-entities tr:not(.table-group-row) > :is(th, td) { padding-left: 8px; padding-right: 8px; }
   .table-entities th { letter-spacing: 0; }
-  .table-entities td > .badge { padding: 3px 6px; letter-spacing: 0; }
+  .table-entities td > .badge { padding: 2px 5px; letter-spacing: 0; }
   .table-entities-archived th:nth-child(1) { width: 25%; }
   .table-entities-archived th:nth-child(2) { width: 19%; }
   .table-entities-archived th:nth-child(3) { width: 20%; }
@@ -2116,7 +2116,7 @@ tbody tr.table-group-foot:hover { background: none; }
 /* The System page's badges close up below 880px, as the Entities tables' do, and below 700px a
    header may take two lines, so the five columns left fit a 600px window's card. */
 @container table (max-width: 879px) {
-  .table-system td .badge { padding: 3px 6px; letter-spacing: 0; }
+  .table-system td .badge { padding: 2px 5px; letter-spacing: 0; }
 }
 @container table (max-width: 699px) {
   .table-system th { white-space: normal; }
@@ -2509,12 +2509,15 @@ td.row-actions, th.row-actions {
 
 /* ===== Badges ===== */
 /* A badge is one line: its pill radius would round a wrapped badge into an oval. A long label in a
-   narrow cell widens the column instead, so a long summary is split into one badge per figure. */
+   narrow cell widens the column instead, so a long summary is split into one badge per figure. Every
+   badge has a 1px border, transparent unless its variant draws one, inside the same 3px, so a bordered
+   badge is no taller than a tinted one and a table's rows are one height. */
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
+  padding: 2px 9px;
+  border: 1px solid transparent;
   white-space: nowrap;
   border-radius: var(--radius-pill);
   font-size: 12px;
@@ -3521,7 +3524,7 @@ main:focus { outline: none; }
   background: var(--bg-card);
 }
 
-.summary-card-badge .badge { padding-block: 0; line-height: 16px; }
+.summary-card-badge .badge { padding-block: 0; line-height: 14px; }
 .summary-card-chevron { margin-left: auto; }
 
 .summary-card-value,
@@ -8413,7 +8416,7 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
   min-width: 0;
 }
 .schema-picker-head { min-height: 24px; font-size: 13px; }
-.schema-picker-head .badge { padding-block: 1px; }
+.schema-picker-head .badge { padding-block: 0; }
 .schema-picker-name { font-weight: 600; }
 .schema-picker-version,
 .schema-picker-detail { font-size: 11px; color: var(--text-muted); }

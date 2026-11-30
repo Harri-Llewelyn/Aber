@@ -4057,7 +4057,8 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   line). It works the same whether the scroller is a `.card-fill` card body or a `.table-scroll`.
 - **A badge is one line** (`.badge`, `white-space: nowrap`). Its pill radius rounds a badge that
   wraps into an oval. A long label widens its column instead, or is split into several badges that
-  wrap between them (`badgeOneLine.test.js`). A devices column has no summary of figures: each
+  wrap between them (`badgeOneLine.test.js`). Every badge is one height: a 1px border, transparent
+  unless its variant draws one, so a row with a bordered badge is no taller (`badgeOneHeight.test.js`). A devices column has no summary of figures: each
   device is a chip whose dot says its state.
 - **A row that opens a side panel has `row-selectable` and shows a chevron.** The CSS draws it on
   the row's last cell as a mask, reserving space on the right; a row without the class shows none.
