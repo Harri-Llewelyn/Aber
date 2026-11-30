@@ -5619,9 +5619,10 @@ td > .chip-link { width: fit-content; }
 }
 /* Pinned: the actions stay at the foot while the rest scrolls, and what takes focus above them is
    scrolled clear of them. Only in a window tall enough to show fields beside them; useActionsPin in
-   ContextPanel.jsx takes the class off where they would crowd the fields out. */
+   ContextPanel.jsx takes the class off where they would crowd the fields out. Above a plan's pins
+   and its Expand (z-index 2 and 3), which would otherwise show through the band as it passes. */
 @media (min-height: 701px) {
-  .context-panel-actions-pinned { position: sticky; bottom: 0; z-index: 1; }
+  .context-panel-actions-pinned { position: sticky; bottom: 0; z-index: 4; }
   .context-panel-body:has(> .context-panel-actions-pinned) > :not(.context-panel-actions) :is(a, button, input, select, textarea, [tabindex]) {
     scroll-margin-bottom: calc(var(--context-actions-height, 0px) + 8px);
   }
@@ -5676,6 +5677,8 @@ td > .chip-link { width: fit-content; }
    takes a closed one away. A gateway filed elsewhere is dashed and muted, with where it is filed. */
 .place-tree { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .place-tree[hidden] { display: none; }
+/* A branch's list keeps the sub-tree's indent and guide line, with the rows' own spacing above it. */
+.place-tree.context-subtree { margin: 0 0 0 5px; padding: 2px 0 2px 12px; }
 .place-tree-row { display: flex; align-items: center; gap: 6px; min-height: 28px; min-width: 0; }
 .place-tree-row > .chip { flex: 0 1 auto; }
 .place-tree-end { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }

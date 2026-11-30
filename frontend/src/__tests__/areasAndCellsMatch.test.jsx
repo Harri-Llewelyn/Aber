@@ -3,6 +3,8 @@
  * start with the record's id and description, then the place's tree (common/PlaceTree.jsx), then the
  * Unified Namespace filter, with the area's plan as a section of its own after the fields.
  */
+import fs from 'node:fs'
+import path from 'node:path'
 import React from 'react'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -129,5 +131,22 @@ describe('the Areas and Cells drawers', () => {
     render(<CellsTab {...props} />)
     await waitFor(() => expect(panel()).toHaveClass('context-panel-open'))
     expect(panel().querySelector('.context-panel-facts')).toBeNull()
+  })
+})
+
+describe('the plan in a drawer', () => {
+  /* The plan sits just above the actions, which stay at the drawer's foot while the rest scrolls: as
+     the band passes over the plan, its pins and Expand must not show through it. */
+  it('lies under the pinned actions', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf8')
+    // The z-index of the rule that starts a line with `selector {`, found without building a regex.
+    const zIndexOf = (selector) => {
+      const at = css.indexOf(`\n${selector} {`) >= 0 ? css.indexOf(`\n${selector} {`) : css.indexOf(`  ${selector} {`)
+      const rule = css.slice(at, css.indexOf('}', at))
+      return Number(/z-index:\s*(\d+)/.exec(rule)?.[1])
+    }
+    const band = zIndexOf('.context-panel-actions-pinned')
+    expect(band).toBeGreaterThan(zIndexOf('.area-plan-pin'))
+    expect(band).toBeGreaterThan(zIndexOf('.btn-icon.expand-corner'))
   })
 })
