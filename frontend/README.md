@@ -850,8 +850,8 @@ its drawer ([A device's 3D model opens on request](#a-devices-3d-model-opens-on-
   a device pixel ratio of 1 and of 2. Chrome draws an SVG image by tiles, so the cap is about use,
   not memory.
 - **The Site Map's dialog** draws the card's own pins (`React.cloneElement` of `cellPin`, at the
-  one-column icon size), so their state comes from the same data. A click opens the cell's panel
-  and closes the dialog; it opens rather than toggles, as the panel behind cannot be seen. The
+  one-column icon size), so their state comes from the same data. A click opens the area's panel at
+  that cell and closes the dialog; it opens rather than toggles, as the panel behind cannot be seen. The
   page's legend is repeated in the dialog's header. The dialog is rendered outside the grid and the
   cards, whose click and `--pin-size` are not its own. The Areas and Cells dialogs draw the
   preview's marks (`previewPins` in `AreaPlanPreview.jsx`) at full size.
@@ -1041,6 +1041,16 @@ draws that order, so no page chooses its own.
     forge rows show only once they hold a value: as *Not set* on a new appliance they would add
     three rows to its drawer. One whose appliance should have reported, and has not, has the closed
     group **Reported** in that row's place (below).
+- **A place's equipment is a tree** (`PlaceTree`): the Site Map's area and lane panels and the Areas
+  and Cells drawers list an area's cells, a cell's gateways and a gateway's devices as disclosure
+  navigation, the rail's pattern (`DisclosureButton`), not an ARIA tree. Each row is the record's
+  `RecordChip`, a link to its page, carrying its state: a cell's rolled-up dot, a gateway's live status,
+  a device's dot and alert flag. The chevron after it opens the branch, one at a time at each level, and
+  a closed branch says what it holds. A device's cell is its own or its gateway's, so a gateway can
+  serve a cell it is not filed in: there it is dashed and muted, with where it is filed as a link, and
+  lists only the devices filed here. The tree lists what is in service, as every count of a place does.
+  A branch's list takes `.context-subtree`. On the Site Map the open cell is in the address (`?cell=`),
+  and its pin is drawn selected.
 - **A group of rows a reader seldom needs opens on request, and says its worst state while it is
   closed.** A Remote gateway's seven appliance rows (CA Expires, Disk Free, Memory Available, Load (1m),
   Flow, Platform and Custom) are one group, **Health**, closed when the drawer opens. Health Reported
@@ -3260,8 +3270,7 @@ in "building management system".
   drawer's field, a Site Map panel or a table's cell: the kind's icon, the name as an `OverflowText`, a
   status dot and flags in words where they apply, and the tooltip "Open {name} on the {page} page",
   with a sentence after it where there is more to say (a device's state or alert). Without a link it
-  is a button that acts on the page: the Site Map's cell chip, the Audit Trail's Changed by, a list's
-  "N more". Drift check 620 refuses one written by hand.
+  is a button that acts on the page: the Audit Trail's Changed by, a list's "N more". Drift check 620 refuses one written by hand.
 - **Callouts in a dialog.** A callout in a dialog's body leaves the gap it has above itself (12px)
   before a table, a list or a form, so a banner never sits flush on what it qualifies. One rule in
   `App.css` does it for every dialog. A replay lane that is offline gets an info callout, not the
@@ -3367,6 +3376,7 @@ that describes a component keeps the detail, and *Not* names what to use instead
 | :--- | :--- | :--- |
 | `ContextPanel` | Every drawer's frame: fields, warnings, sections and pinned actions | |
 | `GatewayRepositoryPanel` | A gateway's repository in the forge, and what its appliance runs | |
+| `PlaceTree` | A place's cells, gateways and devices as a tree, a branch open at a time | A drawer's group of rows: `ContextPanel`'s group |
 | `SuppressionWindows` | The Suppression windows section | |
 | `UnsPlace` | The Unified Namespace rows, and a rename's note | |
 
@@ -3422,6 +3432,7 @@ The charts are History's alone so far, under [Used by one page](#used-by-one-pag
 | Component | What it is for | Not |
 | :--- | :--- | :--- |
 | `CardHeading` | A page's icon, title and one sentence, stated once | |
+| `DisclosureButton` | The chevron that shows or hides a list of links under the link it follows | A group of rows: `GroupHeading` |
 | `GlobalSearch` | The top bar's search: pages, settings, help and records | One list's search: `SearchInput` |
 | `RecordChip` | A record another names, as a chip that opens it | A link in running text: `RouteLink` |
 | `RouteLink` | A link to a page of the dashboard | The help: `HelpLink` |
@@ -4087,6 +4098,12 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     of the card, and its `CopyableId` is cut to it, ending in an ellipsis; its tooltip and the drawer
     have the whole of it. Below 520px an id goes to the drawer too: a cut id would show three
     characters.
+  - **A table whose chip columns are one line keeps every row one height** (the Areas and Cells
+    tables). Its name column (`fit-name`) takes a quarter of the card. The name and its description
+    are a line each, cut and sliding (`OverflowText`), with the Archived badge whole beside the name.
+    While any row has a description, every row keeps that line. Gateways goes below 1100 on both, so
+    at 1366 with the drawer open the Devices column has room for a flagged chip, cut, and its "and N
+    more".
   - **Text breaks anywhere** rather than widen its column. A name or an id in the name column breaks
     after its separators first (`_ - . / :`, `breakAfterSeparators()` in `utils/format.js`, a `<wbr>`
     each, so it reads and copies as written), and inside a word only where a part is still longer than
@@ -4106,7 +4123,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Page | Table | Stays | Hidden below 1400 | 1280 | 1100 | 880 | 700 | 520 |
   | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
   | Gateways | gateways | Gateway Name, Gateway Status | Location | Type | Devices | | Last Heartbeat | Gateway UUID |
-  | Cells | cells | Cell Name, Area | | | Assigned Gateways | | Devices | Cell UUID |
+  | Cells | cells | Cell, Area | | | Gateways | | Devices | |
   | Devices | Registered | Name, Status | | | | | Metric groups | Device UUID, Cell |
   | Devices | Quarantine | Reported Name | | Discovered At | Payload | | Gateway | Published ID, Actions |
   | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description, Schema UUID | |
@@ -4117,7 +4134,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Automations | automations | Automation, Enabled, Firing now | | | | Applies because | Last fired | Watches |
   | Capture | Gateways | Gateway, Stored capture | | | | Type | | Sparkplug ID |
   | Capture | Devices | Device, Stored capture | | | Gateway | Type | | Sparkplug ID |
-  | Areas | areas | Area, Devices | | | | | Cells | Plan |
+  | Areas | areas | Area, Devices | | | Gateways | | Cells | |
   | Vocabulary | Imported | Vocabulary | | | Imported by, Imported | Concepts, In use | What it is, Version | Definitions |
   | System | services | Service Name, Endpoint URL, Liveness | | | | | Service Type | Version, Reach |
   | Audit Trail | events | Time, Entity, Action | | | Changed fields | Who | Category | |

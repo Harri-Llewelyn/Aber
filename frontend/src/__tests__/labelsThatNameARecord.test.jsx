@@ -98,7 +98,7 @@ describe('a table cell names another record as a chip that opens it', () => {
     expect(within(wide).getByText('Area-Wide')).toBeInTheDocument()
   })
 
-  it("the Cells table's Area opens the area, and its gateways open, an archived one flagged", async () => {
+  it("the Cells table's Area opens the area, and its gateways in service open", async () => {
     routes['/api/v1/areas'] = [AREA]
     routes['/api/v1/cells'] = [{
       ...CELL, gateways: [gateway(), gateway({ gateway_id: 'gw-old', gateway_name: 'Old_Gateway', is_archived: true })], gateway_count: 2,
@@ -107,13 +107,13 @@ describe('a table cell names another record as a chip that opens it', () => {
     render(<CellsTab showToast={vi.fn()} hasPermission={() => true} />)
 
     const row = await tableRow('Bay 1')
-    expect(within(row).getByRole('link', { name: 'North Shop' })).toHaveAttribute('href', areaUrl('area-a'))
+    expect(within(row).getByRole('link', { name: /^North Shop/ })).toHaveAttribute('href', areaUrl('area-a'))
     const live = within(row).getByRole('link', { name: 'Line_A_Gateway' })
     expect(live).toHaveAttribute('href', gatewayUrl('gw-1'))
     expect(tooltipOf(live)).toBe('Open Line_A_Gateway on the Gateways page. Its status is ONLINE.')
-    // Pinned first among the gateways, and flagged in words.
-    const old = within(row).getByRole('link', { name: /Old_Gateway/ })
-    expect(old.querySelector('.chip-flag-warning')).toHaveTextContent('ARCHIVED')
+    // What is in service, as on the Areas page and the Site Map: the archived one is on the Gateways
+    // page under its lifecycle filter.
+    expect(within(row).queryByRole('link', { name: /Old_Gateway/ })).toBeNull()
     expect(within(row).getByRole('link', { name: 'CNC_01' })).toHaveAttribute('href', deviceUrl('dev-1'))
   })
 

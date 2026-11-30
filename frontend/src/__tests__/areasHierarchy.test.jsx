@@ -366,47 +366,61 @@ describe('SiteMapTab draws the areas on the Site Map', () => {
     expect(within(panel()).queryByRole('link', { name: /View in Gateways/ })).toBeNull()
   })
 
-  it('gives the panel to whichever of a lane, an area or a pin was clicked last', async () => {
+  it('gives the panel to whichever of a lane or an area was clicked last, a pin opening its area', async () => {
     await renderSiteMap()
     const pinOnCard = (name) => within(areaCards()[0]).getByRole('button', { name })
     fireEvent.click(pinOnCard('Bay 1'))
-    expect(within(panel()).getByText('Five-axis machining, two shifts')).toBeInTheDocument()
-
-    fireEvent.click(within(areaCards()[0]).getByRole('button', { name: 'North Shop' }))
-    expect(within(panel()).queryByText('Five-axis machining, two shifts')).toBeNull()
+    // A pin opens its area's panel, at its cell's branch.
     expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
-    expect(pinOnCard('Bay 1')).toHaveAttribute('aria-pressed', 'false')
+    expect(within(panel()).getByRole('button', { name: 'Show the gateways in Bay 1' })).toHaveAttribute('aria-expanded', 'true')
+    expect(pinOnCard('Bay 1')).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: /Simulated/ }))
     expect(within(panel()).queryByText('2 Cells · 1 Gateway · 2 Devices')).toBeNull()
     expect(within(panel()).getByText('Simulated')).toBeInTheDocument()
+    expect(pinOnCard('Bay 1')).toHaveAttribute('aria-pressed', 'false')
     expect(within(areaCards()[0]).getByRole('button', { name: 'North Shop' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('opens an area from its name, listing its cells, gateways and devices as chips', async () => {
+  it('opens an area from its name, listing its cells, gateways and devices as a tree', async () => {
     await renderSiteMap()
     fireEvent.click(within(areaCards()[0]).getByRole('button', { name: 'North Shop' }))
     expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
     // The plan is drawn beside the panel, so the panel does not describe it.
     expect(within(panel()).queryByText(/plan uploaded/i)).toBeNull()
-    expect(within(panel()).getByRole('link', { name: /^Line_Gateway/ })).toHaveAttribute('href', '/gateways?search=gw-1')
-    expect(within(panel()).getByRole('link', { name: /^CNC_01/ })).toBeInTheDocument()
-    // Area-Wide has no place on any plan, so the panel is where it lives, flagged as the area's own.
-    expect(within(panel()).getByRole('link', { name: /^BMS_A/ })).toHaveTextContent('AREA-WIDE')
-    expect(within(panel()).getByRole('link', { name: /^CNC_01/ })).not.toHaveTextContent('AREA-WIDE')
+    // The top level is the cells, each a link to its page, then Area-Wide; every branch is closed.
+    const tree = within(panel()).getByRole('list', { name: /^North Shop: its cells/ })
+    expect(within(tree).getByRole('link', { name: /^Bay 1/ })).toHaveAttribute('href', '/cells?search=cell-1')
+    expect(within(tree).getByRole('link', { name: /^Bay 2/ })).toBeInTheDocument()
+    // A cell with nothing under it has no chevron; a closed branch shows what it holds.
+    expect(within(tree).queryByRole('button', { name: /in Bay 2$/ })).toBeNull()
+    const bay1 = within(tree).getByRole('button', { name: 'Show the gateways in Bay 1' })
+    expect(bay1).toHaveAttribute('aria-expanded', 'false')
+    expect(bay1.closest('.place-tree-row')).toHaveTextContent('1 gateway · 1 device')
+    expect(within(tree).queryByRole('link', { name: /^Line_Gateway/ })).toBeNull()
+
+    // The cell opens on its gateway, and the gateway on its device.
+    fireEvent.click(bay1)
+    expect(bay1).toHaveAttribute('aria-expanded', 'true')
+    expect(within(tree).getByRole('link', { name: /^Line_Gateway/ })).toHaveAttribute('href', '/gateways?search=gw-1')
+    fireEvent.click(within(tree).getByRole('button', { name: 'Show the devices on Line_Gateway' }))
+    expect(within(tree).getByRole('link', { name: /^CNC_01/ })).toBeInTheDocument()
+
+    // Area-Wide has no place on any plan, so the tree is where it lives. One branch is open at a
+    // time: opening it closes Bay 1.
+    fireEvent.click(within(tree).getByRole('button', { name: 'Show the Area-Wide devices' }))
+    expect(bay1).toHaveAttribute('aria-expanded', 'false')
+    expect(within(tree).queryByRole('link', { name: /^CNC_01/ })).toBeNull()
+    expect(within(tree).getByRole('link', { name: /^BMS_A/ })).not.toHaveTextContent('AREA-WIDE')
     // Everything in A is placed, so no cell is flagged.
     expect(within(panel()).queryByText('NOT PLACED')).toBeNull()
     // The area's own icon on the title; its one primary is the page that edits it.
     expect(panel().querySelector('.context-panel-title-row .context-panel-icon svg')).toBeTruthy()
     expect(panel().querySelector('.context-panel-actions .btn-primary')).toHaveTextContent('View in Areas')
 
-    // A cell chip opens that cell's panel.
-    fireEvent.click(within(panel()).getByRole('button', { name: /^Bay 1/ }))
-    expect(within(panel()).getByText('Five-axis machining, two shifts')).toBeInTheDocument()
-
     // B's cell has no place, so it is flagged rather than lost.
     fireEvent.click(within(areaCards()[1]).getByRole('button', { name: 'Press Hall' }))
-    expect(within(panel()).getByRole('button', { name: /^Paint Shop/ })).toHaveTextContent('NOT PLACED')
+    expect(within(panel()).getByRole('link', { name: /^Paint Shop/ })).toHaveTextContent('NOT PLACED')
     expect(within(panel()).getByText('The annexe')).toBeInTheDocument()
   })
 
@@ -417,17 +431,18 @@ describe('SiteMapTab draws the areas on the Site Map', () => {
     fireEvent.click(areaCards()[0].querySelector('.area-plan'))
     expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
 
-    // A pin stops its own click, so the cell wins over the area behind it.
+    // A pin stops its own click: it opens its cell's branch, and the card does not close the panel.
     fireEvent.click(within(areaCards()[0]).getByRole('button', { name: 'Bay 1' }))
-    expect(within(panel()).queryByText('2 Cells · 1 Gateway · 2 Devices')).toBeNull()
-    expect(within(panel()).getByText('Five-axis machining, two shifts')).toBeInTheDocument()
+    expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
+    expect(within(panel()).getByRole('button', { name: 'Show the gateways in Bay 1' })).toHaveAttribute('aria-expanded', 'true')
 
     // And the name still closes what it opened, rather than the card reopening it behind.
     const name = within(areaCards()[0]).getByRole('button', { name: 'North Shop' })
-    fireEvent.click(name)
     expect(name).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(name)
     expect(name).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(name)
+    expect(name).toHaveAttribute('aria-pressed', 'true')
   })
 
   /* The line under a card carries one thing only -- a cell the plan does not draw -- so its
@@ -533,33 +548,56 @@ describe('SiteMapTab draws the areas on the Site Map', () => {
     expect(areaCards()[1].querySelector('.area-plan').getAttribute('data-plan')).toBe('outline')
   })
 
-  it('opens a pin into the details panel, naming where the cell is and what it holds', async () => {
+  it('opens a pin into its area\'s panel at that cell, and a second click closes the branch', async () => {
     await renderSiteMap()
     fireEvent.click(await screen.findByRole('button', { name: 'Bay 1' }))
     const panel = document.querySelector('.context-panel')
-    expect(within(panel).getByText('Bay 1')).toBeInTheDocument()
-    expect(within(panel).getByText('North Shop')).toBeInTheDocument()
-    // The pin beside it says where; the panel repeats no fractions.
-    expect(within(panel).queryByText(/% across/)).toBeNull()
-    expect(within(panel).queryByText('Place on plan')).toBeNull()
-    // The cell's own icon on the title, and the Cells page as the one primary: a cell's dashboard
-    // is one of its Attached Links.
-    expect(panel.querySelector('.context-panel-title-row .context-panel-icon svg')).toBeTruthy()
-    expect(panel.querySelector('.context-panel-actions .btn-primary')).toHaveTextContent('View in Cells')
-    expect(within(panel).queryByText('Open Dashboard')).toBeNull()
-    expect(within(panel).queryByText('Dashboard URL')).toBeNull()
-    expect(within(panel).getByText('Line_Gateway')).toBeInTheDocument()
-    expect(within(panel).getByText('CNC_01')).toBeInTheDocument()
-    expect(within(panel).getByText('Five-axis machining, two shifts')).toBeInTheDocument()
-    // A second click on the same pin closes it.
+    // The area's panel, not a cell's: its title and the Areas page as the one primary.
+    expect(within(panel).getByText('North Shop', { selector: '.context-panel-title *' })).toBeInTheDocument()
+    expect(panel.querySelector('.context-panel-actions .btn-primary')).toHaveTextContent('View in Areas')
+    expect(within(panel).queryByText('View in Cells')).toBeNull()
+    // The cell's branch is open on its gateway; its description is the Cells page's.
+    expect(within(panel).getByRole('link', { name: /^Line_Gateway/ })).toBeInTheDocument()
+    expect(within(panel).queryByText('Five-axis machining, two shifts')).toBeNull()
+    // The address names both, and the pin and the tree point at each other.
+    expect(window.location.search).toMatch(/area=area-a/)
+    expect(window.location.search).toMatch(/cell=cell-1/)
+    expect(screen.getByRole('button', { name: 'Bay 1' })).toHaveAttribute('aria-pressed', 'true')
+    // A second click on the same pin closes the branch and leaves the area open.
     fireEvent.click(screen.getByRole('button', { name: 'Bay 1' }))
-    await waitFor(() => expect(document.querySelector('.context-panel-open')).toBeNull())
+    expect(within(panel).getByRole('button', { name: 'Show the gateways in Bay 1' })).toHaveAttribute('aria-expanded', 'false')
+    expect(window.location.search).not.toMatch(/cell=/)
+    expect(document.querySelector('.context-panel-open')).toBeTruthy()
+  })
+
+  it('opens an older link to a cell alone on its area, at that cell', async () => {
+    window.history.replaceState(null, '', '/site-map?cell=cell-1')
+    try {
+      await renderSiteMap()
+      await waitFor(() => expect(window.location.search).toMatch(/area=area-a/))
+      expect(within(panel()).getByRole('button', { name: 'Show the gateways in Bay 1' })).toHaveAttribute('aria-expanded', 'true')
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('opens no panel for a cell in no area, whose chip opens it on the Cells page', async () => {
+    window.history.replaceState(null, '', '/site-map?cell=cell-4')
+    try {
+      await renderSiteMap()
+      await waitFor(() => expect(window.location.search).not.toMatch(/cell=/))
+      expect(document.querySelector('.context-panel-open')).toBeNull()
+      const unfiled = document.querySelector('[data-tray="unfiled"]')
+      expect(within(unfiled).getByRole('link', { name: /^Loose End/ })).toHaveAttribute('href', '/cells?search=cell-4')
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
   })
 
   /* Online is counted as on the Gateways row and in the Cells drawer for the same cell. A
      quarantined device arrives stored ONLINE and a missing status is not running, so neither is
      online; the quarantined and the unborn are named apart. */
-  it('counts online in the cell and area panels by the shared rule, naming the quarantined and the unborn', async () => {
+  it('counts online in the area panel by the shared rule, naming the quarantined and the unborn', async () => {
     const BORN = '2026-10-01T08:00:00Z'
     api.get.mockImplementation(routeGet({
       devices: [
@@ -571,33 +609,35 @@ describe('SiteMapTab draws the areas on the Site Map', () => {
       ]
     }))
     await renderSiteMap()
-    fireEvent.click(within(areaCards()[0]).getByRole('button', { name: 'Bay 1' }))
-    expect(within(panel()).getByText('Devices (1/4 online · 1 quarantined · 1 awaiting first birth)')).toBeInTheDocument()
     // The area's count takes its Area-Wide device too.
-    fireEvent.click(within(areaCards()[0]).getByRole('button', { name: 'North Shop' }))
-    expect(within(panel()).getByText('Devices (2/5 online · 1 quarantined · 1 awaiting first birth)')).toBeInTheDocument()
+    fireEvent.click(within(areaCards()[0]).getByRole('button', { name: 'Bay 1' }))
+    expect(within(panel()).getByText('Cells, Gateways and Devices (2/5 online · 1 quarantined · 1 awaiting first birth)')).toBeInTheDocument()
   })
 
-  /* `device_count` is what the gateways read gives: its devices in service (api.js, pinned in
-     apiRelationships.test.js). The embed still lists the archived device and the replay lane. */
-  it('counts a gateway chip\'s devices in service in its tooltip', async () => {
+  /* A lane's gateway lists its devices in service under it: not the archived one, nor the replay lane. */
+  it('counts a lane gateway\'s devices in service on its closed branch', async () => {
     const looseGw = {
       gateway_id: 'gw-loose', gateway_name: 'Loose_Gateway', cell_id: null, area_id: null,
       location_scope: 'cell', sparkplug_group: 'Aber', status: 'ONLINE', deployment: 'remote',
-      is_archived: false, last_heartbeat: new Date(NOW - 20_000).toISOString(), device_count: 4,
-      devices: [
-        { ...device, asset_id: 'dev-l1', status: 'ONLINE' },
-        { ...device, asset_id: 'dev-l2', is_quarantined: true },
-        { ...device, asset_id: 'dev-l3', status: null, first_dbirth_at: '2026-10-01T08:00:00Z' },
-        { ...device, asset_id: 'dev-l4', status: 'OFFLINE' },
-        { ...device, asset_id: 'dev-l5', is_archived: true },
-        { ...device, asset_id: 'dev-l6', shadow_of: 'dev-l1' }
-      ]
+      is_archived: false, last_heartbeat: new Date(NOW - 20_000).toISOString(), device_count: 4, devices: []
     }
-    api.get.mockImplementation(routeGet({ gateways: [gateway, looseGw] }))
+    const behind = { ...device, active_gateway_id: 'gw-loose', gateway_name: 'Loose_Gateway', effective_cell_id: null, gateway_cell_id: null, location_source: 'unassigned', effective_area_id: null }
+    api.get.mockImplementation(routeGet({
+      gateways: [gateway, looseGw],
+      devices: [
+        { ...behind, asset_id: 'dev-l1', status: 'ONLINE' },
+        { ...behind, asset_id: 'dev-l2', is_quarantined: true },
+        { ...behind, asset_id: 'dev-l3', status: null, first_dbirth_at: '2026-10-01T08:00:00Z' },
+        { ...behind, asset_id: 'dev-l4', status: 'OFFLINE' },
+        { ...behind, asset_id: 'dev-l5', is_archived: true },
+        { ...behind, asset_id: 'dev-l6', shadow_of: 'dev-l1' }
+      ]
+    }))
     await renderSiteMap()
     fireEvent.click(screen.getByRole('button', { name: /Unassigned/ }))
-    expect(tooltipOf(within(panel()).getByRole('link', { name: /Loose_Gateway/ }))).toContain('— 4 device(s) —')
+    const chevron = within(panel()).getByRole('button', { name: 'Show the devices on Loose_Gateway' })
+    expect(chevron.closest('.place-tree-row')).toHaveTextContent('4 devices')
+    expect(within(panel()).getByText('Gateways and Devices (1/4 online · 1 quarantined · 1 awaiting first birth)')).toBeInTheDocument()
   })
 
   it('offers no area selector and says what to do on a plant with no areas', async () => {
@@ -719,14 +759,17 @@ describe('AreasTab files cells into areas', () => {
     expect(api.post).not.toHaveBeenCalled()
   })
 
-  it('says only whether an area carries a plan', async () => {
+  it('lists an area\'s cells, gateways and devices in the hierarchy\'s order, and leaves its plan to the drawer', async () => {
     await renderAreas()
+    const headers = [...document.querySelectorAll('.table-wrap thead th')].map(th => th.textContent)
+    expect(headers).toEqual(['Icon', 'Area', 'Cells', 'Gateways', 'Devices'])
     const rowA = rowFor('North Shop')
-    expect(within(rowA).getByText('Plan')).toBeInTheDocument()
-    expect(within(rowA).queryByText(/cells? placed/)).toBeNull()
+    expect(within(rowA).queryByText('Plan')).toBeNull()
+    expect(within(rowA).getByRole('link', { name: /^Line_Gateway/ })).toHaveAttribute('href', '/gateways?search=gw-1')
+    // Press Hall has neither: the one quiet dash in each.
     const rowB = rowFor('Press Hall')
-    expect(within(rowB).getByText('Default outline')).toBeInTheDocument()
-    expect(within(rowB).queryByText(/cells placed/)).toBeNull()
+    expect(within(rowB).queryByText('Default outline')).toBeNull()
+    expect([...rowB.querySelectorAll('td')].slice(3).map(td => td.textContent)).toEqual(['—', '—'])
   })
 
   it('shows no banner at all once every cell is filed', async () => {
@@ -780,15 +823,17 @@ describe('AreasTab files cells into areas', () => {
     expect(within(panel()).getByText('2 Cells · 2 Gateways · 2 Devices')).toBeInTheDocument()
   })
 
-  it('counts only active cells in the panel, as the table does', async () => {
+  it('counts and lists only active cells in the panel, as the table does', async () => {
     api.get.mockImplementation(routeGet({
       cells: [...cells, { cell_id: 'cell-old', cell_name: 'Old Bay', area_id: 'area-a', is_archived: true, gateways: [], gateway_count: 0 }]
     }))
     await renderAreas()
     fireEvent.click(screen.getByText('North Shop'))
     expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
-    // Still listed, and marked, so the count is not a puzzle.
-    expect(within(panel()).getByRole('link', { name: /Old Bay/ })).toHaveTextContent('ARCHIVED')
+    // The tree is what is in service, as on the Site Map; the Cells page's lifecycle filter finds the rest.
+    const tree = within(panel()).getByRole('list', { name: /^North Shop: its cells/ })
+    expect(within(tree).getByRole('link', { name: /^Bay 1/ })).toBeInTheDocument()
+    expect(within(tree).queryByRole('link', { name: /Old Bay/ })).toBeNull()
   })
 
   /** Drops the chip of `cellId` on `target`, as a drag from the page does. */
@@ -1173,9 +1218,15 @@ describe('AreasTab: sorting by a column (#801)', () => {
     ...[1, 2, 3, 4, 5].map(n => areaWide(`BH_${n}`, 'area-bh'))
   ]
 
+  // Line 9 has a gateway in its cell, Boiler House two Area-Wide, Line 10 none.
+  const GATEWAYS = [
+    { ...gateway, gateway_id: 'gw-9', gateway_name: 'GW_9', cell_id: 'Bay 9A' },
+    ...[1, 2].map(n => ({ ...gateway, gateway_id: `gw-bh${n}`, gateway_name: `GW_BH${n}`, cell_id: null, location_scope: 'area_wide', area_id: 'area-bh' }))
+  ]
+
   const renderSorted = async (url = '/areas') => {
     window.history.replaceState(null, '', url)
-    api.get.mockImplementation(routeGet({ areas: AREAS, cells: CELLS, devices: DEVICES, gateways: [] }))
+    api.get.mockImplementation(routeGet({ areas: AREAS, cells: CELLS, devices: DEVICES, gateways: GATEWAYS }))
     render(<AreasTab showToast={vi.fn()} hasPermission={() => true} onSelectCell={vi.fn()} onSelectDevice={vi.fn()} onSelectGateway={vi.fn()} />)
     await waitFor(() => expect(screen.getByText('Boiler House')).toBeInTheDocument())
   }
@@ -1198,7 +1249,7 @@ describe('AreasTab: sorting by a column (#801)', () => {
     expect(address()).toBe('/areas?sort=-name')
   })
 
-  it('sorts Cells and Devices by the counts the row shows, and Plan with the plans first', async () => {
+  it('sorts Cells, Gateways and Devices by the counts the row shows', async () => {
     await renderSorted()
     // 1, 2 and 3 cells in service; counting the archived three would put Line 10 last.
     fireEvent.click(screen.getByRole('button', { name: 'Cells' }))
@@ -1212,9 +1263,11 @@ describe('AreasTab: sorting by a column (#801)', () => {
     expect(boiler.querySelectorAll('td:last-child a.chip-link')).toHaveLength(3)
     expect(within(boiler).getByRole('link', { name: 'and 2 more devices' })).toBeInTheDocument()
 
-    // The two with the default outline keep the order they came in.
-    fireEvent.click(screen.getByRole('button', { name: 'Plan' }))
-    expect(names()).toEqual(['Line 9', 'Line 10', 'Boiler House'])
+    // 0, 1 and 2: a cell's gateway and the Area-Wide ones, which say so.
+    fireEvent.click(screen.getByRole('button', { name: 'Gateways' }))
+    expect(names()).toEqual(['Line 10', 'Line 9', 'Boiler House'])
+    expect(within(boiler).getByRole('link', { name: /^GW_BH1/ })).toHaveTextContent('AREA-WIDE')
+    expect(screen.queryByRole('button', { name: 'Plan' })).toBeNull()
   })
 
   it('opens sorted when the address already holds a sort', async () => {

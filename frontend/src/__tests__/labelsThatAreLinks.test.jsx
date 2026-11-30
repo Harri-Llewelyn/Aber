@@ -1,11 +1,11 @@
 /**
  * A label that could be a link is one: where a drawer names another record, it draws the record as a
- * chip that opens it. The Schemas drawer's Parent Schema, the Capture drawer's Via gateway, an
- * Area-Wide gateway's Location and the Site Map cell panel's Where, each found naming its record in
- * plain text.
+ * chip that opens it. The Schemas drawer's Parent Schema, the Capture drawer's Via gateway and an
+ * Area-Wide gateway's Location, each found naming its record in plain text, and where the Site Map's
+ * tree says a gateway is filed.
  */
 import React from 'react'
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CaptureTab } from '../components/tabs/CaptureTab'
 import { GatewaysTab } from '../components/tabs/GatewaysTab'
@@ -101,15 +101,21 @@ describe('a drawer names another record as a chip that opens it', () => {
     expect(field.querySelector('.device-location')).toHaveTextContent('North Shop›Area-Wide')
   })
 
-  it("the Site Map cell panel's Where opens its area's panel", async () => {
-    routes['/api/v1/areas'] = [{ area_id: 'area-a', area_name: 'North Shop', description: 'The main hall', icon: 'Factory', plan_path: null, plan_aspect: null }]
-    routes['/api/v1/cells'] = [{ cell_id: 'cell-1', cell_name: 'Bay 1', area_id: 'area-a', plan_x: null, plan_y: null, is_archived: false, gateways: [], gateway_count: 0 }]
-    window.history.replaceState(null, '', '/site-map?cell=cell-1')
+  it("the Site Map's tree names where a gateway filed elsewhere is, as a link", async () => {
+    routes['/api/v1/areas'] = [{ area_id: 'area-a', area_name: 'North Shop', icon: 'Factory', plan_path: null, plan_aspect: null }]
+    const bay = (id, name) => ({ cell_id: id, cell_name: name, area_id: 'area-a', plan_x: null, plan_y: null, is_archived: false, gateways: [] })
+    routes['/api/v1/cells'] = [bay('cell-1', 'Bay 1'), bay('cell-2', 'Bay 2')]
+    routes['/api/v1/gateways'] = [{
+      gateway_id: 'gw-1', gateway_name: 'Line_Gateway', cell_id: 'cell-1', area_id: null, location_scope: 'cell',
+      status: 'ONLINE', deployment: 'remote', is_archived: false, last_heartbeat: new Date().toISOString(), device_count: 1, devices: []
+    }]
+    routes['/api/v1/devices'] = [{
+      asset_id: 'dev-1', asset_name: 'Press_01', status: 'ONLINE', active_gateway_id: 'gw-1', cell_id: 'cell-2',
+      location_scope: 'cell', effective_cell_id: 'cell-2', location_source: 'explicit', effective_area_id: 'area-a'
+    }]
+    window.history.replaceState(null, '', '/site-map?area=area-a&cell=cell-2')
     render(<SiteMapTab showToast={vi.fn()} hasPermission={() => true} onNavigateTab={vi.fn()} />)
-    const field = await drawerField('Where')
-    const chip = within(field).getByRole('button', { name: 'North Shop' })
-    expect(tooltipOf(chip)).toBe("Open its area's details in this panel")
-    fireEvent.click(chip)
-    await waitFor(() => expect(screen.getByText('The main hall')).toBeInTheDocument())
+    const row = await waitFor(() => screen.getByRole('button', { name: 'Show the devices on Line_Gateway' }).closest('.place-tree-row'))
+    expect(within(row).getByRole('link', { name: 'Bay 1' })).toHaveAttribute('href', '/cells?search=cell-1')
   })
 })

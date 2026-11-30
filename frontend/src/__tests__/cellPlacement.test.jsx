@@ -56,24 +56,26 @@ describe('CellsTab places a cell on its area plan', () => {
     await renderCells()
     const row1 = screen.getByText('Bay 1').closest('tr')
     expect(within(row1).getByText('North Shop')).toBeInTheDocument()
-    expect(within(row1).queryByText(/placed/)).toBeNull()
+    expect(within(row1).queryByText(/placed/i)).toBeNull()
+    // The flag rides on the area's chip, in amber.
     const row2 = screen.getByText('Bay 2').closest('tr')
-    expect(within(row2).getByText('not placed')).toBeInTheDocument()
+    expect(within(row2).getByRole('link', { name: /^North Shop/ })).toHaveTextContent('NOT PLACED')
 
     // The panel draws the place rather than stating fractions of it.
     fireEvent.click(screen.getByText('Bay 1'))
     const panel = document.querySelector('.context-panel')
     expect(within(panel).queryByText(/% across/)).toBeNull()
     expect(panel.querySelector('.area-plan-preview .area-plan-pin-selected')).toHaveTextContent('Bay 1')
-    // Under the fields and over the suppression windows, as the Areas drawer has an area's plan.
+    // Under the fields and over the suppression windows, as the Areas drawer has an area's plan, under
+    // the same heading.
     expect(panel.querySelector('.context-panel-facts .area-plan-preview')).toBeTruthy()
-    expect(within(panel.querySelector('.context-panel-facts')).getByText('Place on plan')).toBeInTheDocument()
+    expect(within(panel.querySelector('.context-panel-facts')).getByText('Area plan')).toBeInTheDocument()
     expect(panel.querySelector('.context-panel-extras .suppression-windows')).toBeTruthy()
 
     fireEvent.click(screen.getByText('Bay 2'))
     expect(panel.querySelector('.area-plan-preview')).toBeNull()
-    // The row keeps the mark; the drawer's top says what to do about it.
-    expect(within(panel).getByText('Not placed')).toBeInTheDocument()
+    // The row keeps the mark; the plan's section and the drawer's top say what to do about it.
+    expect(within(panel.querySelector('.context-panel-facts')).getByText('Not placed — set a place in Edit Details')).toBeInTheDocument()
     expect(within(within(panel).getByRole('list', { name: 'Warnings' })).getByText(/has no place on its area’s plan/)).toBeInTheDocument()
   })
 
@@ -86,8 +88,8 @@ describe('CellsTab places a cell on its area plan', () => {
     expect(document.querySelector('.context-panel-open')).toBeTruthy()
     fireEvent.keyDown(row, { key: ' ' })
     expect(row).not.toHaveClass('row-selected')
-    // A key on the copy chip inside the row is the chip's.
-    fireEvent.keyDown(within(row).getByRole('button', { name: /cell UUID/i }), { key: 'Enter' })
+    // A key on the area's chip inside the row is the chip's.
+    fireEvent.keyDown(within(row).getByRole('link', { name: /^North Shop/ }), { key: 'Enter' })
     expect(row).not.toHaveClass('row-selected')
   })
 

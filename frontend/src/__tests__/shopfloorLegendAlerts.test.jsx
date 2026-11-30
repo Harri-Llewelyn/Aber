@@ -207,13 +207,15 @@ describe('alerting device chip', () => {
     expect(await chip()).not.toHaveTextContent(/ALARM|WARN/)
   })
 
-  it('flags a warning alert and lists it in the panel', async () => {
+  it('flags a warning alert, with the alert name and summary in its tooltip', async () => {
     renderMap({ devices: [device()], activeAlerts: [alert()] })
 
     const el = await chip()
     // Both halves: the colour the legend promises, and a mark that survives without it.
     expect(el).toHaveTextContent('WARNING')
-    expect(within(screen.getByRole('list', { name: 'Warnings' })).getByText('Alert firing: Thermal Excursion')).toBeInTheDocument()
+    // The cell's alerts are on its device rows, not in a list of their own.
+    expect(tooltipOf(el)).toContain('Alert firing: Thermal Excursion — Spindle temperature above the declared limit.')
+    expect(screen.queryByRole('list', { name: 'Warnings' })).toBeNull()
   })
 
   it('flags a critical alert as ALARM, matching the Devices page', async () => {
@@ -223,14 +225,14 @@ describe('alerting device chip', () => {
     expect(await chip()).toHaveTextContent('ALARM')
   })
 
-  it('flags an acknowledged alert as ACKNOWLEDGED, with a hollow dot, and says so in the panel', async () => {
+  it('flags an acknowledged alert as ACKNOWLEDGED, with a hollow dot, and says so in its tooltip', async () => {
     renderMap({ devices: [device()], activeAlerts: [acknowledged({ severity: 'critical' })] })
 
     const el = await chip()
     expect(el).toHaveTextContent('ACKNOWLEDGED')
     expect(el).not.toHaveTextContent(/ALARM|WARNING/)
     expect(el.querySelector('.badge-dot').style.background).toBe('transparent')
-    expect(within(screen.getByRole('list', { name: 'Warnings' })).getByText('Alert acknowledged: Thermal Excursion')).toBeInTheDocument()
+    expect(tooltipOf(el)).toContain('Alert acknowledged: Thermal Excursion')
   })
 
   // Archived wins: the device is out of service, so the cell neither lists it nor relays its alert.
@@ -252,7 +254,7 @@ describe('alerting device chip', () => {
 describe('drawer badges', () => {
   const badge = (text) => screen.getByText(text, { selector: '.badge' })
 
-  it('shows one alert tone in the area and cell drawers: warning, or danger when critical', async () => {
+  it('shows one alert tone in the area drawer, and from a pin: warning, or danger when critical', async () => {
     renderMap({ devices: [device()], activeAlerts: [alert()] })
     fireEvent.click(await screen.findByRole('button', { name: 'North Shop' }))
     expect(badge('Alert firing')).toHaveClass('badge-warning')
@@ -260,7 +262,7 @@ describe('drawer badges', () => {
     expect(badge('Alert firing')).toHaveClass('badge-warning')
   })
 
-  it('shows danger in both drawers for a critical alert', async () => {
+  it('shows danger in the area drawer for a critical alert', async () => {
     renderMap({ devices: [device()], activeAlerts: [alert({ severity: 'critical' })] })
     fireEvent.click(await screen.findByRole('button', { name: 'North Shop' }))
     expect(badge('Alert firing')).toHaveClass('badge-danger')
@@ -271,7 +273,7 @@ describe('drawer badges', () => {
   it('spells the counts out', async () => {
     renderMap({ devices: [device()] })
     fireEvent.click(await pin())
-    expect(badge('0 Gateways · 1 Device')).toBeInTheDocument()
+    expect(badge('1 Cell · 0 Gateways · 1 Device')).toBeInTheDocument()
   })
 })
 
