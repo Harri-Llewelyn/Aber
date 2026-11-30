@@ -50,7 +50,10 @@ info:
     The reference vocabularies (`mtconnect_vocabulary`, `iso22400_vocabulary`,
     `opcua_vocabulary`, `ashrae223_vocabulary`, `qudt_quantity_kinds`, `qudt_units`, `vda5050_vocabulary`,
     `idta_submodel_templates`, `idta_template_elements`) and the `concept_definitions` and
-    `concept_sources` views over them are `SELECT`-only for `authenticated`; `anon` is revoked.
+    `concept_sources` views over them are `SELECT`-only for `authenticated`; `anon` is revoked. So are a
+    site's own vocabularies and templates (`site_vocabularies`, `site_vocabulary_concepts`,
+    `site_templates`, `site_template_elements`) and `template_elements`, which an Administrator
+    changes only through their functions.
 
     ### PostgREST conventions
 
@@ -1371,7 +1374,7 @@ paths:
 
         - The asset lane holds `areas`, `cells`, `gateways`, `devices`, `device_nameplate`,
           `device_submodels`, `schemas`, `metric_catalog`, `metric_semantic_ids`, `site_vocabularies`,
-          `change_proposals`, `automations`, `capture_jobs`, `captures`, `playback_jobs`,
+          `site_templates`, `change_proposals`, `automations`, `capture_jobs`, `captures`, `playback_jobs`,
           `platform_alerts` and `telemetry`.
         - The security lane holds `user_roles`, `service_principals`, `oauth_clients`,
           `broker_accounts`, `service_logs`, `notification_channels`, `system_settings`, `backup_jobs`
@@ -4292,6 +4295,162 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/IDTATemplateElement' } }
         '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/template_elements:
+    get:
+      tags: [Registry]
+      summary: Read the elements of every submodel template Aber holds
+      description: |
+        Every element of every template, nested ones included (`0353`): the seeded ones of
+        `/rest/v1/idta_template_elements`, then the ones the site added, in the same columns.
+        `site_template_id` is the `/rest/v1/site_templates` row of a template the site added, and null for
+        a seeded one. A template the seed holds is the seeded one: a site's copy of an id a later release
+        seeds is left out. Build Schema from Template, the Templates tab and a document of device schemas
+        read it. Every signed-in role reads it; anon is revoked.
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+        - { name: template_id, in: query, schema: { type: string }, description: 'e.g. `eq.https://admin-shell.io/idta/nameplate/3/0/Nameplate`' }
+        - { name: site_template_id, in: query, schema: { type: string }, description: 'e.g. `is.null` for the seeded templates alone' }
+      responses:
+        '200':
+          description: Template elements.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TemplateElement' } }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/site_templates:
+    get:
+      tags: [Registry]
+      summary: Read the submodel templates a site added
+      description: |
+        One row for each template an Administrator added from an AAS file (`0353`): its id, name, IDTA
+        number where it has one, version, the file's format and SHA-256, and who added it and when. Every
+        signed-in role reads it. **Nobody writes it through this route:** the table has no write policy,
+        and `add_site_template()` and `remove_site_template()` are the only writers. Anon is revoked.
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+        - { name: template_id, in: query, schema: { type: string }, description: 'e.g. `eq.https://example.com/templates/Robot/1/0`' }
+      responses:
+        '200':
+          description: The templates the site added.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SiteTemplate' } }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/site_template_elements:
+    get:
+      tags: [Registry]
+      summary: Read the elements of the submodel templates a site added
+      description: |
+        One row for each element of a template the site added (`0353`), in
+        `/rest/v1/idta_template_elements`' columns after the template's own four, and by its rules. Every
+        signed-in role reads it; the table has no write policy. `/rest/v1/template_elements` reads it with
+        the seeded templates and their names.
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+        - { name: template_id, in: query, schema: { type: string }, description: 'e.g. `eq.https://example.com/templates/Robot/1/0`' }
+      responses:
+        '200':
+          description: Template elements.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SiteTemplateElement' } }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/rpc/add_site_template:
+    post:
+      tags: [Registry]
+      summary: Add a submodel template read from an AAS file
+      description: |
+        What the Templates tab's Add Template calls (`0353`). The dashboard reads the file in the browser, by
+        the rules the seeded templates are read by; this checks every element again and stores it. **An
+        Administrator behind the second factor only** (`42501`, detail `mfa_required`). `SECURITY DEFINER`.
+
+        **It refuses the whole template (`22023`, in a sentence)** for a description or an element it would
+        not store: an unknown key, text with a space at either end or over its limit, an id that is not an
+        IRI, an element out of its place in the template or before its parent, a semantic id whose shape is
+        not its declared type, a rule of the table an element breaks (named), no element or more than 5,000.
+        The message names up to five elements. **An id Aber seeds, or one the site already added, is refused
+        (`23505`)**, naming the release that holds it.
+
+        **Writes one `SITE_TEMPLATE_ADDED` row in the Audit Trail**, in the asset lane under `site_templates`.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_template, p_elements]
+              properties:
+                p_template:
+                  type: object
+                  required: [template_id, name, version, source_format, sha256]
+                  properties:
+                    template_id: { type: string, maxLength: 2000, description: 'The submodel''s semantic id, an IRI.' }
+                    name: { type: string, maxLength: 200 }
+                    number: { type: string, maxLength: 100, example: IDTA 02017 }
+                    version: { type: string, maxLength: 100, example: '1.1.2' }
+                    source_format: { type: string, enum: [aasx, aas-json, aas-xml] }
+                    sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+                p_elements:
+                  type: array
+                  minItems: 1
+                  maxItems: 5000
+                  items: { $ref: '#/components/schemas/SiteTemplateElement' }
+      responses:
+        '200':
+          description: The new template.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  template_id: { type: string }
+                  elements: { type: integer, description: 'How many were stored.' }
+        '400': { description: 'A description or an element the database would not store (`22023`).' }
+        '401': { description: 'Not authenticated; `anon` may not call it.' }
+        '403': { description: 'Not an Administrator, or no second factor while it is required (`42501`).' }
+        '409': { description: 'Aber seeds the template, or the site already added it (`23505`).' }
+
+  /rest/v1/rpc/remove_site_template:
+    post:
+      tags: [Registry]
+      summary: Remove a submodel template the site added
+      description: |
+        Removes the template and its elements (`0353`). **A template a schema version is built from is not
+        removed (`23503`)**: the message names each version, whatever its status. A site's copy of an id the
+        seed holds is no version's template, so it is removed. An Administrator behind the second factor only
+        (`42501`). An id that is not held is `P0002`. Writes one `SITE_TEMPLATE_REMOVED` row.
+        `SECURITY DEFINER`.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_id]
+              properties:
+                p_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: What was removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  version: { type: string }
+                  elements: { type: integer }
+        '401': { description: 'Not authenticated; `anon` may not call it.' }
+        '403': { description: 'Not an Administrator, or no second factor while it is required (`42501`).' }
+        '404': { description: 'No template the site added has that id (`P0002`).' }
+        '409': { description: 'A schema version is built from it (`23503`); the message names the versions.' }
 
   /rest/v1/concept_definitions:
     get:
@@ -9259,7 +9418,7 @@ components:
         entity_type:
           type: string
           enum: [areas, cells, gateways, devices, device_nameplate, device_submodels, schemas, metric_catalog,
-                 metric_semantic_ids, site_vocabularies, change_proposals, user_roles, service_principals,
+                 metric_semantic_ids, site_vocabularies, site_templates, change_proposals, user_roles, service_principals,
                  broker_accounts, system_settings, backup_jobs, backups, capture_jobs, captures, playback_jobs,
                  oauth_clients, service_logs, platform_alerts, notification_channels, automations, telemetry]
           description: >-
@@ -9285,7 +9444,8 @@ components:
                  SUPPRESSION_WINDOW_SCHEDULED, SUPPRESSION_WINDOW_CHANGED, SUPPRESSION_WINDOW_ENDED,
                  SUPPRESSION_WINDOW_CANCELLED, AUTOMATION_CREATED, AUTOMATION_CHANGED, AUTOMATION_ENABLED,
                  AUTOMATION_DISABLED, AUTOMATION_DELETED, SIGNING_KEY_ISSUED, TELEMETRY_EXPORTED,
-                 SITE_VOCABULARY_IMPORTED, SITE_VOCABULARY_REMOVED, SITE_VOCABULARY_SHARING_CHANGED]
+                 SITE_VOCABULARY_IMPORTED, SITE_VOCABULARY_REMOVED, SITE_VOCABULARY_SHARING_CHANGED,
+                 SITE_TEMPLATE_ADDED, SITE_TEMPLATE_REMOVED]
           description: >-
             What happened. The audit trigger on each audited table writes `INSERT`, `UPDATE` and
             `DELETE`; every other action is written by the function that performs the act, such as
@@ -9327,7 +9487,10 @@ components:
             are an Administrator importing, removing, or sharing the definitions of a vocabulary read
             from an AAS file, written by `import_site_vocabulary()`, `remove_site_vocabulary()` and
             `set_site_vocabulary_sharing()`, one row each, in the file's `site_vocabularies` lane
-            in the asset lane.
+            in the asset lane. The `SITE_TEMPLATE_` actions (0353) are an Administrator adding or
+            removing a submodel template read from an AAS file, written by `add_site_template()` and
+            `remove_site_template()`, one row each, in the template's `site_templates` lane in the asset
+            lane.
         old_data: { type: object, nullable: true }
         new_data: { type: object, nullable: true }
         changed_by: { type: string, format: uuid, nullable: true, description: '`auth.users` id, or NULL for changes made by a service.' }
@@ -9773,6 +9936,50 @@ components:
         unit: { type: string, nullable: true, maxLength: 255 }
         unit_id: { type: string, nullable: true, maxLength: 2000 }
         data_type: { type: string, nullable: true, maxLength: 100, example: REAL_MEASURE, description: 'The IEC 61360 data type.' }
+
+    SiteTemplate:
+      type: object
+      readOnly: true
+      description: 'One submodel template a site added from an AAS file (`0353`).'
+      properties:
+        id: { type: string, format: uuid }
+        template_id: { type: string, maxLength: 2000, description: 'The submodel''s semantic id, an IRI. Unique, and never one Aber seeds.' }
+        name: { type: string, maxLength: 200 }
+        number: { type: string, nullable: true, maxLength: 100, example: IDTA 02017, description: 'IDTA''s number, where the template has one.' }
+        version: { type: string, maxLength: 100, example: '1.1.2' }
+        source_format: { type: string, enum: [aasx, aas-json, aas-xml] }
+        sha256: { type: string, description: 'The file''s SHA-256, lowercase hex.' }
+        added_by: { type: string, format: uuid, nullable: true }
+        added_at: { type: string, format: date-time }
+
+    SiteTemplateElement:
+      type: object
+      description: 'One element of a template the site added (`0353`): an `IDTATemplateElement` without the template''s own four columns, which are `SiteTemplate`''s. `template_id` is set by the function, not by the caller.'
+      required: [path, ordinal, model_type]
+      properties:
+        template_id: { type: string, readOnly: true }
+        path: { type: string, maxLength: 1000 }
+        parent_path: { type: string, nullable: true }
+        ordinal: { type: integer, description: 'The element''s place in the template, from 1.' }
+        id_short: { type: string, nullable: true, maxLength: 128 }
+        model_type: { type: string }
+        value_type: { type: string, nullable: true, maxLength: 100 }
+        semantic_id: { type: string, nullable: true, maxLength: 2000 }
+        semantic_id_type: { type: string, nullable: true, enum: [IRI, IRDI] }
+        supplemental_semantic_ids: { type: array, maxItems: 20, items: { type: string } }
+        cardinality: { type: string, nullable: true, enum: [One, ZeroToOne, ZeroToMany, OneToMany] }
+        definition: { type: string, nullable: true, maxLength: 4000 }
+        example_value: { type: string, nullable: true, maxLength: 2000 }
+
+    TemplateElement:
+      type: object
+      readOnly: true
+      description: 'An element of a template Aber holds (`0353`): `IDTATemplateElement`''s columns, then `site_template_id`.'
+      allOf:
+        - $ref: '#/components/schemas/IDTATemplateElement'
+        - type: object
+          properties:
+            site_template_id: { type: string, format: uuid, nullable: true, description: 'The `SiteTemplate` of a template the site added. Null for a seeded one.' }
 
     IDTASubmodelTemplateElement:
       type: object
