@@ -9130,7 +9130,7 @@ ol.gateway-steps {
    so the column never hides: it takes a share of the card, and the message is cut to it with an
    ellipsis that slides on hover or focus, the tooltip holding all of it. */
 td.capture-history-failure { font-size: 12px; color: var(--danger-text); }
-.table-fit .capture-history-failure { width: 30%; }
+.table-fit .capture-history-failure { width: 20%; }
 .table-fit td.capture-history-failure { max-width: 0; }
 .capture-history-failure-text { display: block; min-width: 0; }
 .capture-drop-overlay {
