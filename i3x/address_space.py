@@ -523,22 +523,33 @@ def _published_text(value) -> Optional[str]:
     return _field_text(value)
 
 
-def nameplate_answering_metrics(catalog, further) -> Dict[str, str]:
+def nameplate_candidates(catalog, further) -> Dict[str, tuple]:
     """
-    The metric that answers each field a device can publish, by the template's idShort: one carrying
-    the field's Machinery id as its own semantic id, else one with an own id carrying it as a further
-    one (`further`: crosswalk rows, `metric_name` and `semantic_id`), the first by name at each step.
-    Chosen from the whole catalog, as shell.ts chooses it.
+    The metrics that may answer each field a device can publish, by the template's idShort, in the
+    order they answer: those carrying the field's Machinery id as their own semantic id, then those
+    with an own id carrying it as a further one (`further`: crosswalk rows, `metric_name` and
+    `semantic_id`), each step in code-unit order of name, as shell.ts orders them.
     """
     own = {row["name"]: row.get("semantic_id") for row in catalog}
-    by_id: Dict[str, str] = {}
+    ranked: Dict[str, list] = {}
     for name in sorted(own):
-        if own[name] and own[name] not in by_id:
-            by_id[own[name]] = name
+        if own[name]:
+            ranked.setdefault(own[name], []).append(name)
     for row in sorted(further, key=lambda r: r["metric_name"]):
-        if own.get(row["metric_name"]) and row["semantic_id"] not in by_id:
-            by_id[row["semantic_id"]] = row["metric_name"]
-    return {field: by_id[i] for field, i in NAMEPLATE_PUBLISHED_UNDER.items() if i in by_id}
+        names = ranked.setdefault(row["semantic_id"], [])
+        if own.get(row["metric_name"]) and row["metric_name"] not in names:
+            names.append(row["metric_name"])
+    return {field: tuple(ranked[i]) for field, i in NAMEPLATE_PUBLISHED_UNDER.items() if ranked.get(i)}
+
+
+def nameplate_answering_metrics(candidates: Dict[str, tuple], declared) -> Dict[str, str]:
+    """
+    The metric that answers each field on one device: the first of its `candidates` the device's last
+    DBIRTH `declared`, as shell.ts chooses. So a further id never displaces an own id on one device.
+    """
+    declared = set(declared)
+    return {field: next(n for n in names if n in declared)
+            for field, names in candidates.items() if not declared.isdisjoint(names)}
 
 
 def nameplate_metrics(answering: Dict[str, str]) -> set:
@@ -1287,6 +1298,12 @@ def _newest(timestamps) -> Optional[str]:
     return max(dated)[1] if dated else None
 
 
+def _is_doubtful(entry: Optional[dict]) -> bool:
+    """Whether a cached value is one a DBIRTH stated that may no longer be the device's: one the
+    server filled from the device's stored birth and could not show current."""
+    return bool(entry) and entry.get("value") is not None and bool(entry.get("doubtful"))
+
+
 def device_value(device: dict, metrics: Dict[str, dict], gateway: Optional[dict] = None, *,
                  unavailable: bool = False, now: Optional[float] = None) -> dict:
     """
@@ -1296,13 +1313,16 @@ def device_value(device: dict, metrics: Dict[str, dict], gateway: Optional[dict]
     stays the device's value: its ObjectType is its schemas, whose `properties` are the metric
     names, and one read at the default depth returns the whole device. Its quality is the worst
     among the metrics it holds, which is `value_quality` for a held value; `unavailable` means a
-    metric could not be read, so a map is at best Uncertain. The timestamp is the newest sample's,
-    else the device's last status change (`_status_changed_at`), else the current time.
+    metric could not be read, so a map is at best Uncertain, as is one holding a `doubtful` value.
+    The timestamp is the newest sample's, else the device's last status change
+    (`_status_changed_at`), else the current time.
     """
     value = {name: entry.get("value") for name, entry in metrics.items()} or None
     quality = value_quality(device, gateway, value is not None, now)
     if unavailable:
         quality = worst_quality(quality, "Uncertain" if value is not None else "Bad")
+    if any(_is_doubtful(entry) for entry in metrics.values()):
+        quality = worst_quality(quality, "Uncertain")
     latest = _newest(entry.get("timestamp") for entry in metrics.values())
     return value_envelope(
         device["sparkplug_id"], value, quality,
@@ -1315,14 +1335,17 @@ def device_metric_value(device: dict, element_id: str, entry: Optional[dict],
                         now: Optional[float] = None) -> dict:
     """
     One metric's value: its cache `entry`, with `value_quality` for its device and gateway. A
-    metric that could not be read (`unavailable`) and has no value is Bad. The timestamp is the
-    sample's, else the device's last status change, else the current time.
+    metric that could not be read (`unavailable`) and has no value is Bad, and a `doubtful` value
+    is at best Uncertain. The timestamp is the sample's, else the device's last status change,
+    else the current time.
     """
     value = entry.get("value") if entry else None
     if unavailable and value is None:
         quality = "Bad"
     else:
         quality = value_quality(device, gateway, value is not None, now)
+    if _is_doubtful(entry):
+        quality = worst_quality(quality, "Uncertain")
     return value_envelope(
         element_id, value, quality,
         (entry or {}).get("timestamp") or device.get("_status_changed_at") or _now_iso(),

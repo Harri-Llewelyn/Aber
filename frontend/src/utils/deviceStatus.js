@@ -157,19 +157,20 @@ export function deviceSummaryCounts(devices = []) {
 }
 
 /**
- * The label over a panel's device chips (the Cells drawer, the Site Map's cell and area panels):
+ * The label over a drawer's devices (the Cells and Areas drawers, the Site Map's area and lane panels):
  * online by deviceSummaryState(), out of all of `devices`, then the quarantined and those awaiting
- * a first birth while there are any. The caller passes the devices it counts, those in service.
+ * a first birth while there are any. The caller passes the devices it counts, those in service, and
+ * `noun`, what the field holds ("Gateways and Devices" over a tree).
  */
-export function devicesOnlineLabel(devices = []) {
-  if (!devices.length) return 'Devices'
+export function devicesOnlineLabel(devices = [], noun = 'Devices') {
+  if (!devices.length) return noun
   const { online, quarantined, awaitingBirth } = deviceSummaryCounts(devices)
   const parts = [
     `${online}/${devices.length} online`,
     quarantined && `${quarantined} quarantined`,
     awaitingBirth && `${awaitingBirth} awaiting first birth`
   ]
-  return `Devices (${parts.filter(Boolean).join(' · ')})`
+  return `${noun} (${parts.filter(Boolean).join(' · ')})`
 }
 
 /**
@@ -188,12 +189,16 @@ export function deviceColumnTags(devices = [], chipFor = () => null) {
 }
 
 /**
- * The words a device's chip carries after its name in a table's column, where the drawer's dot and
- * tooltip are not enough to say it: ARCHIVED, or QUARANTINED in amber for one in service.
+ * The words a device's chip carries after its name, where its dot and tooltip are not enough to say
+ * it: ARCHIVED; or, for one in service, the alert that colours its dot (ALARM, WARNING, or ACKNOWLEDGED
+ * once somebody has it), then QUARANTINED in amber.
  */
-export function deviceChipFlags(device) {
+export function deviceChipFlags(device, alert = null) {
   if (device?.is_archived) return ['ARCHIVED']
-  return device?.is_quarantined ? [{ text: 'QUARANTINED', tone: 'warning' }] : []
+  return [
+    alert && { text: isAcknowledged(alert) ? 'ACKNOWLEDGED' : alert.severity === 'critical' ? 'ALARM' : 'WARNING', tone: 'danger' },
+    device?.is_quarantined && { text: 'QUARANTINED', tone: 'warning' },
+  ].filter(Boolean)
 }
 
 /**
@@ -206,7 +211,7 @@ export const deviceChipProps = (device, alert = null) => ({
   name: device.asset_name,
   note: deviceChipNote(device, alert),
   dot: deviceDotStyle(device, alert),
-  flag: deviceChipFlags(device),
+  flag: deviceChipFlags(device, alert),
 })
 
 /** Hover text explaining what the state means and where it came from. */
@@ -223,10 +228,10 @@ export function deviceStatusTitle(status) {
 
 /**
  * The sentence a device's record chip says after where it opens (RecordChip's `note`): the alert
- * that colours its dot, by name, else its lifecycle state.
+ * that colours its dot, by name and summary, else its lifecycle state.
  */
 export function deviceChipNote(device, alert) {
-  if (alert) return `${isAcknowledged(alert) ? 'Alert acknowledged' : 'Alert firing'}: ${alert.alert_name}.`;
+  if (alert) return `${isAcknowledged(alert) ? 'Alert acknowledged' : 'Alert firing'}: ${alert.alert_name}${alert.summary ? ` — ${String(alert.summary).replace(/\.$/, '')}` : ''}.`;
   return `${deviceStatusTitle(deviceLifecycleStatus(device))}.`;
 }
 

@@ -1403,8 +1403,9 @@ paths:
       tags: [Audit]
       summary: Read one page of the Audit Trail, filtered on the server
       description: |
-        What the Audit Trail page reads. `SECURITY INVOKER`: the rows are the ones
-        `/rest/v1/audit_trail` would give the caller, filtered before the limit, so a page is never
+        One page of the Audit Trail, newest first: `audit_trail_page_ordered` without
+        `p_oldest_first` (`0348`), which the Audit Trail page reads. `SECURITY INVOKER`: the rows
+        are the ones `/rest/v1/audit_trail` would give the caller, filtered before the limit, so a page is never
         a fraction of a larger read. Keyset paged on (`recorded_at` DESC, `id` DESC): pass the
         previous answer's `next_cursor` back as `p_before_recorded_at` and `p_before_id`. A null
         `next_cursor` is the only end of the data.
@@ -1464,6 +1465,46 @@ paths:
                       class: { type: object, additionalProperties: { type: integer } }
                       entity_type: { type: object, additionalProperties: { type: integer } }
                       action: { type: object, additionalProperties: { type: integer } }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/rpc/audit_trail_page_ordered:
+    post:
+      tags: [Audit]
+      summary: Read one page of the Audit Trail, newest or oldest first
+      description: |
+        What the Audit Trail page reads: its timeline newest first, and its List view in the order
+        its Time column asks for (`0348`). It is `audit_trail_page` with `p_oldest_first`, and with
+        the cursor named for either order. Every other argument, and the answer, are that read's.
+
+        With `p_oldest_first`, the page is the oldest events after the cursor. Keyset paged on
+        (`recorded_at`, `id`) in the order asked for: pass the previous answer's `next_cursor` back
+        as `p_cursor_recorded_at` and `p_cursor_id`, and the page goes on past it. `next_cursor` is
+        the last event on the page in its order, and a null `next_cursor` is the only end of the
+        data. `total_matching`, `matching_entities`, `purged_assets` and `counts` are counted
+        without the cursor, so they are the same in either order and on every page.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_limit: { type: integer, default: 200, description: 'Rows per page, 1 to 1000.' }
+                p_include_purged: { type: boolean, default: false, description: 'Include rows about an area, cell, gateway, device or schema no live table holds.' }
+                p_entity_type: { type: array, nullable: true, items: { type: string }, description: 'Any of these `AuditTrailEntry.entity_type` values. Null or empty is no constraint.' }
+                p_action: { type: array, nullable: true, items: { type: string }, description: 'Any of these `AuditTrailEntry.action` values. Null or empty is no constraint.' }
+                p_entity_ids: { type: array, items: { type: string, format: uuid }, description: 'Only these entities. An empty array matches nothing.' }
+                p_since: { type: string, format: date-time }
+                p_until: { type: string, format: date-time }
+                p_cursor_recorded_at: { type: string, format: date-time, description: 'The cursor, with `p_cursor_id`: the last event of the previous page.' }
+                p_cursor_id: { type: integer, format: int64 }
+                p_search: { type: string, description: 'As for `audit_trail_page`.' }
+                p_changed_by: { type: array, nullable: true, items: { type: string, format: uuid }, description: 'Any of these `changed_by` ids. Null or empty is no constraint.' }
+                p_class: { type: array, nullable: true, items: { type: string, enum: [created, operational, configuration, lifecycle, read] }, description: 'Any of these classes. Null or empty is no constraint.' }
+                p_counts: { type: boolean, default: false, description: 'Also answer `counts`.' }
+                p_oldest_first: { type: boolean, default: false, description: 'The oldest events first, the cursor going on to newer ones.' }
+      responses:
+        '200':
+          description: One page in the order asked for, and facts about the whole match, as `audit_trail_page` answers them.
         '401': { description: 'Not authenticated; `anon` is revoked.' }
 
   /rest/v1/revoked_service_tokens:

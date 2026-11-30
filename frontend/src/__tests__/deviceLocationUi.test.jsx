@@ -63,12 +63,13 @@ const CELLS = [
   { cell_id: CELL_2, cell_name: 'Paint Shop', is_archived: false }
 ]
 
-const routeGet = (rows, { quarantine = [], cells = CELLS, areas = [] } = {}) => (path) => {
+const routeGet = (rows, { quarantine = [], cells = CELLS, areas = [], topics = [] } = {}) => (path) => {
   if (path.startsWith('/api/v1/gateways')) return Promise.resolve(GATEWAYS)
   if (path.startsWith('/api/v1/areas')) return Promise.resolve(areas)
   if (path.startsWith('/api/v1/cells')) return Promise.resolve(cells)
   if (path.startsWith('/api/v1/quarantine')) return Promise.resolve(quarantine)
   if (path.startsWith('/api/v1/devices')) return Promise.resolve(rows)
+  if (path.startsWith('/api/v1/sparkplug-topics')) return Promise.resolve(topics)
   return Promise.resolve([])
 }
 
@@ -469,8 +470,16 @@ describe('the edit form', () => {
 })
 
 describe('the Sparkplug topic in the context panel', () => {
-  // The topic is a copy control in the panel, not help text beneath a plain span. Its group comes
-  // from the serving gateway.
+  // The topic is a copy control in the panel, not help text beneath a plain span. It is the one
+  // device_sparkplug_topics names.
+  const TOPIC = {
+    device_id: 'aaaaaaaa-0000-4000-8000-000000000001',
+    group_id: 'Aber',
+    edge_node_id: 'gwy-1-sparkplug',
+    topic_device_id: 'devaaaaaaaa000040008000',
+    ddata_topic: 'spBv1.0/Aber/DDATA/gwy-1-sparkplug/devaaaaaaaa000040008000'
+  }
+  const NO_GATEWAY = { ...TOPIC, group_id: null, edge_node_id: null, ddata_topic: null }
   const topicButton = () =>
     within(document.querySelector('.context-panel')).getByRole('button', { name: /Copy sparkplug topic path/i })
 
@@ -479,7 +488,7 @@ describe('the Sparkplug topic in the context panel', () => {
   )
 
   it('renders the topic as a copy button, not as prose', async () => {
-    await show([device()])
+    await show([device()], { topics: [TOPIC] })
     openPanel()
     expect(topicButton()).toBeInTheDocument()
     expect(screen.queryByText(/Click to copy/i, { ignore: '[role=tooltip]' })).not.toBeInTheDocument()
@@ -487,14 +496,14 @@ describe('the Sparkplug topic in the context panel', () => {
 
   it('fills the edge node segment in from the serving gateway', async () => {
     // Copying a template with holes in it is barely worth the click, and both are known here.
-    await show([device()])
+    await show([device()], { topics: [TOPIC] })
     openPanel()
     expect(topicButton().getAttribute('aria-label'))
       .toMatch(/DDATA\/gwy-1-sparkplug\/devaaaaaaaa000040008000/)
   })
 
   it('falls back to a wildcard segment when no gateway is assigned', async () => {
-    await show([device({ active_gateway_id: '', effective_cell_id: null, location_source: 'unassigned' })])
+    await show([device({ active_gateway_id: '', effective_cell_id: null, location_source: 'unassigned' })], { topics: [NO_GATEWAY] })
     openPanel()
     // `+` rather than a `<placeholder>`: it is a valid MQTT wildcard, so the topic stays paste-able.
     expect(topicButton().getAttribute('aria-label')).toMatch(/DDATA\/\+\//)
@@ -504,7 +513,7 @@ describe('the Sparkplug topic in the context panel', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 
-    await show([device()])
+    await show([device()], { topics: [TOPIC] })
     openPanel()
     fireEvent.click(topicButton())
 

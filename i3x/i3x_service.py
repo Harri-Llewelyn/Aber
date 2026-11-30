@@ -448,7 +448,7 @@ def _read_address_space(pg: PostgrestClient) -> dict:
         "device_schemas": schemas_by_device,
         "metric_catalog": catalog,
         "nameplates": {row["device_id"]: row for row in nameplates},
-        "nameplate_answering": A.nameplate_answering_metrics(catalog, further),
+        "nameplate_candidates": A.nameplate_candidates(catalog, further),
     }
 
 
@@ -597,8 +597,9 @@ def _build_objects(space: dict) -> Dict[str, dict]:
     modelled_by_set: Dict[tuple, tuple] = {}
 
     nameplates = space.get("nameplates") or {}
-    answering = space.get("nameplate_answering") or {}
-    # A Nameplate's elementId -> (its device's sparkplug_id, its device_nameplate row or None).
+    candidates = space.get("nameplate_candidates") or {}
+    # A Nameplate's elementId -> (its device's sparkplug_id, its device_nameplate row or None, the
+    # metric that answers each field on that device).
     nameplates_by_eid: Dict[str, tuple] = {}
 
     devices_by_gateway: Dict[str, List[str]] = {}
@@ -628,6 +629,7 @@ def _build_objects(space: dict) -> Dict[str, dict]:
             location.get("effective_area_id"), cell_ids, area_ids,
         )
         nameplate = nameplates.get(device["id"])
+        answering = A.nameplate_answering_metrics(candidates, declared)
         has_nameplate = A.has_nameplate(nameplate, declared, answering)
         obj = A.device_object(device, parent, type_id, schema, source_type_id=source_type_id,
                               metric_ids=[m["elementId"] for m in metrics], extensions=extensions,
@@ -636,7 +638,7 @@ def _build_objects(space: dict) -> Dict[str, dict]:
         if has_nameplate:
             plate = A.nameplate_object(obj["elementId"])
             objects[plate["elementId"]] = plate
-            nameplates_by_eid[plate["elementId"]] = (obj["elementId"], nameplate)
+            nameplates_by_eid[plate["elementId"]] = (obj["elementId"], nameplate, answering)
         children.setdefault(parent, []).append(obj["elementId"])
         if gateway:
             devices_by_gateway.setdefault(gateway["sparkplug_id"], []).append(obj["elementId"])
@@ -700,8 +702,9 @@ def _build_types(space: dict) -> List[dict]:
     types = list(A.SYNTHETIC_TYPES) + list(A.METRIC_FALLBACK_TYPES)
     # The Nameplate's type, while a device in the space has one, as a metric's type is served while
     # its catalog row is.
-    nameplates, answering = space.get("nameplates") or {}, space.get("nameplate_answering") or {}
-    if any(A.has_nameplate(nameplates.get(d["id"]), _declared(d), answering)
+    nameplates, candidates = space.get("nameplates") or {}, space.get("nameplate_candidates") or {}
+    if any(A.has_nameplate(nameplates.get(d["id"]), _declared(d),
+                           A.nameplate_answering_metrics(candidates, _declared(d)))
            for d in space.get("devices") or ()):
         types.append(A.NAMEPLATE_TYPE)
     metric_types = {row["name"]: A.metric_type_from_catalog(row) for row in _measured_metrics(space)}
@@ -2148,8 +2151,10 @@ def _fill_from_historian(pg: PostgrestClient, space: dict, objects, device_ids) 
     """
     Seed the value cache with each device's components it lacks, from `telemetry_latest` read as
     the caller, once per device per process: Sparkplug reports by exception, so a restart would
-    otherwise leave a slow metric empty until it next changes. A value already cached is never
-    replaced. Returns the devices whose read failed, for which what the cache lacks is Bad.
+    otherwise leave a slow metric empty until it next changes. A component the device's last DBIRTH
+    declared and the historian does not hold is filled from the birth (`_fill_from_births()`). A
+    value already cached is never replaced. Returns the devices whose read failed, for which what
+    the cache lacks is Bad.
     """
     missing: Dict[str, set] = {}
     with _filled_lock:
@@ -2164,6 +2169,7 @@ def _fill_from_historian(pg: PostgrestClient, space: dict, objects, device_ids) 
         return set()
     catalog = {row["name"]: row.get("datatype") for row in _measured_metrics(space)}
     births = _birth_datatypes()
+    devices = space.get("_devices_by_sid") or {d["sparkplug_id"]: d for d in space.get("devices") or ()}
     failed, pending = set(), sorted(missing)
     for start in range(0, len(pending), FILL_DEVICES_PER_READ):
         chunk = pending[start:start + FILL_DEVICES_PER_READ]
@@ -2189,15 +2195,83 @@ def _fill_from_historian(pg: PostgrestClient, space: dict, objects, device_ids) 
                     "timestamp": A.to_rfc3339_utc(row.get("time")),
                 })
         if len(rows) < FILL_MAX_ROWS:
+            # A short read is every series the historian holds for these devices, so what it lacks
+            # was never published in a DDATA it still holds.
+            held = {(row.get("asset_id"), row.get("metric_name")) for row in rows}
+            lacking = {}
+            for sid in chunk:
+                declared = set(_declared(devices.get(sid) or {}))
+                names = {n for n in missing[sid] & declared if (sid, n) not in held}
+                if names:
+                    lacking[sid] = names
+            unfinished, unread = _fill_from_births(pg, lacking, catalog, births) if lacking else ((), ())
+            failed.update(unread)
             with _filled_lock:
-                _filled.update(chunk)
+                _filled.update(set(chunk) - set(unfinished))
     return failed
+
+
+# The columns a device's birth values are read in, as ingestion writes them.
+BIRTH_COLUMNS = "asset_id,metric_name,val_double,val_string,val_bool,datatype,updated_at"
+
+
+def _fill_from_births(pg: PostgrestClient, lacking: Dict[str, set], catalog: dict,
+                      births: dict) -> tuple:
+    """
+    Seed the cache with each component in `lacking` (by device) from what the device's DBIRTH
+    stated, its `asset_config` row read as the caller, at the time ingestion stored it. Returns
+    (the devices not filled, those of them whose read failed).
+
+    A value is held `doubtful` unless the birth is shown current: the historian's raw samples begin
+    before it, so a DDATA since would be there, and it is the device's newest stored birth, so no
+    later birth left the metric without a value. A read that comes back full may have stopped short
+    of a device's newest birth, so none of it is taken, and its devices are read again next request.
+    """
+    devices = sorted(lacking)
+    try:
+        rows = pg.get("asset_config", {
+            "select": BIRTH_COLUMNS,
+            "asset_id": "in.(" + ",".join(devices) + ")",
+            "limit": str(FILL_MAX_ROWS),
+        })
+    except (SubscriptionError, requests.RequestException) as exc:
+        logger.warning("birth values for %d device(s) could not be read from asset_config: %s",
+                       len(devices), getattr(exc, "detail", exc))
+        return devices, devices
+    if len(rows) >= FILL_MAX_ROWS:
+        return devices, ()
+    try:
+        horizons = pg.get("telemetry_horizons", {"select": "relation,oldest"})
+    except (SubscriptionError, requests.RequestException):
+        horizons = []
+    raw_from = next((_rfc3339(r.get("oldest")) for r in horizons if r.get("relation") == "telemetry"),
+                    None)
+    stored = [(row, _rfc3339(row.get("updated_at"))) for row in rows]
+    newest: Dict[str, datetime] = {}
+    for row, at in stored:
+        sid = row.get("asset_id")
+        if at is not None and (sid not in newest or at > newest[sid]):
+            newest[sid] = at
+    with _values_lock:
+        for row, at in stored:
+            sid, name = row.get("asset_id"), row.get("metric_name")
+            if name not in lacking.get(sid, ()):
+                continue
+            datatype = (births.get(sid) or {}).get(name) or row.get("datatype") or catalog.get(name)
+            value = _stored_value(row, datatype)
+            if value is None:
+                continue
+            entry = {"value": value, "timestamp": A.to_rfc3339_utc(row.get("updated_at"))}
+            if at is None or raw_from is None or at < raw_from or at != newest.get(sid):
+                entry["doubtful"] = True
+            _values.setdefault(sid, {}).setdefault(name, entry)
+    return (), ()
 
 
 def _current_value(objects, space: dict, element_id: str, unfilled=frozenset()):
     """
     The bare {value, quality, timestamp} for one object, or None if it is not in the space.
-    `unfilled`: devices whose `telemetry_latest` read failed, so what the cache lacks is Bad.
+    `unfilled`: devices whose `telemetry_latest` or birth read failed, so what the cache lacks is Bad.
     """
     obj = objects.get(element_id)
     if obj is None:
@@ -2215,8 +2289,8 @@ def _current_value(objects, space: dict, element_id: str, unfilled=frozenset()):
     # A device's Nameplate, resolved as the shell's is from the values its metric components serve.
     plate = (space.get("_nameplates_by_eid") or {}).get(element_id)
     if plate is not None:
-        sid, row = plate
-        return A.nameplate_value(row, metrics_for(sid), space.get("nameplate_answering") or {},
+        sid, row, answering = plate
+        return A.nameplate_value(row, metrics_for(sid), answering,
                                  declared=set(_declared(devices_by_sid[sid])), unread=sid in unfilled)
     # A metric: `<sparkplug_id>/<metric name>`, split at the first `/`.
     sid, _, name = element_id.partition("/")
@@ -2247,7 +2321,8 @@ def h_objects_value(req: "Handler") -> None:
     absent from `objects` and reports as not found -- indistinguishable from one that does not
     exist. The MQTT cache is only ever consulted for an id that survived that step, which is what
     stops it becoming a way to read every device on the site. What the cache lacks for a device
-    named here is read once from `telemetry_latest` as the caller (`_fill_from_historian`).
+    named here is read once from `telemetry_latest`, else its stored birth, as the caller
+    (`_fill_from_historian`).
     """
     body = req._body()
     wanted = _require_element_ids(body)

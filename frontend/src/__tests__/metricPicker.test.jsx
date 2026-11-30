@@ -2,6 +2,10 @@ import React, { useState } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { MetricPicker } from '../components/common/MetricPicker'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const APP_CSS = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf8')
 
 /**
  * The metric list the schema builder and Add Derived Metric share: a search and a standard filter
@@ -22,7 +26,7 @@ const METRICS = [
 ]
 
 /** The picker with the choice held the way a dialog holds it. */
-function Harness({ initial = [], single = false, isDisabled, renderExtra, renderNote, showUnits, metrics = METRICS, onChosen, listStyle }) {
+function Harness({ initial = [], single = false, isDisabled, renderExtra, renderNote, showUnits, metrics = METRICS, onChosen, listClass }) {
   const [chosen, setChosen] = useState(initial)
   const pick = (m) => {
     const next = single ? [m.name] : chosen.includes(m.name) ? chosen.filter(n => n !== m.name) : [...chosen, m.name]
@@ -41,7 +45,7 @@ function Harness({ initial = [], single = false, isDisabled, renderExtra, render
         renderExtra={renderExtra}
         renderNote={renderNote}
         showUnits={showUnits}
-        listStyle={listStyle}
+        listClass={listClass}
       />
     </div>
   )
@@ -191,10 +195,11 @@ describe('MetricPicker', () => {
     expect(within(rowOf('Controller/EXECUTION')).queryByText('MILLIMETER')).toBeNull()
   })
 
-  it('lets the caller set the height of the list, which scrolls inside itself', () => {
-    render(<Harness listStyle={{ flex: 'none', height: '220px' }} />)
-    const list = rowOf('Axes/X/POSITION').closest('div[style*="overflow"]')
-    expect(list.style.height).toBe('220px')
+  it('lets the caller give the list a class for its height, and the list scrolls inside itself', () => {
+    render(<Harness listClass="dialog-picker-list" />)
+    const list = rowOf('Axes/X/POSITION').closest('.list-picker-list')
+    expect(list).toHaveClass('dialog-picker-list')
     expect(list.style.overflowY).toBe('auto')
+    expect(APP_CSS).toContain('.dialog-picker-list { flex: none; height: 220px; }')
   })
 })

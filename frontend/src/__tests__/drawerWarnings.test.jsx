@@ -206,8 +206,8 @@ describe('a cell and an area', () => {
     render(<SiteMapTab {...everything} />)
     await opened()
     expect(warnings()).toEqual(placed)
-    fireEvent.click(within(drawer()).getByRole('button', { name: /^Bay 1/ }))
-    await waitFor(() => expect(warnings()).toEqual([NOT_PLACED]))
+    // The cell has no drawer of its own there: its row in the area's tree says it.
+    expect(within(drawer()).getByRole('link', { name: /^Bay 1/ })).toHaveTextContent('NOT PLACED')
   })
 
   it('name an unfiled cell, and nothing that is placed or archived', () => {

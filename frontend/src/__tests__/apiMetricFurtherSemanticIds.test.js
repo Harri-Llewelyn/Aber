@@ -171,6 +171,8 @@ describe('the Digital Nameplate reader', () => {
     state.responses.idta_submodel_templates = { data: [], error: null };
     state.responses.metric_semantic_id_crosswalk = { data: crosswalk, error: null };
     state.responses.asset_config = { data: config, error: null };
+    // The device declared every metric the crosswalk names.
+    state.responses.devices = { data: [{ last_birth_metrics: crosswalk.map(row => row.metric_name) }], error: null };
     return api.get('/api/v1/devices/dev-1/nameplate');
   };
 
@@ -187,6 +189,7 @@ describe('the Digital Nameplate reader', () => {
   });
 
   it('finds a published value under a metric that carries the concept as a further id', async () => {
+    state.responses.metric_catalog = { data: [{ name: 'Machine/SERIAL', semantic_id: ECLASS }], error: null };
     const { published } = await nameplate(
       [{ metric_name: 'Machine/SERIAL', semantic_id: SERIAL_NODE, held_as: 'supplemental' }],
       [{ metric_name: 'Machine/SERIAL', val_string: 'SN-PUBLISHED', val_double: null, val_bool: null }]

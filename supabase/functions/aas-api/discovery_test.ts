@@ -55,21 +55,24 @@ const birth = (n: number, metric: string, column: string, value: unknown) => ({
  * 1: the operator's nameplate, with the product URI 2 shares.
  * 2: published as SERIAL_NUMBER.
  * 3: published under a metric carrying the OPC 40001 SerialNumber id; its operator's differs and loses.
- * 4: published under a metric carrying that id as a further one, which 3's metric answers before.
+ * 4: published under a metric carrying that id as a further one, and declaring none carrying it as its own.
  * 5: published as a number.
  * 6: a replay lane of 2, whose birth repeats 2's serial number.
  * 7: archived, publishing 2's serial number.
+ *
+ * Each declared at its last DBIRTH the metrics it has a birth value for.
  */
 function site(): Record<string, Row[]> {
+  const declared = (...names: string[]) => ({ last_birth_metrics: names });
   return {
     devices: [
       device(1),
-      device(2),
-      device(3),
-      device(4),
-      device(5),
-      device(6, { name: "Press 2 (replay)", shadow_of: uuid(2) }),
-      device(7, { is_archived: true }),
+      device(2, declared("SERIAL_NUMBER")),
+      device(3, declared("Machine/SerialNumber")),
+      device(4, declared("Plc/Serial")),
+      device(5, declared("SERIAL_NUMBER")),
+      device(6, { name: "Press 2 (replay)", shadow_of: uuid(2), ...declared("SERIAL_NUMBER") }),
+      device(7, { is_archived: true, ...declared("SERIAL_NUMBER") }),
     ],
     device_nameplate: [
       { device_id: uuid(1), serial_number: "SN-1", uri_of_the_product: PRODUCT },
@@ -175,17 +178,19 @@ Deno.test("a serial number finds its shell from wherever the shell takes it", as
   }
 });
 
-Deno.test("a metric carrying the serial number's id as a further one answers when none carries it as its own", async () => {
-  // As the shell reads it: a metric with the id as its own answers first, so 4's answers nothing here.
-  assert.equal(await lookup({ name: "partInstanceId", value: "SN-4" }), []);
+Deno.test("a metric carrying the serial number's id as a further one answers on a device that declares none carrying it as its own", async () => {
+  // As the shell reads it: 4 declares Plc/Serial alone, so the catalog's Machine/SerialNumber is not its answer.
+  assert.equal(await lookup({ name: "partInstanceId", value: "SN-4" }), [shellId(4)]);
+  // Once 4 declares both, the one carrying the id as its own answers, though it is the further one's value asked for.
   const tables = site();
-  tables.metric_catalog = tables.metric_catalog.filter((metric) => metric.id !== "m1");
+  tables.devices = tables.devices.map((row) =>
+    row.id === uuid(4) ? { ...row, last_birth_metrics: ["Machine/SerialNumber", "Plc/Serial"] } : row
+  );
+  tables.asset_config.push(birth(4, "Machine/SerialNumber", "val_string", "SN-4-OWN"));
   const found = async (serial: string) =>
     (await get(tables, "/lookup/shells", { query: asked({ name: "partInstanceId", value: serial }) }))?.body.result;
-  assert.equal(await found("SN-4"), [shellId(4)]);
-  // And 3's own metric no longer answers, so its operator's number is the one its shell carries.
-  assert.equal(await found("SN-WRITTEN-DOWN"), [shellId(3)]);
-  assert.equal(await found("SN-3"), []);
+  assert.equal(await found("SN-4"), []);
+  assert.equal(await found("SN-4-OWN"), [shellId(4)]);
 });
 
 Deno.test("an operator's serial number the device's own replaces is not found, as the shell does not carry it", async () => {

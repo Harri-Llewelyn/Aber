@@ -16,7 +16,7 @@ import { useRealtimeTable } from '../../hooks/useRealtimeTable'
 import { edgeFunctionErrorMessage } from '../../utils/edgeFunctionError'
 import { describeAuthFailure } from '../../utils/sessionError'
 import CopyableId from '../common/CopyableId'
-import { deviceIds, deviceIdentifiers } from '../../utils/sparkplugId'
+import { deviceIds, deviceIdentifiers, sparkplugTopicField, sparkplugTopicIndex } from '../../utils/sparkplugId'
 import { ActionButton } from '../common/ActionButton'
 import { sameForm, useFormCheck } from '../../hooks/useFormCheck'
 import { Badge, ArchivedBadge } from '../common/Badge'
@@ -314,6 +314,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   // Each device's place in the Unified Namespace (utils/unsPath.js): undefined while the bridge is
   // off or before the first read, null when the read failed.
   const [unsPaths, setUnsPaths] = useState(undefined)
+  // Each device's Sparkplug topic (utils/sparkplugId.js): undefined before the first read, null when
+  // the read failed.
+  const [sparkplugTopics, setSparkplugTopics] = useState(undefined)
 
   /**
    * Latest value per (device, metric), plus the catalog that says which values are legal. Outside
@@ -402,7 +405,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
 
   const loadAll = useCallback(async (signal) => {
     try {
-      const [a, c, g, s, ar, uns] = await Promise.all([
+      const [a, c, g, s, ar, uns, topics] = await Promise.all([
         api.get('/api/v1/devices', { signal }),
         api.get('/api/v1/cells', { signal }),
         api.get('/api/v1/gateways', { signal }),
@@ -411,9 +414,12 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
         api.get('/api/v1/areas', { signal }).catch(() => []),
         // Read only while the bridge publishes; tolerated, and the drawer says it could not be read.
         unsBridgeOn() ? api.get('/api/v1/uns-paths', { signal }).catch(() => null) : undefined,
+        // Tolerated: the drawer says the topic could not be read.
+        api.get('/api/v1/sparkplug-topics', { signal }).catch(() => null),
       ])
       setAssets(a); setCells(c); setGateways(g); setSchemas(s); setAreas(ar)
       setUnsPaths(uns === undefined ? undefined : unsPathIndex(uns))
+      setSparkplugTopics(sparkplugTopicIndex(topics))
 
       try {
         const q = await api.get('/api/v1/quarantine', { signal })
@@ -1853,19 +1859,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
             copyable: true,
             help: 'The ID this device publishes under, in place of its Sparkplug Device ID. Aber matches the device by it, and stores its readings under the Sparkplug Device ID.'
           }] : []),
-          {
-            // The group comes from the serving gateway, so the topic can be pasted into an MQTT
-            // client. The device segment is the id the device publishes under.
-            label: 'Sparkplug Topic Path',
-            value: `spBv1.0/${selectedGateway?.sparkplug_group || '+'}/DDATA/${selectedGateway ? (selectedGateway.sparkplug_id || selectedGateway.gateway_id) : '+'}/${selectedIds.published || selectedIds.issued}`,
-            mono: true,
-            copyable: true,
-            help: !selectedGateway
-              ? 'The DDATA topic this device would publish on. It has no serving gateway, so the group and edge node segments are wildcards.'
-              : selectedGateway.sparkplug_group
-                ? 'The DDATA topic this device publishes on.'
-                : "The DDATA topic this device publishes on. No Sparkplug group is recorded on its gateway, so that segment is a wildcard."
-          },
+          // The view's topic, so it can be pasted into an MQTT client: the group the gateway
+          // publishes under, and the id the device publishes under.
+          sparkplugTopicField({ index: sparkplugTopics, device: selectedDevice, gateway: selectedGateway }),
           {
             // One row for where the device is: Area › Cell, the lane standing in for a cell, or
             // Unassigned. The resolved location, not the explicit override; "(from gateway)" marks

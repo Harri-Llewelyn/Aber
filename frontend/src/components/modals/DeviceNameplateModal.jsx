@@ -273,7 +273,7 @@ export function DeviceNameplateModal({ asset, onClose, showToast, canManage, can
         {field.label}
         {mandatory.includes(field.path) && (
           <Tooltip text="Mandatory in the IDTA template. The exported nameplate names the template once every field marked like this has a value. You can save without it.">
-            <span style={{ color: 'var(--text-muted)', marginLeft: '4px' }}>*</span>
+            <span className="nameplate-mandatory">*</span>
           </Tooltip>
         )}
       </>
@@ -298,9 +298,9 @@ export function DeviceNameplateModal({ asset, onClose, showToast, canManage, can
             labelled by it too, so the input stops being the only thing that answers to
             the field's name. The row carries the label's bottom margin so the spacing
             is the same as a field without a tip. */}
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '7px' }}>
+        <div className="nameplate-label">
           <Tooltip text={wording}>
-            <label className="form-label" htmlFor={inputId} style={{ marginBottom: 0 }}>{name}</label>
+            <label className="form-label" htmlFor={inputId}>{name}</label>
           </Tooltip>
           {/* Only on the fields whose label does not define them. The label's own hover
               text carries the template's wording; this carries how to tell the field
@@ -398,7 +398,7 @@ export function DeviceNameplateModal({ asset, onClose, showToast, canManage, can
         {/* Only where there is somebody to read it: saving your own change explains itself, and
             proposing one is writing to an approver who has not stood in front of the machine. */}
         {proposeMode && !loading && !unread && (
-          <div className="form-group" style={{ marginTop: '12px' }}>
+          <div className="form-group nameplate-rationale">
             <label className="form-label" htmlFor="nameplate-rationale">Why (optional)</label>
             <textarea
               id="nameplate-rationale"

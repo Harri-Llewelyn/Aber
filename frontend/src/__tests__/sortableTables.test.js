@@ -42,8 +42,15 @@ const TABLES = {
   },
   'components/tabs/AreasTab.jsx': { sortable: 1 },
   'components/tabs/AuditTrailTab.jsx': {
-    sortable: 0,
-    fixed: ['An event\'s changes: its properties beside their old and new values. The trail itself is lanes, paged from the server.']
+    sortable: 1,
+    fixed: ['An event\'s changes in its drawer: its properties beside their old and new values, by name.'],
+    server: {
+      Entity: 'A name resolved in the browser from the lookups and the audit snapshots; Filters › Entity chooses the kinds.',
+      Category: 'A class among five, which the key above the list chooses; the server orders by time alone.',
+      Action: 'One of the actions Filters › Action chooses; the server orders the trail by time alone.',
+      Who: 'A person\'s or a machine identity\'s name, resolved in the browser; Filters › Changed by chooses them.',
+      'Changed fields': 'Worked out in the browser from the two snapshots, so the server has nothing to order an event by.'
+    }
   },
   'components/tabs/AutomationDetail.jsx': {
     sortable: 0,
