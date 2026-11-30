@@ -1181,6 +1181,42 @@ The event drawer moves along a lane and between lanes, like a cursor in a grid:
   never scrolls sideways: the label column is a share of the width (140px to 260px) and the track
   takes the rest, however much the drawer takes.
 
+### The Audit Trail's views
+
+**The Audit Trail has two views of one read**: the timeline, and a List view with an event a row.
+A `SegmentedControl` in the toolbar, the theme switch's, chooses between them, after Filters as a
+view control is. The address carries it as `view=list`, and the timeline is the default. Both draw
+the events `load()` holds, under the same search, filters, classes and window, 200 at a time
+(`PAGE_SIZE`), so a switch in the default order reads nothing again.
+
+- **The list's columns are the CSV's, in the UI's words.** Time; Entity, named as its lane is
+  (`resolveLaneName()`, through `laneOf`), with its kind after it; Category, with its marker
+  (`TrailMarker`, `MARKERS`); Action, in the Action filter's words; Who (`actorLabel()`); and
+  Changed fields, from the diff the drawer and the CSV read. An empty cell is the muted `NO_VALUE`.
+- **A cell that names a record is a `RecordChip` where the drawer links one.** The Entity is a chip to
+  its page for a live area, cell, gateway, device or schema, the five the drawer's View in offers.
+  Who is a chip to Access Control for a viewer who may open it, as the drawer's User ID is, and the
+  name or the kind of actor as text for anyone else. Names are cut and slide (`OverflowText`).
+- **Time sorts both ways on the server**, as a paged table does. It is the one `SortHeader`; the
+  others are `ColumnHeader`s, since each is a filter already. Unsorted and descending, the read is the
+  timeline's, newest first. Ascending asks for `order=oldest`, which `api.js` reads through
+  `audit_trail_page_ordered()` (`0348`) with an `after_` cursor. The keyset cursor stays, as Time is
+  the one column the read orders by. Oldest first, the poll reads on from the newest event held once
+  the end is loaded, and appends what it finds (`appendAfter()`); before that it reads the figures.
+- **A row opens the drawer** (`rowSelectHandler`, Enter or Space), and again closes it. The drawer
+  steps as it does on the timeline, but across every lane, since the list draws every event. A step
+  scrolls the selected row into view.
+- **One transaction's rows sit together**: the read's order puts them side by side, as they share a
+  time, and `transactionRuns()` makes each run of two or more a `<tbody>` headed by a `th
+  scope="rowgroup"` reading Same transaction with its count, as the drawer's section does. A rule runs
+  down the rows' left edge as well. The heading row carries `table-group-row`, so `table-fit` hides a
+  column at no width rather than taking it out from under the heading's span.
+- **It is a real table**: a caption, six column headers, and rows in the read's order, so a screen
+  reader moves through the events in order (WCAG 2.2 SC 1.3.1). It fits its card (`table-fit`):
+  Changed fields goes below 1100px, Who below 880px and Category below 700px. Time never wraps.
+- **Only the timeline has Expand all.** The row above the list holds the key alone, at its
+  right-hand end, as the key is the Category column's filter.
+
 ### What the Access Control page claims, and how it says so
 
 `components/tabs/AccessControlTab.jsx` shows two sources side by side and never merges them. The
@@ -1768,7 +1804,7 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | Cells | | `search`, `lifecycle`, `attention`, `empty`, `sort`; `cell` |
 | Gateways | | `search`, `lifecycle`, `status`, `type`, `quarantined`, `release`, `playback`, `sort`; `gateway` |
 | Devices | `quarantine` | `search`, `status`, `attention`, `lifecycle`, `type`, `schema`, `gateway`, `area`, `cell`, `replay`, `sort`; `device`. Quarantine: `sort`; `device`, the held device whose drawer is open |
-| Audit Trail | | `search`, `type`, `action`, `changed_by`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)), `deleted`; `event` |
+| Audit Trail | | `search`, `type`, `action`, `changed_by`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)), `deleted`; `view` (`list`) and the list's `sort` (`time`, `-time`); `event` |
 | Schemas | | `search`, `status`, `metric`, `sort`; `schema` |
 | Metrics | `derived`, `deprecated`, `uncatalogued` | `search`, `standard`, `unmapped`, `sort`; `metric`. Derived: `derived-search`, `sort`. Uncatalogued: `name`, `sort`; `declared`, the name a row's drawer is open on |
 | Automations | `<id>`, an automation's `id:` (`/automations/lathe-3-spindle-hot`); `new` for the starter; `built-in` for the Built-in tab | `search`, `entity` (a device's id), `sort`; `trigger`, which opens the automation that owns an alert's trigger; `open`, on `/automations/new` and `/automations/built-in`, for an automation whose id is `new` or `built-in`. Built-in: `search`, `sort`, `rule` (a built-in alert's uid, which opens its drawer) |
@@ -4040,6 +4076,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Areas | areas | Area, Devices | | | | | Cells | Plan |
   | Vocabulary | Imported | Vocabulary | | | Imported by, Imported | Concepts, In use | What it is, Version | Definitions |
   | System | services | Service Name, Endpoint URL, Liveness | | | | | Service Type | Version, Reach |
+  | Audit Trail | events | Time, Entity, Action | | | Changed fields | Who | Category | |
 
   Automations' rows open the automation's own page, which has every field.
   A System row opens its service's drawer (`ServiceDrawer`), with the endpoint's Open or Copy pinned.
@@ -4106,7 +4143,9 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     for every column. A key holds what its cell shows: a status ranks in `severityRank()`'s order
     (mirror check 190), and text compares in natural order (the `natural_sort` collation). A column
     the server cannot order by, such as a name resolved in the browser or a value worked out there,
-    stays a `ColumnHeader`, and `sortableTables.test.js` says why.
+    stays a `ColumnHeader`, and `sortableTables.test.js` says why. The Audit Trail's List view sorts on
+    the server too, by Time alone, so it keeps its keyset cursor and reads oldest first through
+    `audit_trail_page_ordered()` (`0348`; [The Audit Trail's views](#the-audit-trails-views)).
   - **The arrow hangs in the header cell's right padding**, so a sortable column is no wider than it
     was and the header keeps its one line. The focus ring goes round the label and the arrow. `sortableTables.test.js` lists every file that draws a
     table, with the reason each unsortable one keeps its order, so a new table cannot ship unsorted.
