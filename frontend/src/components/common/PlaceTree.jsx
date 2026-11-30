@@ -56,7 +56,7 @@ export function PlaceTree({ nodes, label, open, onOpen }) {
     const isOpen = kids && openAt(level) === n.id
     const kidsId = `${listId}${at}-${i}`
     return (
-      <li key={n.id} className="place-tree-item">
+      <li key={n.id}>
         <div className={`place-tree-row${n.muted ? ' is-muted' : ''}`}>
           {n.row}
           {n.aside && <span className="place-tree-aside">{n.aside}</span>}
