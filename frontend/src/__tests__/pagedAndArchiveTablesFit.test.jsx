@@ -133,5 +133,8 @@ describe('History\'s Metric picker', () => {
     const link = await screen.findByRole('link', { name: 'Controller/PARTS_PER_HOUR' })
     expect(link.querySelectorAll('wbr').length).toBeGreaterThan(0)
     expect(link.textContent).toBe('Controller/PARTS_PER_HOUR')
+    // A metric with no unit shows the muted dash every empty list cell is.
+    expect(link.closest('tr').children[1]).toHaveTextContent(/^—$/)
+    expect(link.closest('tr').children[1]).toHaveClass('cell-meta')
   })
 })
