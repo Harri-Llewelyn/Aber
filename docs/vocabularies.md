@@ -495,6 +495,26 @@ of each. A submodel that names the template's id claims to hold them. Built as m
   is not a `STANDARDS` entry and registers no metric group. It credits IDTA under CC BY 4.0, as the licence asks.
 - **Listing a template claims no conformance to it.**
 
+### A site's own templates
+
+A site adds a template IDTA published after a release, or one of its own, on the Templates tab (migration
+`0353`). It lives in `site_templates` and `site_template_elements`, never in `idta_template_elements`, which
+stays generated and unwritable, as an imported vocabulary lives beside the seeded ones.
+
+- **One reader for both.** `frontend/src/utils/submodelTemplate.js` reads a template's JSON into rows. The
+  generator seeds IDTA's templates with it, and Add Template reads a site's file with it, over the environment
+  the AAS reader returns. So an added template has the same paths, types, cardinalities and texts a seeded
+  one would, and the IEC CDD and ECLASS texts are left out of both.
+- **`template_elements` is every template Aber holds:** the seeded ones, then the site's, each marked by
+  `site_template_id`. Build Schema from Template, the Templates tab and a document of device schemas read it, so
+  a site's template builds a schema as a seeded one does. A template Aber seeds is the seeded one: a site cannot
+  add its id, and a site's copy of an id a later release seeds is set aside.
+- **An Administrator adds and removes one,** behind the second factor, as importing a vocabulary is. Each act is
+  one Audit Trail row. A template a schema version is built from is not removed, and the refusal names the
+  versions.
+- **The Nameplate dialog and the AAS export read only the seeded table,** by their templates' ids. A schema built
+  from a site's template exports its metrics with the elements' ids, because the version holds them.
+
 ## IDTA Digital Nameplate
 
 Built as archived migration 0011: the `idta_submodel_templates` vocabulary, seeded with all 20 IDTA
@@ -827,8 +847,8 @@ is verified against a source Aber ships: the file is the site's.
 - **What can be imported.** AAS ConceptDescriptions with the IEC 61360 data specification: an
   identifier, a preferred name, a definition, a unit and a data type. The file is an `.aasx`
   package, an AAS JSON environment or an AAS XML environment, read by one reader in the browser
-  (`frontend/src/utils/aasReader.js`, shared with #483's supplier AASX import and #489's template
-  upload). Only the V3 metamodel is read. A NodeSet2 file is #809's. **No CSV and no format of
+  (`frontend/src/utils/aasReader.js`, shared with #483's supplier AASX import and the Templates tab's Add
+  Template). Only the V3 metamodel is read. A NodeSet2 file is #809's. **No CSV and no format of
   Aber's own**, because a custom file has no standard, and the easiest route would be the one
   everybody took.
 - **The file is hostile.** It is refused over 25 MB. Inside a package it is refused for more than

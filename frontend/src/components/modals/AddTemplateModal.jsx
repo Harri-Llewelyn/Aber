@@ -9,7 +9,7 @@ import { SOURCE_FORMAT_LABELS } from '../../utils/siteVocabulary'
 import { ActionButton } from '../common/ActionButton'
 import { DropZone } from '../common/DropZone'
 import { FieldError, fieldErrorProps } from '../common/FieldError'
-import { IconUpload } from '../common/Icons'
+import { IconPlus } from '../common/Icons'
 import { Modal } from '../common/Modal'
 import { RequiredMark } from '../common/RequiredMark'
 
@@ -106,7 +106,7 @@ export function AddTemplateModal({ elements = [], siteTemplates = [], showToast,
   return (
     <Modal
       title="Add Template"
-      icon={<IconUpload size={18} />}
+      icon={<IconPlus size={18} />}
       size="md"
       busy={pending}
       onClose={onClose}

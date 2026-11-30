@@ -15,6 +15,7 @@ const ZONE = 'components/common/DropZone.jsx';
 /** The pages that take a file, each of which draws the zone. */
 const ZONES = [
   'components/modals/ImportVocabularyModal.jsx',
+  'components/modals/AddTemplateModal.jsx',
   'components/common/AreaPlanPanel.jsx',
   'components/common/Model3DUploader.jsx',
   'components/tabs/CaptureTab.jsx',

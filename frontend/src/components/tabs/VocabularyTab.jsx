@@ -93,12 +93,10 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
   // Who added each of the site's templates, as the Imported tab names who imported a file.
   const names = useDisplayNames(siteTemplates.map(t => t.added_by))
   const canOpenPeople = useCanOpenPeople(userRole)
-  const reloadTemplates = useCallback(async () => {
-    const [templates, site] = await Promise.all([
-      api.get('/api/v1/idta-template-elements'), api.get('/api/v1/site-templates').catch(() => [])
-    ])
-    setTemplateElements(templates || []); setSiteTemplates(site || [])
-  }, [])
+  // After an add or a removal, which has toasted already: a read that fails leaves the list as it was.
+  const reloadTemplates = useCallback(() => Promise.all([
+    api.get('/api/v1/idta-template-elements'), api.get('/api/v1/site-templates')
+  ]).then(([templates, site]) => { setTemplateElements(templates || []); setSiteTemplates(site || []) }, () => {}), [])
   // The versions built from a template the site added keep it. A copy a later release set aside is no
   // version's template: the seeded one is.
   const setAside = (template) => templateElements.some(e => e.template_id === template.template_id && !e.site_template_id)
@@ -106,7 +104,7 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
   const removeTemplate = async () => {
     const result = await api.removeSiteTemplate(removingTemplate.id)
     setRemovingTemplate(null)
-    reloadTemplates().catch(() => {})
+    reloadTemplates()
     showToast?.(`Template '${result.name} ${result.version}' removed`, 'success', { to: templatesUrl() })
   }
 
@@ -197,7 +195,7 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
           elements={templateElements}
           siteTemplates={siteTemplates}
           showToast={showToast}
-          onAdded={() => { setAddingTemplate(false); reloadTemplates().catch(() => {}) }}
+          onAdded={() => { setAddingTemplate(false); reloadTemplates() }}
           onClose={() => setAddingTemplate(false)}
         />
       )}

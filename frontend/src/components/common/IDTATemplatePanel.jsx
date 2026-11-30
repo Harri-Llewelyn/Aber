@@ -6,7 +6,7 @@ import {
 import { formatDateTime } from '../../utils/format'
 import CopyableId from './CopyableId'
 import { ActionButton } from './ActionButton'
-import { IconFileCode, IconTrash, IconUpload } from './Icons'
+import { IconFileCode, IconPlus, IconTrash } from './Icons'
 import { RouteLink } from './RouteLink'
 import { Tooltip } from './Tooltip'
 import { schemaFromTemplateUrl } from '../../routes'
@@ -172,7 +172,7 @@ export function idtaTemplateTab({
     ),
     actions: (
       <ActionButton className="btn btn-primary" permitted={canManage} deniedTitle={manageDeniedTitle} onClick={onAdd}>
-        <IconUpload size={14} /> Add Template
+        <IconPlus size={14} /> Add Template
       </ActionButton>
     ),
     notice: (

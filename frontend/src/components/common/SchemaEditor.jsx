@@ -229,9 +229,9 @@ export function SchemaEditor({
         {template && (template.options && !readOnly ? (
           <div className="form-group schema-editor-template">
             <div className="semantic-id-label">
-              <label className="form-label" htmlFor={id('template')}>
-                Template {!template.optional && <RequiredMark title={REQUIRED} />}
-              </label>
+              {template.optional
+                ? <label className="form-label" htmlFor={id('template')}>Template</label>
+                : <label className="form-label" htmlFor={id('template')}>Template <RequiredMark title={REQUIRED} /></label>}
               <HelpTip text={TEMPLATE_HELP} label="What the template does" />
             </div>
             <select
