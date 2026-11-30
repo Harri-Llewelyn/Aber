@@ -97,6 +97,12 @@ class TestTheVerdict(unittest.TestCase):
                 self.assertTrue(why, assertion)
                 self.assertFalse(assertion.startswith("tck-id-"), assertion)
 
+    def test_every_recorded_failure_is_a_finding_the_readmes_name(self):
+        failing = {(test, assertion) for test, recorded in tck.EXPECTED.items()
+                   for assertion, (result, _) in recorded.items() if result == tck.FAIL}
+        found = {(test, assertion) for test, names in tck.FINDINGS.items() for assertion in names}
+        self.assertEqual(failing, found)
+
     def test_the_commands_ingestion_does_not_send_are_every_dcmd_assertion(self):
         recorded = set(tck.EXPECTED["SendCommandTest"])
         self.assertEqual(len(recorded), 11)

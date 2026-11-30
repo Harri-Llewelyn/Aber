@@ -89,13 +89,18 @@ ONE_BROKER = "ingestion connects to one broker; MultipleBrokerTest's second is N
 NO_DCMD = ("ingestion sends no DCMD: its one command is the rebirth NCMD, and a write path to the "
            "edge is #311 (decided 2026-10-20)")
 
+# What ingestion fails, by test. ingestion/README.md and test-harness/README.md name each by its tck-id.
+FINDINGS = {
+    "SessionEstablishmentTest": (
+        "host-topic-phid-birth-sub-required", "message-flow-phid-sparkplug-subscription",
+        "payloads-state-subscribe",
+    ),
+}
+
 # {test: {assertion: (result, why)}}: what each test reports that is not PASS, as measured.
 EXPECTED = {
     "SessionEstablishmentTest": {
-        **{name: (FAIL, STATE_FILTER) for name in (
-            "host-topic-phid-birth-sub-required", "message-flow-phid-sparkplug-subscription",
-            "payloads-state-subscribe",
-        )},
+        **{name: (FAIL, STATE_FILTER) for name in FINDINGS["SessionEstablishmentTest"]},
         **{name: (NOT_EXECUTED, NOT_REACHED) for name in (
             "components-ph-state", "conformance-primary-host", "intro-sparkplug-host-state",
             "principles-birth-certificates-order", "payloads-state-birth", "payloads-state-birth-payload",
