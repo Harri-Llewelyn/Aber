@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import React from 'react'
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { render, waitFor, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AreasTab } from '../components/tabs/AreasTab'
 import { CellsTab } from '../components/tabs/CellsTab'
