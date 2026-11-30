@@ -126,8 +126,11 @@ class AVersionsState(Base):
                 self.assertEqual(self.state_of("archived", user_id), ("archived", "archived"))
 
     def test_its_state_follows_its_status(self):
-        self.cur.execute("UPDATE public.schemas SET status = 'active' WHERE id = %s;", (self.versions["archived"],))
-        self.assertEqual(self.state_of("archived"), ("active", "active"))
+        # A status moves forward only: draft or active, then archived when a newer version is published.
+        for status in ("draft", "active"):
+            with self.subTest(status=status):
+                self.cur.execute("UPDATE public.schemas SET status = 'archived' WHERE id = %s;", (self.versions[status],))
+                self.assertEqual(self.state_of(status), ("archived", "archived"))
 
 
 class TheSearch(Base):
