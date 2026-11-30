@@ -18,7 +18,7 @@ export const ENTITY_KINDS = [
   { kind: 'cells', label: 'Cell', plural: 'Cells' },
   { kind: 'gateways', label: 'Gateway', plural: 'Gateways' },
   { kind: 'devices', label: 'Device', plural: 'Devices' },
-  { kind: 'schemas', label: 'Schema', plural: 'Schemas' },
+  { kind: 'schemas', label: 'Schema', plural: 'Schema Versions' },
   { kind: 'metric_catalog', label: 'Metric', plural: 'Metrics' },
   { kind: 'automations', label: 'Automation', plural: 'Automations' },
   { kind: 'captures', label: 'Capture', plural: 'Captures' },
@@ -84,6 +84,16 @@ export const entityKey = (row) => `${row.state}:${row.kind}:${row.id}`
 export const inactiveState = (row) => ({ archived: 'Archived', retired: 'Retired' })[row?.state] ?? null
 
 /**
+ * Whether a row is a schema version a newer one replaced (0356). The publish of the next version archived
+ * it, not Archive, so it has none of the archive's acts: no Restore, no Permanent Delete, no auto-purge.
+ */
+export const isReplacedVersion = (row) => row?.kind === 'schemas' && row?.state === 'archived'
+
+/** Why a replaced version is archived, as its drawer says it. */
+export const REPLACED_VERSION_WORDS =
+  'A newer version of this schema replaced it, so it stays as it was, with no Restore, no Permanent Delete and no auto-purge.'
+
+/**
  * Which kind of quarantined device a row in service is, as the Devices panel tells them apart: 'again'
  * for one registered and held again, 'new' for one nobody registered, null where the row does not say
  * (it carries `requarantined_at` from withHeldAgain() in api.js) or is archived.
@@ -97,16 +107,18 @@ const QUARANTINED_TITLE = {
   new: 'Aber could not match it to a registered device. Its readings are dropped until it is approved',
 }
 
-/** The badge for what sets a row apart within its kind, or null where its kind says it all. */
+/**
+ * The badge for what sets a row apart within its kind, or null where its kind or its tab says it all. A
+ * replaced schema version is on the Archived tab, and whether an automation is on is the Automations
+ * page's to say, so neither variant is badged.
+ */
 export function variantBadge(row) {
   switch (row?.variant) {
     case SCHEMA_STATUS.DRAFT: return { label: 'Draft', tone: 'warning', title: 'A version not yet published' }
-    case SCHEMA_STATUS.ARCHIVED: return { label: 'Archived version', tone: 'neutral', title: 'A newer version replaced it. A device still on it has a migration to finish.' }
     case 'derived': return { label: 'Derived', tone: 'neutral', title: DERIVED_TAG_TITLE }
     case 'deprecated': return { label: 'Deprecated', tone: 'warning', title: 'Withheld from schema authors. Schemas that model it keep it.' }
     case 'quarantined': return { label: 'Quarantined', tone: 'warning', title: QUARANTINED_TITLE[quarantineKind(row)] ?? 'Its readings are dropped until somebody approves it' }
     case 'playback': return { label: 'Playback', tone: 'neutral', title: 'What a playback is published as' }
-    case 'disabled': return { label: 'Disabled', tone: 'neutral', title: 'Not evaluated until it is turned on' }
     case 'withdrawn': return { label: 'Withdrawn', tone: 'warning', title: 'The API refuses every token naming it' }
     case 'removed': return { label: 'Access removed', tone: 'neutral', title: 'Their role is removed and they cannot sign in' }
     default: return null

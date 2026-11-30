@@ -92,7 +92,8 @@ const RETIRED_SORT = {
  * One card, three tabs, the three states of one lifecycle. Active is entity_directory (0321): everything
  * in service this reader's own policies admit, of every kind, with people and the pinned identities beside it
  * for the two roles that may read them. Archived is what archiving leaves: the row still in its table,
- * restorable, its retention timer running. Retired is what deleting leaves: the row gone, a tombstone
+ * restorable, its retention timer running; and beside it each schema version a newer one replaced, which
+ * nothing restores or purges (0356). Retired is what deleting leaves: the row gone, a tombstone
  * written by the database on the DELETE. Each tab's rows are groups by kind, closed to begin with, in one
  * table whose first two columns the three tabs share, and a row opens `EntityDrawer`, which has the acts
  * and the links of its state.

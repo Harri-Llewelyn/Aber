@@ -116,11 +116,12 @@ describe('what a row says', () => {
     expect(secondIdFields(row({ kind: 'areas', second_ids: [] }))).toEqual([])
   })
 
-  it('marks what sets it apart in words, and nothing where its kind says it all', () => {
-    for (const variant of ['draft', 'archived', 'derived', 'deprecated', 'quarantined', 'playback', 'disabled', 'withdrawn', 'removed']) {
+  it('marks what sets it apart in words, and nothing where its kind or its tab says it all', () => {
+    for (const variant of ['draft', 'derived', 'deprecated', 'quarantined', 'playback', 'withdrawn', 'removed']) {
       expect(variantBadge(row({ variant })).label, variant).toMatch(/^[A-Z]/)
     }
-    for (const variant of [null, 'active', 'device', 'gateway', 'scheduled']) expect(variantBadge(row({ variant })), String(variant)).toBeNull()
+    // A replaced schema version is on the Archived tab; whether an automation is on is the Automations page's.
+    for (const variant of [null, 'active', 'archived', 'disabled', 'device', 'gateway', 'scheduled']) expect(variantBadge(row({ variant })), String(variant)).toBeNull()
     expect(variantBadge(null)).toBeNull()
   })
 
