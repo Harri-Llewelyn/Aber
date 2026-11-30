@@ -4960,6 +4960,10 @@ that a pair on a derived metric has a value: the read above finds nothing for on
 publishes its name. See *A threshold automation reads a derived metric (0283)*. A measured metric is
 read as it was.
 
+**`0351` reads a measured metric watched on 150 devices or more whole**, by its name alone, and joins
+it to its pairs in the platform database. Carrying that many ids took 18 s a run at 1,000 devices of
+ten metrics. See *The evaluator reads a metric watched on many devices whole (0351)*.
+
 ### A threshold automation raises its alert from the database (0271)
 
 **`evaluate_automations()` is what pg_cron runs every minute**, as it runs
