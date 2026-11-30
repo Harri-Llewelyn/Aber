@@ -116,14 +116,19 @@ const metricEntityUrl = (id, variant) => metricUrl(id, variant === 'deprecated',
 const captureEntityUrl = (id, variant) => captureSubjectUrl(variant, id)
 const identityEntityUrl = (id, variant) => identityUrl(id, variant === 'withdrawn')
 const personEntityUrl = (id, variant) => personUrl(id, variant === 'removed')
+const recordingEntityUrl = (id) => captureJobUrl('capture', id)
+const playbackEntityUrl = (id) => captureJobUrl('playback', id)
 
 /**
  * One record by its kind, or null for a kind with no page or a record with no id to open it by. The id is
- * the one its own page finds it by: a capture's subject, a backup's run and an automation's key.
+ * the one its own page finds it by: a capture's subject, a backup's run, an automation's key, a setting's
+ * key, a broker account's username; the notification channels are one tab.
  */
 export const entityUrl = (type, id, variant = null, state = null) => {
   const url = { device: deviceEntityUrl, gateway: gatewayEntityUrl, cell: cellEntityUrl, area: areaEntityUrl, schema: schemaUrl, metric: metricEntityUrl,
-    capture: captureEntityUrl, backup: backupUrl, automation: automationUrl, identity: identityEntityUrl, person: personEntityUrl }[type]
+    capture: captureEntityUrl, backup: backupUrl, automation: automationUrl, identity: identityEntityUrl, person: personEntityUrl,
+    recording: recordingEntityUrl, playback: playbackEntityUrl, vocabulary: siteVocabularyUrl, app: appUrl, broker: brokerAccountUrl,
+    setting: settingUrl, notifications: notificationsUrl }[type]
   return url && id ? url(id, variant, state) : null
 }
 
@@ -168,6 +173,9 @@ export const identityUrl = (name, withdrawn = false) => pageUrl('access-control'
  * an archived gateway's with the archived shown, as the tab hides them.
  */
 export const brokerCredentialUrl = (username, archived = false) => pageUrl('access-control', { search: username, archived }, 'credentials')
+
+/** One of the broker's own accounts on Access Control › Broker accounts, found by its username. */
+export const brokerAccountUrl = (username) => pageUrl('access-control', { search: username }, 'accounts')
 
 /** One app that signs people in, on Access Control › Apps, with its drawer open. */
 export const appUrl = (id) => pageUrl('access-control', { app: id }, 'apps')
