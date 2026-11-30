@@ -414,11 +414,13 @@ class Stack:
                 "device": device["sparkplug_id"]}
 
     def teardown(self):
-        """Remove what provision() made and what the births wrote. Best effort."""
+        """
+        Remove what provision() made and what the births wrote. Best effort. The gateway's rebirth
+        requests go with it (ON DELETE CASCADE).
+        """
         device_sid = "dev" + self.DEVICE_UUID.replace("-", "")[:21]
         for path in (
             f"/asset_config?asset_id=eq.{device_sid}",
-            f"/rebirth_requests?gateway_id=eq.{self.GATEWAY_UUID}",
             f"/devices?id=eq.{self.DEVICE_UUID}",
             f"/gateways?id=eq.{self.GATEWAY_UUID}",
             f"/cells?name=eq.{urllib.parse.quote(self.CELL_NAME)}",
