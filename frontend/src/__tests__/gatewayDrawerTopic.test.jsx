@@ -41,8 +41,8 @@ const openDrawer = async (gw, url = '/gateways') => {
     return Promise.resolve([])
   })
   render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} />)
-  await waitFor(() => expect(screen.getByText('Line_A_Gateway', { selector: 'td strong' })).toBeInTheDocument())
-  fireEvent.click(screen.getByText('Line_A_Gateway', { selector: 'td strong' }))
+  await waitFor(() => expect(screen.getByText('Line_A_Gateway', { selector: 'td strong .overflow-text-inner' })).toBeInTheDocument())
+  fireEvent.click(screen.getByText('Line_A_Gateway', { selector: 'td strong .overflow-text-inner' }))
   return waitFor(() => {
     const panel = document.querySelector('.context-panel[aria-hidden="false"]')
     expect(panel).toBeTruthy()

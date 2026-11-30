@@ -10,6 +10,7 @@ import { ReplayLanesCheck } from '../common/ReplayLanesCheck'
 import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
 import { RouteLink } from '../common/RouteLink'
+import { OverflowText } from '../common/OverflowText'
 import { DerivedTag } from '../common/DerivedTag'
 import { SortHeader } from '../common/SortHeader'
 import { IconChartLine, IconCpu, IconFactory, IconLayoutDashboard } from '../common/Icons'
@@ -25,7 +26,7 @@ import { useSortableRows } from '../../hooks/useTableSort'
 import { deviceIdentifiers } from '../../utils/sparkplugId'
 import { REPLAY_LANES_PARAM, isReplayLane } from '../../utils/replayLanes'
 import { unitSymbol } from '../../utils/units'
-import { breakAfterSeparators, NO_VALUE } from '../../utils/format'
+import { NO_VALUE } from '../../utils/format'
 import {
   AREA_PATH, AREA_TAB, CELL_PATH, CELL_TAB, DEFAULT_HISTORY_WINDOW, HISTORY_RANGES, HISTORY_SPANS, METRIC_PATH, METRIC_TAB, OVERVIEW_PATH,
   areaAddress, areaIdFrom, cellAddress, cellIdFrom, deviceHistoryPath, deviceMatches, historyAreas, historyCells, historyDevices,
@@ -55,6 +56,20 @@ const PICKER_SORT = {
 }
 
 /**
+ * A picker row's name cell: the link to its charts, one line cut and sliding, so every row is one
+ * height, with Archived or what `children` adds (a DERIVED tag) whole beside it.
+ */
+const PickerName = ({ to, title, name, archived = false, children }) => (
+  <td className="fit-name">
+    <div className="fit-name-line">
+      <RouteLink to={to} className="count-link" title={title}><OverflowText>{name}</OverflowText></RouteLink>
+      {archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
+      {children}
+    </div>
+  </td>
+)
+
+/**
  * The devices as a table, each a link to its charts: the Device tab with no device chosen. The
  * toolbar's search narrows it, and a heading sorts it. `hidden` is how many replay lanes the list
  * leaves out, so an empty list can say they are why.
@@ -76,7 +91,7 @@ function DevicePicker({ devices, search, win, hidden }) {
         <caption className="sr-only">Choose a device to chart its readings</caption>
         <thead>
           <tr>
-            <SortHeader sort={sort} column="device">Device</SortHeader>
+            <SortHeader sort={sort} column="device" className="fit-name">Device</SortHeader>
             <SortHeader sort={sort} column="cell">Cell</SortHeader>
             <SortHeader sort={sort} column="area">Area</SortHeader>
           </tr>
@@ -84,12 +99,7 @@ function DevicePicker({ devices, search, win, hidden }) {
         <tbody>
           {shown.map(d => (
             <tr key={d.asset_id}>
-              <td>
-                <RouteLink to={pickedAddress(d.asset_id, win)} className="count-link" title={`Chart ${d.asset_name}'s readings`}>
-                  {d.asset_name}
-                </RouteLink>
-                {d.is_archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
-              </td>
+              <PickerName to={pickedAddress(d.asset_id, win)} title={`Chart ${d.asset_name}'s readings`} name={d.asset_name} archived={d.is_archived} />
               <td className="cell-meta"><PlaceCell chip={d.cell_id && cellChip(d.cell_id, d.cell_name)} id={d.cell_id} /></td>
               <td className="cell-meta"><PlaceCell chip={d.area_id && areaChip(d.area_id, d.area_name)} id={d.area_id} /></td>
             </tr>
@@ -146,7 +156,7 @@ function CellPicker({ cells, search, win }) {
         <caption className="sr-only">Choose a cell to compare its machines</caption>
         <thead>
           <tr>
-            <SortHeader sort={sort} column="cell">Cell</SortHeader>
+            <SortHeader sort={sort} column="cell" className="fit-name">Cell</SortHeader>
             <SortHeader sort={sort} column="area">Area</SortHeader>
             <SortHeader sort={sort} column="machines">Machines</SortHeader>
           </tr>
@@ -154,12 +164,7 @@ function CellPicker({ cells, search, win }) {
         <tbody>
           {shown.map(c => (
             <tr key={c.cell_id}>
-              <td>
-                <RouteLink to={cellAddress(c.cell_id, win)} className="count-link" title={`Compare the machines in ${c.name}`}>
-                  {c.name}
-                </RouteLink>
-                {c.is_archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
-              </td>
+              <PickerName to={cellAddress(c.cell_id, win)} title={`Compare the machines in ${c.name}`} name={c.name} archived={c.is_archived} />
               <td className="cell-meta"><PlaceCell chip={c.area_id && areaChip(c.area_id, c.area_name)} id={c.area_id} /></td>
               <td className="cell-meta">
                 <RecordsCell
@@ -217,7 +222,7 @@ function MetricChooser({ devices, schemas, catalog, search, win }) {
         <caption className="sr-only">Choose a metric to compare across the devices that report it</caption>
         <thead>
           <tr>
-            <SortHeader sort={sort} column="metric">Metric</SortHeader>
+            <SortHeader sort={sort} column="metric" className="fit-name">Metric</SortHeader>
             <SortHeader sort={sort} column="unit">Unit</SortHeader>
             <SortHeader sort={sort} column="devices">Devices</SortHeader>
           </tr>
@@ -225,12 +230,9 @@ function MetricChooser({ devices, schemas, catalog, search, win }) {
         <tbody>
           {shown.map(m => (
             <tr key={m.name}>
-              <td>
-                <RouteLink to={metricAddress(m.name, win, { devices: keys })} className="count-link" title={`Compare ${m.name} across the devices that report it`}>
-                  {breakAfterSeparators(m.name)}
-                </RouteLink>
-                {m.derived && <> <DerivedTag /></>}
-              </td>
+              <PickerName to={metricAddress(m.name, win, { devices: keys })} title={`Compare ${m.name} across the devices that report it`} name={m.name}>
+                {m.derived && <> <DerivedTag className="badge-follow" /></>}
+              </PickerName>
               <td className="cell-meta">{unitSymbol(m.unit) ?? NO_VALUE}</td>
               <td className="cell-meta">
                 <RecordsCell
@@ -273,7 +275,7 @@ function AreaPicker({ areas, search, win }) {
         <caption className="sr-only">Choose an area to compare its cells</caption>
         <thead>
           <tr>
-            <SortHeader sort={sort} column="area">Area</SortHeader>
+            <SortHeader sort={sort} column="area" className="fit-name">Area</SortHeader>
             <SortHeader sort={sort} column="cells">Cells</SortHeader>
             <SortHeader sort={sort} column="machines">Machines</SortHeader>
           </tr>
@@ -281,12 +283,7 @@ function AreaPicker({ areas, search, win }) {
         <tbody>
           {shown.map(a => (
             <tr key={a.area_id}>
-              <td>
-                <RouteLink to={areaAddress(a.area_id, win)} className="count-link" title={`Compare the cells in ${a.name}`}>
-                  {a.name}
-                </RouteLink>
-                {a.is_archived && <span className="badge badge-sm badge-neutral history-picker-badge">Archived</span>}
-              </td>
+              <PickerName to={areaAddress(a.area_id, win)} title={`Compare the cells in ${a.name}`} name={a.name} archived={a.is_archived} />
               <td className="cell-meta">
                 <RecordsCell
                   tags={a.cells.map(c => ({ key: c.cell_id, label: c.name, chip: cellChip(c.cell_id, c.name) }))}

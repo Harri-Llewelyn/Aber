@@ -2353,7 +2353,8 @@ export function AuditTrailTab({ userRole, showToast }) {
         <td className="fit-700">
           <span className="trail-list-category"><TrailMarker kind={a.kind} />{MARKERS[a.kind].label}</span>
         </td>
-        <td>{words !== e.event_type ? words : (AUDIT_TRAIL_ACTIONS[e.event_type] || e.event_type)}</td>
+        {/* One line, cut to its column and sliding, so every row is one height; the drawer says it whole. */}
+        <td><div className="cut-line"><OverflowText>{words !== e.event_type ? words : (AUDIT_TRAIL_ACTIONS[e.event_type] || e.event_type)}</OverflowText></div></td>
         <td className="fit-880 trail-list-who">{listWho(e)}</td>
         <td className="fit-1100 trail-list-fields">
           {fields ? <OverflowText>{fields}</OverflowText> : <span className="cell-meta">{NO_VALUE}</span>}

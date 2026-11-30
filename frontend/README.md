@@ -2656,7 +2656,8 @@ where the lathes sit in several areas. Its arithmetic is `utils/history.js` and 
   `cellMetrics()` over every device, a last birth's or a schema's), with the catalog's unit and kind where it
   has them. A metric the catalog does not know is offered all the same, with no unit: it is reported, and the
   Cell tab charts it. A derived metric is offered where some device's schemas name it (`deviceMetrics()`
-  with the catalog), with its *derived* tag.
+  with the catalog), with its *derived* tag. A name is one line, cut and sliding, its tag whole beside
+  it, as every table's name is ([Table and Row Conventions](#table-and-row-conventions)).
 - **The name is one path segment**, `encodeURIComponent()`, so `Spindle/LOAD` is `Spindle%2FLOAD`
   (`metricHistoryPath()`, `metricNameFrom()`). An address naming a metric no device reports says so and links
   the picker.
@@ -4107,17 +4108,22 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     of the card, and its `CopyableId` is cut to it, ending in an ellipsis; its tooltip and the drawer
     have the whole of it. Below 520px an id goes to the drawer too: a cut id would show three
     characters.
-  - **A table whose chip columns are one line keeps every row one height** (the Areas and Cells
-    tables). Its name column (`fit-name`) takes a quarter of the card. The name and its description
-    are a line each, cut and sliding (`OverflowText`), with the Archived badge whole beside the name.
-    While any row has a description, every row keeps that line. Gateways goes below 1100 on both, so
-    at 1366 with the drawer open the Devices column has room for a flagged chip, cut, and its "and N
-    more".
-  - **Text breaks anywhere** rather than widen its column. A name or an id in the name column breaks
-    after its separators first (`_ - . / :`, `breakAfterSeparators()` in `utils/format.js`, a `<wbr>`
-    each, so it reads and copies as written), and inside a word only where a part is still longer than
-    the cell. Below 880px the cells close up to 8px, and below 520px a table with no group rows wraps its
-    header labels.
+  - **Every row of a table is one height, at every card width** (#1770). The name column (`fit-name`)
+    takes a quarter of the card. The name and its description are a line each, cut with an ellipsis
+    that slides on hover or focus (`OverflowText`), and what follows the name on its line (Archived, a
+    lock, Derived) stays whole, no taller than the text (`.fit-name-line`). Any other text is one line,
+    cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`);
+    badges beside a status are one line (`.badge-line`). A cell takes two lines only where it takes
+    them in every row: a time's date then its time, Gateways' status then its heartbeat, a Backups
+    run's When and Status, a stored capture. A second line that some rows have (a description, a
+    warning, why an export failed) is kept, empty, in every row while any row has one. Gateways goes
+    below 1100 on Areas and Cells, so at 1366 with the drawer open the Devices column has room for a
+    flagged chip, cut, and its "and N more".
+  - **Text never widens its column**: a name is cut to its share and any other text to the room left,
+    so no word breaks inside itself. Anything else a cell draws breaks anywhere rather than widen it.
+    The Entities tables, which keep their own query, still break a name after its separators
+    (`breakAfterSeparators()` in `utils/format.js`). Below 880px the cells close up to 8px, and below
+    520px a table with no group rows wraps its header labels.
   - **A table with a grid of its own** (the Metrics tables' colgroup) hides its `<col>` with the
     column and narrows the columns left in the same steps (`.metric-col-*`), so its tabs still line up.
     When Description goes, the name takes what it left. The Entities tables keep their own query
@@ -4128,8 +4134,10 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     kept so gives back the padding a wider step gave it for the chevron or the sort arrow, or its column
     would stay a blank strip.
   - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below: its header and
-    every cell of a column carry the same step, and the steps are App.css's. Whether a table fits is
-    measured in a browser; jsdom lays nothing out.
+    every cell of a column carry the same step, and the steps are App.css's.
+    `tableRowsAreOneHeight.test.jsx` holds each one's name cell, and History's pickers', to `fit-name`,
+    cut to one line. Whether a table fits, and whether its rows are one height, is measured in a
+    browser; jsdom lays nothing out.
 
   | Page | Table | Stays | Hidden below 1400 | 1280 | 1100 | 880 | 700 | 520 |
   | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -4155,12 +4163,16 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Audit Trail | events | Time, Entity, Action | | | Changed fields | Who | Category | |
 
   Automations' rows open the automation's own page, which has every field.
+  A Quarantine row's name has one line of flags under it (why the device is held, a possible match,
+  held again), each cut to its share; its Payload is one line of the metric names, and "and N more"
+  opens the row's drawer, which lists them all, as Uncatalogued's Declared By opens its row's.
   A Captures or Playbacks row opens no drawer, so its Failure never goes: the column takes a share of
   the card, and the message is cut to it with an ellipsis that slides on hover or focus, its tooltip
   whole. A Backups run opens the run's drawer, which has every field; below 520px its Release button goes
   there too, and Status takes a share of the card, its outcome cut to it. A Cold Storage row opens its
   object's drawer, which has every column of the row.
   A System row opens its service's drawer (`ServiceDrawer`), with the endpoint's Open or Copy pinned.
+  Its Endpoint URL is cut as an id is (`fit-id`), and the drawer has the whole address.
   Service Type goes first, since the tab already names the group; Reach, which says why an endpoint
   opens or copies, stays to 520px. Version goes there too: with the rail open, a 600px window's card
   has no room for a Version that reads *not recorded* beside the name, the endpoint and Liveness. Below

@@ -15,7 +15,7 @@ import {
   gatewayGroupMismatch
 } from '../../utils/gatewayStatus'
 import { gatewaySparkplugId, sparkplugGroupProblem } from '../../utils/sparkplugId'
-import { breakAfterSeparators, NO_VALUE } from '../../utils/format'
+import { NO_VALUE } from '../../utils/format'
 import {
   GATEWAY_TYPES, SELECTABLE_TYPES, LISTED_TYPES, gatewayType, gatewayTypeFields,
   gatewayTypeLabel, gatewayTypeDescription, gatewayTypeTone, credentialIssuedHere,
@@ -48,6 +48,7 @@ import { Badge, ArchivedBadge } from '../common/Badge'
 import { SearchInput } from '../common/SearchInput'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
+import { OverflowText } from '../common/OverflowText'
 import { ClearFilters } from '../common/ClearFilters'
 import { EmptyState } from '../common/EmptyState'
 import { FieldError, fieldErrorProps } from '../common/FieldError'
@@ -823,10 +824,10 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
            <>
            <div className="table-wrap">
              {/* Fits its card: a column the card has no room for goes, and the drawer has it (App.css). */}
-             <table className="table-fit table-gateways">
+             <table className="table-fit">
                <thead>
                  <tr>
-                   <SortHeader sort={sort} column="name">Gateway Name</SortHeader>
+                   <SortHeader sort={sort} column="name" className="fit-name">Gateway Name</SortHeader>
                    <SortHeader sort={sort} column="type" className="fit-880" title={"Remote: an appliance on the plant network. Third-party: an edge node Aber does not manage. Host: inside this stack. Simulated: generated readings. Playback: republished captures."}>Type</SortHeader>
                    <SortHeader sort={sort} column="location" className="fit-1100" title="The cell, area or site it serves; a dash for a simulated or playback one. Devices set to Follow Gateway take it.">Location</SortHeader>
                    <SortHeader sort={sort} column="status" title="What the gateway last reported, and under it how long since its last heartbeat: its edge node's last birth, data or death. Stale once that is over 90 seconds.">Status</SortHeader>
@@ -857,19 +858,23 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                            setSelectedId(id => id === g.gateway_id ? null : g.gateway_id)
                          }}
                        >
-                         <td>
-                           <strong>{breakAfterSeparators(g.gateway_name)}</strong>
-                           {/* A state, not a kind: a gateway of any type can be archived. */}
-                           {g.is_archived && (
-                             <ArchivedBadge size="sm" className="gateway-name-badge" title="Archived: out of service. Restore it from its drawer." />
-                           )}
-                           {groupMismatch && (
+                         <td className="fit-name">
+                           {/* The name and a second line, each cut and sliding: the Status beside it is
+                               two lines, so every row keeps the second line, empty unless the gateway
+                               publishes under another group. A state, not a kind: any type can be archived. */}
+                           <div className="fit-name-line">
+                             <strong><OverflowText>{g.gateway_name}</OverflowText></strong>
+                             {g.is_archived && (
+                               <ArchivedBadge size="sm" className="gateway-name-badge" title="Archived: out of service. Restore it from its drawer." />
+                             )}
+                           </div>
+                           {groupMismatch ? (
                              <Tooltip text="Subscribers to the registered group miss this gateway's messages. Open it for what to change.">
                                <div className="cell-meta gateway-cell-warning">
-                                 Publishes under group {groupMismatch.observed}; registered under {groupMismatch.registered}
+                                 <OverflowText>Publishes under group {groupMismatch.observed}; registered under {groupMismatch.registered}</OverflowText>
                                </div>
                              </Tooltip>
-                           )}
+                           ) : <div className="cell-meta">{'\u00a0'}</div>}
                          </td>
                          <td className="fit-880">
                            <Badge tone={gatewayTypeTone(type)} size="sm">
@@ -901,18 +906,27 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                          </td>
                          <td>
                            {g.is_archived
-                             ? <span className="cell-meta">—</span>
+                             ? (
+                               // The dash, in the two lines every row's status takes.
+                               <div className="badge-col">
+                                 <div className="badge-line"><span className="cell-meta">{NO_VALUE}</span></div>
+                                 <span className="cell-meta">{'\u00a0'}</span>
+                               </div>
+                             )
                              : (
                                // Under the status, its heartbeat's age, quiet unless it has gone
-                               // stale. The alert sits beside the status, not instead of it, as on Devices.
+                               // stale: two lines in every row. The alert sits beside the status, not
+                               // instead of it, as on Devices.
                                <div className="badge-col">
-                                 <StatusBadge status={liveStatus} size="sm" />
+                                 <div className="badge-line">
+                                   <StatusBadge status={liveStatus} size="sm" />
+                                   <AlertBadge alert={alertOf(g)} />
+                                 </div>
                                  <Tooltip text={g.last_heartbeat ? new Date(g.last_heartbeat).toLocaleString() : null}>
                                    <span className={`cell-meta${liveStatus === 'STALE' ? ' gateway-cell-warning' : ''}`}>
                                      {formatHeartbeat(g.last_heartbeat)}
                                    </span>
                                  </Tooltip>
-                                 <AlertBadge alert={alertOf(g)} />
                                </div>
                              )}
                          </td>

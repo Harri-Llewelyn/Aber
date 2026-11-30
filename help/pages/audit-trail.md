@@ -68,6 +68,8 @@ The list shows the same events as the timeline. The search, the filters, the key
 
 **A narrow screen shows fewer columns.** **Changed fields** goes first, then **Who**, then **Category**. The drawer still has every field.
 
+**Every row is the same height.** A long name, action or list of fields is cut to one line. It slides to show the rest when you point at the row or move to it. In a narrow window **Time** takes two lines in every row, the date and then the time.
+
 ## Moving through time
 
 1. Choose **Day**, **Week**, **Month** or **Year** in the bar. The timeline shows the whole of that span, around the date shown.

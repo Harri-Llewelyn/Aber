@@ -100,7 +100,7 @@ describe('the gateway devices column', () => {
 
   it('reports an empty gateway as the column’s quiet dash rather than as a zero count', async () => {
     await show([])
-    const cell = screen.getByText('Line_A_Gateway', { selector: 'tbody strong' }).closest('tr').lastElementChild
+    const cell = screen.getByText('Line_A_Gateway', { selector: 'tbody strong .overflow-text-inner' }).closest('tr').lastElementChild
     expect(cell).toHaveTextContent(/^—$/)
     expect(cell.querySelector('.cell-meta')).toBeTruthy()
   })
@@ -154,7 +154,7 @@ describe('the devices column draws each device by the shared status rules', () =
     await show([device(1), device(2, { is_archived: true, status: 'ONLINE' })])
     expect(chip('CNC_02').querySelector('.chip-flag')).toHaveTextContent('ARCHIVED')
 
-    fireEvent.click(screen.getByText('Line_A_Gateway', { selector: 'tbody strong' }))
+    fireEvent.click(screen.getByText('Line_A_Gateway', { selector: 'tbody strong .overflow-text-inner' }))
     const panel = await waitFor(() => {
       const open = document.querySelector('.context-panel-open')
       expect(open).toBeTruthy()
@@ -194,7 +194,7 @@ describe('the devices column draws each device by the shared status rules', () =
     })
     window.history.replaceState(null, '', '/gateways?playback=1')
     render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} />)
-    await waitFor(() => expect(screen.getByText('Playback', { selector: 'tbody strong' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Playback', { selector: 'tbody strong .overflow-text-inner' })).toBeInTheDocument())
     expect(chip('Lane_1')).toBeInTheDocument()
     expect(chip('Lane_2')).toBeInTheDocument()
   })
@@ -282,12 +282,12 @@ describe('the gateways table sorts by a column (#801)', () => {
     expect(screen.getByRole('columnheader', { name: 'Devices' })).toHaveAttribute('aria-sort', 'descending')
 
     // The drawer narrows the card, whose query may hide the sorted column; the order stays.
-    fireEvent.click(screen.getByText('Online_Gateway', { selector: 'tbody strong' }))
+    fireEvent.click(screen.getByText('Online_Gateway', { selector: 'tbody strong .overflow-text-inner' }))
     await waitFor(() => expect(address()).toBe('/gateways?lifecycle=active,archived&sort=-devices&gateway=gw-online'))
     expect(screen.getByRole('columnheader', { name: 'Devices' })).toHaveAttribute('aria-sort', 'descending')
     expect(names()).toEqual(sorted)
 
-    fireEvent.click(screen.getByText('Online_Gateway', { selector: 'tbody strong' }))
+    fireEvent.click(screen.getByText('Online_Gateway', { selector: 'tbody strong .overflow-text-inner' }))
     await waitFor(() => expect(address()).toBe('/gateways?lifecycle=active,archived&sort=-devices'))
     expect(names()).toEqual(sorted)
   })

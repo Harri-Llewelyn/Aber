@@ -21,6 +21,7 @@ import {
   IconX
 } from '../common/Icons'
 import { RecordChip } from '../common/RecordChip'
+import { OverflowText } from '../common/OverflowText'
 import { DropZone } from '../common/DropZone'
 import { HelpTip } from '../common/HelpTip'
 import { CardHeading } from '../common/CardHeading'
@@ -38,7 +39,7 @@ import { ClearFilters } from '../common/ClearFilters'
 import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
 import { CAPTURE_FILE, CAPTURE_FILE_LIMIT } from '../../utils/captureFile'
-import { breakAfterSeparators, formatBytes, formatDateTime, formatDuration, NO_VALUE, plural } from '../../utils/format'
+import { formatBytes, formatDateTime, formatDuration, NO_VALUE, plural } from '../../utils/format'
 
 // Role checks, as the RLS makes them (`has_role`), not a permission; the title names the same list.
 const WRITE_ROLES = ['Administrator', 'Shopfloor_Manager']
@@ -285,6 +286,8 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
   }, [allRows, storedFilter, gatewayFilter, search, subjectKind])
   // Off on Captures and Playbacks, whose table holds its own sort (CaptureHistory.jsx) in the same key.
   const [rows, sort] = useSortableRows(matchingRows, subjectKind === 'device' ? DEVICE_SORT : GATEWAY_SORT, { active: !!subjectKind })
+  // Whether any row shown has a stored capture: then a row without one keeps its second line.
+  const anyStored = rows.some(row => row.capture)
 
   // A filter counts only on a tab that shows it -- otherwise switching tabs with one set would show
   // "Clear filters (1)" for a control that is not on screen. The gateway filter is on Devices only.
@@ -600,7 +603,7 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
             <table className="table-fit">
               <thead>
                 <tr>
-                  <SortHeader sort={sort} column="name" title={subjectKind === 'gateway'
+                  <SortHeader sort={sort} column="name" className="fit-name" title={subjectKind === 'gateway'
                     ? 'The edge gateway a capture would record every message from'
                     : 'A single device, recorded with its gateway’s birth certificate'}>
                     {subjectKind === 'gateway' ? 'Gateway' : 'Device'}
@@ -624,6 +627,7 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
                     key={row.id}
                     row={row}
                     selected={selectedId === row.id}
+                    lined={anyStored}
                     onSelect={() => setSelectedId(id => id === row.id ? null : row.id)}
                   />
                 ))}
@@ -1332,7 +1336,12 @@ const GATEWAY_SORT = {
 }
 const DEVICE_SORT = { ...GATEWAY_SORT, gateway: { type: 'text', value: row => (row.context === UNBOUND ? null : row.context) } }
 
-function SubjectRow({ row, selected, onSelect }) {
+/**
+ * A Gateways or Devices row. Every row is one height: the name is a line, cut and sliding, and the stored
+ * capture is two, what it holds and when it was recorded with its note, each cut and sliding. While any
+ * row has a capture (`lined`), a row without one keeps the second line, empty.
+ */
+function SubjectRow({ row, selected, lined, onSelect }) {
   const capture = row.capture
   return (
     <tr
@@ -1346,7 +1355,7 @@ function SubjectRow({ row, selected, onSelect }) {
         onSelect()
       }}
     >
-      <td>{breakAfterSeparators(row.name)}</td>
+      <td className="fit-name"><div className="fit-name-line"><OverflowText>{row.name}</OverflowText></div></td>
       {/* The gateway as a chip that opens it, as the drawer's Via gateway is; Unbound in words. */}
       {row.kind === 'device' && (
         <td className="fit-1100">
@@ -1361,13 +1370,17 @@ function SubjectRow({ row, selected, onSelect }) {
           {gatewayTypeLabel(row.type)}
         </Badge>
       </td>
-      <td>
-        {!capture && <span className="cell-meta">{NO_VALUE}</span>}
+      <td className="capture-stored">
+        {!capture && (
+          <>
+            <div className="cell-meta">{NO_VALUE}</div>
+            {lined && <div className="cell-meta">{'\u00a0'}</div>}
+          </>
+        )}
         {capture && (
-          <div style={{ fontSize: '12px' }}>
-            <div>
-              {plural(capture.message_count, 'message')} ·{' '}
-              {formatBytes(capture.size_bytes)}
+          <>
+            <div className="fit-name-line">
+              <span className="cut-line"><OverflowText>{plural(capture.message_count, 'message')} · {formatBytes(capture.size_bytes)}</OverflowText></span>
               {capture.source === 'uploaded' && (
                 <Badge size="sm" className="badge-follow">UPLOADED</Badge>
               )}
@@ -1384,10 +1397,12 @@ function SubjectRow({ row, selected, onSelect }) {
                 </Badge>
               )}
             </div>
-            <div style={{ color: 'var(--text-muted)' }}>
-              {formatDateTime(capture.recorded_at)}{capture.note ? ` — ${capture.note}` : ''}
+            <div className="cut-line">
+              <OverflowText className="cell-meta">
+                {formatDateTime(capture.recorded_at)}{capture.note ? ` — ${capture.note}` : ''}
+              </OverflowText>
             </div>
-          </div>
+          </>
         )}
       </td>
     </tr>

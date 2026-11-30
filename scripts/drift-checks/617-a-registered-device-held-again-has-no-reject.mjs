@@ -23,7 +23,7 @@ export default function check() {
   if (archive < 0 || drawer.indexOf("} : { label: 'Reject'", archive) < 0 || !page.includes('onReject={setRejectTarget}')) {
     problems617.push("DevicesTab.jsx's Quarantine drawer offers Reject without asking isHeldAgain()");
   }
-  if (!page.includes('<span>{HELD_AGAIN_ROW}</span>')) problems617.push('the Quarantine row does not say why it has no Reject');
+  if (!page.includes('<OverflowText>{HELD_AGAIN_ROW}</OverflowText>')) problems617.push('the Quarantine row does not say why it has no Reject');
   if (!dialog.includes('isHeldAgain(item) && <p className="form-hint">{HELD_AGAIN_APPROVAL}</p>')) {
     problems617.push('Approve & Onboard does not say why a registered device held again has no Reject');
   }

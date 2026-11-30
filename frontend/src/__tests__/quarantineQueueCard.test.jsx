@@ -165,11 +165,12 @@ describe('the Quarantine tab', () => {
     expect(tab(/^Quarantine/)).toHaveAccessibleName('Quarantine, 1 waiting')
     expect(tab(/^Quarantine/)).toHaveAccessibleDescription('Births from devices Aber does not know, and registered ones held again. Their readings are dropped until someone approves them.')
     const row = within(card()).getByText('Unknown_Robot').closest('tr')
-    // Relative time, with the exact time on hover; a plain dash for the missing gateway name.
+    // Relative time, with the exact time on hover; the gateway its birth came through as the roster's
+    // chip, named from the gateways the page reads where the birth carried no name.
     const when = within(row).getByText('3h ago')
     expect(when).toHaveAccessibleDescription(formatDateTime(DISCOVERED))
     const gatewayCell = row.querySelectorAll('td')[2]
-    expect(gatewayCell.textContent).toBe('—')
+    expect(gatewayCell.querySelector('a.chip-link')).toHaveTextContent('Line_A_Gateway')
     expect(gatewayCell.querySelector('.mono')).toBeNull()
     expect(row.querySelector('td.row-actions')).toBeTruthy()
     expect(within(row).getByRole('button', { name: 'Approve & Onboard' })).toBeEnabled()

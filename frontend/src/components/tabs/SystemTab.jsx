@@ -14,10 +14,11 @@ import { useSortableRows } from '../../hooks/useTableSort'
 import { rankIn } from '../../utils/tableSort'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
+import { OverflowText } from '../common/OverflowText'
 import CopyableId from '../common/CopyableId'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { NotObserved } from '../common/NotObserved'
-import { breakAfterSeparators, formatClockTime, formatDateTime } from '../../utils/format'
+import { formatClockTime, formatDateTime } from '../../utils/format'
 import { copyText } from '../../utils/copyText'
 import { SystemFigures } from './SystemFigures'
 import { SystemLogs } from './SystemLogs'
@@ -124,19 +125,19 @@ function EndpointCell({ url, exposure, viewerOnHost, onNotify }) {
     return (
       <Tooltip text={reach.note}>
         <a className="endpoint-action endpoint-open" href={url} target="_blank" rel="noreferrer">
-          {url} <IconExternalLink size={12} className="copyable-id-icon" />
+          <OverflowText>{url}</OverflowText> <IconExternalLink size={12} className="copyable-id-icon" />
         </a>
       </Tooltip>
     )
   }
 
+  // One line, cut to its column as an id is; the drawer has the whole address.
   return (
     <CopyableId
       value={url}
       label="endpoint address"
       title={reach.note}
       onNotify={onNotify}
-      className="copyable-id-wrap"
     />
   )
 }
@@ -372,13 +373,14 @@ function VersionCell({ service }) {
   const version = upstream || imageVersion(image)
   if (version) {
     const built = upstream ? ` It is built from ${upstream} of the upstream product, the version shown.` : ''
+    // One line: the version is cut and slides, and the scan's count stays whole after it.
     return (
-      <>
+      <div className="fit-name-line">
         <Tooltip text={`${image} — the image this release deploys, recorded from the chart at the last install or upgrade.${built}`}>
-          <span className="mono">{version.replace(/^[vV](?=\d)/, '')}</span>
+          <span className="cut-line mono"><OverflowText>{version.replace(/^[vV](?=\d)/, '')}</OverflowText></span>
         </Tooltip>
         <ScanBadge scan={imageScan(service)} />
-      </>
+      </div>
     )
   }
   return (
@@ -428,10 +430,10 @@ function ServiceTable({ rows, selectedId, onSelect, onNotify }) {
       <table className="table-fit table-system">
         <thead>
           <tr>
-            <SortHeader sort={sort} column="name">Service Name</SortHeader>
+            <SortHeader sort={sort} column="name" className="fit-name">Service Name</SortHeader>
             <SortHeader sort={sort} column="type" className="fit-700">Service Type</SortHeader>
             <SortHeader sort={sort} column="version" className="fit-520" title={SERVICE_HELP.version}>Version</SortHeader>
-            <SortHeader sort={sort} column="endpoint" title={SERVICE_HELP.endpoint}>Endpoint URL</SortHeader>
+            <SortHeader sort={sort} column="endpoint" className="fit-id" title={SERVICE_HELP.endpoint}>Endpoint URL</SortHeader>
             <SortHeader sort={sort} column="reach" className="fit-520" title={SERVICE_HELP.reach}>Reach</SortHeader>
             <SortHeader sort={sort} column="liveness" title={SERVICE_HELP.liveness}>Liveness</SortHeader>
           </tr>
@@ -449,12 +451,13 @@ function ServiceTable({ rows, selectedId, onSelect, onNotify }) {
                 onSelect(s)
               }}
             >
-              <td><strong>{breakAfterSeparators(s.service_name)}</strong></td>
+              {/* Every text a line, cut and sliding, so every row is one height. */}
+              <td className="fit-name"><div className="fit-name-line"><strong><OverflowText>{s.service_name}</OverflowText></strong></div></td>
               <Tooltip text={`Registered as ${s.service_type}`}><td className="fit-700">{serviceTypeLabel(s.service_type)}</td></Tooltip>
               <td className="cell-version fit-520">
                 <VersionCell service={s} />
               </td>
-              <td>
+              <td className="fit-id">
                 <EndpointCell
                   url={s.endpoint_url}
                   exposure={s.exposure}

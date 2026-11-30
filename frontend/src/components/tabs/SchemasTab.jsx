@@ -26,6 +26,7 @@ import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
 import { RecordChip } from '../common/RecordChip'
 import { TagList } from '../common/TagList'
+import { OverflowText } from '../common/OverflowText'
 import { DerivedTag } from '../common/DerivedTag'
 import {
   IconCheck, IconClipboardList, IconCpu, IconFileCode, IconLock, IconGitBranch, IconPencil, IconDownload, IconUpload, IconTrash, IconHistory
@@ -37,7 +38,7 @@ import { FilterDropdown, FilterList } from '../common/FilterChecklist'
 import { FiltersPopover } from '../common/FiltersPopover'
 import { applyFacets } from '../../utils/listFilters'
 import { useSortableRows } from '../../hooks/useTableSort'
-import { breakAfterSeparators, NO_VALUE, plural } from '../../utils/format'
+import { NO_VALUE, plural } from '../../utils/format'
 import { modelledMetrics, schemaIdsForDevice } from '../../utils/deviceTags'
 import { isDeviceInService } from '../../utils/inService'
 import { isShadowDevice } from '../../utils/fleetCounts'
@@ -481,7 +482,7 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
                       onChange={toggleAllShown}
                     />
                   </th>
-                  <SortHeader sort={sort} column="name">Schema Name</SortHeader>
+                  <SortHeader sort={sort} column="name" className="fit-name">Schema Name</SortHeader>
                   <SortHeader sort={sort} column="version" title="Lineage position and lifecycle state. Only a draft is editable.">Version</SortHeader>
                   <SortHeader sort={sort} column="change" className="fit-700" title="Why this version exists, recorded when it was created">Change Description</SortHeader>
                   <SortHeader sort={sort} column="devices" title="Devices in service using this version, not counting quarantined ones, each opening on the Devices page.">Devices</SortHeader>
@@ -514,24 +515,26 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
                           onChange={() => toggleTicked(sch.schema_uuid)}
                         />
                       </td>
-                      <td>
-                        <strong>{breakAfterSeparators(sch.schema_name)}</strong>
-                        {/* A published version is read-only, and the lock says so on the row; the
-                            Version header says why. */}
-                        {!isSchemaEditable(sch) && (
-                          <span className="cell-meta badge-follow" role="img" aria-label="Read-only">
-                            <IconLock size={11} />
-                          </span>
-                        )}
+                      <td className="fit-name">
+                        {/* One line, cut and sliding, so every row is one height. A published version
+                            is read-only, and the lock says so on the row; the Version header says why. */}
+                        <div className="fit-name-line">
+                          <strong><OverflowText>{sch.schema_name}</OverflowText></strong>
+                          {!isSchemaEditable(sch) && (
+                            <span className="cell-meta badge-follow" role="img" aria-label="Read-only">
+                              <IconLock size={11} />
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td>
                         <span className={`badge badge-sm ${statusBadgeClass(status)}`}>
                           {schemaVersionLabel(sch)}
                         </span>
                       </td>
-                      {/* Capped: a change description is free text, and an unbounded cell widens the table. */}
-                      <td className="cell-meta schema-change-cell fit-700">
-                        {sch.change_description || '—'}
+                      {/* Free text, so one line cut to its share, sliding; the drawer has the whole. */}
+                      <td className="cell-meta fit-700">
+                        {sch.change_description ? <div className="cut-line"><OverflowText>{sch.change_description}</OverflowText></div> : NO_VALUE}
                       </td>
                       <td>
                         {/* The devices themselves, a chip each; past three, one link to the Devices

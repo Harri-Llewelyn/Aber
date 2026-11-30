@@ -9,7 +9,7 @@ import { useSortableRows } from '../../hooks/useTableSort'
 import { useUrlState } from '../../hooks/useUrlState'
 import { metricUrl, personUrl, siteVocabularyUrl } from '../../routes'
 import { TABS, tabIsVisible } from '../../navigation'
-import { breakAfterSeparators, formatDateTime, plural } from '../../utils/format'
+import { formatDateTime, plural } from '../../utils/format'
 import {
   vocabularyLabel, conceptTooltip, metricsUsing, SOURCE_FORMAT_LABELS
 } from '../../utils/siteVocabulary'
@@ -26,6 +26,7 @@ import { SearchInput } from './SearchInput'
 import { SortHeader } from './SortHeader'
 import { TagList } from './TagList'
 import { Tooltip } from './Tooltip'
+import { OverflowText } from './OverflowText'
 import { VocabularySections } from './VocabularySections'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { ImportVocabularyModal } from '../modals/ImportVocabularyModal'
@@ -331,7 +332,7 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
               <table className="table-fit">
                 <thead>
                   <tr>
-                    <SortHeader sort={sort} column="name" title="The file's name.">Vocabulary</SortHeader>
+                    <SortHeader sort={sort} column="name" className="fit-name" title="The file's name.">Vocabulary</SortHeader>
                     <SortHeader sort={sort} column="label" className="fit-700" title="A published standard the site holds a copy of, or the site's own vocabulary.">What it is</SortHeader>
                     <SortHeader sort={sort} column="version" className="fit-700" title="The version the file states.">Version</SortHeader>
                     <SortHeader sort={sort} column="imported_by" className="fit-1100" title="Who imported it.">Imported by</SortHeader>
@@ -354,15 +355,22 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
                         selectFile(file)
                       }}
                     >
-                      <td>
-                        <Tooltip text={`${SOURCE_FORMAT_LABELS[file.source_format] || file.source_format}. SHA-256 ${file.sha256}.${file.licence_note ? ` Licence: ${file.licence_note}` : ''}`}>
-                          <span>{breakAfterSeparators(file.name)}</span>
-                        </Tooltip>
+                      {/* Every text a line, cut and sliding, so every row is one height. */}
+                      <td className="fit-name">
+                        <div className="fit-name-line">
+                          <Tooltip text={`${SOURCE_FORMAT_LABELS[file.source_format] || file.source_format}. SHA-256 ${file.sha256}.${file.licence_note ? ` Licence: ${file.licence_note}` : ''}`}>
+                            <span><OverflowText>{file.name}</OverflowText></span>
+                          </Tooltip>
+                        </div>
                       </td>
                       <td className="fit-700">
-                        {vocabularyLabel(file)}
-                        {file.kind === 'published_standard' && file.standard_publisher
-                          ? <span className="cell-meta">, {file.standard_publisher}</span> : null}
+                        <div className="cut-line">
+                          <OverflowText>
+                            {vocabularyLabel(file)}
+                            {file.kind === 'published_standard' && file.standard_publisher
+                              ? <span className="cell-meta">, {file.standard_publisher}</span> : null}
+                          </OverflowText>
+                        </div>
                       </td>
                       <td className="cell-meta fit-700">{file.version || '—'}</td>
                       <td className="cell-meta fit-1100">

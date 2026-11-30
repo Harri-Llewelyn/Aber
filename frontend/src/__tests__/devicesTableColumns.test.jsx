@@ -79,7 +79,7 @@ const show = async (rows, { onSelectGateway = vi.fn() } = {}) => {
   await waitFor(() => expect(document.querySelectorAll('.page-main tbody tr').length).toBeGreaterThan(0))
 }
 const headers = () => [...document.querySelectorAll('.page-main thead th')].map(th => th.textContent.trim())
-const rowOf = (name) => screen.getByText(name, { selector: '.page-main td strong' }).closest('tr')
+const rowOf = (name) => screen.getByText(name, { selector: '.page-main td strong .overflow-text-inner' }).closest('tr')
 const cellOf = (name, header) => rowOf(name).children[headers().indexOf(header)]
 const listed = () => [...document.querySelectorAll('.page-main tbody tr td strong')].map(el => el.textContent)
 const drawerOpen = () => document.querySelector('.context-panel')?.getAttribute('aria-hidden') === 'false'

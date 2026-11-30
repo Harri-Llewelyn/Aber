@@ -713,7 +713,7 @@ describe('the Version column', () => {
 
   it('shows the tag, with the full reference in its tooltip', async () => {
     await renderTab()
-    const version = screen.getByText('13.2.0')
+    const version = screen.getByText('13.2.0').closest('.mono')
     expect(tooltipOf(version)).toMatch(/^grafana\/grafana:13\.2\.0 /)
     // Stated as what the release deploys, not as something observed in the container.
     expect(tooltipOf(version)).toMatch(/this release deploys/)
@@ -726,7 +726,7 @@ describe('the Version column', () => {
       { ...svc('Something Vendored', 'MONITORING', 'http://localhost:9091'), image: 'example/thing:vendor-2' }
     ])
     await renderTab()
-    const version = screen.getByText('3.14.0')
+    const version = screen.getByText('3.14.0').closest('.mono')
     expect(tooltipOf(version)).toMatch(/^prom\/prometheus:v3\.14\.0 /)
     expect(screen.getByText('vendor-2')).toBeInTheDocument()
   })
@@ -752,7 +752,7 @@ describe('the Version column', () => {
         image: 'ghcr.io/harri-llewelyn/aber/swagger-ui:1.4.0', upstream_version: 'v5.33.0' }
     ])
     await renderTab()
-    const nodeRed = screen.getByText('5.0.7')
+    const nodeRed = screen.getByText('5.0.7').closest('.mono')
     expect(tooltipOf(nodeRed)).toMatch(/^ghcr\.io\/harri-llewelyn\/aber\/node-red:1\.4\.0 /)
     expect(tooltipOf(nodeRed)).toMatch(/built from 5\.0\.7/)
     expect(screen.getByText('5.33.0')).toBeInTheDocument()
