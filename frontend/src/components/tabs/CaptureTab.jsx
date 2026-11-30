@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Callout } from '../common/Callout'
-import { captureJobUrl, captureSubjectUrl, gatewayUrl, schemaUrl } from '../../routes'
+import { captureJobUrl, captureSubjectUrl, deviceUrl, gatewayUrl, schemaUrl } from '../../routes'
 import { api, isMachineMetric } from '../../api'
 import { playbackWorkerDeployed } from '../../config'
 import { REALTIME_ENABLED } from '../../constants'
 import { useRealtimeTable } from '../../hooks/useRealtimeTable'
 import { usePendingAction } from '../../hooks/usePendingAction'
 import { ActionButton } from '../common/ActionButton'
-import CopyableId from '../common/CopyableId'
 import { gatewayType, gatewayTypeLabel, gatewayTypeDescription, gatewayTypeTone } from '../../utils/gatewayType'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { schemasForDevice } from '../../utils/deviceTags'
@@ -308,9 +307,16 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
     }))
   ]), [gateways, devices, captureBySubject])
 
-  // A played-back capture's subject, named from its Sparkplug ID, for the Playbacks tab.
-  const subjectNameById = useMemo(() => new Map(allSubjects.map(s => [s.sparkplugId, s.name])), [allSubjects])
-  const subjectName = useCallback(id => subjectNameById.get(id), [subjectNameById])
+  // A job's subject among the subjects this page lists, for the Captures and Playbacks tabs: a
+  // recording's by its kind and id, a played-back capture's by the Sparkplug ID it recorded.
+  const subjectIndex = useMemo(() => ({
+    byId: new Map(allSubjects.map(s => [`${s.kind}:${s.id}`, s])),
+    bySparkplugId: new Map(allSubjects.map(s => [s.sparkplugId, s])),
+  }), [allSubjects])
+  const findSubject = useCallback(({ kind, id, sparkplugId }) => (id
+    ? subjectIndex.byId.get(`${kind}:${id}`)
+    : subjectIndex.bySparkplugId.get(sparkplugId)), [subjectIndex])
+  const subjectName = useCallback(id => findSubject({ sparkplugId: id })?.name, [findSubject])
   // Changes when a job of the kind the tab lists finishes, which reads that tab's list again.
   const finishedKey = jobs => (jobs[0] ? `${jobs[0].id}:${jobs[0].finished_at}` : '')
 
@@ -571,7 +577,8 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
               key={jobKind}
               kind={jobKind}
               refreshKey={finishedKey(jobKind === 'capture' ? recentJobs : recentPlaybacks)}
-              subjectName={subjectName}
+              findSubject={findSubject}
+              userRole={userRole}
               search={search}
               jobId={jobId}
               onShowAll={() => setJobId('')}
@@ -603,9 +610,6 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
                       Gateway
                     </SortHeader>
                   )}
-                  <SortHeader sort={sort} column="sparkplug_id" className="fit-id fit-520" title="The ID Aber issued. A capture is filed under it, and playback rewrites it onto the target's own assets">
-                    Sparkplug ID
-                  </SortHeader>
                   <SortHeader sort={sort} column="type" className="fit-880" title={"Remote: an appliance on the plant network. Third-party: an edge node Aber does not manage. Host: inside this stack. Simulated: generated readings."}>
                     Type
                   </SortHeader>
@@ -850,6 +854,16 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
             pendingLabel: 'Preparing…',
             title: 'Download the capture file',
             onClick: () => onDownload(capture, selected)
+          },
+          // The subject itself, on its own page with its drawer open.
+          selected.kind === 'device' ? {
+            label: 'View in Devices', icon: <IconCpu size={13} />,
+            to: deviceUrl(selected.id),
+            title: `Open ${selected.name} on the Devices page`
+          } : {
+            label: 'View in Gateways', icon: <IconRadio size={13} />,
+            to: gatewayUrl(selected.id),
+            title: `Open ${selected.name} on the Gateways page`
           },
           capture && {
             label: 'Delete Capture',
@@ -1313,7 +1327,6 @@ const UNBOUND = 'Unbound'
  */
 const GATEWAY_SORT = {
   name: { type: 'text', value: row => row.name },
-  sparkplug_id: { type: 'text', value: row => row.sparkplugId },
   type: { type: 'text', value: row => gatewayTypeLabel(row.type) },
   stored: { type: 'time', value: row => row.capture?.recorded_at }
 }
@@ -1326,7 +1339,7 @@ function SubjectRow({ row, selected, onSelect }) {
       className={`row-selectable${selected ? ' row-selected' : ''}`}
       tabIndex={0}
       onClick={rowSelectHandler(onSelect)}
-      // Enter or Space on the row itself; a key pressed on the copy chip inside it stays the chip's.
+      // Enter or Space on the row itself; a key pressed on the gateway chip inside it stays the chip's.
       onKeyDown={e => {
         if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
         e.preventDefault()
@@ -1342,7 +1355,6 @@ function SubjectRow({ row, selected, onSelect }) {
             : <RecordChip kind="gateways" to={gatewayUrl(row.gatewayId)} name={row.context} />}
         </td>
       )}
-      <td className="fit-id fit-520"><CopyableId value={row.sparkplugId} label="Sparkplug ID" /></td>
       {/* A column rather than a badge on the name, matching the Gateways page. */}
       <td className="fit-880">
         <Badge tone={gatewayTypeTone(row.type)} size="sm">

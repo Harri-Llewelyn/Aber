@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api, JOB_HISTORY_SORT } from '../../api'
 import { useDisplayNames } from '../../hooks/useDisplayNames'
 import { useTableSort } from '../../hooks/useTableSort'
+import { TABS, tabIsVisible } from '../../navigation'
+import { captureSubjectUrl, personUrl } from '../../routes'
 import { Badge } from '../common/Badge'
 import { Callout } from '../common/Callout'
 import { ColumnHeader, SortHeader } from '../common/SortHeader'
@@ -9,6 +11,7 @@ import { EmptyState } from '../common/EmptyState'
 import { ListFoot } from '../common/ListFoot'
 import { LoadingState } from '../common/LoadingState'
 import { PersonName } from '../common/PersonName'
+import { RecordChip } from '../common/RecordChip'
 import { Tooltip } from '../common/Tooltip'
 import { IconPlay, IconRecord } from '../common/Icons'
 import { formatBytes, formatDateTime, formatDuration, plural } from '../../utils/format'
@@ -41,17 +44,26 @@ const fileNameOf = (path) => String(path || '').split('/').pop()
 const playedIdOf = (job) => job.captures?.subject_sparkplug_id || job.capture_storage_path?.split('/')[0]
 
 /**
+ * A job's subject as the Capture page lists it, `{ kind, id, name }`, or undefined where the page
+ * does not list it: a recording's by its id, a playback's by the Sparkplug ID its capture recorded.
+ * `findSubject` is the page's lookup.
+ */
+const listedSubjectOf = (kind, job, findSubject) => (kind === 'capture'
+  ? findSubject?.({ kind: job.subject_kind, id: job.subject_kind === 'device' ? job.device_id : job.gateway_id })
+  : findSubject?.({ sparkplugId: playedIdOf(job) }))
+
+/**
  * What a search matches in a finished job, lower-cased and one field to a line, so a query never
  * matches across two: the note, the file name, the subject's name and Sparkplug ID, who started it
  * (their name, and their id), the status as the database and the tab say it, the failure a row
- * shows, and the job's id. `startedBy` is the starter's name, `subjectName(sparkplugId)` names a
- * played-back capture's subject.
+ * shows, and the job's id. `startedBy` is the starter's name; `findSubject` names a played-back
+ * capture's subject.
  */
-export function jobSearchText(kind, job, { startedBy, subjectName } = {}) {
+export function jobSearchText(kind, job, { startedBy, findSubject } = {}) {
   const outcome = OUTCOMES[kind][job.status]
   const subject = kind === 'capture'
     ? [job.devices?.name || job.gateways?.name, job.subject_sparkplug_id, job.device_sparkplug_id]
-    : [subjectName?.(playedIdOf(job)), playedIdOf(job)]
+    : [listedSubjectOf(kind, job, findSubject)?.name, playedIdOf(job)]
   return [
     kind === 'capture' ? job.note : job.captures?.note,
     fileNameOf(kind === 'capture' ? job.storage_path : job.capture_storage_path),
@@ -65,6 +77,9 @@ export function jobSearchText(kind, job, { startedBy, subjectName } = {}) {
   ].filter(Boolean).join('\n').toLowerCase()
 }
 
+/** Whether a row's Started by is a chip that opens the person, for a viewer who may open Access Control. */
+const PeopleLinked = createContext(false)
+
 /**
  * The Capture page's Captures or Playbacks tab: every finished recording (`kind` 'capture') or
  * playback ('playback'), newest first, a page at a time. The strips above it show a failure for
@@ -75,20 +90,30 @@ export function jobSearchText(kind, job, { startedBy, subjectName } = {}) {
  * in: a sort in the browser would sort only the jobs loaded.
  *
  * `refreshKey` changes when a job of this kind finishes, which reads the list again.
- * `subjectName(sparkplugId)` names a played-back capture's subject. `search` narrows the list to
- * the jobs it matches (`jobSearchText()`). `jobId` lists that one job alone, with a line saying
- * so, and `onShowAll` leaves it.
+ * `findSubject({ kind, id } or { sparkplugId })` is a subject the page lists, which a row's Subject
+ * opens. `userRole` decides whether Started by opens the person. `search` narrows the list to the
+ * jobs it matches (`jobSearchText()`). `jobId` lists that one job alone, with a line saying so,
+ * and `onShowAll` leaves it.
  */
-export function JobHistory({ kind, refreshKey, subjectName, search = '', jobId = '', onShowAll }) {
+export function JobHistory({ kind, refreshKey, findSubject, userRole, search = '', jobId = '', onShowAll }) {
   const sort = useTableSort(JOB_HISTORY_SORT)
-  return jobId
-    ? <OneJob kind={kind} jobId={jobId} refreshKey={refreshKey} subjectName={subjectName} sort={sort} onShowAll={onShowAll} />
-    : <JobList kind={kind} refreshKey={refreshKey} subjectName={subjectName} search={search} sort={sort} />
+  // Whether Started by opens the person on Access Control, as the rail decides who may open it.
+  const linkPeople = useMemo(() => {
+    const page = TABS.find(t => t.id === 'access-control')
+    return Boolean(page) && tabIsVisible(page, () => true, userRole)
+  }, [userRole])
+  return (
+    <PeopleLinked.Provider value={linkPeople}>
+      {jobId
+        ? <OneJob kind={kind} jobId={jobId} refreshKey={refreshKey} findSubject={findSubject} sort={sort} onShowAll={onShowAll} />
+        : <JobList kind={kind} refreshKey={refreshKey} findSubject={findSubject} search={search} sort={sort} />}
+    </PeopleLinked.Provider>
+  )
 }
 
 const nounOf = (kind) => (kind === 'playback' ? 'playback' : 'recording')
 
-function JobList({ kind, refreshKey, subjectName, search, sort }) {
+function JobList({ kind, refreshKey, findSubject, search, sort }) {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [more, setMore] = useState(false)
@@ -140,9 +165,9 @@ function JobList({ kind, refreshKey, subjectName, search, sort }) {
 
   const found = useMemo(
     () => (query
-      ? rows.filter(job => jobSearchText(kind, job, { startedBy: names.get(job.requested_by), subjectName }).includes(query))
+      ? rows.filter(job => jobSearchText(kind, job, { startedBy: names.get(job.requested_by), findSubject }).includes(query))
       : rows),
-    [rows, query, kind, names, subjectName]
+    [rows, query, kind, names, findSubject]
   )
 
   const what = kind === 'playback' ? 'finished playbacks' : 'finished recordings'
@@ -171,7 +196,7 @@ function JobList({ kind, refreshKey, subjectName, search, sort }) {
           />
       ) : (
         <>
-          <JobTable kind={kind} jobs={found} names={names} subjectName={subjectName} sort={sort} />
+          <JobTable kind={kind} jobs={found} names={names} findSubject={findSubject} sort={sort} />
           {query ? (
             <div className="list-foot">
               <span className="list-foot-end" role="status">
@@ -203,7 +228,7 @@ function JobList({ kind, refreshKey, subjectName, search, sort }) {
  * One job, by its id: the line that says so and how to leave it, then the job's row. A job that is
  * not finished, or whose id is no job's, is not listed, and the empty state says so.
  */
-function OneJob({ kind, jobId, refreshKey, subjectName, sort, onShowAll }) {
+function OneJob({ kind, jobId, refreshKey, findSubject, sort, onShowAll }) {
   const [rows, setRows] = useState([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState(null)
@@ -253,7 +278,7 @@ function OneJob({ kind, jobId, refreshKey, subjectName, sort, onShowAll }) {
           message={`No finished ${noun} has this id. One still in progress is in the strip above, and is listed here when it ends.`}
         />
       ) : (
-        <JobTable kind={kind} jobs={rows} names={names} subjectName={subjectName} sort={sort} />
+        <JobTable kind={kind} jobs={rows} names={names} findSubject={findSubject} sort={sort} />
       )}
     </>
   )
@@ -274,7 +299,7 @@ function searchedPart(read, total, what, sort) {
  * The table of jobs: the card's scroller, a direct child of it. Who started a job and why it failed
  * do not sort: the name is resolved in the browser, and a failure is free text.
  */
-function JobTable({ kind, jobs, names, subjectName, sort }) {
+function JobTable({ kind, jobs, names, findSubject, sort }) {
   return (
     <div className="table-wrap">
       <table>
@@ -299,7 +324,7 @@ function JobTable({ kind, jobs, names, subjectName, sort }) {
               kind={kind}
               job={job}
               name={names.get(job.requested_by)}
-              subjectName={subjectName}
+              findSubject={findSubject}
             />
           ))}
         </tbody>
@@ -308,12 +333,12 @@ function JobTable({ kind, jobs, names, subjectName, sort }) {
   )
 }
 
-function HistoryRow({ kind, job, name, subjectName }) {
+function HistoryRow({ kind, job, name, findSubject }) {
   const outcome = OUTCOMES[kind][job.status] || { label: job.status, tone: 'neutral' }
   return (
     <tr>
       <td className="cell-meta">{formatDateTime(job.created_at)}</td>
-      <td>{subjectOf(kind, job, subjectName)}</td>
+      <td>{subjectOf(kind, job, findSubject)}</td>
       <td><Badge tone={outcome.tone} size="sm">{outcome.label}</Badge></td>
       <td className="cell-meta">{lengthOf(kind, job)}</td>
       <td><Starter id={job.requested_by} name={name} /></td>
@@ -322,12 +347,26 @@ function HistoryRow({ kind, job, name, subjectName }) {
   )
 }
 
-/** What a job was about: a recording's subject, or the subject of the capture a playback played. */
-function subjectOf(kind, job, subjectName) {
+/**
+ * What a job was about: a recording's subject, or the subject of the capture a playback played. A
+ * subject the page lists is a chip that opens it on its tab of this page, drawer open; any other is
+ * its name, or the Sparkplug ID it was recorded under.
+ */
+function subjectOf(kind, job, findSubject) {
+  const listed = listedSubjectOf(kind, job, findSubject)
+  if (listed) {
+    return (
+      <RecordChip
+        kind={listed.kind === 'device' ? 'devices' : 'gateways'}
+        to={captureSubjectUrl(listed.kind, listed.id)}
+        page="Capture"
+        name={listed.name}
+      />
+    )
+  }
   if (kind === 'capture') return job.devices?.name || job.gateways?.name || job.subject_sparkplug_id
   // A deleted capture leaves its file's path, whose first segment is the subject.
-  const id = playedIdOf(job)
-  return subjectName?.(id) || <span className="mono">{id}</span>
+  return <span className="mono">{playedIdOf(job)}</span>
 }
 
 /** How long it ran, and how much: a recording's size, a playback's messages. */
@@ -340,9 +379,15 @@ function lengthOf(kind, job) {
   return `${ran} · ${sent}`
 }
 
-/** The person who started it, by the name display_names_for() answers, keyed by their id. */
+/**
+ * The person who started it, by the name display_names_for() answers, keyed by their id: for a
+ * viewer who may open Access Control, a chip that opens them on its People tab, as the Audit Trail
+ * links a person.
+ */
 function Starter({ id, name }) {
+  const linked = useContext(PeopleLinked)
   if (!id) return <span className="context-field-empty">—</span>
+  if (name && linked) return <RecordChip kind="user_roles" to={personUrl(id)} name={name} />
   if (name) return <Tooltip text={id}><span><PersonName name={name} /></span></Tooltip>
   return <Tooltip text={id}><span className="mono">{String(id).slice(0, 8)}</span></Tooltip>
 }
