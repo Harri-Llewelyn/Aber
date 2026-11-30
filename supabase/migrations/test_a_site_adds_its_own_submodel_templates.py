@@ -386,8 +386,9 @@ class Removing(Base):
         ])
         self.assertEqual((trail[1][4], trail[1][5]["elements"], trail[1][5]["template_id"]),
                          (None, len(FIXTURE["elements"]), TEMPLATE_ID))
-        self.assertEqual(self.refused("P0002", self.remove, site_id),
-                         "No template the site added has that id. It may have been removed already.")
+        missing = json.loads(self.refused("PGRST", self.remove, site_id))
+        self.assertEqual((missing["code"], missing["message"]),
+                         ("P0002", "No template the site added has that id. It may have been removed already."))
 
 
 class Replay(Base):

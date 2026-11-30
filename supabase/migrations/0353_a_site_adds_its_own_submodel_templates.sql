@@ -407,7 +407,8 @@ BEGIN
 
     SELECT * INTO v_row FROM public.site_templates WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'No template the site added has that id. It may have been removed already.' USING ERRCODE = 'P0002';
+        -- PostgREST answers 404 with code P0002 (supabase/README.md, "Saying \"not found\"").
+        PERFORM public.raise_not_found('No template the site added has that id. It may have been removed already.');
     END IF;
 
     -- A version built from it keeps it, whatever its status: a published version is frozen, and a draft is
@@ -455,7 +456,7 @@ GRANT EXECUTE ON FUNCTION public.remove_site_template(uuid) TO authenticated;
 COMMENT ON FUNCTION public.remove_site_template(uuid) IS
   'Removes a template the site added, and its elements. Refuses one a schema version is built from, naming '
   'the versions (23503), unless the seed holds the same id and the site''s copy is set aside. Administrator '
-  'only, behind the second factor (42501); an id that is not held is P0002. Returns { id, name, version, '
+  'only, behind the second factor (42501); an id that is not held is P0002, through raise_not_found(). Returns { id, name, version, '
   'elements }, and files SITE_TEMPLATE_REMOVED (0353).';
 
 -- -------------------------------------------------------------------------------------------------

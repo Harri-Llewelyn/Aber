@@ -149,7 +149,10 @@ export function AddTemplateModal({ elements = [], siteTemplates = [], showToast,
             <dt>Template ID</dt>
             <dd className="mono">{preview.templateId}</dd>
             <dt>Elements</dt>
-            <dd><strong>{plural(preview.rows.length, 'element')}</strong>, {top} at the top and the rest inside them.</dd>
+            <dd>
+              <strong>{plural(preview.rows.length, 'element')}</strong>
+              {top === preview.rows.length ? ', all at the top.' : `, ${top} at the top and the rest inside them.`}
+            </dd>
             <dt>IEC CDD and ECLASS texts</dt>
             <dd>{preview.dictionaryTexts === 0 ? 'None.' : `${preview.dictionaryTexts} left out. The ids stay.`}</dd>
           </dl>
@@ -168,27 +171,26 @@ export function AddTemplateModal({ elements = [], siteTemplates = [], showToast,
         <FieldError id={`${uid}-name-error`} error={check.errors.name} />
       </div>
 
-      <div className="site-import-standard">
-        <div className="form-group">
-          <label className="form-label" htmlFor={`${uid}-version`}>Version <RequiredMark /></label>
-          <input
-            id={`${uid}-version`} className="form-control" value={version} maxLength={LIMITS.version}
-            placeholder="1.1.2" aria-required="true" disabled={pending}
-            onChange={e => setVersion(e.target.value)}
-            {...fieldErrorProps(check.errors.version, `${uid}-version-error`)}
-          />
-          <FieldError id={`${uid}-version-error`} error={check.errors.version} />
-        </div>
-        <div className="form-group">
-          <label className="form-label" htmlFor={`${uid}-number`}>IDTA Number</label>
-          <input
-            id={`${uid}-number`} className="form-control" value={number} maxLength={LIMITS.number}
-            placeholder="IDTA 02017" disabled={pending}
-            onChange={e => setNumber(e.target.value)}
-            aria-describedby={`${uid}-number-hint`}
-          />
-          <div className="form-hint" id={`${uid}-number-hint`}>Leave it empty for a template IDTA did not publish.</div>
-        </div>
+      <div className="form-group">
+        <label className="form-label" htmlFor={`${uid}-version`}>Version <RequiredMark /></label>
+        <input
+          id={`${uid}-version`} className="form-control" value={version} maxLength={LIMITS.version}
+          placeholder="1.1.2" aria-required="true" disabled={pending}
+          onChange={e => setVersion(e.target.value)}
+          {...fieldErrorProps(check.errors.version, `${uid}-version-error`)}
+        />
+        <FieldError id={`${uid}-version-error`} error={check.errors.version} />
+      </div>
+
+      <div className="form-group">
+        <label className="form-label" htmlFor={`${uid}-number`}>IDTA Number</label>
+        <input
+          id={`${uid}-number`} className="form-control" value={number} maxLength={LIMITS.number}
+          placeholder="IDTA 02017" disabled={pending}
+          onChange={e => setNumber(e.target.value)}
+          aria-describedby={`${uid}-number-hint`}
+        />
+        <div className="form-hint" id={`${uid}-number-hint`}>Leave it empty for a template IDTA did not publish.</div>
       </div>
     </Modal>
   )

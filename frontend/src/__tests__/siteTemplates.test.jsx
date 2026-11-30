@@ -193,15 +193,15 @@ describe('the Templates tab with the site\'s templates', () => {
     fireEvent.click(tabLink(/Templates/))
   }
   const heads = () => [...cardEl().querySelectorAll('.vocab-section-head')]
-    .map(h => [h.querySelector('.table-group-label').textContent, h.querySelector('.badge')?.textContent ?? ''])
+    .map(h => [h.querySelector('.table-group-label').textContent, h.querySelector('.group-heading-detail .sr-only')?.textContent ?? ''])
 
-  it('lists the seeded templates first, then the site\'s marked Added here, and one a later release seeds Set aside', async () => {
+  it('lists the seeded templates first, then the site\'s marked added here, and one a later release seeds set aside', async () => {
     await open()
     expect(heads()).toEqual([
-      ['Digital Nameplate 3.0.3', ''], ['Robot Arm 1.0', 'Added here'], ['Nameplate copy 3.0.9', 'Set aside']
+      ['Digital Nameplate 3.0.3', ''], ['Robot Arm 1.0', ', added here'], ['Nameplate copy 3.0.9', ', set aside']
     ])
     fireEvent.click(within(cardEl()).getByRole('button', { name: /^Robot Arm/ }))
-    expect(cardEl().querySelector('.template-about').textContent).toMatch(/Added by .+ on /)
+    expect(cardEl().querySelector('.template-about').textContent).toMatch(/Added by.+on 30 Nov 2026/)
   })
 
   it('offers Add Template to an Administrator, and greys it with who may for anyone else', async () => {

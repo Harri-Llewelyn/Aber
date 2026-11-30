@@ -8,7 +8,6 @@ import CopyableId from './CopyableId'
 import { ActionButton } from './ActionButton'
 import { IconFileCode, IconPlus, IconTrash } from './Icons'
 import { RouteLink } from './RouteLink'
-import { Tooltip } from './Tooltip'
 import { schemaFromTemplateUrl } from '../../routes'
 
 /**
@@ -18,9 +17,10 @@ import { schemaFromTemplateUrl } from '../../routes'
 function SiteTemplateAbout({ template, addedBy, onRemove, canManage, deniedTitle }) {
   return (
     <>
-      <span>
-        Added by {addedBy ? addedBy(template.added_by) : 'someone'} on {formatDateTime(template.added_at)}.
-      </span>
+      {/* Each a flex item of the line, so the person's chip stays on it. */}
+      <span>Added by</span>
+      {addedBy ? addedBy(template.added_by) : <span>someone</span>}
+      <span>on {formatDateTime(template.added_at)}.</span>
       <ActionButton
         className="btn btn-danger btn-danger-reveal btn-sm"
         permitted={canManage}
@@ -44,7 +44,7 @@ function TemplateElements({ template, items, onNotify, site = null }) {
   return (
     <>
       <p className="template-about">
-        <span>Template id <CopyableId value={template.id} label="template id" onNotify={onNotify} truncate="start" /></span>
+        Template id <CopyableId value={template.id} label="template id" onNotify={onNotify} truncate="start" />
         {site}
       </p>
       <ul className="template-elements">
@@ -101,27 +101,17 @@ function BuildSchemaAction({ template, deniedTitle }) {
   )
 }
 
-/** The mark on a template the site added, since a seeded one is the norm; and on one a later release set aside. */
-const SiteMark = ({ aside = false }) => (
-  <Tooltip text={aside
-    ? 'Aber seeds a template with this id since an upgrade, so this copy is set aside: nothing uses it, and it can be removed.'
-    : 'Added by this site from an AAS file, not seeded by Aber. An Administrator can remove it while no schema version is built from it.'}
-  >
-    <span className={`badge badge-sm ${aside ? 'badge-warning' : 'badge-neutral'}`} tabIndex={0}>{aside ? 'Set aside' : 'Added here'}</span>
-  </Tooltip>
-)
-
 /**
  * The Templates tab of the Vocabulary page: the submodel templates Aber holds, one section each, with every
  * element under the one it is inside. The seeded IDTA templates come first, then those the site added, each
- * marked Added here. It is for looking up: nothing here starts a metric or is edited. A template's Build Schema
+ * marked "added here" after its count, the exception a seeded one is not. It is for looking up: nothing here starts a metric or is edited. A template's Build Schema
  * opens Build Schema from Template with it chosen, where Use on another tab starts a catalog metric;
  * `deniedTitle` says why a role may not. A search keeps what a matching element is inside, so it is shown
  * where it belongs. The tab credits IDTA under CC BY 4.0, as the licence asks.
  *
  * `siteTemplates` are the site's rows of site_templates. Add Template (`onAdd`) and a template's Remove
  * (`onRemove`) are the Administrator's (`canManage`, or `manageDeniedTitle` says who may). A template the site
- * added whose id a later release seeds is listed Set aside, with no elements, so it can be removed.
+ * added whose id a later release seeds is listed "set aside", with no elements, so it can be removed.
  */
 export function idtaTemplateTab({
   elements, siteTemplates = [], onNotify, deniedTitle = null, canManage = false, manageDeniedTitle = null,
@@ -131,6 +121,7 @@ export function idtaTemplateTab({
   const held = new Set((elements || []).map(e => e.template_id))
   const sections = templateSections(elements).map(s => ({
     ...s,
+    ...(s.template.site ? { detail: 'added here' } : {}),
     items: s.entries.map(element => ({
       id: elementKey(element.template_id, element.path), name: elementName(element), element
     }))
@@ -142,6 +133,7 @@ export function idtaTemplateTab({
       title: `${t.name} ${t.version}`,
       hint: 'Aber seeds a template with this id since an upgrade, so the seeded one is the template. This copy is set aside.',
       template: { id: t.template_id, name: t.name, number: t.number, version: t.version, site: t.id, aside: true },
+      detail: 'set aside',
       items: []
     }))
   const items = new Map(sections.flatMap(s => s.items).map(item => [item.id, item]))
@@ -164,12 +156,7 @@ export function idtaTemplateTab({
     renderItems: section => (section.template.aside
       ? <p className="template-about">{section.hint}{' '}{about(section)}</p>
       : <TemplateElements template={section.template} items={section.items} onNotify={onNotify} site={about(section)} />),
-    actionFor: section => (
-      <>
-        {section.template.site && <SiteMark aside={section.template.aside} />}
-        {!section.template.aside && <BuildSchemaAction template={section.template} deniedTitle={deniedTitle} />}
-      </>
-    ),
+    actionFor: section => !section.template.aside && <BuildSchemaAction template={section.template} deniedTitle={deniedTitle} />,
     actions: (
       <ActionButton className="btn btn-primary" permitted={canManage} deniedTitle={manageDeniedTitle} onClick={onAdd}>
         <IconPlus size={14} /> Add Template

@@ -118,9 +118,9 @@ Add a template IDTA published after this release, or one of your own. Only an Ad
 
 - **It is read as Aber reads its own templates.** A file Aber cannot read is refused, and the message names the element it stopped at. The texts IEC CDD and ECLASS wrote are left out, and the ids stay.
 - **A template is added once.** One Aber comes with is refused, and so is one your site added already. To take a later release of one you added, remove it first.
-- **Your site's templates are listed after the others, marked Added here.** Open one to see who added it, and when.
+- **Your site's templates are listed after the others, marked "added here".** Open one to see who added it, and when.
 - **Remove Template** is inside an added template's section. A template that a schema version is built from stays. The dialog names each version, a link to it on the Schemas page.
-- **Set aside** marks a template your site added that a later release of Aber now comes with. Aber's copy is the one used, so nothing uses yours. Remove it.
+- **"Set aside"** marks a template your site added that a later release of Aber now comes with. Aber's copy is the one used, so nothing uses yours. Remove it.
 - **Adding and removing are in the Audit Trail,** with who did it.
 
 ## The Imported tab

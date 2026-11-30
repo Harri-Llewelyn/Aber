@@ -4425,7 +4425,7 @@ paths:
         Removes the template and its elements (`0353`). **A template a schema version is built from is not
         removed (`23503`)**: the message names each version, whatever its status. A site's copy of an id the
         seed holds is no version's template, so it is removed. An Administrator behind the second factor only
-        (`42501`). An id that is not held is `P0002`. Writes one `SITE_TEMPLATE_REMOVED` row.
+        (`42501`). An id that is not held is `404`, code `P0002`. Writes one `SITE_TEMPLATE_REMOVED` row.
         `SECURITY DEFINER`.
       requestBody:
         content:
