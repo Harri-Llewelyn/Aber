@@ -7710,8 +7710,9 @@ Active, Archived and Retired.
 | `areas`, `cells`, `gateways`, `devices`, retired | the Sparkplug id and the reported identity it had | `replay_lane` | none: it has no page |
 
 - **`kind` is the word `audit_trail.entity_type` uses,** so a row's link to its Audit Trail needs no mapping.
-- **`state` is the archive lifecycle's alone.** Only an area, a cell, a gateway or a device can be archived and
-  deleted from the archive. So a superseded schema version, a deprecated metric and a disabled automation are
+- **`state` is the archive lifecycle's,** and a replaced schema version's. Only an area, a cell, a gateway or a
+  device can be archived and deleted from the archive. A schema version a newer one replaced is `archived` as
+  well (`0356`), with nothing to restore, delete or purge. A deprecated metric and a disabled automation are
   `active`, and `variant` says which. A quarantined device is in service, as every count says.
 - **`second_ids` holds ids and never a subject's.** A capture is of a device, whose id is in `device_id`. Were the
   device's Sparkplug id in the capture's `second_ids`, that id would name two rows and open neither.
