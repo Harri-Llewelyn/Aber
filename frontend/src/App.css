@@ -3190,6 +3190,104 @@ main:focus { outline: none; }
   opacity: 1; /* Firefox dims placeholders by default, compounding the contrast problem. */
 }
 
+/* A dialog's contents are drawn by these classes, not by inline styles: drift check 654 holds the
+   count of `style={{…}}` in components/modals/ and lets it only fall. What stays inline is computed. */
+
+/* A textarea grows downwards only: its width is the form's. */
+textarea.form-control { resize: vertical; }
+
+/* A hint between a field's label and its control, so it sits close under the label. */
+.form-hint.form-hint-above { margin-top: 0; }
+
+/* A muted note: a unit beside a name, an address under a title, a line under a choice. */
+.dialog-note { font-size: 11px; color: var(--text-muted); }
+
+/* A fieldset that only groups its controls and legend: no box and no inset. */
+.fieldset-plain { border: 0; margin: 0; padding: 0; }
+
+/* Report Platform Bug. */
+.bug-report-icon { color: var(--danger); }
+.bug-report-submit { gap: 6px; }
+.bug-report-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bug-report-context {
+  padding: 10px 12px;
+  background: var(--bg-base);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+
+/* Deprecate Metric: the replacement chosen, or that none is, with a way to clear it. */
+.deprecate-replacement { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+
+/* The derived metrics editor's YAML and what is said under it. */
+.derived-editor-stack { display: flex; flex-direction: column; gap: 10px; }
+
+/* Add Derived Metric: a sum's signs, the states that count. */
+.derived-input-signs { display: inline-flex; gap: 2px; }
+.derived-input-name { font-size: 12px; }
+.derived-states { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.derived-state { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+
+/* Email: a role to tick, with what it holds under its name. */
+.email-role { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; margin: 6px 0; }
+.email-role > input { margin-top: 2px; }
+.email-role .form-hint { display: block; }
+
+/* Attached Links: the count and Add Link, the form, then a card per link. The list takes the
+   dialog's spare height and scrolls inside it, down to a floor. */
+.entity-links-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.entity-links-count { font-size: 13px; color: var(--text-muted); }
+.entity-links-form {
+  background: var(--bg-base);
+  border: 1px solid var(--border-hover);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+.entity-links-form-title { font-weight: 600; margin-bottom: 12px; color: var(--accent); font-size: 13px; }
+.entity-links-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.modal-body-fill > .entity-links-list { min-height: 120px; overflow-y: auto; }
+.entity-links-cards { display: flex; flex-direction: column; gap: 10px; }
+.entity-link {
+  background: var(--bg-glass);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.entity-link-text { min-width: 0; flex: 1; }
+.entity-link-title { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.entity-link-title > strong { font-size: 13px; color: var(--text-primary); }
+.entity-link > .btn-group { flex-shrink: 0; }
+.entity-link-open { text-decoration: none; gap: 4px; }
+
+/* A Digital Nameplate field's mark for what the IDTA template makes mandatory. */
+.nameplate-mandatory { color: var(--text-muted); margin-left: 4px; }
+.nameplate-rationale { margin-top: 12px; }
+
+/* The off-site destination's settings, as many to a row as fit, and its addressing switch. */
+.offsite-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0 16px;
+  margin-top: 16px;
+}
+.offsite-path-style { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+
+/* New Machine Identity: a permission to hold, with what it reaches under it. */
+.principal-hold { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; cursor: pointer; }
+.principal-hold > input { margin-top: 3px; }
+.principal-hold .cell-meta { margin-top: 2px; }
+
+/* A read-only broker account's topics, one to a line. */
+.subscriber-topics { list-style: none; margin: 0 0 6px; padding: 0; font-size: 12px; }
+
 /* Where a file is dropped or chosen (common/DropZone.jsx). The zone is the button: a column of its icon,
    what to drop and the kinds it takes, or, with a file in it, a row of the file's name and Choose Another
    over the kinds. A file over it makes the dashed border solid, and its line says what a drop does. */
@@ -3251,8 +3349,11 @@ main:focus { outline: none; }
 .semantic-id-fields { display: flex; flex-wrap: wrap; gap: 8px; }
 .semantic-id-own { flex: 1 1 260px; min-width: 0; }
 .semantic-id-type { flex: 0 0 160px; }
-.semantic-id-label { display: flex; align-items: center; margin-bottom: 7px; }
-.semantic-id-label > .form-label { margin-bottom: 0; }
+/* A label with its tip beside it: here, and a Digital Nameplate field's. */
+.semantic-id-label,
+.nameplate-label { display: flex; align-items: center; margin-bottom: 7px; }
+.semantic-id-label > .form-label,
+.nameplate-label .form-label { margin-bottom: 0; }
 .semantic-id-optional { font-weight: 400; color: var(--text-dim); }
 .form-control.semantic-id-input { font-size: 11px; }
 
@@ -6092,6 +6193,18 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 /* The value column holds anything the device reported, including strings nobody sized for. */
 .modal-table .telemetry-value { overflow-wrap: anywhere; }
 
+/* Device Configuration Parameters' proportions; compared with a schema, the Status column takes 15%
+   of the metric name's. */
+.config-col-name { width: 45%; }
+.config-col-value { width: 23%; }
+.config-col-datatype { width: 13%; }
+.config-col-updated { width: 19%; }
+.config-compared .config-col-name { width: 35%; }
+.config-compared .config-col-status { width: 15%; }
+.config-compared .config-col-value { width: 20%; }
+.config-compared .config-col-datatype { width: 12%; }
+.config-compared .config-col-updated { width: 18%; }
+
 /* An icon key in a before/after table: its glyph, then its label. */
 .icon-value { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -6219,6 +6332,79 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 .trail-timeline > :not(.trail-scroll) { flex-shrink: 0; }
 
 .trail-timeline > .trail-scroll { min-height: 0; }
+
+/* The List view's scroller, in the timeline's place: it gives way as .trail-scroll does (this rule
+   comes after the one above, so it wins), and pins its header as a .table-scroll does, without that
+   class's cap. */
+.trail-timeline > .trail-list-scroll { flex-shrink: 1; min-height: 0; max-height: none; }
+
+/* A time is one line at every width. The entity, who and the changed fields take a share of the
+   card each and cut their text to it (OverflowText), so a long name never widens the table. */
+.trail-list .trail-list-time { white-space: nowrap; }
+.trail-list .trail-list-entity-cell { width: 32%; }
+.trail-list .trail-list-who { width: 16%; }
+.trail-list .trail-list-fields { width: 22%; }
+.trail-list td:is(.trail-list-entity-cell, .trail-list-who, .trail-list-fields) { max-width: 0; }
+.trail-list td.trail-list-fields,
+.trail-list td.trail-list-who { font-size: 13px; }
+
+/* The name, as a chip or as its lane's label, then its kind, which drops under it on a narrow card. */
+.trail-list-entity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.trail-list-entity > .chip { flex: 0 1 auto; }
+.trail-list-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+/* The kind as the drawer's Same transaction list says it. 11px is the type-scale floor. */
+.trail-list-kind {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+}
+
+/* The class's marker, as the track draws it, then its name. */
+.trail-list-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* One transaction's rows under the words the drawer's section says, with its count: a band in the
+   header's colour, not pinned, since a transaction is a few rows, and a rule down the rows' left
+   edge. The words say it, so the rule is not the only sign. */
+.trail-list-transaction-head > th {
+  padding: 6px 16px;
+  font-size: 11px;
+  letter-spacing: 0.7px;
+  background: var(--bg-base);
+  box-shadow: inset 0 1px 0 var(--border);
+}
+.trail-list-transaction-head > th .section-count { margin-left: 8px; height: 18px; }
+tbody tr.trail-list-transaction-head:hover { background: none; }
+/* With a transaction's heading the list is a table with group rows, so a hidden column stays at no
+   width; the wider steps' chevron rules would still pad Changed fields, then Who, as the last cell
+   they see. Later than those rules, and as specific, so these win. */
+@container table (max-width: 1099px) {
+  .table-fit.trail-list tr.row-selectable > td.fit-1100 { padding-right: 0; }
+}
+@container table (max-width: 879px) {
+  .table-fit.trail-list tr.row-selectable > td.fit-880 { padding-right: 0; }
+}
+.trail-list-transaction > tr:not(.trail-list-transaction-head):not(.row-selected) > td:first-child {
+  box-shadow: inset 3px 0 0 var(--text-dim);
+}
 
 /* The Changed by chip in the toolbar: the chosen actor's name, cut with an ellipsis, and a cross. */
 .trail-actor-chip {
@@ -7039,6 +7225,42 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 .telemetry-export-what { margin: 0 0 12px; font-size: 13px; color: var(--text-primary); overflow-wrap: anywhere; }
 /* What the file leaves out or holds beyond the view, under the first line, closer to it than the next field. */
 .telemetry-export-note { margin: -6px 0 12px; font-size: 12px; color: var(--text-muted); }
+/* What it exports, each a chip, in a box that scrolls past three rows. */
+.telemetry-export-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 96px;
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.telemetry-export-chips > .badge { font-size: 11px; }
+/* A resolution's button: its name, then how far back it reaches. */
+.telemetry-export-resolutions { display: flex; gap: 6px; flex-wrap: wrap; }
+.telemetry-export-resolution { flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 9px; line-height: 1.25; }
+.telemetry-export-horizon { font-size: 11px; opacity: 0.75; }
+.telemetry-export-aside { margin-top: 8px; }
+/* A window that starts before a resolution begins, and the one that covers it. */
+.telemetry-export-coverage {
+  font-size: 12px;
+  color: var(--warning-text, var(--text-muted));
+  margin-bottom: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px;
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.telemetry-export-coverage > svg { flex-shrink: 0; margin-top: 2px; }
+.telemetry-export-switch { margin-left: 4px; padding: 2px 8px; }
+.telemetry-export-go { gap: 6px; }
+.telemetry-export-busy { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.telemetry-export-busy > .spinner { width: 14px; height: 14px; }
 /* Buckets: its size in the toolbar, shaped as the Metrics dropdown beside it, and its choices a
    column in the popover. */
 .history-bucket-pick { justify-content: space-between; min-width: 0; }
@@ -8372,23 +8594,33 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
   margin-bottom: 8px;
 }
 .list-picker-search > input { flex: 1 1 auto; }
-.list-picker-list {
-  flex: 1 1 auto;
-  min-height: 160px;
+/* The bordered list box: a picker's list, and every other list a dialog draws (.dialog-list). */
+.list-picker-list,
+.dialog-list {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+.list-picker-list {
+  flex: 1 1 auto;
+  min-height: 160px;
+}
+/* A picker in a dialog that holds more than the picker: a fixed height, so the fields under it stay. */
+.dialog-picker-list { flex: none; height: 220px; }
 .list-picker-empty {
   padding: 12px;
   font-size: 12px;
   color: var(--text-muted);
 }
-.list-picker-row {
+.list-picker-row,
+.dialog-list-row {
   display: flex;
   align-items: center;
   gap: 8px;
   border-bottom: 1px solid var(--border);
 }
+.dialog-list-row { padding: 6px 12px; }
+/* A row's last control, such as Remove, at its end. */
+.dialog-list-end { margin-left: auto; }
 /* A row's extra goes under its label when the two do not fit side by side. */
 .list-picker-row-extra { flex-wrap: wrap; row-gap: 0; padding-right: 12px; }
 .list-picker-row-extra > .list-picker-label { flex-basis: 260px; }
@@ -8591,6 +8823,20 @@ ol.gateway-steps {
 }
 
 .metric-form .form-group { margin: 0; }
+
+/* Each field's flex basis, by what it holds, shared by Add Metric and Add Derived Metric so a field is
+   one width in both. The name's parts first: its group, its instance, then its last part. */
+.metric-form-group { flex: 0 1 170px; }
+.metric-form-instance { flex: 0 1 110px; }
+.metric-form-name { flex: 1 1 200px; }
+.metric-form-name-wide { flex: 1 1 220px; }
+.metric-form-name-typed { flex: 1 1 170px; }
+.metric-form-choice { flex: 0 1 150px; }
+.metric-form-units { flex: 0 1 220px; }
+.metric-form-datatype { flex: 0 1 140px; }
+.metric-form-kind { flex: 1 1 180px; }
+.metric-form-text { flex: 2 1 200px; }
+.metric-form-row { flex: 1 1 100%; }
 
 /* The Metrics tables: one fixed column set (MetricsTab's colgroup), so opening a group cannot move a
    column and the two tabs line up. Description takes what is left. Each width holds its header on one

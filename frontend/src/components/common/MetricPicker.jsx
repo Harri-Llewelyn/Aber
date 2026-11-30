@@ -48,7 +48,7 @@ const metricGroups = (metrics) => groupCatalog(metrics).map(group => ({
  * The catalog's metrics to choose from, as the schema builder lists them and Add Derived Metric does:
  * a ListPicker with a standard filter, its metrics grouped by their name's first segment. It draws
  * two siblings, the filter row and the scrolling list, so the caller's flex column decides their
- * height (`listStyle` overrides the list's).
+ * height (`listClass` states another).
  *
  * A metric hidden by the search or the filter stays chosen. A schema legitimately mixes standards,
  * such as ISO KPIs beside the MTConnect observations they are computed from.
@@ -72,7 +72,7 @@ const metricGroups = (metrics) => groupCatalog(metrics).map(group => ({
  * @param {string} [emptyText] What the list says when no metric can be chosen at all.
  */
 export function MetricPicker({
-  metrics, isPicked, onPick, single = false, isDisabled, renderExtra, renderNote, showUnits = false, listStyle,
+  metrics, isPicked, onPick, single = false, isDisabled, renderExtra, renderNote, showUnits = false,
   searchLabel = 'Search catalog metrics', standards = true, listClass, emptyText = NO_MATCH
 }) {
   const [standard, setStandard] = useState(ANY_STANDARD)
@@ -125,7 +125,6 @@ export function MetricPicker({
         </span>
       )}
       renderExtra={renderExtra}
-      listStyle={listStyle}
       listClass={listClass}
       emptyText={emptyText}
       noMatchText={NO_MATCH}

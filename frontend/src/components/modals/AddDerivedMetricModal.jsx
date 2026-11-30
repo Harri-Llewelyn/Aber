@@ -140,7 +140,7 @@ export function AddDerivedMetricModal({ catalog, groups, declared, onConfirm, on
       }
     >
       <div className="metric-form">
-        <div className="form-group" style={{ flex: '0 1 170px' }}>
+        <div className="form-group metric-form-group">
           <label className="form-label" htmlFor="derived-group">Group</label>
           <Tooltip text="The component the metric belongs to. It is the first segment of its name.">
             <select
@@ -161,7 +161,7 @@ export function AddDerivedMetricModal({ catalog, groups, declared, onConfirm, on
         </div>
 
         {form.group === NEW_GROUP && (
-          <div className="form-group" style={{ flex: '0 1 170px' }}>
+          <div className="form-group metric-form-group">
             <label className="form-label" htmlFor="derived-new-group">New Group Name <RequiredMark /></label>
             <Tooltip text="One segment of the name, so it cannot contain a slash.">
               <input
@@ -178,7 +178,7 @@ export function AddDerivedMetricModal({ catalog, groups, declared, onConfirm, on
           </div>
         )}
 
-        <div className="form-group" style={{ flex: '0 1 110px' }}>
+        <div className="form-group metric-form-instance">
           <label className="form-label" htmlFor="derived-instance">Instance</label>
           <Tooltip text="Which one, when the component occurs more than once: the axis name, the spindle number. Blank if only one.">
             <input
@@ -191,7 +191,7 @@ export function AddDerivedMetricModal({ catalog, groups, declared, onConfirm, on
           </Tooltip>
         </div>
 
-        <div className="form-group" style={{ flex: '1 1 200px' }}>
+        <div className="form-group metric-form-name">
           <label className="form-label" htmlFor="derived-name">Metric Name <RequiredMark /></label>
           <Tooltip text="What the value is called, such as PARTS_PER_HOUR. No device publishes it, and it cannot change once the metric exists.">
             <input
@@ -207,7 +207,7 @@ export function AddDerivedMetricModal({ catalog, groups, declared, onConfirm, on
           <FieldError id="derived-name-error" error={check.errors.name} />
         </div>
 
-        <div className="form-group" style={{ flex: '1 1 180px' }}>
+        <div className="form-group metric-form-kind">
           <label className="form-label" htmlFor="derived-kind">Kind <RequiredMark /></label>
           <Tooltip text={DERIVATION_KINDS.find(k => k.id === form.kind)?.hint}>
             <select
@@ -237,7 +237,7 @@ export function AddDerivedMetricModal({ catalog, groups, declared, onConfirm, on
           {INPUT_LABELS[form.kind]} <RequiredMark />
           <span className="section-count">{chosenNames.length} selected</span>
         </span>
-        <p className="form-hint" style={{ marginTop: 0 }}>{INPUT_ASKS[form.kind]}</p>
+        <p className="form-hint form-hint-above">{INPUT_ASKS[form.kind]}</p>
         <FieldError id="derived-inputs-error" error={check.errors.inputs} className="field-error-above" />
         <MetricPicker
           key={form.kind}
@@ -247,7 +247,7 @@ export function AddDerivedMetricModal({ catalog, groups, declared, onConfirm, on
           isDisabled={() => atLimit}
           onPick={pick}
           showUnits
-          listStyle={{ flex: 'none', height: '220px' }}
+          listClass="dialog-picker-list"
           emptyText="No measured metric in the catalog can be an input of this kind."
         />
         {atLimit && <p className="form-hint">A sum takes at most {DERIVED_MAX_INPUTS} inputs.</p>}
@@ -256,20 +256,16 @@ export function AddDerivedMetricModal({ catalog, groups, declared, onConfirm, on
       <div className="form-group">
         <span className="form-label" id="derived-chosen-label">Chosen{isSum ? ', in the Order Picked' : ''}</span>
         {chosenNames.length === 0 ? (
-          <p className="form-hint" style={{ marginTop: 0 }}>Nothing chosen yet.</p>
+          <p className="form-hint form-hint-above">Nothing chosen yet.</p>
         ) : (
-          <div role="list" aria-labelledby="derived-chosen-label" style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}>
+          <div role="list" aria-labelledby="derived-chosen-label" className="dialog-list">
             {chosenNames.map(metric => {
               const row = byName.get(metric)
               const sign = isSum ? form.inputs.find(i => i.metric === metric)?.sign : null
               return (
-                <div
-                  key={metric}
-                  role="listitem"
-                  style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 12px', borderBottom: '1px solid var(--border)' }}
-                >
+                <div key={metric} role="listitem" className="dialog-list-row">
                   {isSum && (
-                    <span role="group" aria-label={`Sign of ${metric}`} style={{ display: 'inline-flex', gap: '2px' }}>
+                    <span role="group" aria-label={`Sign of ${metric}`} className="derived-input-signs">
                       <Tooltip text="Add its value to the total">
                         <button
                           type="button"
@@ -294,13 +290,12 @@ export function AddDerivedMetricModal({ catalog, groups, declared, onConfirm, on
                       </Tooltip>
                     </span>
                   )}
-                  <span className="mono" style={{ fontSize: '12px' }}>{metric}</span>
-                  {row?.units && <span className="mono" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{row.units}</span>}
+                  <span className="mono derived-input-name">{metric}</span>
+                  {row?.units && <span className="mono dialog-note">{row.units}</span>}
                   <Tooltip text="Remove it from the choice">
                     <button
                       type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ marginLeft: 'auto' }}
+                      className="btn btn-ghost btn-sm dialog-list-end"
                       aria-label={`Remove ${metric}`}
                       onClick={() => drop(metric)}
                     >
@@ -322,10 +317,10 @@ export function AddDerivedMetricModal({ catalog, groups, declared, onConfirm, on
               role="group"
               aria-labelledby="derived-states-label"
               aria-describedby={check.errors.states ? 'derived-states-error' : undefined}
-              style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}
+              className="derived-states"
             >
               {options.map(state => (
-                <label key={state} style={{ display: 'flex', gap: '6px', alignItems: 'center', fontSize: '12px' }}>
+                <label key={state} className="derived-state">
                   <input
                     type="checkbox"
                     checked={form.states.includes(state)}

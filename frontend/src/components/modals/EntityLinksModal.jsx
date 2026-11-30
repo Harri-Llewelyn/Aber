@@ -186,8 +186,8 @@ export function EntityLinksModal({ entityType, entityId, entityName, onClose, sh
       fill
     >
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+        <div className="entity-links-head">
+          <div className="entity-links-count">
             {links.length} attached
           </div>
 
@@ -203,8 +203,8 @@ export function EntityLinksModal({ entityType, entityId, entityName, onClose, sh
         </div>
 
         {showForm && (
-          <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-hover)', borderRadius: '8px', padding: '16px', marginBottom: '20px' }}>
-            <div style={{ fontWeight: 600, marginBottom: '12px', color: 'var(--accent)', fontSize: '13px' }}>
+          <div className="entity-links-form">
+            <div className="entity-links-form-title">
               {editingLink ? 'Edit Link' : 'Add a New Link'}
             </div>
             <div className="form-group">
@@ -233,7 +233,7 @@ export function EntityLinksModal({ entityType, entityId, entityName, onClose, sh
               </div>
             </div>
             <FormProblem problem={linkCheck.problem} />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '14px' }}>
+            <div className="entity-links-form-actions">
               <button className="btn btn-ghost btn-sm" onClick={() => setShowForm(false)} disabled={savingLink}>Cancel</button>
               <ActionButton
                 className="btn btn-primary btn-sm"
@@ -248,30 +248,30 @@ export function EntityLinksModal({ entityType, entityId, entityName, onClose, sh
         )}
 
         {/* The list takes the dialog's spare height and scrolls inside it, down to a floor. */}
-        <div className="modal-fill" style={{ minHeight: '120px', overflowY: 'auto' }}>
+        <div className="modal-fill entity-links-list">
           {loading ? <LoadingState label="links" /> :
            links.length === 0 ? (
              <EmptyState icon={<IconBookOpen size={30} />} message={`No links attached to this ${entityType}.`} />
            ) : (
-             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+             <div className="entity-links-cards">
                {links.map(d => (
-                 <div key={d.id} style={{ background: 'var(--bg-glass)', border: '1px solid var(--border)', borderRadius: '8px', padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-                   <div style={{ minWidth: 0, flex: 1 }}>
-                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                       <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>{d.display_name}</strong>
+                 <div key={d.id} className="entity-link">
+                   <div className="entity-link-text">
+                     <div className="entity-link-title">
+                       <strong>{d.display_name}</strong>
                        <Badge size="sm" icon={TAG_ICONS[d.link_tag] || <IconFileText size={12} />} title={TAG_HINTS[d.link_tag] || TAG_HINTS.other}>
                          {TAG_LABELS[d.link_tag] || 'Other'}
                        </Badge>
                        {getDomainBadgeIcon(d.url)}
                      </div>
-                     <div className="mono" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                     <div className="mono dialog-note">
                        <OverflowText>{d.url}</OverflowText>
                      </div>
                    </div>
 
-                   <div className="btn-group" style={{ flexShrink: 0 }}>
+                   <div className="btn-group">
                      <Tooltip text="Open this link in a new tab">
-                       <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm" style={{ textDecoration: 'none', gap: '4px' }}>
+                       <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm entity-link-open">
                          <IconExternalLink size={12} /> Open ↗
                        </a>
                      </Tooltip>

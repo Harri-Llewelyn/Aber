@@ -20,11 +20,11 @@ const NUMBER_HELP = 'The only values this metric may report, as whole numbers se
  * cannot drift. The caller holds the text and parses it (utils/schemaProperty.js), and passes the
  * parse's `error`, shown under the field. Render it only where permittedValuesApply() allows.
  */
-export function PermittedValuesField({ idPrefix, datatype, value, onChange, error, style }) {
+export function PermittedValuesField({ idPrefix, datatype, value, onChange, error, className }) {
   const id = `${idPrefix}-permitted-values`
   const type = datatypeToJsonSchemaType(datatype)
   return (
-    <div className="form-group" style={style}>
+    <div className={`form-group${className ? ` ${className}` : ''}`}>
       <label className="form-label" htmlFor={id}>Permitted Values</label>
       <Tooltip text={type === 'number' ? NUMBER_HELP : HELP}>
         <input

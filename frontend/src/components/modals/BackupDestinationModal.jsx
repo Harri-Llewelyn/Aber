@@ -85,7 +85,7 @@ export function BackupDestinationModal({ destination, credentialSet, onSave, wri
         key) is entered here; the identity that decrypts must be somewhere a rebuild can reach.
       </Callout>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 16px', marginTop: '16px' }}>
+      <div className="offsite-fields">
         {FIELDS.map(f => (
           <div className="form-group" key={f.id}>
             <label className="form-label" htmlFor={`offsite-${f.id}`}>{f.label}</label>
@@ -128,7 +128,7 @@ export function BackupDestinationModal({ destination, credentialSet, onSave, wri
         </p>
       </div>
 
-      <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px' }}>
+      <label className="offsite-path-style">
         <input type="checkbox" checked={values.path_style} onChange={set('path_style')} disabled={pending} />
         Address the bucket by path (MinIO and most self-hosted stores; not AWS, R2 or B2)
       </label>

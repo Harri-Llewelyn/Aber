@@ -194,12 +194,11 @@ export function TelemetryExportModal({ devices, metricNames, catalog = null, fro
       dismiss="Cancel"
       footer={
         <ActionButton
-          className="btn btn-primary"
+          className="btn btn-primary telemetry-export-go"
           pending={busy}
           pendingLabel="Exporting…"
           disabled={Boolean(problem)}
           onClick={runExport}
-          style={{ gap: '6px' }}
         >
           <IconDownload size={13} /> Export CSV
         </ActionButton>
@@ -211,9 +210,9 @@ export function TelemetryExportModal({ devices, metricNames, catalog = null, fro
       {devices.length > 1 && (
         <div className="form-group">
           <label className="form-label">Devices ({devices.length})</label>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', maxHeight: '96px', overflowY: 'auto', padding: '8px', background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: '6px' }}>
+          <div className="telemetry-export-chips">
             {devices.map(d => (
-              <span key={d.id} className="badge badge-neutral" style={{ fontSize: '11px' }}>{d.name}</span>
+              <span key={d.id} className="badge badge-neutral">{d.name}</span>
             ))}
           </div>
         </div>
@@ -221,16 +220,16 @@ export function TelemetryExportModal({ devices, metricNames, catalog = null, fro
 
       <div className="form-group">
         <label className="form-label">Metrics ({metricNames.length})</label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', maxHeight: '96px', overflowY: 'auto', padding: '8px', background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: '6px' }}>
+        <div className="telemetry-export-chips">
           {metricNames.map(name => (
-            <span key={name} className="badge badge-neutral" style={{ fontSize: '11px' }}>{name}</span>
+            <span key={name} className="badge badge-neutral">{name}</span>
           ))}
         </div>
       </div>
 
       <div className="form-group">
         <label className="form-label">Resolution</label>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }} role="group" aria-label="Export resolution">
+        <div className="telemetry-export-resolutions" role="group" aria-label="Export resolution">
           {EXPORT_RESOLUTIONS.map(r => {
             // `undefined` while the lookup is in flight or did not answer; `null` when the
             // relation is empty. Both read as something other than a date, deliberately.
@@ -238,45 +237,44 @@ export function TelemetryExportModal({ devices, metricNames, catalog = null, fro
             return (
               <Tooltip key={r.key} text={`${r.note} ${horizonLabel(oldest)}.`}>
                 <button
-                  className={`btn btn-sm ${resolution === r.key ? 'btn-primary' : 'btn-ghost'}`}
+                  className={`btn btn-sm telemetry-export-resolution ${resolution === r.key ? 'btn-primary' : 'btn-ghost'}`}
                   onClick={() => { setResolution(r.key); setError(null) }}
                   disabled={busy}
                   aria-pressed={resolution === r.key}
-                  style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '1px', padding: '5px 9px', lineHeight: 1.25 }}
                 >
                   <span>{r.label}</span>
-                  <span style={{ fontSize: '11px', opacity: 0.75 }}>{horizonLabel(oldest)}</span>
+                  <span className="telemetry-export-horizon">{horizonLabel(oldest)}</span>
                 </button>
               </Tooltip>
             )
           })}
         </div>
-        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '8px' }}>
+        <div className="dialog-note telemetry-export-aside">
           {resolution === 'raw'
             ? 'Every reading as published. The raw hypertable is kept for a fraction of the time the rollups are, so an older window may need one of them.'
             : 'Aggregated buckets, not individual readings. A row is a bucket: its start and its average, or its last value for a text or a flag. The file says so in its first line.'}
         </div>
         {derivedNames.length > 0 && (
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '8px' }}>{derivedNote(resolution)}</div>
+          <div className="dialog-note telemetry-export-aside">{derivedNote(resolution)}</div>
         )}
       </div>
 
       {coverage && (
-        <div style={{ fontSize: '12px', color: 'var(--warning-text, var(--text-muted))', marginBottom: '12px', display: 'flex', alignItems: 'flex-start', gap: '6px', padding: '8px', background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: '6px' }}>
-          <IconAlertTriangle size={13} style={{ flexShrink: 0, marginTop: '2px' }} />
+        <div className="telemetry-export-coverage">
+          <IconAlertTriangle size={13} />
           <span>
             That window starts before {coverage.entry.key === 'raw' ? 'raw telemetry' : coverage.entry.short} {coverage.entry.key === 'raw' ? 'begins' : 'begin'}
             {horizons?.[coverage.entry.relation] ? ` (${horizonLabel(horizons[coverage.entry.relation])})` : ''}.
             {coverage.better
-              ? <> {capitalise(coverage.better.short)} cover the whole window. <button className="btn btn-sm btn-primary" style={{ marginLeft: '4px', padding: '2px 8px' }} onClick={() => { setResolution(coverage.better.key); setError(null) }} disabled={busy}>Switch to {coverage.better.label}</button></>
+              ? <> {capitalise(coverage.better.short)} cover the whole window. <button className="btn btn-sm btn-primary telemetry-export-switch" onClick={() => { setResolution(coverage.better.key); setError(null) }} disabled={busy}>Switch to {coverage.better.label}</button></>
               : ' No resolution still holds the whole of it, so part of the window will be missing whatever you choose.'}
           </span>
         </div>
       )}
 
       {busy && (
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div className="spinner" style={{ width: 14, height: 14 }} />
+        <div className="telemetry-export-busy">
+          <div className="spinner" />
           <span>Collecting the readings…</span>
         </div>
       )}

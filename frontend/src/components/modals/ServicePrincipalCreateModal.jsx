@@ -127,7 +127,6 @@ export function ServicePrincipalCreateModal({ onClose, onCreated, showToast }) {
           placeholder="What presents this identity, and why it needs what it holds"
           value={purpose}
           onChange={(e) => setPurpose(e.target.value)}
-          style={{ resize: 'vertical' }}
         />
         <div className="form-hint">
           Shown beside the name. It is what makes an unfamiliar identity safe to leave alone or safe
@@ -137,25 +136,20 @@ export function ServicePrincipalCreateModal({ onClose, onCreated, showToast }) {
 
       <fieldset
         id="principal-holds"
-        className="form-group"
-        style={{ border: 'none', margin: 0, padding: 0 }}
+        className="form-group fieldset-plain"
         aria-describedby={check.errors.holds ? 'principal-holds-error' : undefined}
       >
         <legend className="form-label">Holds <RequiredMark title="Required: at least one" /></legend>
         {GRANTABLE_PERMISSIONS.map(perm => (
-          <label
-            key={perm}
-            style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', padding: '4px 0', cursor: 'pointer' }}
-          >
+          <label key={perm} className="principal-hold">
             <input
               type="checkbox"
               checked={permissions.has(perm)}
               onChange={() => toggle(perm)}
-              style={{ marginTop: '3px' }}
             />
             <span>
               <Badge size="sm">{perm}</Badge>
-              <div className="cell-meta" style={{ marginTop: '2px' }}>{permissionReach([perm])}</div>
+              <div className="cell-meta">{permissionReach([perm])}</div>
             </span>
           </label>
         ))}
