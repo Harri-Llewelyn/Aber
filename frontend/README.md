@@ -501,7 +501,8 @@ row.
 tick that scroll inside themselves. The search narrows what is shown, never what is chosen, because
 the dialog holds the choice. `single` makes the ticks radio buttons for a dialog that takes one. The
 list takes the height the dialog leaves; a caller that cannot show a long list at the window's height
-gives it one with `listStyle`, or a class with `listClass`. With a `legend` it is a fieldset, named by
+gives it a class with `listClass` (`.dialog-picker-list` is 220px), or a size computed from its rows
+with `listStyle`, as `SchemaPicker` does. With a `legend` it is a fieldset, named by
 the legend and by how many are selected. Its rows are native checkboxes, so Tab and Space need no
 handler. Two pickers build on it.
 
@@ -563,6 +564,26 @@ are `xl`, and the dialogs that build a schema and show a version are `wide`. Dri
 families, and fails when one's members disagree or an `sm` dialog holds a field. Every step uses
 `.modal`'s padding except `full`, and a rule for one dialog's layout hangs on its own class
 (`className`), never on its step.
+
+### A dialog is drawn by classes
+
+A dialog's look is in `App.css`, where a reader finds it and a breakpoint can change it. Its contents
+use classes, never `style={{…}}`.
+
+- **A shared pattern has one class**, beside the modal rules. Every `textarea.form-control` resizes
+  downwards only. `.form-hint-above` is a hint between a label and its control, `.dialog-note` a muted
+  note, and `.fieldset-plain` a fieldset that only groups its controls.
+- **The bordered list box is the picker's.** `.list-picker-list` draws it, and `.dialog-list` (with
+  `.dialog-list-row`) shares it for any other list in a dialog. `.dialog-picker-list` gives a picker
+  a fixed height in a longer form.
+- **Add Metric and Add Derived Metric size each field with a modifier of `.metric-form`**, named by
+  what the field holds: `.metric-form-group`, `-instance`, `-name` and the rest. A field is one width
+  in both dialogs.
+- **One dialog's layout hangs on a class named for it**, such as `.entity-link` or
+  `.telemetry-export-chips`.
+- **What stays inline is computed**: a position, a size from data, or a CSS variable set per row.
+  Drift check 654 counts the `style={…}` in `components/modals/`, `MetricPicker` and
+  `SemanticIdField`. It fails when the count rises above its ceiling, which is 0.
 
 ### A dialog takes focus
 

@@ -44,7 +44,7 @@ export function DeprecateMetricModal({ metric, usageCount, catalog, onConfirm, o
           unpicked, so the choice is stated beneath the list with a way to clear it. */}
       <div className="form-group" role="group" aria-labelledby="deprecate-superseded-label">
         <span className="form-label" id="deprecate-superseded-label">Superseded By (optional)</span>
-        <p className="form-hint" style={{ marginTop: 0 }}>
+        <p className="form-hint form-hint-above">
           {metric.derivation ? 'The derived metric that takes its place.' : 'Point future schema authors at a replacement metric.'}
         </p>
         <MetricPicker
@@ -52,10 +52,10 @@ export function DeprecateMetricModal({ metric, usageCount, catalog, onConfirm, o
           single
           isPicked={m => m.metric_uuid === supersededBy}
           onPick={m => setSupersededBy(m.metric_uuid)}
-          listStyle={{ flex: 'none', height: '220px' }}
+          listClass="dialog-picker-list"
           emptyText={metric.derivation ? 'No other derived metric can take its place.' : 'No other metric can take its place.'}
         />
-        <div className="form-hint" style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '28px' }}>
+        <div className="form-hint deprecate-replacement">
           {replacement ? (
             <>
               <span>Replaced by <span className="mono">{replacement.name}</span></span>
