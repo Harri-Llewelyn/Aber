@@ -317,7 +317,8 @@ export function ColdStorageTab({ showToast, userRole }) {
         </div>
       </div>
 
-      {/* One object's details: every column of its row, which the table may have hidden, and a failure first. */}
+      {/* One object's details: every column of its row, which the table may have hidden, the state as the
+          subtitle's badge, and a failure first. */}
       <ContextPanel
         open={!!selected}
         onClose={() => setChunkName('')}
@@ -332,7 +333,6 @@ export function ColdStorageTab({ showToast, userRole }) {
           { label: 'Range', value: rangeOf(selected), help: 'The span of time the chunk covers' },
           { label: 'Rows', value: Number(selected.row_count || 0).toLocaleString(), help: 'Rows counted before export and re-checked against the written object' },
           { label: 'Size', value: formatBytes(selected.object_bytes), help: 'Size of the Parquet object on storage' },
-          { label: 'State', value: coldStateLabel(selected.state), help: coldStateMeaning(selected.state) },
           { label: 'Object Key', value: selected.object_key, copyable: true, full: true, help: 'The object key, under year=YYYY/month=MM/' },
         ] : []}
         onCopy={showToast}

@@ -93,9 +93,10 @@ describe('a Cold Storage row', () => {
     await waitFor(() => expect(panel()).toBeTruthy())
     expect(address()).toBe('/cold-storage?chunk=_hyper_1_39_chunk')
     expect(panel().querySelector('.context-panel-title').textContent).toBe('_hyper_1_39_chunk')
-    expect(fields().map(([label]) => label)).toEqual(['Range', 'Rows', 'Size', 'State', 'Object Key'])
+    expect(fields().map(([label]) => label)).toEqual(['Range', 'Rows', 'Size', 'Object Key'])
     expect(fields()[1][1]).toBe('1,234,567')
-    expect(fields()[4][1]).toContain('_hyper_1_39_chunk.parquet')
+    expect(fields()[3][1]).toContain('_hyper_1_39_chunk.parquet')
+    expect(panel().querySelector('.context-panel-subtitle')).toHaveTextContent('On cold storage')
   })
 
   it('opens from Enter on the row, and from the address', async () => {
