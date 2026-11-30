@@ -7047,8 +7047,12 @@ paths:
         each the one the JSON export of a shell carries; the AAS Registry's descriptors, at
         `/shell-descriptors`; and Discovery, from asset ids to shell ids, at `/lookup/shells`.
 
-        **Not served:** writes, and the `$metadata`, `$reference` and `$path` modifiers, which
-        answer `404`; only `/$value` is handled. `GET /shells` reads `limit` and `cursor` alone, so
+        **Other forms.** Append `/$value`, `/$metadata`, `/$reference` or `/$path` where IDTA-01002
+        defines them; any other answers `404`. `/serialization` answers one Environment of the
+        shells and submodels named.
+
+        **Not served:** writes, and `/submodels/$path`: an idShortPath names an element inside one
+        submodel. `GET /shells` reads `limit` and `cursor` alone, so
         a search by `assetIds` or `idShort` gets every shell: `/lookup/shells` answers the first.
 
         **This path itself answers `404`**, because there is no resource at a repository root and
@@ -7130,6 +7134,8 @@ paths:
         checking the caller's role, and it is why these are two functions rather than two routes:
         `main/index.ts` forwards only the environment each worker's registry entry names.
 
+        Append `/$reference` for a ModelReference to each shell in place of the shell.
+
         **`limit` and `cursor` are the only parameters read.** `assetIds` and `idShort` are
         ignored, so a client searching by asset id gets every shell, a page at a time. Discovery
         (`/lookup/shells`) finds a shell by its asset ids.
@@ -7180,6 +7186,8 @@ paths:
         parses the identifier back to a wire id rather than consulting a mapping table that could
         disagree with the exporter. A consequence worth knowing: changing `AAS_BASE_IRI` changes
         every identifier this deployment has published, and older ones stop resolving.
+
+        Append `/$reference` for a ModelReference to the shell.
       parameters:
         - name: aasIdentifier
           in: path
@@ -7286,7 +7294,8 @@ paths:
         fit on a page — a client that reads `paging_metadata` everywhere must find it here too.
 
         Append `/$value` for the ValueOnly form, which returns one `{idShort: value}` object per
-        element.
+        element. `/$metadata` gives each element without its value, `/$reference` a ModelReference to
+        each, and `/$path` every idShortPath below the submodel.
       parameters:
         - name: submodelIdentifier
           in: path
@@ -7314,7 +7323,8 @@ paths:
 
         Append **`/$value`** for IDTA-01002's ValueOnly serialisation — the metamodel stripped
         down to values, which is the shape an ERP actually wants: `body.SerialNumber` rather than
-        a walk through `submodelElements[]` matching on `idShort`.
+        a walk through `submodelElements[]` matching on `idShort`. Append `/$metadata` for each
+        submodel without its elements, or `/$reference` for a ModelReference to each.
       parameters:
         - name: limit
           in: query
@@ -7355,6 +7365,10 @@ paths:
         string. A value that does not parse as its type stays a string, and so does a whole number
         past 2^53, which a JSON number would round. A property with no value is `null`.
 
+        Append `/$metadata` for the submodel without its elements, `/$reference` for a
+        ModelReference to it, or `/$path` for the idShortPaths of its elements, each before those
+        below it. `level=core` keeps the elements' own paths.
+
         **A schema's Submodels keep their id when a version is published.** The id is made from the
         name the schema's first version was built with, and `administration.version` says which
         version made the Submodel. Until 1.9.0 the id carried the name of the version, so it changed
@@ -7391,7 +7405,10 @@ paths:
         that is not there is a client mistake rather than a server fault.
 
         Omit `idShortPath` to list a submodel's elements, paginated. Append `/$value` at either
-        level for the ValueOnly form.
+        level for the ValueOnly form. `/$metadata` is the element without its value, and
+        `/$reference` a ModelReference whose keys are the submodel's id and each step of the path, a
+        list's item keyed by its index. `/$path` lists the element's idShortPath and those below it,
+        for a collection, a list or an entity; any other element answers `400`.
       parameters:
         - name: submodelIdentifier
           in: path
@@ -7409,6 +7426,43 @@ paths:
             application/json: { schema: { type: object } }
         '401': { description: Missing or invalid Authorization header. }
         '404': { description: No element at that path. }
+        '500': { $ref: '#/components/responses/AasFailure' }
+
+  /functions/v1/aas-api/serialization:
+    get:
+      tags: [Edge Functions]
+      security:
+        - bearerAuth: []
+      summary: One Environment of the shells and submodels named (GenerateSerializationByIds)
+      description: |
+        A named shell comes with its whole Environment, as `aas-export` builds it: the shell, its
+        submodels and their ConceptDescriptions. A named submodel comes alone, with its shell's
+        ConceptDescriptions. Each id is in the Environment once. Naming none answers an empty
+        Environment, not every shell. JSON only: `aas-export` writes the `.aasx` package.
+      parameters:
+        - name: aasIds
+          in: query
+          schema: { type: array, items: { type: string } }
+          style: form
+          explode: true
+          description: A shell's id, base64url-encoded. Repeat it to name several.
+        - name: submodelIds
+          in: query
+          schema: { type: array, items: { type: string } }
+          style: form
+          explode: true
+          description: A submodel's id, base64url-encoded. Repeat it to name several; at most 100 ids in all.
+        - name: includeConceptDescriptions
+          in: query
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: The AAS Environment.
+          content:
+            application/json: { schema: { type: object } }
+        '400': { description: 'An id that is not base64url, more than 100 ids, or an `includeConceptDescriptions` that is not true or false.' }
+        '401': { description: Missing or invalid Authorization header. }
+        '404': { description: A shell or submodel nobody publishes. }
         '500': { $ref: '#/components/responses/AasFailure' }
 
   /functions/v1/aas-api/concept-descriptions:
