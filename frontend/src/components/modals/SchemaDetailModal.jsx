@@ -102,8 +102,9 @@ export function templateMoveNote({ from, to, filling, semanticId }) {
  * `prevent_active_schema_mutation()` rejects the write. `isSchemaEditable()` is the single predicate and
  * fails closed; a role that may not manage schemas reads a draft too. Create Version is the one act on
  * the version in force. A version built from a submodel template shows it, and the element each metric fills,
- * from `templates` (the rows of template_elements). A draft offers every template and No Template, and says
- * under the field what moving does to the element each metric fills and to the semantic id before it is saved.
+ * from `templates` (the rows of template_elements). A draft saved with a template offers every template and No
+ * Template, and says under the field what moving does to the element each metric fills and to the semantic id
+ * before it is saved.
  */
 export function SchemaDetailModal({
   schema, schemas = [], catalog = [], templates = [], deviceCount = 0, canManage = false,
@@ -234,7 +235,9 @@ export function SchemaDetailModal({
   const template = schemaTemplate({
     form, elements: templates, catalog, stored: metricsEdited || templateEdited ? null : schema?.template_elements || {}
   })
-  const templateOptions = useMemo(() => (editing ? templateList(templates) : null), [editing, templates])
+  // A draft saved with a template may move to another or to none; one built without keeps the form it had.
+  const offersTemplate = editing && !!storedTemplate
+  const templateOptions = useMemo(() => (offersTemplate ? templateList(templates) : null), [offersTemplate, templates])
   // A draft that moves from no template goes back to the id it was saved with; one that moves from a template
   // keeps the id it has, which the note says.
   const chooseTemplate = (id) => change(id
@@ -429,7 +432,7 @@ export function SchemaDetailModal({
             </span>
           )
         }}
-        template={editing
+        template={offersTemplate
           ? { options: templateOptions, chosen: template, onChoose: chooseTemplate, optional: true, note: moveNote }
           : template && { chosen: template }}
         // Opening a draft can be enough to change it: a forked version takes the catalog as it is now,

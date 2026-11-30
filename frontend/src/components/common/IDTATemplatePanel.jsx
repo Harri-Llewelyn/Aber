@@ -104,9 +104,9 @@ function BuildSchemaAction({ template, deniedTitle }) {
 /**
  * The Templates tab of the Vocabulary page: the submodel templates Aber holds, one section each, with every
  * element under the one it is inside. The seeded IDTA templates come first, then those the site added, each
- * marked "added here" after its count, the exception a seeded one is not. It is for looking up: nothing here starts a metric or is edited. A template's Build Schema
- * opens Build Schema from Template with it chosen, where Use on another tab starts a catalog metric;
- * `deniedTitle` says why a role may not. A search keeps what a matching element is inside, so it is shown
+ * marked "added here" after its count, the exception a seeded one is not. It is for looking up: nothing here
+ * starts a metric. A template's Build Schema opens Build Schema from Template with it chosen, where Use on
+ * another tab starts a catalog metric; `deniedTitle` says why a role may not. A search keeps what a matching element is inside, so it is shown
  * where it belongs. The tab credits IDTA under CC BY 4.0, as the licence asks.
  *
  * `siteTemplates` are the site's rows of site_templates. Add Template (`onAdd`) and a template's Remove

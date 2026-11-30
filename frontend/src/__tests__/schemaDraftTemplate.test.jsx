@@ -60,7 +60,7 @@ const semanticInput = (dialog) => within(dialog).queryByLabelText(/^Semantic ID/
 const saveDraft = (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Save Draft' }))
 
 describe('a draft and its template', () => {
-  it('offers No Template and every template, its own chosen, marking one the site added, and says nothing until it moves', () => {
+  it('offers No Template and every template on a draft saved with one, its own chosen, marking one the site added', () => {
     const { dialog } = detail(version())
     expect(field(dialog).value).toBe(TEMPLATE)
     expect([...field(dialog).options].map(o => o.textContent))
@@ -104,14 +104,18 @@ describe('a draft and its template', () => {
     expect(onSaveDraft).not.toHaveBeenCalled()
   })
 
-  it('takes a template from none, and going back gives the draft the id it was saved with', () => {
+  it('goes back to its template after a move, and says nothing then', () => {
+    const { dialog } = detail(version())
+    choose(dialog, '')
+    choose(dialog, TEMPLATE)
+    expect(note(dialog)).toBeNull()
+    expect(semanticInput(dialog)).toBeNull()
+  })
+
+  it('offers no template on a draft built without one, which keeps the form it had', () => {
     const own = 'https://example.com/aber/own-claim'
     const { dialog } = detail(version({ template_id: null, template_elements: null, semantic_id: own }))
-    expect(field(dialog).value).toBe('')
-    choose(dialog, TEMPLATE)
-    expect(note(dialog)).toBe(`Builds this draft from ${TITLE}. 4 ticked metrics fill an element of ${TITLE}. The semantic id becomes ${TEMPLATE}.`)
-    choose(dialog, '')
-    expect(note(dialog)).toBeNull()
+    expect(within(dialog).queryByLabelText(/^Template/)).toBeNull()
     expect(semanticInput(dialog).value).toBe(own)
   })
 
