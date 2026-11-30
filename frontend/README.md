@@ -1928,6 +1928,12 @@ The two tabs (`components/tabs/CaptureHistory.jsx`) list the finished jobs of on
 read a page at a time (`api.jobHistory()`). Started, Subject, Status and Length sort on the server, as
 a paged table does ([Sortable tables](#table-and-row-conventions)).
 
+- **Subject is a `RecordChip`** that opens the gateway or device on its tab of this page, drawer open
+  (`captureSubjectUrl`), where the page lists it: a recording's subject by its id, a playback's by the
+  Sparkplug ID its capture recorded (`findSubject`, from `CaptureTab.jsx`). Any other is its name, or
+  that Sparkplug ID, as text. **Started by** is a chip that opens the person on Access Control › People
+  for a viewer who may open that page, as the Audit Trail and the Imported table link a person, and
+  their name for anyone else.
 - **The search is the toolbar's first control**, as on every list page, and `/` focuses it. It writes
   `?search=`. `jobSearchText()` is what it matches, one field to a line: the capture's note, the file's
   name, the subject's name and Sparkplug ID, who started the job (their name, and their id), the status
@@ -4137,8 +4143,8 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Metrics | Derived | Name, Definition | | | Description | Kind | Units | |
   | Metrics | Uncatalogued | Name, Declared By | | | Devices | Last Declared | Datatype | |
   | Automations | automations | Automation, Enabled, Firing now | | | | Applies because | Last fired | Watches |
-  | Capture | Gateways | Gateway, Stored capture | | | | Type | | Sparkplug ID |
-  | Capture | Devices | Device, Stored capture | | | Gateway | Type | | Sparkplug ID |
+  | Capture | Gateways | Gateway, Stored capture | | | | Type | | |
+  | Capture | Devices | Device, Stored capture | | | Gateway | Type | | |
   | Areas | areas | Area, Devices | | | Gateways | | Cells | |
   | Vocabulary | Imported | Vocabulary | | | Imported by, Imported | Concepts, In use | What it is, Version | Definitions |
   | Capture | Captures | Started, Subject, Status, Failure | | | | | Started by | Length |

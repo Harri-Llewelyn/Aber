@@ -1391,20 +1391,22 @@ describe('the details panel', () => {
     expect(within(panel).getByText(/pre-trip bearing vibration baseline/)).toBeInTheDocument()
   })
 
-  it('opens on Enter or Space from the focused row, and not from the copy chip in it', async () => {
-    api.listCaptures.mockResolvedValue([CAPTURE])
+  it('opens on Enter or Space from the focused row, and not from the gateway chip in it', async () => {
+    const before = window.location.pathname + window.location.search
+    window.history.replaceState(null, '', '/capture/device')
     renderTab()
-    const row = (await screen.findByText('Line 1 Gateway')).closest('tr')
+    const row = (await screen.findByText('CNC Spindle')).closest('tr')
     expect(row).toHaveClass('row-selectable')
     expect(row).toHaveAttribute('tabindex', '0')
 
-    fireEvent.keyDown(within(row).getByRole('button', { name: /Sparkplug ID/i }), { key: 'Enter' })
-    expect(panelAction(/Download/)).toBeNull()
+    fireEvent.keyDown(within(row).getByRole('link', { name: /Line 1 Gateway/ }), { key: 'Enter' })
+    expect(panelAction(/Record Capture/)).toBeNull()
 
     fireEvent.keyDown(row, { key: 'Enter' })
-    expect(panelAction(/Download/)).toBeInTheDocument()
+    expect(panelAction(/Record Capture/)).toBeInTheDocument()
     fireEvent.keyDown(row, { key: ' ' })
-    expect(panelAction(/Download/)).toBeNull()
+    expect(panelAction(/Record Capture/)).toBeNull()
+    window.history.replaceState(null, '', before)
   })
 
   it('carries the subject\'s icon, and Record as its one primary action, listed first', async () => {

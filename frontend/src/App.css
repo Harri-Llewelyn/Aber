@@ -9417,6 +9417,10 @@ ol.gateway-steps {
   border-bottom: 1px solid var(--border);
 }
 .capture-strips:empty { display: none; }
+/* A Captures or Playbacks row's Started: the date and the time each stay on one line. */
+.capture-history-when { white-space: nowrap; }
+/* A history's subject as text, in a one-line TagList as a chip is, shrinks with its cell. */
+.tag-list-shown > .capture-history-subject-text { min-width: 0; }
 /* A file dragged over the card: the look of a drop zone with a file over it, and a line saying what a drop does. */
 .capture-card-drop { border-color: var(--accent); }
 /* A failed job's message on the Captures and Playbacks tabs (CaptureHistory). A row opens no drawer,
