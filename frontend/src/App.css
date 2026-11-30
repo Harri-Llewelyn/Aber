@@ -6338,9 +6338,15 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
    class's cap. */
 .trail-timeline > .trail-list-scroll { flex-shrink: 1; min-height: 0; max-height: none; }
 
-/* A time is one line at every width. The entity, who and the changed fields take a share of the
-   card each and cut their text to it (OverflowText), so a long name never widens the table. */
-.trail-list .trail-list-time { white-space: nowrap; }
+/* A time's date and its time each stay whole, so a narrow card gives it two lines, never more. No
+   word in the list breaks inside itself: the entity, who and the changed fields take a share of the
+   card each and cut their text to it (OverflowText), so a long name never widens the table, and the
+   entity gives way before an action's longest word would break. */
+.trail-list .trail-list-when { white-space: nowrap; }
+@container table (min-width: 1100px) {
+  .trail-list td.trail-list-time { white-space: nowrap; }
+}
+.table-fit.trail-list td { overflow-wrap: normal; }
 .trail-list .trail-list-entity-cell { width: 32%; }
 .trail-list .trail-list-who { width: 16%; }
 .trail-list .trail-list-fields { width: 22%; }

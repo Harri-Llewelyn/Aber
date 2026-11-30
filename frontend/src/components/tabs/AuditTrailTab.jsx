@@ -483,6 +483,25 @@ export function nearestInTime(laneEvents, at) {
   return best
 }
 
+/**
+ * A time as toLocaleString() writes it, its date and its time each one unbroken part, so a narrow
+ * column takes two lines, never three. The text is the same; where the date does not lead it, it is one
+ * part.
+ */
+export function DateThenTime({ ts }) {
+  const d = new Date(ts)
+  const whole = d.toLocaleString()
+  const date = d.toLocaleDateString()
+  const rest = whole.startsWith(date) ? whole.slice(date.length) : ''
+  const gap = rest.search(/\s/)
+  if (gap < 0) return <span className="trail-list-when">{whole}</span>
+  return (
+    <>
+      <span className="trail-list-when">{date + rest.slice(0, gap)}</span>{rest[gap]}<span className="trail-list-when">{rest.slice(gap + 1)}</span>
+    </>
+  )
+}
+
 /** The keys that step the open drawer: along its lane, or to the lane above or below. */
 const STEP_KEYS = {
   ArrowLeft: { along: -1 }, ArrowRight: { along: 1 }, ArrowUp: { across: -1 }, ArrowDown: { across: 1 },
@@ -2329,7 +2348,7 @@ export function AuditTrailTab({ userRole, showToast }) {
           toggle()
         }}
       >
-        <td className="trail-list-time"><time dateTime={e.timestamp}>{new Date(e.timestamp).toLocaleString()}</time></td>
+        <td className="trail-list-time"><time dateTime={e.timestamp}><DateThenTime ts={e.timestamp} /></time></td>
         <td className="trail-list-entity-cell">{listEntity(e)}</td>
         <td className="fit-700">
           <span className="trail-list-category"><TrailMarker kind={a.kind} />{MARKERS[a.kind].label}</span>

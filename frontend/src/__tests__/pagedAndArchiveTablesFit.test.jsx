@@ -1,9 +1,12 @@
 import React from 'react'
+import fs from 'node:fs'
+import path from 'node:path'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CaptureTab } from '../components/tabs/CaptureTab'
 import { ColdStorageTab } from '../components/tabs/ColdStorageTab'
 import { HistoryTab } from '../components/tabs/HistoryTab'
+import { DateThenTime } from '../components/tabs/AuditTrailTab'
 
 /**
  * What the Captures, Playbacks, Cold Storage and History tables need besides their fit steps
@@ -136,5 +139,22 @@ describe('History\'s Metric picker', () => {
     // A metric with no unit shows the muted dash every empty list cell is.
     expect(link.closest('tr').children[1]).toHaveTextContent(/^—$/)
     expect(link.closest('tr').children[1]).toHaveClass('cell-meta')
+  })
+})
+
+describe('the Audit Trail list in a narrow card', () => {
+  it('keeps a time\'s date and its time each whole, reading as toLocaleString() writes it', () => {
+    const ts = '2026-11-30T08:46:02Z'
+    const { container } = render(<DateThenTime ts={ts} />)
+    expect(container.textContent).toBe(new Date(ts).toLocaleString())
+    const parts = [...container.querySelectorAll('.trail-list-when')].map(part => part.textContent)
+    expect(parts).toHaveLength(2)
+    expect(parts[0].startsWith(new Date(ts).toLocaleDateString())).toBe(true)
+  })
+
+  it('breaks no word inside itself: the time\'s parts do not wrap, and the cells wrap only between words', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf8')
+    expect(css).toContain('.trail-list .trail-list-when { white-space: nowrap; }')
+    expect(css).toContain('.table-fit.trail-list td { overflow-wrap: normal; }')
   })
 })

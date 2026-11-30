@@ -1234,7 +1234,9 @@ the events `load()` holds, under the same search, filters, classes and window, 2
   column at no width rather than taking it out from under the heading's span.
 - **It is a real table**: a caption, six column headers, and rows in the read's order, so a screen
   reader moves through the events in order (WCAG 2.2 SC 1.3.1). It fits its card (`table-fit`):
-  Changed fields goes below 1100px, Who below 880px and Category below 700px. Time never wraps.
+  Changed fields goes below 1100px, Who below 880px and Category below 700px. No word in it breaks
+  inside itself: Time keeps its date and its time each whole (`DateThenTime`), so a narrow card gives
+  it two lines, and the Entity gives way before an action's longest word would break.
 - **Only the timeline has Expand all.** The row above the list holds the key alone, at its
   right-hand end, as the key is the Category column's filter.
 

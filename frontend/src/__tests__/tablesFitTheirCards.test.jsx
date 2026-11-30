@@ -196,8 +196,8 @@ const ONLY_SOMETIMES = {
 
 /**
  * The column a README row's rows are named by, where it is not the first. That name is cut to one line
- * and slides (OverflowText) rather than wrapping: the Audit Trail's list opens with Time, which never
- * wraps, and its Entity is a chip or a lane's label.
+ * and slides (OverflowText) rather than wrapping: the Audit Trail's list opens with Time, whose date
+ * and time each stay whole, and its Entity is a chip or a lane's label.
  */
 const NAMED_BY = { 'Audit Trail events': 'Entity' }
 /** Tables led by a time, not a name: nothing in it breaks after a separator. */
