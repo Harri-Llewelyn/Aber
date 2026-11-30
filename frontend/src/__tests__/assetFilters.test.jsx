@@ -112,8 +112,8 @@ const noop = () => {}
  */
 const deviceTableRows = () => {
   const table = [...document.querySelectorAll('table')]
-    .find(t => within(t).queryByText('Device UUID'))
-  if (!table) throw new Error('no table on the page carries a Device UUID column')
+    .find(t => within(t).queryByText('Metric groups'))
+  if (!table) throw new Error('no table on the page carries a Metric groups column')
   return within(table.querySelector('tbody')).queryAllByRole('row')
 }
 

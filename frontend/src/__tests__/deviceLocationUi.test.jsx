@@ -6,7 +6,7 @@ import { api } from '../api'
 import { supabase } from '../lib/supabaseClient'
 import { tabLink } from '../test/tabBar'
 import { filterList, offered, pick } from '../test/listFilters'
-import { helpTipText } from '../test/tooltips'
+import { helpTipText, tooltipOf } from '../test/tooltips'
 import { pressHeld } from '../test/dialogs'
 
 /**
@@ -96,7 +96,7 @@ beforeEach(() => vi.clearAllMocks())
 describe('the cell column', () => {
   // Scoped to the roster's Cell column. The only table is the roster while Registered is the tab.
   const cellColumn = () =>
-    within(screen.getByRole('table')).getAllByRole('row')[1].querySelectorAll('td')[4]
+    within(screen.getByRole('table')).getAllByRole('row')[1].querySelectorAll('td')[1]
 
   it('shows the resolved cell for a device that follows its gateway, with no "set on device" note', async () => {
     await show([device()])
@@ -104,17 +104,24 @@ describe('the cell column', () => {
     expect(within(cellColumn()).queryByText('Set on device')).not.toBeInTheDocument()
   })
 
-  it('marks an explicitly filed device, since it will not move with its gateway', async () => {
+  it('keeps an explicitly filed device to one line, and its drawer says the cell was set on the device', async () => {
     await show([device({ cell_id: CELL_2, location_scope: 'cell', effective_cell_id: CELL_2, location_source: 'explicit' })])
     expect(within(cellColumn()).getByText('Paint Shop')).toBeInTheDocument()
-    expect(within(cellColumn()).getByText('Set on device')).toBeInTheDocument()
+    expect(within(cellColumn()).queryByText(/set on device/i)).not.toBeInTheDocument()
+
+    fireEvent.click(within(document.querySelector('.page-main')).getByText('CNC_01'))
+    const location = [...document.querySelectorAll('.context-panel .context-field')]
+      .find(f => f.querySelector('.context-field-label')?.textContent.startsWith('Location'))
+    expect(location).toHaveTextContent('Paint Shop(set on device)')
   })
 
-  it('warns when a device is filed in a cell its gateway does not serve', async () => {
+  it('flags a device filed in a cell its gateway does not serve on the cell chip, in the warning colour', async () => {
     await show([device({
       cell_id: CELL_2, location_scope: 'cell', effective_cell_id: CELL_2, location_source: 'explicit', cell_mismatch: true
     })])
-    expect(within(cellColumn()).getByText(/Gateway elsewhere/)).toBeInTheDocument()
+    const flag = within(cellColumn()).getByText('GATEWAY ELSEWHERE')
+    expect(flag).toHaveClass('chip-flag', 'chip-flag-warning')
+    expect(tooltipOf(flag.closest('a'))).toBe('Open Paint Shop on the Cells page. Its gateway serves Assembly.')
   })
 
   it('renders Unassigned as a warning rather than an em dash', async () => {
@@ -572,9 +579,9 @@ describe('the Location row in the context panel', () => {
     expect(value.textContent).toBe('Site-Wide(from gateway)')
   })
 
-  it('drops "(from gateway)" for a device filed on itself', async () => {
+  it('says (set on device), not (from gateway), for a device filed on itself', async () => {
     const value = await location({ cell_id: CELL_2, location_scope: 'cell', location_source: 'explicit' })
-    expect(value.textContent).toBe('North Shop›Paint Shop')
+    expect(value.textContent).toBe('North Shop›Paint Shop(set on device)')
     expect(helpTipText('What Location means')).toMatch(/^Set on the device itself/)
   })
 

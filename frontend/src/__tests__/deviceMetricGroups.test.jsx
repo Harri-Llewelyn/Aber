@@ -117,7 +117,7 @@ describe('the roster', () => {
     await show()
 
     const heads = [...document.querySelectorAll('.page-main thead th')].map(h => h.textContent)
-    expect(heads).toEqual(['Name', 'Device UUID', 'Status', 'Metric groups', 'Cell'])
+    expect(heads).toEqual(['Name', 'Cell', 'Gateway', 'Status', 'Metric groups'])
 
     const groups = cellOf('Press_01', 'Metric groups')
     expect(groups.textContent).toBe('AxesController')
@@ -254,7 +254,8 @@ describe('the drawer', () => {
     expect(labels).toContain('Metric groups')
     expect(labels).not.toContain('Classification')
     const row = [...panel().querySelectorAll('dt')].find(dt => dt.textContent.startsWith('Metric groups'))
-    expect(row.nextElementSibling.textContent).toBe('Axes, Controller')
+    // The table's tags, in their own case.
+    expect([...row.nextElementSibling.querySelectorAll('.chip')].map(t => t.textContent)).toEqual(['Axes', 'Controller'])
   })
 
   it('shows each finding as a warning badge in the subtitle, its hover text listing the metrics', async () => {

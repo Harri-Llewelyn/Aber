@@ -10,7 +10,7 @@ import { trackRequest } from '../../lib/apiActivity'
 import { PERMISSION_UUIDS, REALTIME_ENABLED, refreshInterval } from '../../constants'
 import { usePolling } from '../../hooks/usePolling'
 import { requiresRolesTitle } from '../../hooks/usePermissions'
-import { breakAfterSeparators, formatDateTime, formatRelative, plural } from '../../utils/format'
+import { NO_VALUE, breakAfterSeparators, formatDateTime, formatRelative, plural } from '../../utils/format'
 import { namesListed } from '../../utils/drawerWarnings'
 import { useRealtimeTable } from '../../hooks/useRealtimeTable'
 import { edgeFunctionErrorMessage } from '../../utils/edgeFunctionError'
@@ -34,6 +34,8 @@ import { StaticField } from '../common/StaticField'
 import { Tooltip } from '../common/Tooltip'
 import { usePendingAction } from '../../hooks/usePendingAction'
 import { TagList } from '../common/TagList'
+import { gatewayDotStyle } from '../common/StatusBadge'
+import { GATEWAY_STATUS_LABELS, gatewayDisplayStatus } from '../../utils/gatewayStatus'
 import { Model3DUploader } from '../common/Model3DUploader'
 import { QuarantinePayloadCell } from '../common/QuarantinePayloadCell'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
@@ -731,6 +733,30 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     [areas]
   )
 
+  /** A device's metric groups as tags, in their own case: names, not records and not states. */
+  const metricGroupTags = (device) => deviceTagList(device, schemasForDevice(device, schemas))
+    .map(tag => ({ key: tag, className: 'chip', content: tag }))
+
+  /**
+   * The gateway serving a device, as a chip that opens it on the Gateways page, its live status the
+   * dot and the tooltip's words: the roster's Gateway column and the drawer's Serving Gateway.
+   */
+  const gatewayChip = (device) => {
+    const gw = gatewayById.get(device.active_gateway_id) || null
+    const status = gw && !gw.is_archived ? gatewayDisplayStatus(gw) : null
+    return (
+      <RecordChip
+        kind="gateways"
+        to={gatewayUrl(device.active_gateway_id)}
+        onNavigate={() => onSelectGateway?.(device.active_gateway_id)}
+        name={gw?.gateway_name || device.gateway_name || device.active_gateway_id}
+        dot={status ? gatewayDotStyle(status) : gw && { background: 'var(--text-muted)' }}
+        note={status && `Its status is ${GATEWAY_STATUS_LABELS[status] ?? status}.`}
+        flag={gw?.is_archived && { text: 'ARCHIVED', tone: 'warning' }}
+      />
+    )
+  }
+
   // A device an operator needs to act on: quarantined, past its provisioning window with no birth
   // (24h+), carrying a finding (unmodelled metrics, a value out of vocabulary), or with a location
   // finding. No device resolves to an archived cell: the database refuses the archive while one does.
@@ -809,11 +835,14 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   // Each column sorts on what its cell shows. Status puts a firing alert first, the worst severity
   // first, then an acknowledged one, then the lifecycle badge (statusSortRank(), as Gateways sorts);
   // a suppressed alert is no alert. An archived device has no lifecycle state (archived is its own
-  // axis, utils/deviceStatus.js), so it goes last either way, as does a device with no modelled group
-  // or no cell resolved.
+  // axis, utils/deviceStatus.js), so it goes last either way, as does a device with no modelled group,
+  // no cell resolved or no gateway. Gateway sorts by the gateway's name.
   const rosterSortColumns = useMemo(() => ({
     name: { type: 'text', value: a => a.asset_name },
-    uuid: { type: 'text', value: a => a.asset_id },
+    gateway: {
+      type: 'text',
+      value: a => (a.active_gateway_id ? gatewayById.get(a.active_gateway_id)?.gateway_name || a.gateway_name || null : null)
+    },
     status: {
       type: 'rank',
       value: a => (a.is_archived ? null : statusSortRank(alertFor(a), deviceStatusBadge(a).tone))
@@ -828,7 +857,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
         ? locationSourceLabel(a.location_source)
         : cellById.get(a.effective_cell_id)?.cell_name || null)
     }
-  }), [alertFor, schemas, cellById])
+  }), [alertFor, schemas, cellById, gatewayById])
   const [filteredAssets, rosterSort] = useSortableRows(matchingAssets, rosterSortColumns, { active: view === 'registered' })
   const [quarantineRows, quarantineSort] = useSortableRows(quarantine, QUARANTINE_SORT, { active: view === 'quarantine' })
 
@@ -1254,10 +1283,10 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
               <thead>
                 <tr>
                   <SortHeader sort={rosterSort} column="name">Name</SortHeader>
-                  <SortHeader sort={rosterSort} column="uuid" className="fit-id fit-520" title="The id to quote in a query, a ticket or an API call. The Sparkplug id is derived from it.">Device UUID</SortHeader>
-                  <SortHeader sort={rosterSort} column="status" title="Its lifecycle state, any alert, and any finding. Sorts by the alert, then the lifecycle state.">Status</SortHeader>
-                  <SortHeader sort={rosterSort} column="group" className="fit-700" style={{ width: 'auto' }} title="The metric groups the device's schemas model: the part of each metric name before its first /.">Metric groups</SortHeader>
                   <SortHeader sort={rosterSort} column="cell" className="fit-520" title="The device's own cell if it has one, otherwise its gateway's. A cell set on the device stays if the gateway moves.">Cell</SortHeader>
+                  <SortHeader sort={rosterSort} column="gateway" className="fit-880" title="The gateway serving it, its dot the gateway's live status.">Gateway</SortHeader>
+                  <SortHeader sort={rosterSort} column="status" title="Its lifecycle state, any alert, and any finding. Sorts by the alert, then the lifecycle state.">Status</SortHeader>
+                  <SortHeader sort={rosterSort} column="group" className="fit-1100" style={{ width: 'auto' }} title="The metric groups the device's schemas model: the part of each metric name before its first /.">Metric groups</SortHeader>
                 </tr>
               </thead>
               <tbody>
@@ -1293,8 +1322,68 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                             <ArchivedBadge size="sm" className="cell-tag" />
                           )}
                         </td>
-                        <td className="fit-id fit-520">
-                          <CopyableId value={a.asset_id} label="Device UUID" onNotify={showToast} />
+                        <td className="fit-520 device-record-cell">
+                          {(() => {
+                            // The resolved cell, one line: the cell, and the area of an Area-Wide
+                            // lane, are chips that open them. Where the cell came from is the drawer's
+                            // Location; a cell its gateway does not serve is the chip's flag.
+                            const gw = gatewayById.get(a.active_gateway_id) || null
+                            const cell = cellById.get(a.effective_cell_id)
+
+                            // Every lane that resolves to no cell, not just Site-Wide: use
+                            // NON_CELL_SOURCES, or a simulated device reads as Unassigned.
+                            if (NON_CELL_SOURCES.has(a.location_source)) {
+                              const area = isAreaWideSource(a.location_source) ? areaById.get(a.effective_area_id) : null
+                              const areaName = area?.area_name || 'its area'
+                              const gwName = a.gateway_name || gw?.gateway_name || 'its gateway'
+                              const lane = (
+                                <Badge size="sm"
+                                       title={a.location_source === SOURCE_SITE_WIDE
+                                         ? 'Asserted to have no single cell — campus-wide or mobile'
+                                         : a.location_source === SOURCE_AREA_WIDE
+                                           ? `Asserted to have no single cell — serves the whole of ${areaName}`
+                                           : a.location_source === SOURCE_FOLLOWED_SITE
+                                             ? `Follows its gateway, ${gwName}, which serves the whole campus`
+                                             : a.location_source === SOURCE_FOLLOWED_AREA
+                                               ? `Follows its gateway, ${gwName}, which serves the whole of ${areaName}`
+                                               : noCellReason(gw) || 'Resolves to a lane rather than to a cell'}>
+                                  {locationSourceLabel(a.location_source)}
+                                </Badge>
+                              )
+                              // A line of its own, as a chip is, so the row is no taller for a badge.
+                              return (
+                                <div className="device-location device-location-line">
+                                  {area && <RecordChip kind="areas" to={areaUrl(area.area_id)} onNavigate={() => onSelectArea?.(area.area_id)} icon={<AreaIcon area={area} size={11} />} name={area.area_name} />}
+                                  {lane}
+                                </div>
+                              )
+                            }
+                            if (!cell) {
+                              return (
+                                <div className="device-location device-location-line">
+                                  <Badge tone="warning" size="sm"
+                                         icon={<IconAlertTriangle size={10} />}
+                                         title={unassignedHint(a, gw) || 'No cell resolved'}>
+                                    Unassigned
+                                  </Badge>
+                                </div>
+                              )
+                            }
+                            return (
+                              <RecordChip
+                                kind="cells"
+                                to={cellUrl(cell.cell_id)}
+                                onNavigate={() => onSelectCell?.(cell.cell_id)}
+                                icon={<CellIcon cell={cell} size={11} />}
+                                name={cell.cell_name}
+                                note={a.cell_mismatch && `Its gateway serves ${cellById.get(a.gateway_cell_id)?.cell_name || 'another cell'}.`}
+                                flag={a.cell_mismatch && { text: 'GATEWAY ELSEWHERE', tone: 'warning' }}
+                              />
+                            )
+                          })()}
+                        </td>
+                        <td className="fit-880 device-record-cell">
+                          {a.active_gateway_id ? gatewayChip(a) : <span className="cell-meta">{NO_VALUE}</span>}
                         </td>
                         <td>
                           {a.is_archived ? (
@@ -1332,79 +1421,19 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                             })()
                           )}
                         </td>
-                        <td className="fit-700">
-                          {(() => {
-                            const tags = deviceTagList(a, schemasForDevice(a, schemas))
-                            if (tags.length === 0) return '—'
-
-                            // Collapsed past four: a tri-standard schema yields six or more groups.
-                            return <TagList limit={4} tags={tags.map(tag => ({
-                              key: tag,
-                              className: 'badge badge-sm badge-neutral',
-                              content: tag
-                            }))} />
-                          })()}
-                        </td>
-                        <td className="fit-520" style={{ maxWidth: '170px' }}>
-                          {(() => {
-                            // The resolved cell and how it was resolved: following the gateway and
-                            // set-on-device behave differently when the gateway is reassigned. The
-                            // cell, and the area of an Area-Wide lane, are chips that open them.
-                            const gw = gatewayById.get(a.active_gateway_id) || null
-                            const cell = cellById.get(a.effective_cell_id)
-
-                            // Every lane that resolves to no cell, not just Site-Wide: use
-                            // NON_CELL_SOURCES, or a simulated device reads as Unassigned.
-                            if (NON_CELL_SOURCES.has(a.location_source)) {
-                              const area = isAreaWideSource(a.location_source) ? areaById.get(a.effective_area_id) : null
-                              const areaName = area?.area_name || 'its area'
-                              const gwName = a.gateway_name || gw?.gateway_name || 'its gateway'
-                              const lane = (
-                                <Badge size="sm"
-                                       title={a.location_source === SOURCE_SITE_WIDE
-                                         ? 'Asserted to have no single cell — campus-wide or mobile'
-                                         : a.location_source === SOURCE_AREA_WIDE
-                                           ? `Asserted to have no single cell — serves the whole of ${areaName}`
-                                           : a.location_source === SOURCE_FOLLOWED_SITE
-                                             ? `Follows its gateway, ${gwName}, which serves the whole campus`
-                                             : a.location_source === SOURCE_FOLLOWED_AREA
-                                               ? `Follows its gateway, ${gwName}, which serves the whole of ${areaName}`
-                                               : noCellReason(gw) || 'Resolves to a lane rather than to a cell'}>
-                                  {locationSourceLabel(a.location_source)}
-                                </Badge>
-                              )
-                              return area ? (
-                                <div className="device-location">
-                                  <RecordChip kind="areas" to={areaUrl(area.area_id)} onNavigate={() => onSelectArea?.(area.area_id)} icon={<AreaIcon area={area} size={11} />} name={area.area_name} />
-                                  {lane}
-                                </div>
-                              ) : lane
-                            }
-                            if (!cell) {
-                              return (
-                                <Badge tone="warning" size="sm"
-                                       icon={<IconAlertTriangle size={10} />}
-                                       title={unassignedHint(a, gw) || 'No cell resolved'}>
-                                  Unassigned
-                                </Badge>
-                              )
-                            }
-                            return (
-                              <>
-                                <RecordChip kind="cells" to={cellUrl(cell.cell_id)} onNavigate={() => onSelectCell?.(cell.cell_id)} icon={<CellIcon cell={cell} size={11} />} name={cell.cell_name} />
-                                {a.location_source === SOURCE_EXPLICIT && (
-                                  <div className="cell-meta">Set on device</div>
-                                )}
-                                {a.cell_mismatch && (
-                                  <Tooltip text={`Its gateway serves ${cellById.get(a.gateway_cell_id)?.cell_name || 'another cell'}`}>
-                                    <div className="cell-flag cell-flag-warning">
-                                      <IconAlertTriangle size={10} /> Gateway elsewhere
-                                    </div>
-                                  </Tooltip>
-                                )}
-                              </>
-                            )
-                          })()}
+                        <td className="fit-1100">
+                          {/* Names in their own case, not records: one line of those that fit, then
+                              "and N more", which opens the device's details. */}
+                          <TagList
+                            line
+                            tags={metricGroupTags(a)}
+                            more={{
+                              to: deviceUrl(a.asset_id),
+                              title: `Open ${a.asset_name}'s details, which list every metric group`,
+                              noun: 'metric groups',
+                              onNavigate: () => setSelectedId(a.asset_id)
+                            }}
+                          />
                         </td>
                       </tr>
                     </React.Fragment>
@@ -1834,20 +1863,6 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           // publishes under, and the id the device publishes under.
           sparkplugTopicField({ index: sparkplugTopics, device: selectedDevice, gateway: selectedGateway }),
           {
-            // A link, not a picker: rebinding lives in Edit Details behind an explicit save.
-            label: 'Serving Gateway',
-            full: true,
-            value: selectedDevice.active_gateway_id ? (
-              <RecordChip
-                kind="gateways"
-                to={gatewayUrl(selectedDevice.active_gateway_id)}
-                onNavigate={() => onSelectGateway?.(selectedDevice.active_gateway_id)}
-                name={selectedGateway?.gateway_name || selectedDevice.gateway_name || selectedDevice.active_gateway_id}
-              />
-            ) : null,
-            help: "The edge node carrying this device's data. Reassign it in Edit Details."
-          },
-          {
             // One row for where the device is: Area › Cell, the lane standing in for a cell, or
             // Unassigned. The resolved location, not the explicit override; "(from gateway)" marks
             // a device that follows its gateway, which moves when the gateway does.
@@ -1886,6 +1901,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                   )}
                   {place}
                   {isFollowedSource(source) && <span className="cell-meta">(from gateway)</span>}
+                  {source === SOURCE_EXPLICIT && <span className="cell-meta">(set on device)</span>}
                 </div>
               )
             })(),
@@ -1903,6 +1919,14 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           },
           // Where the location puts its readings in the Unified Namespace, or why nowhere.
           ...(selectedUns ? [selectedUns] : []),
+          {
+            // A link, not a picker: rebinding lives in Edit Details behind an explicit save. After
+            // where the device is, as the roster's Cell column comes before its Gateway.
+            label: 'Serving Gateway',
+            full: true,
+            value: selectedDevice.active_gateway_id ? gatewayChip(selectedDevice) : null,
+            help: "The edge node carrying this device's data. Reassign it in Edit Details."
+          },
           {
             // Resolved through schemasForDevice: every `device_submodels` row
             // (`submodel_schema_ids`), since a device may carry several.
@@ -1929,7 +1953,11 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           },
           {
             label: 'Metric groups',
-            value: deviceTagList(selectedDevice, schemasForDevice(selectedDevice, schemas)).join(', ') || null,
+            // Every group, as the table's tags.
+            value: (() => {
+              const tags = metricGroupTags(selectedDevice)
+              return tags.length ? <TagList tags={tags} limit={tags.length} /> : null
+            })(),
             full: true,
             help: "The metric groups this device's schemas model: the part of each metric name before its first /."
           },

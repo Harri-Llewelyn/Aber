@@ -3397,6 +3397,7 @@ that describes a component keeps the detail, and *Not* names what to use instead
 | `NotificationHistory` | The top bar's bell, and the list behind it | |
 | `NotObserved` | A figure with no fresh value: Not observed, never a zero or the last value | A field with no value: `StaticField`'s Not set |
 | `PersonName` | A person's display name, with their email | The account's own mark: `AccountAvatar` |
+| `StatusBadge` | A gateway's status chip; `gatewayDotStyle()` is the same status as a record chip's dot | Any other status: `Badge` |
 | `Toast` | The toasts in the corner; a page calls the showToast it is given | |
 
 #### A button, or a value to copy
@@ -3470,7 +3471,6 @@ second page uses one of these, its row moves to the group it belongs to.
 | Devices | `Model3DViewer` | The 3D model itself, to turn | |
 | Devices | `QuarantinePayloadCell` | A held birth's metric names, in a cell | Any other tags: `TagList` |
 | Devices | `SchemaPicker` | Schemas to choose from, found by name or by a metric | |
-| Gateways | `StatusBadge` | A gateway's status chip | Any other status: `Badge` |
 | History | `alertBands` | When an alert was firing, as bands on a chart | |
 | History | `AlertKey` | The key to the alert bands, with a link to the alerts | |
 | History | `ChartTimeline` | One time axis over a page's charts | |
@@ -4129,7 +4129,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
   | Gateways | gateways | Gateway Name, Status | | | Location | Type | Devices | |
   | Cells | cells | Cell, Area | | | Gateways | | Devices | |
-  | Devices | Registered | Name, Status | | | | | Metric groups | Device UUID, Cell |
+  | Devices | Registered | Name, Status | | | Metric groups | Gateway | | Cell |
   | Devices | Quarantine | Reported Name | | Discovered At | Payload | | Gateway | Published ID, Actions |
   | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description | |
   | Metrics | Metric Catalog | Name, Units | Category | Standard | Description | Semantic ID | Datatype | |
@@ -4169,7 +4169,8 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   line). It works the same whether the scroller is a `.card-fill` card body or a `.table-scroll`.
 - **A badge is one line** (`.badge`, `white-space: nowrap`). Its pill radius rounds a badge that
   wraps into an oval. A long label widens its column instead, or is split into several badges that
-  wrap between them (`badgeOneLine.test.js`). A devices column has no summary of figures: each
+  wrap between them (`badgeOneLine.test.js`). Every badge is one height: a 1px border, transparent
+  unless its variant draws one, so a row with a bordered badge is no taller (`badgeOneHeight.test.js`). A devices column has no summary of figures: each
   device is a chip whose dot says its state.
 - **A row that opens a side panel has `row-selectable` and shows a chevron.** The CSS draws it on
   the row's last cell as a mask, reserving space on the right; a row without the class shows none.
@@ -4230,7 +4231,9 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   gateway; the Devices roster's Metric groups need no pin, since a finding is no longer in the list.
   An entry's `chip` is a `RecordChip`, drawn as it is. With `more`, the rest is one link to the page
   that lists them ("and N more", named "and N more devices" by its `noun`), not "+N": the Gateways,
-  Cells, Areas and Schemas tables' devices open on the Devices page filtered to them.
+  Cells, Areas and Schemas tables' devices open on the Devices page filtered to them. Metric groups
+  are not records: the Devices roster draws each as a plain `.chip` in its own case, and its "and N
+  more" opens the device's drawer (`onNavigate`).
   - **`line` measures what fits.** The cell's width is watched (`useTrackWidth()`), and each chip's
     natural width and the widest "and N more" are read once off-screen (`.tag-list-measure`), again
     when the chips or the fonts change. It shows the whole chips that fit with room for the link, up to

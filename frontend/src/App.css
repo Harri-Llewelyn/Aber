@@ -2023,7 +2023,7 @@ tbody tr.table-group-foot:hover { background: none; }
 @container entities (max-width: 760px) {
   .table-entities tr:not(.table-group-row) > :is(th, td) { padding-left: 8px; padding-right: 8px; }
   .table-entities th { letter-spacing: 0; }
-  .table-entities td > .badge { padding: 3px 6px; letter-spacing: 0; }
+  .table-entities td > .badge { padding: 2px 5px; letter-spacing: 0; }
   .table-entities-archived th:nth-child(1) { width: 25%; }
   .table-entities-archived th:nth-child(2) { width: 19%; }
   .table-entities-archived th:nth-child(3) { width: 20%; }
@@ -2138,7 +2138,7 @@ tbody tr.table-group-foot:hover { background: none; }
 /* The System page's badges close up below 880px, as the Entities tables' do, and below 700px a
    header may take two lines, so the five columns left fit a 600px window's card. */
 @container table (max-width: 879px) {
-  .table-system td .badge { padding: 3px 6px; letter-spacing: 0; }
+  .table-system td .badge { padding: 2px 5px; letter-spacing: 0; }
 }
 @container table (max-width: 699px) {
   .table-system th { white-space: normal; }
@@ -2535,12 +2535,15 @@ td.row-actions, th.row-actions {
 
 /* ===== Badges ===== */
 /* A badge is one line: its pill radius would round a wrapped badge into an oval. A long label in a
-   narrow cell widens the column instead, so a long summary is split into one badge per figure. */
+   narrow cell widens the column instead, so a long summary is split into one badge per figure. Every
+   badge has a 1px border, transparent unless its variant draws one, inside the same 3px, so a bordered
+   badge is no taller than a tinted one and a table's rows are one height. */
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
+  padding: 2px 9px;
+  border: 1px solid transparent;
   white-space: nowrap;
   border-radius: var(--radius-pill);
   font-size: 12px;
@@ -3648,7 +3651,7 @@ textarea.form-control { resize: vertical; }
   background: var(--bg-card);
 }
 
-.summary-card-badge .badge { padding-block: 0; line-height: 16px; }
+.summary-card-badge .badge { padding-block: 0; line-height: 14px; }
 .summary-card-chevron { margin-left: auto; }
 
 .summary-card-value,
@@ -8692,7 +8695,7 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
   min-width: 0;
 }
 .schema-picker-head { min-height: 24px; font-size: 13px; }
-.schema-picker-head .badge { padding-block: 1px; }
+.schema-picker-head .badge { padding-block: 0; }
 .schema-picker-name { font-weight: 600; }
 .schema-picker-version,
 .schema-picker-detail { font-size: 11px; color: var(--text-muted); }
@@ -8716,6 +8719,12 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
   align-items: center;
   gap: 4px 6px;
 }
+
+/* The Devices table's Cell and Gateway: a chip is as wide as its name, so a long one is cut here,
+   ending in an ellipsis, rather than taking the room of the columns beside it. In the table an area
+   and its Area-Wide badge keep to one line, the area's name cut, so every row is one height. */
+.table-fit td.device-record-cell { max-width: 200px; }
+.device-location-line { flex-wrap: nowrap; min-width: 0; }
 
 /* The device export dialog's formats: a radio and its name, with the hint indented beneath. */
 .device-export-formats {
@@ -8924,6 +8933,9 @@ ol.gateway-steps {
 }
 
 .table-group-label-muted { color: var(--text-muted); }
+/* A metric group's heading is its name, in its own case (MotionDevice), as the Devices table's tags
+   are: capitals are kept for a state. */
+.metric-table .table-group-label { text-transform: none; letter-spacing: 0; font-size: 13px; }
 
 .schema-change-cell { max-width: 280px; }
 
