@@ -87,7 +87,13 @@ const COMPLETE: Record<string, unknown> = {
 
 function record(nameplate: Record<string, unknown> | null, more: Partial<DeviceRecord> = {}): DeviceRecord {
   return {
-    device: { id: "d1", sparkplug_id: "dev1", name: "Lathe 1 on the shopfloor" },
+    // One DBIRTH declares each metric it writes a birth value for.
+    device: {
+      id: "d1",
+      sparkplug_id: "dev1",
+      name: "Lathe 1 on the shopfloor",
+      last_birth_metrics: (more.config ?? []).map((row) => row.metric_name),
+    },
     config: [],
     links: [],
     catalog: [],

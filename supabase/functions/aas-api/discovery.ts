@@ -127,7 +127,8 @@ async function indexedDevices(client: Client, column: string, values: string[]):
 
 /**
  * The catalog metrics a device may publish a concept under: those that carry its id as their own or as
- * a further one, and the literal fallbacks. More than buildEnvironment() reads, which takes the first.
+ * a further one, and the literal fallbacks. More than buildEnvironment() reads, which takes one of them
+ * per device, from the metrics that device's last DBIRTH declared.
  */
 async function metricsPublishing(client: Client, semanticId: string, fallbacks: string[]): Promise<string[]> {
   const [own, further]: Record<string, unknown>[][] = await Promise.all([

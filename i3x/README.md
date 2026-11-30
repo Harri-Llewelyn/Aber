@@ -258,8 +258,8 @@ The mappings that are decisions rather than mechanics:
     device states only at birth, the two are one value: ingestion keeps a DBIRTH's values in
     `asset_config`, not the historian, and the fill reads them there. Each is kept
     here until the device publishes it again, as its metric's value is. The metric that answers a
-    Machinery id is the one the shell's join picks from the whole catalogue: an own id first, then a
-    further id, each the first by name.
+    Machinery id is the one the shell's join picks for that device, among the metrics its last DBIRTH
+    declared: an own id first, then a further id, each the first by name in code-unit order.
   - **It is not held to its device's liveness,** as the shell's nameplate is not. It is `Good` while a
     field has a value, whatever its device's state, at the newest time one was recorded or published.
     With no field yet, its value is null and `GoodNoData`, as a device's is. It stays out of the

@@ -196,6 +196,7 @@ Deno.test("supplementalIdsByMetric lists each metric's ids sorted and once, and 
 function nameplateRecord(supplemental: DeviceRecord["supplemental"], carrier = "m5") {
   const rows = record(supplemental);
   rows.config = [{ metric_name: "Machine/Serial", val_string: "SN-PUBLISHED" }];
+  rows.device = { ...rows.device, last_birth_metrics: ["Machine/Serial"] };
   // The carrier of the further id comes before the metric that has the id as its own, which a device
   // published nothing under.
   rows.catalog = [
@@ -221,13 +222,22 @@ Deno.test("the nameplate join finds a metric by a further id", () => {
   assert.equal(serial(rows).description[0].text, "Published by the device at DBIRTH.");
 });
 
-Deno.test("a metric carrying the concept as its own id answers before one carrying it as a further id", () => {
-  // m4 carries the Machinery id as its own and the device publishes nothing under it, so the field
-  // is the operator's, not m5's, which carries it as a further id.
+Deno.test("on one device a metric carrying the concept as its own id answers before one carrying it as a further id", () => {
+  // The device declares m4, which carries the Machinery id as its own, with no value, so the field is
+  // the operator's, not m5's, which carries it as a further id.
   const rows = nameplateRecord([]);
+  rows.device = { ...rows.device, last_birth_metrics: ["Machine/Idle", "Machine/Serial"] };
   rows.nameplate = { serial_number: "SN-OPERATOR" };
   assert.equal(serial(rows).value, "SN-OPERATOR");
   assert.equal(serial(rows).description[0].text, "Recorded against the asset by an operator.");
+});
+
+Deno.test("a metric carrying the concept as its own id answers only on a device that declares it", () => {
+  // m4 is in the catalog, but this device's DBIRTH did not declare it, so m5 answers by its further id.
+  const rows = nameplateRecord([]);
+  rows.nameplate = { serial_number: "SN-OPERATOR" };
+  assert.equal(serial(rows).value, "SN-PUBLISHED");
+  assert.equal(serial(rows).description[0].text, "Published by the device at DBIRTH.");
 });
 
 Deno.test("a metric with no id of its own joins on no further id", () => {

@@ -448,7 +448,7 @@ def _read_address_space(pg: PostgrestClient) -> dict:
         "device_schemas": schemas_by_device,
         "metric_catalog": catalog,
         "nameplates": {row["device_id"]: row for row in nameplates},
-        "nameplate_answering": A.nameplate_answering_metrics(catalog, further),
+        "nameplate_candidates": A.nameplate_candidates(catalog, further),
     }
 
 
@@ -597,8 +597,9 @@ def _build_objects(space: dict) -> Dict[str, dict]:
     modelled_by_set: Dict[tuple, tuple] = {}
 
     nameplates = space.get("nameplates") or {}
-    answering = space.get("nameplate_answering") or {}
-    # A Nameplate's elementId -> (its device's sparkplug_id, its device_nameplate row or None).
+    candidates = space.get("nameplate_candidates") or {}
+    # A Nameplate's elementId -> (its device's sparkplug_id, its device_nameplate row or None, the
+    # metric that answers each field on that device).
     nameplates_by_eid: Dict[str, tuple] = {}
 
     devices_by_gateway: Dict[str, List[str]] = {}
@@ -628,6 +629,7 @@ def _build_objects(space: dict) -> Dict[str, dict]:
             location.get("effective_area_id"), cell_ids, area_ids,
         )
         nameplate = nameplates.get(device["id"])
+        answering = A.nameplate_answering_metrics(candidates, declared)
         has_nameplate = A.has_nameplate(nameplate, declared, answering)
         obj = A.device_object(device, parent, type_id, schema, source_type_id=source_type_id,
                               metric_ids=[m["elementId"] for m in metrics], extensions=extensions,
@@ -636,7 +638,7 @@ def _build_objects(space: dict) -> Dict[str, dict]:
         if has_nameplate:
             plate = A.nameplate_object(obj["elementId"])
             objects[plate["elementId"]] = plate
-            nameplates_by_eid[plate["elementId"]] = (obj["elementId"], nameplate)
+            nameplates_by_eid[plate["elementId"]] = (obj["elementId"], nameplate, answering)
         children.setdefault(parent, []).append(obj["elementId"])
         if gateway:
             devices_by_gateway.setdefault(gateway["sparkplug_id"], []).append(obj["elementId"])
@@ -700,8 +702,9 @@ def _build_types(space: dict) -> List[dict]:
     types = list(A.SYNTHETIC_TYPES) + list(A.METRIC_FALLBACK_TYPES)
     # The Nameplate's type, while a device in the space has one, as a metric's type is served while
     # its catalog row is.
-    nameplates, answering = space.get("nameplates") or {}, space.get("nameplate_answering") or {}
-    if any(A.has_nameplate(nameplates.get(d["id"]), _declared(d), answering)
+    nameplates, candidates = space.get("nameplates") or {}, space.get("nameplate_candidates") or {}
+    if any(A.has_nameplate(nameplates.get(d["id"]), _declared(d),
+                           A.nameplate_answering_metrics(candidates, _declared(d)))
            for d in space.get("devices") or ()):
         types.append(A.NAMEPLATE_TYPE)
     metric_types = {row["name"]: A.metric_type_from_catalog(row) for row in _measured_metrics(space)}
@@ -2286,8 +2289,8 @@ def _current_value(objects, space: dict, element_id: str, unfilled=frozenset()):
     # A device's Nameplate, resolved as the shell's is from the values its metric components serve.
     plate = (space.get("_nameplates_by_eid") or {}).get(element_id)
     if plate is not None:
-        sid, row = plate
-        return A.nameplate_value(row, metrics_for(sid), space.get("nameplate_answering") or {},
+        sid, row, answering = plate
+        return A.nameplate_value(row, metrics_for(sid), answering,
                                  declared=set(_declared(devices_by_sid[sid])), unread=sid in unfilled)
     # A metric: `<sparkplug_id>/<metric name>`, split at the first `/`.
     sid, _, name = element_id.partition("/")

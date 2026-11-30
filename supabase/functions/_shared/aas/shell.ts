@@ -1408,10 +1408,14 @@ export function buildEnvironment(record: DeviceRecord): BuiltShell {
     templates.map((row) => [String(row.id_short), String(row.semantic_id)]),
   );
 
-  // A metric carrying the id as its own answers before one carrying it as a further id, so adding a
-  // further id never moves a field from the metric that was answering it. Of two at one step the first
-  // by name answers, whatever order the catalog was read in. i3x/address_space.py joins alike.
-  const catalogInNameOrder = [...catalog].sort((a, b) =>
+  // Each concept is answered from the metrics the device's last DBIRTH declared. Among them a metric
+  // carrying the id as its own answers before one carrying it as a further id, so adding a further id
+  // never moves a field from the metric answering it on this device. Of two at one step the first by
+  // name in code-unit order answers. i3x/address_space.py and the Nameplate editor (api.js) join alike.
+  const declared = new Set(
+    (Array.isArray(device.last_birth_metrics) ? device.last_birth_metrics : []).map(String),
+  );
+  const catalogInNameOrder = catalog.filter((m) => declared.has(String(m.name))).sort((a, b) =>
     String(a.name) < String(b.name) ? -1 : String(a.name) > String(b.name) ? 1 : 0
   );
   const catalogBySemanticId = new Map<string, Record<string, unknown>>();
