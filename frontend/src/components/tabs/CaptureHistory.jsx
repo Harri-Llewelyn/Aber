@@ -12,6 +12,7 @@ import { ListFoot } from '../common/ListFoot'
 import { LoadingState } from '../common/LoadingState'
 import { PersonName } from '../common/PersonName'
 import { RecordChip } from '../common/RecordChip'
+import { TagList } from '../common/TagList'
 import { Tooltip } from '../common/Tooltip'
 import { IconPlay, IconRecord } from '../common/Icons'
 import { formatBytes, formatDateTime, formatDuration, plural } from '../../utils/format'
@@ -348,6 +349,12 @@ function HistoryRow({ kind, job, name, findSubject }) {
 }
 
 /**
+ * One chip as a one-line column draws it, so a long name is cut to its cell rather than widening the
+ * table.
+ */
+const OneChip = ({ id, chip }) => <TagList line tags={[{ key: id, chip }]} />
+
+/**
  * What a job was about: a recording's subject, or the subject of the capture a playback played. A
  * subject the page lists is a chip that opens it on its tab of this page, drawer open; any other is
  * its name, or the Sparkplug ID it was recorded under.
@@ -356,11 +363,9 @@ function subjectOf(kind, job, findSubject) {
   const listed = listedSubjectOf(kind, job, findSubject)
   if (listed) {
     return (
-      <RecordChip
-        kind={listed.kind === 'device' ? 'devices' : 'gateways'}
-        to={captureSubjectUrl(listed.kind, listed.id)}
-        page="Capture"
-        name={listed.name}
+      <OneChip
+        id={listed.id}
+        chip={<RecordChip kind={listed.kind === 'device' ? 'devices' : 'gateways'} to={captureSubjectUrl(listed.kind, listed.id)} page="Capture" name={listed.name} />}
       />
     )
   }
@@ -387,7 +392,7 @@ function lengthOf(kind, job) {
 function Starter({ id, name }) {
   const linked = useContext(PeopleLinked)
   if (!id) return <span className="context-field-empty">—</span>
-  if (name && linked) return <RecordChip kind="user_roles" to={personUrl(id)} name={name} />
+  if (name && linked) return <OneChip id={id} chip={<RecordChip kind="user_roles" to={personUrl(id)} name={name} />} />
   if (name) return <Tooltip text={id}><span><PersonName name={name} /></span></Tooltip>
   return <Tooltip text={id}><span className="mono">{String(id).slice(0, 8)}</span></Tooltip>
 }
