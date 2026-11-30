@@ -87,6 +87,8 @@ const pins = () => [...document.querySelectorAll('.area-card .area-plan-pin')]
 const pinNames = () => pins().map(p => p.getAttribute('aria-label'))
 const lanes = () => [...document.querySelectorAll('.site-lanes > .site-lane')]
 const panel = () => document.querySelector('.context-panel')
+/** North Shop's tree in the open panel: what says the panel is on that area. */
+const northShopTree = () => within(panel()).queryByRole('list', { name: 'North Shop: its cells, gateways and devices' })
 const follows = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 const grid = () => document.querySelector('.shopfloor-grid')
 
@@ -371,12 +373,12 @@ describe('SiteMapTab draws the areas on the Site Map', () => {
     const pinOnCard = (name) => within(areaCards()[0]).getByRole('button', { name })
     fireEvent.click(pinOnCard('Bay 1'))
     // A pin opens its area's panel, at its cell's branch.
-    expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
+    expect(northShopTree()).toBeInTheDocument()
     expect(within(panel()).getByRole('button', { name: 'Show the gateways in Bay 1' })).toHaveAttribute('aria-expanded', 'true')
     expect(pinOnCard('Bay 1')).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: /Simulated/ }))
-    expect(within(panel()).queryByText('2 Cells · 1 Gateway · 2 Devices')).toBeNull()
+    expect(northShopTree()).toBeNull()
     expect(within(panel()).getByText('Simulated')).toBeInTheDocument()
     expect(pinOnCard('Bay 1')).toHaveAttribute('aria-pressed', 'false')
     expect(within(areaCards()[0]).getByRole('button', { name: 'North Shop' })).toHaveAttribute('aria-pressed', 'false')
@@ -385,7 +387,7 @@ describe('SiteMapTab draws the areas on the Site Map', () => {
   it('opens an area from its name, listing its cells, gateways and devices as a tree', async () => {
     await renderSiteMap()
     fireEvent.click(within(areaCards()[0]).getByRole('button', { name: 'North Shop' }))
-    expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
+    expect(northShopTree()).toBeInTheDocument()
     // The plan is drawn beside the panel, so the panel does not describe it.
     expect(within(panel()).queryByText(/plan uploaded/i)).toBeNull()
     // The top level is the cells, each a link to its page, then Area-Wide; every branch is closed.
@@ -429,11 +431,11 @@ describe('SiteMapTab draws the areas on the Site Map', () => {
   it('opens the area from the card itself, and leaves a pin to its own cell', async () => {
     await renderSiteMap()
     fireEvent.click(areaCards()[0].querySelector('.area-plan'))
-    expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
+    expect(northShopTree()).toBeInTheDocument()
 
     // A pin stops its own click: it opens its cell's branch, and the card does not close the panel.
     fireEvent.click(within(areaCards()[0]).getByRole('button', { name: 'Bay 1' }))
-    expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
+    expect(northShopTree()).toBeInTheDocument()
     expect(within(panel()).getByRole('button', { name: 'Show the gateways in Bay 1' })).toHaveAttribute('aria-expanded', 'true')
 
     // And the name still closes what it opened, rather than the card reopening it behind.
@@ -468,7 +470,7 @@ describe('SiteMapTab draws the areas on the Site Map', () => {
     fireEvent.keyDown(within(card).getByRole('button', { name: 'Bay 1' }), { key: 'Enter' })
     expect(document.querySelector('.context-panel-open')).toBeNull()
     fireEvent.keyDown(card, { key: 'Enter' })
-    expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
+    expect(northShopTree()).toBeInTheDocument()
     fireEvent.keyDown(card, { key: ' ' })
     await waitFor(() => expect(document.querySelector('.context-panel-open')).toBeNull())
   })
@@ -531,7 +533,7 @@ describe('SiteMapTab draws the areas on the Site Map', () => {
       api.get.mockImplementation(routeGet({ areas: [{ ...areaA, is_archived: true }, areaB] }))
       render(<SiteMapTab showToast={vi.fn()} hasPermission={() => true} onSelectCell={vi.fn()} onNavigateTab={vi.fn()} />)
       await waitFor(() => expect(document.querySelector('.context-panel-open')).toBeTruthy())
-      expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
+      expect(northShopTree()).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Show archived areas/ })).toHaveAttribute('aria-pressed', 'true')
       const name = screen.getByRole('button', { name: 'North Shop' })
       expect(name).toHaveAttribute('aria-pressed', 'true')
@@ -819,19 +821,24 @@ describe('AreasTab files cells into areas', () => {
     expect(devices[1].querySelector('.chip-flag-muted')).toHaveTextContent('AREA-WIDE')
     expect(devices[0].querySelector('.chip-flag-muted')).toBeNull()
 
+    // The panel's tree counts the same: the two devices on its label, and the Area-Wide gateway as a
+    // gateway, the archived one left out. The subtitle does not say it again.
     fireEvent.click(screen.getByText('North Shop'))
-    expect(within(panel()).getByText('2 Cells · 2 Gateways · 2 Devices')).toBeInTheDocument()
+    expect(within(panel()).getByText(/^Cells, Gateways and Devices \(\d\/2 online\)$/)).toBeInTheDocument()
+    expect(panel().querySelector('.context-panel-subtitle')).toBeNull()
+    const wide = within(northShopTree()).getByRole('button', { name: /^Show the Area-Wide/ })
+    expect(wide.closest('.place-tree-row')).toHaveTextContent('1 gateway · 1 device')
+    expect(panel()).not.toHaveTextContent('Old_Gateway')
   })
 
-  it('counts and lists only active cells in the panel, as the table does', async () => {
+  it('lists only active cells in the panel, as the table does', async () => {
     api.get.mockImplementation(routeGet({
       cells: [...cells, { cell_id: 'cell-old', cell_name: 'Old Bay', area_id: 'area-a', is_archived: true, gateways: [], gateway_count: 0 }]
     }))
     await renderAreas()
     fireEvent.click(screen.getByText('North Shop'))
-    expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
     // The tree is what is in service, as on the Site Map; the Cells page's lifecycle filter finds the rest.
-    const tree = within(panel()).getByRole('list', { name: /^North Shop: its cells/ })
+    const tree = northShopTree()
     expect(within(tree).getByRole('link', { name: /^Bay 1/ })).toBeInTheDocument()
     expect(within(tree).queryByRole('link', { name: /Old Bay/ })).toBeNull()
   })

@@ -442,12 +442,7 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
       title: lane.title,
       // In the lane's hue, not the accent every other panel's icon takes.
       icon: <LaneIcon size={16} className={`${lane.className}-icon`} />,
-      subtitle: (
-        <>
-          {stateBadge(stateOf(laneAssets), laneAssets)}
-          <Badge size="sm">{plural(laneGateways.length, 'Gateway')} · {plural(laneAssets.length, 'Device')}</Badge>
-        </>
-      ),
+      subtitle: stateBadge(stateOf(laneAssets), laneAssets),
       fields: [
         { label: 'What this lane holds', value: lane.hint, full: true },
         laneGateways.length === 0 && laneAssets.length === 0
@@ -473,7 +468,6 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
     const areaCells = cellsOf(selectedArea)
     const wide = areaWideOf(selectedArea)
     const devices = [...areaCells.flatMap(cellDevicesOf), ...wide.devices]
-    const gateways = [...areaCells.flatMap(cellGatewaysOf), ...wide.gateways]
     const state = stateOf(devices)
     const AreaGlyph = areaIconComponent(selectedArea.icon)
     const nodes = areaNodes(selectedArea, areaCells, ix)
@@ -484,8 +478,6 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
       subtitle: (
         <>
           {stateBadge(state, devices)}
-          {/* The card's own tally, which a narrow card drops. */}
-          <Badge size="sm">{plural(areaCells.length, 'Cell')} · {plural(gateways.length, 'Gateway')} · {plural(devices.length, 'Device')}</Badge>
           {selectedArea.is_archived && <ArchivedBadge size="sm" />}
         </>
       ),
