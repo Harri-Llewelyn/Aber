@@ -2062,13 +2062,13 @@ describe('the Captures and Playbacks tabs', () => {
     await waitFor(() => expect(bodyRows()).toHaveLength(2))
     const [failed, stored] = bodyRows()
     expect(within(failed).getByText('Failed')).toBeInTheDocument()
-    expect(within(failed).getByText(/its shutdown had no time left to upload it/)).toHaveClass('capture-history-failure')
+    expect(within(failed).getByText(/its shutdown had no time left to upload it/).closest('td')).toHaveClass('capture-history-failure')
     expect(stored.querySelector('.capture-history-failure')).toBeEmptyDOMElement()
     unmount()
 
     at('/capture/playbacks')
     renderTab()
-    expect(await within(await findTable()).findByText('publishing stopped after 7 of 9 messages'))
+    expect((await within(await findTable()).findByText('publishing stopped after 7 of 9 messages')).closest('td'))
       .toHaveClass('capture-history-failure')
   })
 

@@ -355,18 +355,20 @@ export function BackupsTab({ showToast, hasPermission }) {
             />
           ) : (
             <div className="table-wrap">
-              <table>
+              {/* Fits its card: Holds goes first, then Retention, Origin, Note, Off site, and Size with
+                  Release, and the run's drawer has each (App.css). */}
+              <table className="table-fit">
                 <thead>
                   <tr>
                     <SortHeader sort={sort} column="when" title="When the backup was taken, or when a run without one ended. A run's panel gives every time.">When</SortHeader>
-                    <SortHeader sort={sort} column="status" title="How the run ended, with the reason when it failed or was withdrawn">Status</SortHeader>
-                    <SortHeader sort={sort} column="origin" title="Whether a person asked for the run or the schedule started it">Origin</SortHeader>
-                    <SortHeader sort={sort} column="note" title="The note kept with the backup, saying why it was taken">Note</SortHeader>
-                    <SortHeader sort={sort} column="size" title="The size of every file in the backup together">Size</SortHeader>
-                    <ColumnHeader title="The components the backup holds. A run's panel gives each file and its size.">Holds</ColumnHeader>
-                    <ColumnHeader title="Why the backup is still kept, or that the retention window applies">Retention</ColumnHeader>
-                    <SortHeader sort={sort} column="offsite" title="Whether the encrypted copy has reached the off-site bucket. Waiting: a coming poll copies it, newest first. A dash: no destination.">Off site</SortHeader>
-                    <th className="row-actions" aria-label="Actions" />
+                    <SortHeader sort={sort} column="status" className="backup-run-status" title="How the run ended, with the reason when it failed or was withdrawn">Status</SortHeader>
+                    <SortHeader sort={sort} column="origin" className="fit-1100" title="Whether a person asked for the run or the schedule started it">Origin</SortHeader>
+                    <SortHeader sort={sort} column="note" className="fit-880" title="The note kept with the backup, saying why it was taken">Note</SortHeader>
+                    <SortHeader sort={sort} column="size" className="fit-520" title="The size of every file in the backup together">Size</SortHeader>
+                    <ColumnHeader className="fit-1400" title="The components the backup holds. A run's panel gives each file and its size.">Holds</ColumnHeader>
+                    <ColumnHeader className="fit-1280" title="Why the backup is still kept, or that the retention window applies">Retention</ColumnHeader>
+                    <SortHeader sort={sort} column="offsite" className="fit-700" title="Whether the encrypted copy has reached the off-site bucket. Waiting: a coming poll copies it, newest first. A dash: no destination.">Off site</SortHeader>
+                    <th className="row-actions fit-520" aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody>
@@ -867,7 +869,8 @@ function RunRow({ run, inFloor, offsiteBase: base, retentionDays, releasing, onR
   const badge = STATUS_BADGES[run.status] || { tone: 'neutral', label: run.status }
   const outcome = runOutcome(run)
 
-  const none = <td className="cell-meta">{NO_VALUE}</td>
+  // A column's dash, in its step.
+  const none = (fit) => <td className={`cell-meta ${fit}`}>{NO_VALUE}</td>
 
   return (
     <tr
@@ -882,7 +885,7 @@ function RunRow({ run, inFloor, offsiteBase: base, retentionDays, releasing, onR
         {formatDateTime(runWhen(run))}
         {b && <div className="mono cell-meta">{b.stamp}</div>}
       </td>
-      <td>
+      <td className="backup-run-status">
         <Badge tone={badge.tone} size="sm">{badge.label}</Badge>
         {/* Cut to one line; the tooltip, and the run's panel, give the whole of it. */}
         {outcome && (
@@ -893,19 +896,19 @@ function RunRow({ run, inFloor, offsiteBase: base, retentionDays, releasing, onR
           </Tooltip>
         )}
       </td>
-      <td className="backup-run-short">{run.origin === 'requested' ? 'On request' : 'Scheduled'}</td>
-      <td className={run.note ? undefined : 'cell-meta'}>{run.note || NO_VALUE}</td>
+      <td className="backup-run-short fit-1100">{run.origin === 'requested' ? 'On request' : 'Scheduled'}</td>
+      <td className={run.note ? 'fit-880' : 'cell-meta fit-880'}>{run.note || NO_VALUE}</td>
       {b ? (
         <>
-          <td className="backup-run-short">{formatBytes(b.size_bytes)}</td>
-          <td><Tooltip text={componentSummary(b.components)} describe={false}><div className="backup-run-holds"><OverflowText>{componentSummary(b.components)}</OverflowText></div></Tooltip></td>
-          <td className="backup-run-short"><RetentionCell backup={b} kept={keptBecause(b, { inFloor, retentionDays })} retentionDays={retentionDays} /></td>
-          <td className="backup-run-short"><OffsiteCell backup={b} base={base} /></td>
+          <td className="backup-run-short fit-520">{formatBytes(b.size_bytes)}</td>
+          <td className="fit-1400"><Tooltip text={componentSummary(b.components)} describe={false}><div className="backup-run-holds"><OverflowText>{componentSummary(b.components)}</OverflowText></div></Tooltip></td>
+          <td className="backup-run-short fit-1280"><RetentionCell backup={b} kept={keptBecause(b, { inFloor, retentionDays })} retentionDays={retentionDays} /></td>
+          <td className="backup-run-short fit-700"><OffsiteCell backup={b} base={base} /></td>
         </>
       ) : (
-        <>{none}{none}{none}{none}</>
+        <>{none('fit-520')}{none('fit-1400')}{none('fit-1280')}{none('fit-700')}</>
       )}
-      <td className="row-actions">
+      <td className="row-actions fit-520">
         {b?.pinned && (
           <ActionButton
             className="btn btn-ghost btn-sm"

@@ -10,6 +10,8 @@ import { SchemasTab } from '../components/tabs/SchemasTab'
 import { MetricsTab } from '../components/tabs/MetricsTab'
 import { AutomationsTab } from '../components/tabs/AutomationsTab'
 import { CaptureTab } from '../components/tabs/CaptureTab'
+import { BackupsTab } from '../components/tabs/BackupsTab'
+import { ColdStorageTab } from '../components/tabs/ColdStorageTab'
 import { AreasTab } from '../components/tabs/AreasTab'
 import { VocabularyTab } from '../components/tabs/VocabularyTab'
 import { SystemTab } from '../components/tabs/SystemTab'
@@ -32,6 +34,9 @@ vi.mock('../api', async () => {
       readAutomations: vi.fn(), automationsForEntity: vi.fn(), findEntities: vi.fn(),
       listCaptures: vi.fn(), activeCaptureJob: vi.fn(), recentCaptureJobs: vi.fn(),
       activePlaybackJob: vi.fn(), recentPlaybackJobs: vi.fn(), displayNamesFor: vi.fn(),
+      jobHistory: vi.fn(), listBackupRuns: vi.fn(), backupRunSummary: vi.fn(), activeBackupJob: vi.fn(), newestBackupIds: vi.fn(),
+      backupOffsiteDestination: vi.fn(), historianBackupState: vi.fn(), platformBackupState: vi.fn(),
+      listColdStorage: vi.fn(), coldArchiveBacklog: vi.fn(), rawTelemetryWindow: vi.fn(), archiveCredentialIsSet: vi.fn(),
       enrolmentReadiness: vi.fn(), gatewayHoldsBrokerCredential: vi.fn(),
     },
   }
@@ -102,6 +107,24 @@ const AUTOMATIONS = {
   active: [], history: [],
 }
 const CAPTURE_GATEWAY = { ...GATEWAY, is_archived: false }
+/** A finished recording, a finished playback, a backup run and a cold storage object: the paged and archive tables. */
+const JOB = {
+  id: '00000000-0000-4000-8000-000000001000', status: 'FAILED', subject_kind: 'gateway', gateway_id: GATEWAY.gateway_id, device_id: null,
+  gateways: { name: GATEWAY.name, sparkplug_id: GATEWAY.sparkplug_id }, devices: null, subject_sparkplug_id: GATEWAY.sparkplug_id,
+  capture_storage_path: `${GATEWAY.sparkplug_id}/a.json`, captures: { note: null, subject_sparkplug_id: GATEWAY.sparkplug_id },
+  created_at: '2026-10-29T10:59:07+00:00', elapsed_seconds: 125, bytes: 1024, messages_sent: 4, messages_total: 5,
+  requested_by: 'u-admin', error: 'the broker refused the subscription',
+}
+const RUN = {
+  id: 'e0000000-0000-4000-8000-000000000001', status: 'COMPLETED', origin: 'requested', note: 'Before the upgrade', error: null,
+  created_at: '2026-11-24T03:14:00Z', started_at: '2026-11-24T03:15:00Z', finished_at: '2026-11-24T03:20:00Z',
+  backup: { id: 'f0000000-0000-4000-8000-000000000001', job_id: 'run-1', stamp: '20261124T031500Z', size_bytes: 7340032, components: [], pinned: true, released_at: null, taken_at: '2026-11-24T03:15:00Z', offsite_state: 'COPIED' },
+}
+const CHUNK = {
+  chunk_name: '_hyper_1_38_chunk', range_start: '2026-04-02T00:00:00Z', range_end: '2026-04-09T00:00:00Z', row_count: 1000, object_bytes: 4938,
+  object_key: 'site=broughton-7f3a9c21/dataset=telemetry/v=1/year=2026/month=04/20260402T000000Z-20260409T000000Z.parquet',
+  state: 'failed', on_cold_storage: false, claimed_at: '2026-08-30T09:40:00Z', dropped_at: null, last_error: 'upload timed out',
+}
 
 const ROUTES = [
   ['/api/v1/gateways', [CAPTURE_GATEWAY]], ['/api/v1/devices', [DEVICE]], ['/api/v1/cells', [CELL]], ['/api/v1/areas', [AREA]],
@@ -120,6 +143,13 @@ beforeEach(() => {
   api.activePlaybackJob.mockResolvedValue(null)
   api.recentCaptureJobs.mockResolvedValue([])
   api.recentPlaybackJobs.mockResolvedValue([])
+  api.jobHistory.mockResolvedValue({ rows: [JOB], total: 1, more: false })
+  api.listBackupRuns.mockResolvedValue({ runs: [RUN], total: 1 })
+  api.backupRunSummary.mockResolvedValue({ firstRecordedAt: '2026-08-01T02:30:00Z' })
+  for (const read of [api.activeBackupJob, api.backupOffsiteDestination, api.historianBackupState, api.platformBackupState, api.coldArchiveBacklog, api.rawTelemetryWindow]) read.mockResolvedValue(null)
+  api.newestBackupIds.mockResolvedValue([])
+  api.listColdStorage.mockResolvedValue([CHUNK])
+  api.archiveCredentialIsSet.mockResolvedValue(false)
   api.displayNamesFor.mockResolvedValue(new Map([['u-admin', 'Ada Admin']]))
   api.automationsForEntity.mockResolvedValue([])
 })
@@ -140,6 +170,10 @@ const PAGES = {
   'Automations automations': ['/automations', () => <AutomationsTab {...props} />],
   'Capture Gateways': ['/capture', () => <CaptureTab {...props} />],
   'Capture Devices': ['/capture/device', () => <CaptureTab {...props} />],
+  'Capture Captures': ['/capture/captures', () => <CaptureTab {...props} />],
+  'Capture Playbacks': ['/capture/playbacks', () => <CaptureTab {...props} />],
+  'Backups runs': ['/backups', () => <BackupsTab {...props} />],
+  'Cold Storage catalogue': ['/cold-storage', () => <ColdStorageTab {...props} />],
   'Areas areas': ['/areas', () => <AreasTab {...props} />],
   'Vocabulary Imported': ['/vocabulary/imported', () => <VocabularyTab {...props} />],
   'System services': ['/system', () => <SystemTab {...props} />],
@@ -149,6 +183,9 @@ const ONLY_SOMETIMES = {
   // Drawn only on a list narrowed to one entity (`?entity=`).
   'Automations automations': ['Applies because'],
 }
+
+/** Tables led by a time, not a name: nothing in it breaks after a separator. */
+const LED_BY_A_TIME = ['Capture Captures', 'Capture Playbacks', 'Backups runs']
 
 /** The README's table: `{ key, stays, steps: { N: [labels] } }` for each row. */
 function readmeRows() {
@@ -231,7 +268,7 @@ describe.each(readmeRows().map(r => [r.key, r]))('%s', (key, row) => {
     expect(stepOf(named[0])).toBeNull()
     const nameCell = rows[0].children[heads.indexOf(named[0])]
     const name = nameCell.querySelector('strong') || nameCell.querySelector('.mono') || nameCell
-    if (/[-_./:][^-_./:]/.test(name.textContent)) expect(name.querySelector('wbr'), `${key}: "${name.textContent}"`).toBeTruthy()
+    if (!LED_BY_A_TIME.includes(key) && /[-_./:][^-_./:]/.test(name.textContent)) expect(name.querySelector('wbr'), `${key}: "${name.textContent}"`).toBeTruthy()
     expect(zeroWidth(table.textContent)).toEqual([])
   })
 })
@@ -256,6 +293,12 @@ describe('App.css', () => {
     expect(block).toContain(`.table-fit tr.row-selectable > td:nth-last-child(1 of :not(${wider})) { --fit-chevron: ""; position: relative; padding-right: 40px; }`)
     // Where the cells have closed up, the last header shown keeps the room its sort arrow hangs in.
     if (n <= 880) expect(block).toContain(`.table-fit thead th:nth-last-child(1 of :not(${wider})) { padding-right: 16px; }`)
+  })
+
+  // A table with group rows keeps a hidden cell in its grid, where a wider step's chevron padding would
+  // show as a blank strip.
+  it.each(STEPS)('gives a cell hidden below %i back the padding a wider step gave it for the chevron', (n) => {
+    expect(blockOf(`max-width: ${n - 1}px`)).toContain(`.table-fit:has(.table-group-row) tr.row-selectable > td.fit-${n} { padding: 0; }`)
   })
 
   it('draws the moved chevron only where a step put it', () => {

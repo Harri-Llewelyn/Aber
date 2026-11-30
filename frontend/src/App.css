@@ -2043,7 +2043,9 @@ tbody tr.table-group-foot:hover { background: none; }
    opening or the rail closing is a narrower card. A column marked `fit-N` needs a card of N px: below
    that it is hidden, and the row's drawer has it. A table with group rows, which span every column,
    keeps the column in its grid at no width and no height instead: a column taken out would leave the
-   span a phantom one, which takes the room. The chevron moves to the last column shown. Text breaks anywhere rather than widen its column, a name after its
+   span a phantom one, which takes the room. The chevron moves to the last column shown, and a hidden cell
+   gives back the padding a wider step gave it for the chevron, or it would stay a blank 40px strip in the
+   grid. Text breaks anywhere rather than widen its column, a name after its
    separators first (breakAfterSeparators). An id column (`fit-id`) takes its share of the card and cuts
    its CopyableId to it. Below 880px the cells close up, and below 520px a table with no group rows wraps
    its header labels. The steps are the cards a 1920, 1366 and 600px window give, rail open or closed,
@@ -2071,24 +2073,28 @@ tbody tr.table-group-foot:hover { background: none; }
   .table-fit:not(:has(.table-group-row)) .fit-1400 { display: none; }
   .table-fit:has(.table-group-row) .fit-1400 { visibility: hidden; width: 0; padding: 0; font-size: 0; line-height: 0; }
   .table-fit:has(.table-group-row) .fit-1400 > * { display: none; }
+  .table-fit:has(.table-group-row) tr.row-selectable > td.fit-1400 { padding: 0; }
   .table-fit tr.row-selectable > td:nth-last-child(1 of :not(.fit-1400)) { --fit-chevron: ""; position: relative; padding-right: 40px; }
 }
 @container table (max-width: 1279px) {
   .table-fit:not(:has(.table-group-row)) .fit-1280 { display: none; }
   .table-fit:has(.table-group-row) .fit-1280 { visibility: hidden; width: 0; padding: 0; font-size: 0; line-height: 0; }
   .table-fit:has(.table-group-row) .fit-1280 > * { display: none; }
+  .table-fit:has(.table-group-row) tr.row-selectable > td.fit-1280 { padding: 0; }
   .table-fit tr.row-selectable > td:nth-last-child(1 of :not(.fit-1400, .fit-1280)) { --fit-chevron: ""; position: relative; padding-right: 40px; }
 }
 @container table (max-width: 1099px) {
   .table-fit:not(:has(.table-group-row)) .fit-1100 { display: none; }
   .table-fit:has(.table-group-row) .fit-1100 { visibility: hidden; width: 0; padding: 0; font-size: 0; line-height: 0; }
   .table-fit:has(.table-group-row) .fit-1100 > * { display: none; }
+  .table-fit:has(.table-group-row) tr.row-selectable > td.fit-1100 { padding: 0; }
   .table-fit tr.row-selectable > td:nth-last-child(1 of :not(.fit-1400, .fit-1280, .fit-1100)) { --fit-chevron: ""; position: relative; padding-right: 40px; }
 }
 @container table (max-width: 879px) {
   .table-fit:not(:has(.table-group-row)) .fit-880 { display: none; }
   .table-fit:has(.table-group-row) .fit-880 { visibility: hidden; width: 0; padding: 0; font-size: 0; line-height: 0; }
   .table-fit:has(.table-group-row) .fit-880 > * { display: none; }
+  .table-fit:has(.table-group-row) tr.row-selectable > td.fit-880 { padding: 0; }
   .table-fit tr.row-selectable > td:nth-last-child(1 of :not(.fit-1400, .fit-1280, .fit-1100, .fit-880)) { --fit-chevron: ""; position: relative; padding-right: 40px; }
   .table-fit tr:not(.table-group-row) > :is(th, td) { padding-left: 8px; padding-right: 8px; }
   .table-fit th { letter-spacing: 0; }
@@ -2099,6 +2105,7 @@ tbody tr.table-group-foot:hover { background: none; }
   .table-fit:not(:has(.table-group-row)) .fit-700 { display: none; }
   .table-fit:has(.table-group-row) .fit-700 { visibility: hidden; width: 0; padding: 0; font-size: 0; line-height: 0; }
   .table-fit:has(.table-group-row) .fit-700 > * { display: none; }
+  .table-fit:has(.table-group-row) tr.row-selectable > td.fit-700 { padding: 0; }
   .table-fit tr.row-selectable > td:nth-last-child(1 of :not(.fit-1400, .fit-1280, .fit-1100, .fit-880, .fit-700)) { --fit-chevron: ""; position: relative; padding-right: 40px; }
   .table-fit thead th:nth-last-child(1 of :not(.fit-1400, .fit-1280, .fit-1100, .fit-880, .fit-700)) { padding-right: 16px; }
 }
@@ -2106,6 +2113,7 @@ tbody tr.table-group-foot:hover { background: none; }
   .table-fit:not(:has(.table-group-row)) .fit-520 { display: none; }
   .table-fit:has(.table-group-row) .fit-520 { visibility: hidden; width: 0; padding: 0; font-size: 0; line-height: 0; }
   .table-fit:has(.table-group-row) .fit-520 > * { display: none; }
+  .table-fit:has(.table-group-row) tr.row-selectable > td.fit-520 { padding: 0; }
   .table-fit tr.row-selectable > td:nth-last-child(1 of :not(.fit-1400, .fit-1280, .fit-1100, .fit-880, .fit-700, .fit-520)) { --fit-chevron: ""; position: relative; padding-right: 40px; }
   .table-fit thead th:nth-last-child(1 of :not(.fit-1400, .fit-1280, .fit-1100, .fit-880, .fit-700, .fit-520)) { padding-right: 16px; }
   .table-fit:not(:has(.table-group-row)) th { white-space: normal; }
@@ -2141,6 +2149,10 @@ tbody tr.table-group-foot:hover { background: none; }
 .backup-run-failed { color: var(--danger-text); }
 .backup-run-holds { max-width: 28ch; }
 .backup-run-short { white-space: nowrap; }
+/* Status takes a share of a card the table fits, and the outcome is cut to it rather than widen the
+   table: the run's panel has the whole of it. */
+.table-fit .backup-run-status { width: 25%; }
+.table-fit .backup-run-outcome { contain: inline-size; }
 
 /* The load error above the summary cards and a backup in flight below them, each across the card:
    the body's padding is the gap, so the callout's own top margin goes. */
@@ -9052,6 +9064,8 @@ ol.gateway-steps {
 }
 /* The object key keeps its end (the span) when the column is narrow; see CopyableId truncate. */
 .cold-object-key { max-width: 46ch; }
+/* A row's count and size do not break: the table hides them before they would. */
+.cold-row-figure { white-space: nowrap; }
 .cold-destination-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -9112,8 +9126,13 @@ ol.gateway-steps {
 .capture-strips:empty { display: none; }
 /* A file dragged over the card: the look of a drop zone with a file over it, and a line saying what a drop does. */
 .capture-card-drop { border-color: var(--accent); }
-/* A failed job's message on the Captures and Playbacks tabs (CaptureHistory). */
-.capture-history-failure { min-width: 240px; font-size: 12px; color: var(--danger-text); }
+/* A failed job's message on the Captures and Playbacks tabs (CaptureHistory). A row opens no drawer,
+   so the column never hides: it takes a share of the card, and the message is cut to it with an
+   ellipsis that slides on hover or focus, the tooltip holding all of it. */
+td.capture-history-failure { font-size: 12px; color: var(--danger-text); }
+.table-fit .capture-history-failure { width: 30%; }
+.table-fit td.capture-history-failure { max-width: 0; }
+.capture-history-failure-text { display: block; min-width: 0; }
 .capture-drop-overlay {
   position: absolute;
   inset: 0;

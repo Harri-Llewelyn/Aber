@@ -7,11 +7,13 @@ import { IconDatabase, IconAlertTriangle } from '../common/Icons'
 import { CardHeading } from '../common/CardHeading'
 import { SummaryCard, SummaryCards } from '../common/SummaryCard'
 import { Badge } from '../common/Badge'
+import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { LoadingState } from '../common/LoadingState'
 import { SortHeader } from '../common/SortHeader'
 import { useSortableRows } from '../../hooks/useTableSort'
+import { useUrlState } from '../../hooks/useUrlState'
 import { rankIn } from '../../utils/tableSort'
-import { formatBytes, formatDate, NO_VALUE, plural } from '../../utils/format'
+import { breakAfterSeparators, formatBytes, formatDate, NO_VALUE, plural } from '../../utils/format'
 import { ColdStorageDestinationModal } from '../modals/ColdStorageDestinationModal'
 import { Tooltip } from '../common/Tooltip'
 import {
@@ -104,6 +106,14 @@ export function ColdStorageTab({ showToast, userRole }) {
   useEffect(() => { load(true) }, [load])
 
   const summary = useMemo(() => coldStorageSummary(rows), [rows])
+
+  // The object whose drawer is open, by its chunk's name, in the address as `?chunk=`. One the
+  // catalogue does not list leaves the address once the rows are in.
+  const [chunkName, setChunkName] = useUrlState('chunk')
+  const selected = rows.find(r => r.chunk_name === chunkName) || null
+  useEffect(() => {
+    if (!loading && chunkName && !selected) setChunkName('')
+  }, [loading, chunkName, selected, setChunkName])
 
   // Named once: cold_storage_rows() and cold_archive_backlog() both gate on these three roles in
   // their own bodies, so for anybody else both come back empty, and the empty state has to tell
@@ -247,53 +257,57 @@ export function ColdStorageTab({ showToast, userRole }) {
                 </div>
               ) : !error && (
                 <div className="table-wrap">
-                  <table>
+                  {/* Fits its card: Object goes first, then Rows and Size, then Range, and the row's
+                      drawer has each (App.css). */}
+                  <table className="table-fit">
                     <thead>
                       <tr>
                         <SortHeader sort={sort} column="chunk" title="The TimescaleDB chunk this object holds">Chunk</SortHeader>
-                        <SortHeader sort={sort} column="range" title="The span of time the chunk covers">Range</SortHeader>
-                        <SortHeader sort={sort} column="rows" title="Rows counted before export and re-checked against the written object">Rows</SortHeader>
-                        <SortHeader sort={sort} column="size" title="Size of the Parquet object on storage">Size</SortHeader>
+                        <SortHeader sort={sort} column="range" className="fit-520" title="The span of time the chunk covers">Range</SortHeader>
+                        <SortHeader sort={sort} column="rows" className="fit-700" title="Rows counted before export and re-checked against the written object">Rows</SortHeader>
+                        <SortHeader sort={sort} column="size" className="fit-700" title="Size of the Parquet object on storage">Size</SortHeader>
                         <SortHeader sort={sort} column="state" title="Where this chunk is in the export sequence">State</SortHeader>
-                        <SortHeader sort={sort} column="object" title="The object key, under year=YYYY/month=MM/">Object</SortHeader>
+                        <SortHeader sort={sort} column="object" className="fit-880" title="The object key, under year=YYYY/month=MM/">Object</SortHeader>
                       </tr>
                     </thead>
                     <tbody>
-                      {sortedRows.map(r => (
-                        <tr key={r.chunk_name}>
-                          <td className="mono">{r.chunk_name}</td>
-                          <td className="cell-meta">
-                            {formatDate(r.range_start)}
-                            {' → '}
-                            {formatDate(r.range_end)}
-                          </td>
-                          <td>{Number(r.row_count || 0).toLocaleString()}</td>
-                          <td>{formatBytes(r.object_bytes)}</td>
-                          <td>
-                            {/* The meaning is a tooltip and the dotted underline says so. */}
-                            <Badge
-                              tone={coldStateTone(r.state)}
-                              size="sm"
-                              className="badge-hint"
-                              title={coldStateMeaning(r.state)}
-                            >
-                              {coldStateLabel(r.state)}
-                            </Badge>
-                            {/* Shown, not hidden behind the badge: a chunk failing for a week is
-                                the one row here that needs a person. */}
-                            {r.state === COLD_STATES.FAILED && r.last_error && (
-                              <div className="cold-row-error">{r.last_error}</div>
-                            )}
-                          </td>
-                          <td>
-                            {/* Every key shares its site and dataset prefix, so the end, which
-                                names the span, is the part kept when it is cut. */}
-                            {r.object_key
-                              ? <CopyableId value={r.object_key} label="object key" onNotify={showToast} truncate="start" className="cold-object-key" />
-                              : <span className="cell-meta">—</span>}
-                          </td>
-                        </tr>
-                      ))}
+                      {sortedRows.map(r => {
+                        const toggle = () => setChunkName(name => (name === r.chunk_name ? '' : r.chunk_name))
+                        return (
+                          <tr
+                            key={r.chunk_name}
+                            className={`row-selectable${selected?.chunk_name === r.chunk_name ? ' row-selected' : ''}`}
+                            tabIndex={0}
+                            onClick={rowSelectHandler(toggle)}
+                            // Enter or Space on the row itself; a key pressed on the copy chip inside it stays the chip's.
+                            onKeyDown={e => {
+                              if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+                              e.preventDefault()
+                              toggle()
+                            }}
+                          >
+                            <td className="mono">{breakAfterSeparators(r.chunk_name)}</td>
+                            <td className="cell-meta fit-520">{rangeOf(r)}</td>
+                            <td className="cold-row-figure fit-700">{Number(r.row_count || 0).toLocaleString()}</td>
+                            <td className="cold-row-figure fit-700">{formatBytes(r.object_bytes)}</td>
+                            <td>
+                              <StateBadge state={r.state} />
+                              {/* Shown, not hidden behind the badge: a chunk failing for a week is
+                                  the one row here that needs a person. */}
+                              {r.state === COLD_STATES.FAILED && r.last_error && (
+                                <div className="cold-row-error">{r.last_error}</div>
+                              )}
+                            </td>
+                            <td className="fit-880">
+                              {/* Every key shares its site and dataset prefix, so the end, which
+                                  names the span, is the part kept when it is cut. */}
+                              {r.object_key
+                                ? <CopyableId value={r.object_key} label="object key" onNotify={showToast} truncate="start" className="cold-object-key" />
+                                : <span className="cell-meta">—</span>}
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -302,6 +316,27 @@ export function ColdStorageTab({ showToast, userRole }) {
           )}
         </div>
       </div>
+
+      {/* One object's details: every column of its row, which the table may have hidden, and a failure first. */}
+      <ContextPanel
+        open={!!selected}
+        onClose={() => setChunkName('')}
+        type="Cold storage object"
+        icon={<IconDatabase size={16} />}
+        title={selected?.chunk_name || ''}
+        subtitle={selected && <StateBadge state={selected.state} />}
+        warnings={[
+          selected?.state === COLD_STATES.FAILED && { id: 'failed', tone: 'warning', text: <><strong>This export failed.</strong> {selected.last_error || 'The archiver recorded no reason.'}</> },
+        ]}
+        fields={selected ? [
+          { label: 'Range', value: rangeOf(selected), help: 'The span of time the chunk covers' },
+          { label: 'Rows', value: Number(selected.row_count || 0).toLocaleString(), help: 'Rows counted before export and re-checked against the written object' },
+          { label: 'Size', value: formatBytes(selected.object_bytes), help: 'Size of the Parquet object on storage' },
+          { label: 'State', value: coldStateLabel(selected.state), help: coldStateMeaning(selected.state) },
+          { label: 'Object Key', value: selected.object_key, copyable: true, full: true, help: 'The object key, under year=YYYY/month=MM/' },
+        ] : []}
+        onCopy={showToast}
+      />
 
       {editing && (
         <ColdStorageDestinationModal
@@ -315,6 +350,16 @@ export function ColdStorageTab({ showToast, userRole }) {
     </div>
   )
 }
+
+/** The span a chunk covers, as its row and its drawer say it. */
+const rangeOf = (r) => `${formatDate(r.range_start)} → ${formatDate(r.range_end)}`
+
+/** A chunk's state as a badge whose meaning is its tooltip, which the dotted underline says it has. */
+const StateBadge = ({ state }) => (
+  <Badge tone={coldStateTone(state)} size="sm" className="badge-hint" title={coldStateMeaning(state)}>
+    {coldStateLabel(state)}
+  </Badge>
+)
 
 /**
  * The toolbar's way into the destination dialog, in three states: off (filled, as a toolbar's

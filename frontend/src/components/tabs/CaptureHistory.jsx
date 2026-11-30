@@ -8,6 +8,7 @@ import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { EmptyState } from '../common/EmptyState'
 import { ListFoot } from '../common/ListFoot'
 import { LoadingState } from '../common/LoadingState'
+import { OverflowText } from '../common/OverflowText'
 import { PersonName } from '../common/PersonName'
 import { Tooltip } from '../common/Tooltip'
 import { IconPlay, IconRecord } from '../common/Icons'
@@ -277,7 +278,9 @@ function searchedPart(read, total, what, sort) {
 function JobTable({ kind, jobs, names, subjectName, sort }) {
   return (
     <div className="table-wrap">
-      <table>
+      {/* Fits its card: Started by goes first, then Length (App.css). A row opens no drawer, so
+          Failure never goes: it is cut to its share instead. */}
+      <table className="table-fit">
         <thead>
           <tr>
             <SortHeader sort={sort} column="started" title="When it was started, in your time zone.">Started</SortHeader>
@@ -285,11 +288,11 @@ function JobTable({ kind, jobs, names, subjectName, sort }) {
               ? 'The subject of the capture that was played back.'
               : 'The gateway or device that was recorded.'}>Subject</SortHeader>
             <SortHeader sort={sort} column="status" title="How it ended.">Status</SortHeader>
-            <SortHeader sort={sort} column="length" title={kind === 'playback'
+            <SortHeader sort={sort} column="length" className="fit-520" title={kind === 'playback'
               ? 'How long it ran, and how many messages it published.'
               : 'How long it recorded, and how much.'}>Length</SortHeader>
-            <ColumnHeader title="The person who started it.">Started by</ColumnHeader>
-            <ColumnHeader title="What a failed one said went wrong.">Failure</ColumnHeader>
+            <ColumnHeader className="fit-700" title="The person who started it.">Started by</ColumnHeader>
+            <ColumnHeader className="capture-history-failure" title="What a failed one said went wrong.">Failure</ColumnHeader>
           </tr>
         </thead>
         <tbody>
@@ -315,9 +318,9 @@ function HistoryRow({ kind, job, name, subjectName }) {
       <td className="cell-meta">{formatDateTime(job.created_at)}</td>
       <td>{subjectOf(kind, job, subjectName)}</td>
       <td><Badge tone={outcome.tone} size="sm">{outcome.label}</Badge></td>
-      <td className="cell-meta">{lengthOf(kind, job)}</td>
-      <td><Starter id={job.requested_by} name={name} /></td>
-      <td className="capture-history-failure">{job.status === 'FAILED' ? job.error : null}</td>
+      <td className="cell-meta fit-520">{lengthOf(kind, job)}</td>
+      <td className="fit-700"><Starter id={job.requested_by} name={name} /></td>
+      <td className="capture-history-failure">{job.status === 'FAILED' && job.error ? <Failure text={job.error} /> : null}</td>
     </tr>
   )
 }
@@ -329,6 +332,13 @@ function subjectOf(kind, job, subjectName) {
   const id = playedIdOf(job)
   return subjectName?.(id) || <span className="mono">{id}</span>
 }
+
+/** Why it failed, cut to the column's share: it slides on hover or focus, and the tooltip has all of it. */
+const Failure = ({ text }) => (
+  <Tooltip text={text} describe={false}>
+    <span tabIndex={0} className="capture-history-failure-text"><OverflowText>{text}</OverflowText></span>
+  </Tooltip>
+)
 
 /** How long it ran, and how much: a recording's size, a playback's messages. */
 function lengthOf(kind, job) {

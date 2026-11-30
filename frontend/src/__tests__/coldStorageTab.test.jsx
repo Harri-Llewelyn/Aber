@@ -7,7 +7,8 @@ import { coldStorageSummary, coldStateLabel, formatWindow, rawWindowStatement } 
 import { api } from '../api'
 import { tooltipOf } from '../test/tooltips'
 
-vi.mock('../api', () => ({
+vi.mock('../api', async () => ({
+  ...(await vi.importActual('../api')),
   api: {
     listColdStorage: vi.fn(),
     coldArchiveBacklog: vi.fn(),

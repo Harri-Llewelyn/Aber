@@ -1779,6 +1779,7 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | System | the group, `logs` | `sort`. Logs: `service`, `level`, `search`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)) |
 | Access Control | `credentials`, `identities`, `accounts`, `roles` | Every tab: `sort`. People: `search`, `role`, `status`, `removed`. Broker credentials: `search`, `state`, `archived`. Machine identities: `search`, `withdrawn`. Broker roles: `broker-role` |
 | Backups | | `status`, `sort`; `run` |
+| Cold Storage | | `sort`; `chunk`, the chunk whose object's drawer is open |
 | Settings | the category, as a slug (`cold-storage`) | `setting`, the search bar's highlight |
 
 ### The Entities page lists every kind, and finds any id
@@ -4039,9 +4040,18 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Capture | Devices | Device, Stored capture | | | Gateway | Type | | Sparkplug ID |
   | Areas | areas | Area, Devices | | | | | Cells | Plan |
   | Vocabulary | Imported | Vocabulary | | | Imported by, Imported | Concepts, In use | What it is, Version | Definitions |
+  | Capture | Captures | Started, Subject, Status, Failure | | | | | Started by | Length |
+  | Capture | Playbacks | Started, Subject, Status, Failure | | | | | Started by | Length |
+  | Backups | runs | When, Status | Holds | Retention | Origin | Note | Off site | Size |
+  | Cold Storage | catalogue | Chunk, State | | | | Object | Rows, Size | Range |
   | System | services | Service Name, Endpoint URL, Liveness | | | | | Service Type | Version, Reach |
 
   Automations' rows open the automation's own page, which has every field.
+  A Captures or Playbacks row opens no drawer, so its Failure never goes: the column takes a share of
+  the card, and the message is cut to it with an ellipsis that slides on hover or focus, its tooltip
+  whole. A Backups run opens the run's drawer, which has every field; below 520px its Release button goes
+  there too, and Status takes a share of the card, its outcome cut to it. A Cold Storage row opens its
+  object's drawer, which has every column of the row.
   A System row opens its service's drawer (`ServiceDrawer`), with the endpoint's Open or Copy pinned.
   Service Type goes first, since the tab already names the group; Reach, which says why an endpoint
   opens or copies, stays to 520px. Version goes there too: with the rail open, a 600px window's card
