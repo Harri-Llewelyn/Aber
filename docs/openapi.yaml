@@ -7048,8 +7048,7 @@ paths:
         `/shell-descriptors`; and Discovery, from asset ids to shell ids, at `/lookup/shells`.
 
         **Not served:** writes, and the `$metadata`, `$reference` and `$path` modifiers, which
-        answer `404`; only `/$value` is handled. `GET /shells` reads `limit` and `cursor` alone, so
-        a search by `assetIds` or `idShort` gets every shell: `/lookup/shells` answers the first.
+        answer `404`; only `/$value` is handled.
 
         **This path itself answers `404`**, because there is no resource at a repository root and
         the specification defines no index. The body lists what *is* served, for the benefit of
@@ -7130,14 +7129,16 @@ paths:
         checking the caller's role, and it is why these are two functions rather than two routes:
         `main/index.ts` forwards only the environment each worker's registry entry names.
 
-        **`limit` and `cursor` are the only parameters read.** `assetIds` and `idShort` are
-        ignored, so a client searching by asset id gets every shell, a page at a time. Discovery
-        (`/lookup/shells`) finds a shell by its asset ids.
+        **`idShort` and `assetIds` filter the list.** `idShort` keeps the shells whose idShort is
+        exactly the one asked for. `assetIds` keeps those that carry every asset link asked for, as
+        Discovery (`/lookup/shells`) matches them, over every shell listed here: a replay lane too,
+        which carries only its own `globalAssetId`. Given both, a shell must match both. Each filter
+        first reads the devices whose shell may match, then builds and matches their shells.
 
         **Pagination.** `limit` (default 20, capped at 100) and an opaque `cursor`. A cursor names
-        the next *device*, so a page carries every item belonging to the devices it covers — the
-        specification leaves cursor semantics to the server, and paging inside a document rebuilt
-        per request would only be stable while nothing changed.
+        the page's last *device*, so a page carries every shell of the devices it covers. Shells are
+        built four at a time. A filtered page is a page of the devices that may match, so it may
+        hold fewer than `limit`, or none, and still carry a cursor.
       parameters:
         - name: limit
           in: query
@@ -7147,6 +7148,16 @@ paths:
           in: query
           schema: { type: string }
           description: Opaque. Echo back `paging_metadata.cursor` from the previous page.
+        - name: idShort
+          in: query
+          schema: { type: string }
+          description: Keep the shells whose idShort is exactly this. A shell's idShort is its device's name, with each character other than a letter or a digit written as `_`.
+        - name: assetIds
+          in: query
+          schema: { type: array, items: { type: string } }
+          style: form
+          explode: true
+          description: 'A SpecificAssetId''s JSON, base64url-encoded, such as `{"name":"partInstanceId","value":"SN-0001"}`; repeat it to ask for several. A shell is kept if it carries every one.'
       responses:
         '200':
           description: A page of shells.
@@ -7160,7 +7171,7 @@ paths:
                     properties: { cursor: { type: string } }
                     description: Empty object on the last page — the cursor is omitted, not nulled.
                   result: { type: array, items: { type: object } }
-        '400': { description: Non-positive `limit`, or a cursor no page returned. }
+        '400': { description: 'Non-positive `limit`, a cursor no page returned, or an `assetIds` that is not a base64url-encoded SpecificAssetId.' }
         '401': { description: Missing or invalid Authorization header. }
         '500': { $ref: '#/components/responses/AasFailure' }
 
@@ -7202,16 +7213,27 @@ paths:
       security:
         - bearerAuth: []
       summary: List a shell's submodel references
+      description: |
+        Paged in the shell's own order, as the Registry pages a shell's submodel descriptors: the
+        cursor is the page's last submodel id, base64url-encoded, and is left out on the last page.
       parameters:
         - name: aasIdentifier
           in: path
           required: true
           schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+          description: Opaque. Echo back `paging_metadata.cursor` from the previous page.
       responses:
         '200':
           description: Paginated `ModelReference`s, in the same envelope as every other list.
           content:
             application/json: { schema: { type: object } }
+        '400': { description: 'Non-positive `limit`, or a cursor no page returned.' }
         '401': { description: Missing or invalid Authorization header. }
         '404': { description: No such shell. }
         '500': { $ref: '#/components/responses/AasFailure' }
@@ -7265,12 +7287,20 @@ paths:
           in: path
           required: true
           schema: { type: string }
+        - name: level
+          in: query
+          schema: { type: string, enum: [deep, core], default: deep }
+          description: Any other value is refused with `400`. Every answer is the whole submodel, as `deep` asks.
+        - name: extent
+          in: query
+          schema: { type: string, enum: [withBlobValue, withoutBlobValue], default: withoutBlobValue }
+          description: Any other value is refused with `400`. No submodel holds a Blob, so both give the same answer.
       responses:
         '200':
           description: The submodel.
           content:
             application/json: { schema: { type: object } }
-        '400': { description: Either identifier is not valid base64url. }
+        '400': { description: 'Either identifier is not valid base64url, or a `level` or `extent` the specification does not define.' }
         '401': { description: Missing or invalid Authorization header. }
         '404': { description: No such shell, or that shell does not carry that submodel. }
         '500': { $ref: '#/components/responses/AasFailure' }
@@ -7282,8 +7312,8 @@ paths:
         - bearerAuth: []
       summary: List a submodel's elements
       description: |
-        Paginated in the same envelope as every other list, though one submodel's elements always
-        fit on a page — a client that reads `paging_metadata` everywhere must find it here too.
+        Paged in the submodel's own order: the cursor is the page's last element's idShort,
+        base64url-encoded, and is left out on the last page.
 
         Append `/$value` for the ValueOnly form, which returns one `{idShort: value}` object per
         element.
@@ -7292,12 +7322,27 @@ paths:
           in: path
           required: true
           schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+          description: Opaque. Echo back `paging_metadata.cursor` from the previous page.
+        - name: level
+          in: query
+          schema: { type: string, enum: [deep, core], default: deep }
+          description: Any other value is refused with `400`. Every answer is each element whole, as `deep` asks.
+        - name: extent
+          in: query
+          schema: { type: string, enum: [withBlobValue, withoutBlobValue], default: withoutBlobValue }
+          description: Any other value is refused with `400`. No submodel holds a Blob, so both give the same answer.
       responses:
         '200':
           description: The submodel's elements.
           content:
             application/json: { schema: { type: object } }
-        '400': { description: Identifier is not valid base64url. }
+        '400': { description: 'Identifier is not valid base64url, a non-positive `limit`, a cursor no page returned, or a `level` or `extent` the specification does not define.' }
         '401': { description: Missing or invalid Authorization header. }
         '404': { description: No such submodel. }
         '500': { $ref: '#/components/responses/AasFailure' }
@@ -7309,8 +7354,10 @@ paths:
         - bearerAuth: []
       summary: List submodels
       description: |
-        Every submodel across every shell. Same pagination as `/shells`, so **`limit` counts
-        devices, not submodels**: a page holds every submodel of up to `limit` devices.
+        Every submodel across every shell, in the order `/shells` lists the devices, and each
+        device's in its shell's order. **`limit` counts submodels.** The cursor names the next
+        submodel by its device and its place among that device's, so a page may end part way
+        through a device. `semanticId` and `idShort` are not read.
 
         Append **`/$value`** for IDTA-01002's ValueOnly serialisation — the metamodel stripped
         down to values, which is the shape an ERP actually wants: `body.SerialNumber` rather than
@@ -7319,16 +7366,25 @@ paths:
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
-          description: How many devices' submodels a page holds.
+          description: How many submodels a page holds.
         - name: cursor
           in: query
           schema: { type: string }
+          description: Opaque. Echo back `paging_metadata.cursor` from the previous page.
+        - name: level
+          in: query
+          schema: { type: string, enum: [deep, core], default: deep }
+          description: Any other value is refused with `400`. Every answer is each submodel whole, as `deep` asks.
+        - name: extent
+          in: query
+          schema: { type: string, enum: [withBlobValue, withoutBlobValue], default: withoutBlobValue }
+          description: Any other value is refused with `400`. No submodel holds a Blob, so both give the same answer.
       responses:
         '200':
           description: A page of submodels.
           content:
             application/json: { schema: { type: object } }
-        '400': { description: Non-positive `limit`. }
+        '400': { description: 'Non-positive `limit`, a cursor no page returned, or a `level` or `extent` the specification does not define.' }
         '401': { description: Missing or invalid Authorization header. }
         '500': { $ref: '#/components/responses/AasFailure' }
 
@@ -7366,12 +7422,20 @@ paths:
           in: path
           required: true
           schema: { type: string }
+        - name: level
+          in: query
+          schema: { type: string, enum: [deep, core], default: deep }
+          description: Any other value is refused with `400`. Every answer is the whole submodel, as `deep` asks.
+        - name: extent
+          in: query
+          schema: { type: string, enum: [withBlobValue, withoutBlobValue], default: withoutBlobValue }
+          description: Any other value is refused with `400`. No submodel holds a Blob, so both give the same answer.
       responses:
         '200':
           description: The submodel.
           content:
             application/json: { schema: { type: object } }
-        '400': { description: Identifier is not valid base64url. }
+        '400': { description: 'Identifier is not valid base64url, or a `level` or `extent` the specification does not define.' }
         '401': { description: Missing or invalid Authorization header. }
         '404': { description: No such submodel. }
         '500': { $ref: '#/components/responses/AasFailure' }
@@ -7391,7 +7455,9 @@ paths:
         that is not there is a client mistake rather than a server fault.
 
         Omit `idShortPath` to list a submodel's elements, paginated. Append `/$value` at either
-        level for the ValueOnly form.
+        level for the ValueOnly form. One element's form is an object under its idShort,
+        `{"<idShort>": value}`, as each item of the list is. A list's item has no idShort, so it is
+        its form alone.
       parameters:
         - name: submodelIdentifier
           in: path
@@ -7402,11 +7468,20 @@ paths:
           required: true
           schema: { type: string }
           description: Dotted, with `[n]` for a list's item, e.g. `Metrics.Systems_TEMPERATURE`.
+        - name: level
+          in: query
+          schema: { type: string, enum: [deep, core], default: deep }
+          description: Any other value is refused with `400`. Every answer is the whole element, as `deep` asks.
+        - name: extent
+          in: query
+          schema: { type: string, enum: [withBlobValue, withoutBlobValue], default: withoutBlobValue }
+          description: Any other value is refused with `400`. No submodel holds a Blob, so both give the same answer.
       responses:
         '200':
           description: The element.
           content:
             application/json: { schema: { type: object } }
+        '400': { description: 'A `level` or `extent` the specification does not define.' }
         '401': { description: Missing or invalid Authorization header. }
         '404': { description: No element at that path. }
         '500': { $ref: '#/components/responses/AasFailure' }

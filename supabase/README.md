@@ -11733,18 +11733,16 @@ and get from an asset id, such as the serial number on a machine, to its shell t
 **What is verified, and by what.** Three results, each covering only what it tests:
 
 - **IDTA's own test engine, `aas-test-engines` 1.0.3: not compliant.** It tests the read profiles
-  `aas-api` declares for the AAS Repository and the Submodel Repository. 7 of the first's 25
-  operations pass, and 4 of the second's 23. That was measured on 2026-11-26 on a private database of
-  4,950 devices, and CI holds each pass (`test-harness/aas_conformance.py`). Four of the passes hold
+  `aas-api` declares for the AAS Repository and the Submodel Repository. 15 of the first's 25
+  operations pass, and 12 of the second's 23. That was measured on 2026-11-30 on a private database
+  of five devices, and CI holds each pass (`test-harness/aas_conformance.py`). Four of the passes hold
   whatever `aas-api` answers: `GetThumbnail`, `GetFileByPath` (the first submodel holds no File),
-  and `GetSubmodelElementByPath`'s `-Metadata` and `-Path`. So what is shown to work is reading a
-  shell by its id, its asset information and `/description`.
-- **The rest fail for six reasons, none of them deliberate.** The `$metadata`, `$reference` and
-  `$path` modifiers and `/serialization` are not served. An invalid `level` or `extent` is accepted
-  rather than refused. `limit` is not applied to a shell's submodel references or a submodel's
-  elements, and on `/submodels` it counts devices. `/shells` reads no `idShort`, and accepts an
-  `assetIds` that is not base64url. One element's ValueOnly form is its bare value, not an object. So
-  not *Compatible* either: that would claim that what `aas-api` serves passes.
+  and `GetSubmodelElementByPath`'s `-Metadata` and `-Path`. So what is shown to work is listing
+  shells and finding them by `idShort` and asset id, and reading a shell and its asset information.
+  So is reading submodels and their elements, whole or in their ValueOnly form, a page at a time.
+- **The rest fail for one reason, not a deliberate one.** The `$metadata`, `$reference` and `$path`
+  modifiers and `/serialization` are not served. So not *Compatible* either: that would claim that
+  what `aas-api` serves passes.
 - **The Registry and Discovery are read by our own suites.** IDTA's suites for the AAS Registry,
   the Submodel Registry, Discovery and the ConceptDescription Repository are for its members only.
   `aas-api/registry_test.ts` and `discovery_test.ts` hold the projection and the matching.
@@ -11875,8 +11873,9 @@ the same order and pages, with the submodels' descriptors inside it.
   A page is a page of devices, so a filtered one may be short, or empty, and still have a cursor.
 - **A page costs a shell's construction for each device on it,** four at a time. On a private
   database of 4,950 devices, a page of 100 took 1.7 to 2.3 s and a page of 20 0.4 s, wherever it fell
-  in the fleet: the medians of two runs, the second beside other work. `/shells`, which builds one at
-  a time, took 4.3 to 5.8 s for the same 100.
+  in the fleet: the medians of two runs, the second beside other work. `/shells` builds its pages the
+  same way. On a private database of 305 devices, its page of 100 took 1.6 to 2.0 s, and 4.9 to 5.0 s
+  when it built one shell at a time.
 
 **Discovery goes from an asset id to its shell.** `/lookup/shells?assetIds=...` answers the ids of
 the shells that carry every link asked for. Each `assetIds` value is a SpecificAssetId's JSON,
@@ -11898,17 +11897,41 @@ base64url-encoded, such as `{"name":"partInstanceId","value":"SN-0001"}`.
 - **A serial number took 80 to 100 ms** on the same database. A product URI that 707 devices share
   took 0.6 to 1.0 s for a page of 20, since each candidate's shell is built.
 
+**`/shells` finds a shell by its `idShort` and its asset ids.** `idShort` keeps the shells whose
+idShort is exactly the one asked for. `assetIds` keeps those that carry every link asked for, each a
+SpecificAssetId's JSON, base64url-encoded, as Discovery reads it. Given both, a shell must match both.
+
+- **A filtered page may hold fewer than `limit`,** or none, and still have a cursor. It is a page of
+  the devices that may match.
+- **A shell's idShort is made from its device's name:** each character other than a letter or a
+  digit becomes `_` (`toIdShort()` in `_shared/aas/shell.ts`). So only the devices whose names could
+  give it are read, and their shells built and matched.
+- **The asset ids are matched as Discovery matches them** (`aas-api/discovery.ts`), over every shell
+  `/shells` lists. That includes a replay lane, which carries only its own `globalAssetId`, so a
+  serial number finds the asset alone. Discovery leaves lanes out altogether.
+
+**Every list is paged by `limit`.** The cursor of the next page is opaque to the client, which
+sends back the one a page returned.
+
+- **`/submodels` counts submodels.** Its cursor names the next submodel by its device and its place
+  there, so a page may end part way through a device's submodels.
+- **A shell's submodel references and a submodel's elements** are paged by their ids and idShorts, as
+  the Registry pages a shell's submodel descriptors.
+- **`level` and `extent` are read only to refuse a value IDTA-01002 does not define,** with `400`.
+  Every answer is the whole element, as `deep` asks. No submodel holds a Blob, so either `extent`
+  gives the same answer.
+- **One element's ValueOnly form is an object,** `{"<idShort>": value}`, as each item of the
+  element list is. An item of a list has no idShort, so it is its form alone.
+
 **What is not served:**
 
 - the Submodel Registry (`/submodel-descriptors`): each shell's descriptor carries its submodels';
 - writes, as above;
 - the `$metadata`, `$reference` and `$path` modifiers, which answer `404`, or `400` straight
   after `/shells` or `/submodels`, where they are read as an identifier. Only `/$value` is handled;
-- a search. `GET /shells` reads only `limit` and `cursor`, so a client that asks by
-  `assetIds` or `idShort` gets every shell; Discovery answers the first. `GET
-  /concept-descriptions` likewise ignores `idShort`, `isCaseOf` and `dataSpecificationRef`;
-- a page of submodels by count. On `/submodels`, `limit` counts devices, and a page holds every
-  submodel of each.
+- a search of the submodels or the ConceptDescriptions. `GET /submodels` ignores `semanticId` and
+  `idShort`, and `GET /concept-descriptions` ignores `idShort`, `isCaseOf` and
+  `dataSpecificationRef`.
 
 **A shell's history links have requirements of their own.** Each telemetry submodel's `Segments`
 holds one or two:
