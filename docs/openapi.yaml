@@ -7586,8 +7586,9 @@ paths:
         `assetType`. The page is a page of devices, so a filtered page may hold fewer than `limit`, or
         none, and still carry a cursor.
 
-        **Pagination** is `/shells`' own: `limit` (default 20, capped at 100) counts devices, and the
-        cursor names the next one. Each descriptor costs a shell's construction, four built at once.
+        **Pagination** is `/shells`' own: `limit` (default 20, capped at 100) counts devices, and a
+        cursor names the page's last *device*, so a page carries every descriptor of the devices it
+        covers. Each descriptor costs a shell's construction, four built at once.
         On a private database of 4,950 devices a page of 100 took 1.7 to 2.3 s and a page of 20
         0.4 s, wherever the page fell in the fleet.
       parameters:
