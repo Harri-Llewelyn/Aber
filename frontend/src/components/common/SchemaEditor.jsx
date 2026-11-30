@@ -14,7 +14,7 @@ import { Tooltip } from './Tooltip'
 import { derivedOffered, derivedProblems } from '../../utils/derivedMetric'
 import { modelledMetrics } from '../../utils/deviceTags'
 import {
-  fillableElements, requiredTemplatePaths, templateElementFill, templateProblems
+  fillableElements, requiredTemplatePaths, templateElementFill, templateNote, templateProblems
 } from '../../utils/idtaTemplates'
 import { rangeError } from '../../utils/schemaProperty'
 import { templatesUrl } from '../../routes'
@@ -23,7 +23,7 @@ const REQUIRED = 'Required: the schema cannot be saved without it'
 
 const BLANK = { name: '', description: '', changeDescription: '', semanticId: '', semanticIdType: '', templateId: '', ranges: {} }
 
-const TEMPLATE_HELP = 'The IDTA submodel template the schema is built from. Its id is the schema\'s semantic id, and '
+const TEMPLATE_HELP = 'The submodel template the schema is built from. Its id is the schema\'s semantic id, and '
   + 'each metric whose semantic id, or a further id, is an element\'s fills that element. The AAS export gives the '
   + 'metric the element\'s id.'
 
@@ -68,13 +68,14 @@ export function schemaTemplate({ form, elements, catalog, stored = null }) {
   if (!id) return null
   const head = (elements || []).find(e => e.template_id === id)
   const title = head ? `${head.template_name} ${head.template_version}` : null
+  const site = head?.site_template_id ?? null
   const fills = stored ?? templateElementFill(elements, id, catalog)
   const filled = Object.fromEntries(Object.entries(fills).filter(([name]) => form.picked.has(name)))
   const required = requiredTemplatePaths(elements, id)
   const fillable = fillableElements(elements, id)
   const paths = new Set(Object.values(filled).map(f => f.path))
   return {
-    id, title, number: head?.template_number ?? null, fills, filled, required, fillable,
+    id, title, number: head?.template_number ?? null, site, fills, filled, required, fillable,
     unfilled: fillable.filter(e => !paths.has(e.path)),
     problems: templateProblems({ templateId: id, title, semanticId: (form.semanticId || '').trim(), required, filled })
   }
@@ -135,10 +136,12 @@ export function schemaFields(idPrefix, { form, catalog, takesRange, derived, nam
  * @param {React.ReactNode} [above] Drawn over the metric list, and `below` under it.
  * @param {{ offered: object[], counts?: React.ReactNode }} [derived] The derived metrics on offer
  * (schemaDerived()), and what is drawn after their count.
- * @param {{ options?: object[], chosen: object|null, onChoose?: Function }} [template] A schema built from a
- * submodel template: `options` are the templates to choose from (templateList()), and without them the
- * template is shown as text; `chosen` is schemaTemplate()'s. Its semantic id is the template's, shown as
- * text, a metric's row says which element it fills, and Template Elements lists those nothing fills.
+ * @param {{ options?: object[], chosen: object|null, onChoose?: Function, optional?: boolean, note?: React.ReactNode }}
+ * [template] A schema built from a submodel template: `options` are the templates to choose from (templateList()),
+ * and without them the template is shown as text; `chosen` is schemaTemplate()'s. Its semantic id is the
+ * template's, shown as text, a metric's row says which element it fills, and Template Elements lists those
+ * nothing fills. `optional` offers No Template too, as a draft does, and `note` says under the field what a
+ * change of template does before it is saved.
  * @param {React.ReactNode} [children] Drawn beside the derived metrics: each is a closed `<details>`, so the
  * two share a line until one is opened.
  */
@@ -226,20 +229,29 @@ export function SchemaEditor({
         {template && (template.options && !readOnly ? (
           <div className="form-group schema-editor-template">
             <div className="semantic-id-label">
-              <label className="form-label" htmlFor={id('template')}>Template <RequiredMark title={REQUIRED} /></label>
+              <label className="form-label" htmlFor={id('template')}>
+                Template {!template.optional && <RequiredMark title={REQUIRED} />}
+              </label>
               <HelpTip text={TEMPLATE_HELP} label="What the template does" />
             </div>
             <select
               id={id('template')}
               className="form-control"
-              aria-required="true"
+              aria-required={template.optional ? undefined : 'true'}
               value={form.templateId}
               onChange={e => template.onChoose(e.target.value)}
-              {...fieldErrorProps(errors.template, id('template-error'))}
+              {...fieldErrorProps(errors.template, id('template-error'), template.note ? id('template-note') : undefined)}
             >
-              <option value="">Choose a template…</option>
-              {template.options.map(t => <option key={t.id} value={t.id}>{`${t.title} (${t.number})`}</option>)}
+              <option value="">{template.optional ? 'No template' : 'Choose a template…'}</option>
+              {/* A template the rows no longer hold stays the one chosen, by its id, until another is. */}
+              {form.templateId && !template.options.some(t => t.id === form.templateId) && (
+                <option value={form.templateId}>{form.templateId}</option>
+              )}
+              {template.options.map(t => (
+                <option key={t.id} value={t.id}>{`${t.title}${templateNote(t) ? ` (${templateNote(t)})` : ''}`}</option>
+              ))}
             </select>
+            {template.note && <p className="form-hint schema-template-move" id={id('template-note')} role="status">{template.note}</p>}
             <FieldError id={id('template-error')} error={errors.template} />
           </div>
         ) : (
@@ -248,7 +260,7 @@ export function SchemaEditor({
             label="Template"
             value={chosen && (
               <RouteLink className="count-link" to={templatesUrl()} title="Open the submodel templates on the Vocabulary page">
-                {chosen.title ?? form.templateId}{chosen.number ? ` (${chosen.number})` : ''}
+                {chosen.title ?? form.templateId}{templateNote(chosen) ? ` (${templateNote(chosen)})` : ''}
               </RouteLink>
             )}
             help={TEMPLATE_HELP}
@@ -262,7 +274,8 @@ export function SchemaEditor({
       <SemanticIdField
         idPrefix={idPrefix}
         subject="schema"
-        readOnly={readOnly || !!template}
+        // The template's id, while one is chosen or is to be: a draft with No Template names its own.
+        readOnly={readOnly || !!chosen || (!!template && !template.optional)}
         semanticId={form.semanticId}
         semanticIdType={form.semanticIdType}
         onChange={onChange}

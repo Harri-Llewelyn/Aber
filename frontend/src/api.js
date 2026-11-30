@@ -2515,6 +2515,29 @@ const apiMethods = {
     return data;
   },
 
+  /**
+   * Add a submodel template read from an AAS file (`add_site_template()`, 0353). `template` describes it
+   * (template_id, name, number, version, source_format, sha256) and `elements` are its rows, as
+   * utils/submodelTemplate.js reads them. The database checks every element again and refuses in a
+   * sentence, shown as it came: an element it would not store, an id Aber seeds or the site holds, a
+   * caller who is not an Administrator behind the second factor. Returns `{ id, template_id, elements }`.
+   */
+  addSiteTemplate: async (template, elements) => {
+    const { data, error } = await supabase.rpc('add_site_template', { p_template: template, p_elements: elements });
+    if (error) throw new Error(error.message || 'Could not add the template');
+    return data;
+  },
+
+  /**
+   * Remove a template the site added, and its elements (`remove_site_template()`, 0353). One a schema
+   * version is built from is refused, naming the versions. Returns `{ id, name, version, elements }`.
+   */
+  removeSiteTemplate: async (id) => {
+    const { data, error } = await supabase.rpc('remove_site_template', { p_id: id });
+    if (error) throw new Error(error.message || 'Could not remove the template');
+    return data;
+  },
+
   /** Enable or disable the automation with this key. Returns its row. */
   setAutomationEnabled: async (key, enabled) => {
     const { data, error } = await supabase.rpc('set_automation_enabled', { p_key: key, p_enabled: enabled });
@@ -4011,14 +4034,25 @@ const apiMethods = {
       return data || [];
     }
 
+    if (path.startsWith('/api/v1/site-templates')) {
+      // The templates a site added (0353), newest first. Every signed-in role reads them; only the two
+      // functions write them. Their elements arrive with every template's, from /api/v1/idta-template-elements.
+      const { data, error } = await supabase
+        .from('site_templates')
+        .select('*')
+        .order('added_at', { ascending: false });
+      if (error) throw error;
+      return data || [];
+    }
+
     if (path.startsWith('/api/v1/idta-template-elements')) {
-      // Reference data (migration 0320), generated from IDTA's submodel templates (CC BY 4.0) and read-only to
-      // the app: every element of each template, nested ones included, in the template's own order. Read in
-      // pages of 1000, the most a server may be set to return, since a further template may pass that.
+      // Every element of every template Aber holds (template_elements, 0353): the ones generated from IDTA's
+      // submodel templates (0320, CC BY 4.0), then the ones the site added, each with `site_template_id`.
+      // Read-only to the app. Read in pages of 1000, the most a server may be set to return.
       const rows = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await supabase
-          .from('idta_template_elements')
+          .from('template_elements')
           .select('*')
           .order('template_id', { ascending: true })
           .order('ordinal', { ascending: true })
@@ -4797,7 +4831,7 @@ const apiMethods = {
       }
     }
 
-    // Editing a draft version: its metric set, description and semantic id. No status guard here
+    // Editing a draft version: its metric set, description, semantic id and template. No status guard here
     // beyond sending only the editable keys: `prevent_active_schema_mutation()` refuses this write
     // against an active or archived row.
     if (path.startsWith('/api/v1/schemas/')) {
@@ -4808,6 +4842,9 @@ const apiMethods = {
       if ('change_description' in body) patch.change_description = emptyToNull(body.change_description);
       // The pair travels together, so clearing the id clears the type with it.
       if ('semantic_id' in body) Object.assign(patch, semanticIdPair(body));
+      // A draft moved to another template, or to none: trg_schemas_template (0342) works out the element
+      // each metric fills again, or clears them.
+      if ('template_id' in body) patch.template_id = body.template_id || null;
 
       const { data, error } = await supabase.from('schemas').update(patch).eq('id', id).select();
       if (error) throw error;

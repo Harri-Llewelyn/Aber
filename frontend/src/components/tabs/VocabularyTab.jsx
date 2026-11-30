@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { api } from '../../api'
 import { requiresRolesTitle } from '../../hooks/usePermissions'
 import { PERMISSION_UUIDS } from '../../constants'
@@ -13,7 +13,15 @@ import { qudtVocabularyTab } from '../common/QUDTVocabularyPanel'
 import { qudtHandover } from '../../utils/qudt'
 import { vda5050VocabularyTab } from '../common/VDA5050VocabularyPanel'
 import { idtaTemplateTab } from '../common/IDTATemplatePanel'
-import { siteVocabularyTab } from '../common/SiteVocabularyPanel'
+import { ImportedBy, siteVocabularyTab, useCanOpenPeople } from '../common/SiteVocabularyPanel'
+import { IconTrash } from '../common/Icons'
+import { Modal } from '../common/Modal'
+import { RecordChip } from '../common/RecordChip'
+import { AddTemplateModal } from '../modals/AddTemplateModal'
+import { ConfirmModal } from '../modals/ConfirmModal'
+import { useDisplayNames } from '../../hooks/useDisplayNames'
+import { schemaUrl, templatesUrl } from '../../routes'
+import { plural } from '../../utils/format'
 
 /**
  * The standard vocabularies as a page of their own: reference material that is only read, separate
@@ -24,6 +32,8 @@ import { siteVocabularyTab } from '../common/SiteVocabularyPanel'
  * name one, and its Build Schema opens Build Schema from Template on the Schemas page (common/IDTATemplatePanel.jsx). The Imported tab is the exception to "only read": it loads its
  * own rows, and an Administrator imports, removes and shares them (common/SiteVocabularyPanel.jsx), so
  * this page passes it `showToast`, and `userRole`, which decides whether Imported by opens the person.
+ * The Templates tab is the other: an Administrator adds a template from a file and removes one the site
+ * added, here, and the schema versions are read to say which are built from a template before it is removed.
  */
 export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole = null }) {
   const [vocabulary, setVocabulary] = useState([])
@@ -33,6 +43,10 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
   const [qudtKinds, setQudtKinds] = useState([])
   const [vdaVocabulary, setVdaVocabulary] = useState([])
   const [templateElements, setTemplateElements] = useState([])
+  const [siteTemplates, setSiteTemplates] = useState([])
+  const [schemas, setSchemas] = useState([])
+  const [addingTemplate, setAddingTemplate] = useState(false)
+  const [removingTemplate, setRemovingTemplate] = useState(null)
   const [catalog, setCatalog] = useState([])
   const [loading, setLoading] = useState(true)
   // Where the Imported tab draws a file's drawer: beside the card, as every page's drawer is.
@@ -49,10 +63,12 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
       api.get('/api/v1/vda5050-vocabulary'),
       api.get('/api/v1/idta-template-elements'),
       // The catalog is read only to mark which entries are in use, so a failure there is defaulted
-      // rather than blanking the reference.
-      api.get('/api/v1/metric-catalog').catch(() => [])
+      // rather than blanking the reference; so are the site's templates and the schema versions.
+      api.get('/api/v1/metric-catalog').catch(() => []),
+      api.get('/api/v1/site-templates').catch(() => []),
+      api.get('/api/v1/schemas').catch(() => [])
     ])
-      .then(([mt, iso, opcua, s223, qudt, vda, templates, cat]) => {
+      .then(([mt, iso, opcua, s223, qudt, vda, templates, cat, site, versions]) => {
         if (cancelled) return
         setVocabulary(mt || [])
         setIsoVocabulary(iso || [])
@@ -61,6 +77,8 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
         setQudtKinds(qudt || [])
         setVdaVocabulary(vda || [])
         setTemplateElements(templates || [])
+        setSiteTemplates(site || [])
+        setSchemas(versions || [])
         setCatalog(cat || [])
         setLoading(false)
       })
@@ -71,6 +89,26 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
   // The permission Add Metric is gated on: a click lands on that dialog, so offering it to someone
   // who cannot submit it would be a dead end.
   const canUse = !!hasPermission?.(PERMISSION_UUIDS.SCHEMA_MANAGE)
+
+  // Who added each of the site's templates, as the Imported tab names who imported a file.
+  const names = useDisplayNames(siteTemplates.map(t => t.added_by))
+  const canOpenPeople = useCanOpenPeople(userRole)
+  const reloadTemplates = useCallback(async () => {
+    const [templates, site] = await Promise.all([
+      api.get('/api/v1/idta-template-elements'), api.get('/api/v1/site-templates').catch(() => [])
+    ])
+    setTemplateElements(templates || []); setSiteTemplates(site || [])
+  }, [])
+  // The versions built from a template the site added keep it. A copy a later release set aside is no
+  // version's template: the seeded one is.
+  const setAside = (template) => templateElements.some(e => e.template_id === template.template_id && !e.site_template_id)
+  const versionsUsing = (template) => (setAside(template) ? [] : schemas.filter(s => s.template_id === template.template_id))
+  const removeTemplate = async () => {
+    const result = await api.removeSiteTemplate(removingTemplate.id)
+    setRemovingTemplate(null)
+    reloadTemplates().catch(() => {})
+    showToast?.(`Template '${result.name} ${result.version}' removed`, 'success', { to: templatesUrl() })
+  }
 
   // `page-fill`: the panel is the page's one card, and its sections scroll inside it.
   return (
@@ -137,8 +175,14 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
             }),
             idtaTemplateTab({
               elements: templateElements,
+              siteTemplates,
               onNotify: showToast,
-              deniedTitle: canUse ? null : requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE)
+              deniedTitle: canUse ? null : requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE),
+              canManage: canUse,
+              manageDeniedTitle: requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE),
+              onAdd: () => setAddingTemplate(true),
+              onRemove: setRemovingTemplate,
+              addedBy: id => <ImportedBy id={id} name={names.get(id)} linked={canOpenPeople} />
             }),
             siteVocabularyTab({ canManage: canUse, onUseEntry, showToast, drawerHost, userRole })
           ]}
@@ -147,6 +191,56 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
       </div>
       {/* A box of its own would be a third column; `contents` makes the drawer a flex item of the row. */}
       <div ref={setDrawerHost} style={{ display: 'contents' }} />
+
+      {addingTemplate && (
+        <AddTemplateModal
+          elements={templateElements}
+          siteTemplates={siteTemplates}
+          showToast={showToast}
+          onAdded={() => { setAddingTemplate(false); reloadTemplates().catch(() => {}) }}
+          onClose={() => setAddingTemplate(false)}
+        />
+      )}
+
+      {removingTemplate && (versionsUsing(removingTemplate).length > 0 ? (
+        // Nothing to confirm: the database keeps a template a version is built from, so the dialog says
+        // which, each a link to the version.
+        <Modal
+          title="Remove Template"
+          subject={`${removingTemplate.name} ${removingTemplate.version}`}
+          icon={<IconTrash size={18} />}
+          size="md"
+          onClose={() => setRemovingTemplate(null)}
+          dismiss="Close"
+          lead={<>
+            {plural(versionsUsing(removingTemplate).length, 'schema version')} {versionsUsing(removingTemplate).length === 1 ? 'is' : 'are'} built
+            from it, so it stays. A template a version is built from is not removed: a published version is
+            frozen, and a draft is somebody&apos;s work.
+          </>}
+        >
+          <div className="context-device-list">
+            {versionsUsing(removingTemplate).map(s => (
+              <RecordChip key={s.schema_uuid} kind="schemas" to={schemaUrl(s.schema_uuid)} name={`${s.lineage_name} v${s.version}`} />
+            ))}
+          </div>
+        </Modal>
+      ) : (
+        <ConfirmModal
+          title="Remove Template"
+          subject={`${removingTemplate.name} ${removingTemplate.version}`}
+          icon={<IconTrash size={18} />}
+          message={<>
+            This removes <strong>{removingTemplate.name} {removingTemplate.version}</strong> and its elements from
+            this site. {setAside(removingTemplate)
+              ? 'Aber seeds a template with its id, so nothing uses this copy.'
+              : 'No schema version is built from it.'} It can be added again from its file.
+          </>}
+          confirmLabel="Remove Template"
+          pendingLabel="Removing…"
+          onConfirm={removeTemplate}
+          onCancel={() => setRemovingTemplate(null)}
+        />
+      ))}
     </div>
   )
 }

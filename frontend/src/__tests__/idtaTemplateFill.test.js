@@ -70,6 +70,6 @@ describe('why a version built from a template may not be saved', () => {
   })
 
   it('lists each template once, with its title', () => {
-    expect(templateList(ELEMENTS)).toEqual([{ id: ID, name: 'Fixture Template', number: 'FIXTURE 0342', version: '1.0.0', title: TITLE }])
+    expect(templateList(ELEMENTS)).toEqual([{ id: ID, name: 'Fixture Template', number: 'FIXTURE 0342', version: '1.0.0', site: null, title: TITLE }])
   })
 })

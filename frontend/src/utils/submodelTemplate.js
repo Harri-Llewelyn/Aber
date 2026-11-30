@@ -273,3 +273,60 @@ export function templateRows(environment, { samples = [] } = {}) {
   if (rows.length === 0) throw new Error('the template has no elements')
   return { templateId, rows }
 }
+
+/** The most elements a template the site adds may have. add_site_template() (0353) refuses more. */
+export const MAX_SITE_TEMPLATE_ELEMENTS = 5000
+
+/** `AssetInterfacesDescription` as words: `Asset Interfaces Description`. */
+const spaced = (idShort) => String(idShort || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+
+/**
+ * A template a site adds, from the environments of its file (utils/aasReader.js): its one submodel of kind
+ * Template read by `templateRows()`, with the IEC CDD and ECLASS texts taken out first, as the seed takes them
+ * out. Answers `{ templateId, rows, name, number, version, dictionaryTexts }`: the name, IDTA number and
+ * version are what the file suggests, for the person to correct, and `dictionaryTexts` how many texts were
+ * taken out. A file this does not read throws, with the element it stops at.
+ */
+export function siteTemplateOf(environments, { fileName = '' } = {}) {
+  const all = (Array.isArray(environments) ? environments : [environments]).filter(Boolean)
+  const submodels = all.flatMap(environment => environment.submodels ?? [])
+  const templates = submodels.filter(submodel => submodel?.kind === 'Template')
+  if (templates.length === 0) {
+    throw new Error(submodels.length === 0
+      ? 'The file holds no submodel, so it holds no template.'
+      : 'The file holds no submodel of kind Template. A submodel template is one; an instance of it is not.')
+  }
+  if (templates.length > 1) {
+    throw new Error(`The file holds ${templates.length} submodel templates (${templates.map(t => t.idShort).join(', ')}). Add them one file at a time.`)
+  }
+  const environment = { submodels: templates, conceptDescriptions: all.flatMap(e => e.conceptDescriptions ?? []) }
+  const dictionaryTexts = dictionaryConcepts(environment).length + quotedDefinitions(environment).length
+  let read
+  try {
+    read = templateRows(withoutDictionaryText(environment))
+  } catch (error) {
+    throw new Error(`The template cannot be read: ${error.message}.`)
+  }
+  if (read.rows.length > MAX_SITE_TEMPLATE_ELEMENTS) {
+    throw new Error(`The template has ${read.rows.length} elements, and a template the site adds may have at most ${MAX_SITE_TEMPLATE_ELEMENTS}.`)
+  }
+  if (inferSemanticIdType(read.templateId) !== 'IRI') {
+    throw new Error(`The template's id, ${read.templateId}, is not an IRI. A submodel template is named by one.`)
+  }
+
+  const [template] = templates
+  // IDTA names a release in its file's name (IDTA 02017-1-0-1) and its specification in the template's
+  // administration (https://admin-shell.io/idta-02006-3-0).
+  const released = /idta[\s_-]?(\d{5})[\s_-](\d+)[\s_-](\d+)(?:[\s_-](\d+))?/i.exec(fileName)
+  const specified = /idta-(\d{5})/i.exec(String(template.administration?.templateId ?? ''))
+  const number = released?.[1] ?? specified?.[1]
+  const administered = [template.administration?.version, template.administration?.revision]
+    .filter(part => part !== undefined && part !== null && String(part).trim() !== '').map(part => String(part).trim())
+  return {
+    ...read,
+    name: englishText(template.displayName) ?? spaced(template.idShort),
+    number: number ? `IDTA ${number}` : '',
+    version: released ? released.slice(2).filter(Boolean).join('.') : administered.join('.'),
+    dictionaryTexts
+  }
+}
