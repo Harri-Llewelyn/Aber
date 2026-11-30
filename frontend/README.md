@@ -1244,7 +1244,9 @@ the events `load()` holds, under the same search, filters, classes and window, 2
   column at no width rather than taking it out from under the heading's span.
 - **It is a real table**: a caption, six column headers, and rows in the read's order, so a screen
   reader moves through the events in order (WCAG 2.2 SC 1.3.1). It fits its card (`table-fit`):
-  Changed fields goes below 1100px, Who below 880px and Category below 700px. Time never wraps.
+  Changed fields goes below 1100px, Who below 880px and Category below 700px. No word in it breaks
+  inside itself: Time keeps its date and its time each whole (`DateThenTime`), so a narrow card gives
+  it two lines, and the Entity gives way before an action's longest word would break.
 - **Only the timeline has Expand all.** The row above the list holds the key alone, at its
   right-hand end, as the key is the Category column's filter.
 
@@ -1868,6 +1870,7 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | System | the group, `logs` | `sort`. Logs: `service`, `level`, `search`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)) |
 | Access Control | `credentials`, `identities`, `accounts`, `roles` | Every tab: `sort`. People: `search`, `role`, `status`, `removed`. Broker credentials: `search`, `state`, `archived`. Machine identities: `search`, `withdrawn`. Broker roles: `broker-role` |
 | Backups | | `status`, `sort`; `run` |
+| Cold Storage | | `sort`; `chunk`, the chunk whose object's drawer is open |
 | Settings | the category, as a slug (`cold-storage`) | `setting`, the search bar's highlight |
 
 ### The Entities page lists every kind, and finds any id
@@ -4115,7 +4118,9 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     (`@container entities`), and below 520px they too send the UUID to the drawer.
   - **A table with group rows** (Metric Catalog, Entities) keeps a hidden column in its grid at no
     width, out of sight, rather than taking it out: a group row spans every column, and a column taken
-    out leaves the span a phantom one at the end, which takes the room the others should have.
+    out leaves the span a phantom one at the end, which takes the room the others should have. A cell
+    kept so gives back the padding a wider step gave it for the chevron or the sort arrow, or its column
+    would stay a blank strip.
   - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below: its header and
     every cell of a column carry the same step, and the steps are App.css's. Whether a table fits is
     measured in a browser; jsdom lays nothing out.
@@ -4136,10 +4141,19 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Capture | Devices | Device, Stored capture | | | Gateway | Type | | Sparkplug ID |
   | Areas | areas | Area, Devices | | | Gateways | | Cells | |
   | Vocabulary | Imported | Vocabulary | | | Imported by, Imported | Concepts, In use | What it is, Version | Definitions |
+  | Capture | Captures | Started, Subject, Status, Failure | | | | | Started by | Length |
+  | Capture | Playbacks | Started, Subject, Status, Failure | | | | | Started by | Length |
+  | Backups | runs | When, Status | Holds | Retention | Origin | Note | Off site | Size |
+  | Cold Storage | catalogue | Chunk, State | | | | Object | Rows, Size | Range |
   | System | services | Service Name, Endpoint URL, Liveness | | | | | Service Type | Version, Reach |
   | Audit Trail | events | Time, Entity, Action | | | Changed fields | Who | Category | |
 
   Automations' rows open the automation's own page, which has every field.
+  A Captures or Playbacks row opens no drawer, so its Failure never goes: the column takes a share of
+  the card, and the message is cut to it with an ellipsis that slides on hover or focus, its tooltip
+  whole. A Backups run opens the run's drawer, which has every field; below 520px its Release button goes
+  there too, and Status takes a share of the card, its outcome cut to it. A Cold Storage row opens its
+  object's drawer, which has every column of the row.
   A System row opens its service's drawer (`ServiceDrawer`), with the endpoint's Open or Copy pinned.
   Service Type goes first, since the tab already names the group; Reach, which says why an endpoint
   opens or copies, stays to 520px. Version goes there too: with the rail open, a 600px window's card

@@ -50,6 +50,8 @@ Each tab shows the newest 20. The button at the foot of the table loads the next
 
 **Started**, **Subject**, **Status** and **Length** sort the whole list, not only the jobs loaded. So the longest recordings, or the failed ones, come first. The button at the foot then loads the next 20 in that order. **Started by** and **Failure** do not sort.
 
+The table fits the window. With less room, it hides **Started by** first, then **Length**. **Failure** always stays, because a row has no details panel to show it. A long message is cut short. Point at it, or move to it with Tab, and it slides to show the rest. Its tooltip holds all of it.
+
 **Search**, first in the toolbar, narrows the list. Press **/** to reach it. It matches the note or the file name, the subject's name and Sparkplug ID, who started the job, how it ended, why it failed, and the job's ID. It also looks through older jobs that the foot's button has not loaded, up to the newest 1,000. With a column sorted, it looks through the first 1,000 in that order. The address keeps the search, so a link can carry it.
 
 A message about a recording or a playback opens its tab with only that job listed, under **Showing one recording** or **Showing one playback**. Select **Show all** to see the rest. A job that is still running is not listed until it ends. The strip above the table shows it meanwhile.

@@ -25,6 +25,7 @@ import { useSortableRows } from '../../hooks/useTableSort'
 import { deviceIdentifiers } from '../../utils/sparkplugId'
 import { REPLAY_LANES_PARAM, isReplayLane } from '../../utils/replayLanes'
 import { unitSymbol } from '../../utils/units'
+import { breakAfterSeparators, NO_VALUE } from '../../utils/format'
 import {
   AREA_PATH, AREA_TAB, CELL_PATH, CELL_TAB, DEFAULT_HISTORY_WINDOW, HISTORY_RANGES, HISTORY_SPANS, METRIC_PATH, METRIC_TAB, OVERVIEW_PATH,
   areaAddress, areaIdFrom, cellAddress, cellIdFrom, deviceHistoryPath, deviceMatches, historyAreas, historyCells, historyDevices,
@@ -226,11 +227,11 @@ function MetricChooser({ devices, schemas, catalog, search, win }) {
             <tr key={m.name}>
               <td>
                 <RouteLink to={metricAddress(m.name, win, { devices: keys })} className="count-link" title={`Compare ${m.name} across the devices that report it`}>
-                  {m.name}
+                  {breakAfterSeparators(m.name)}
                 </RouteLink>
                 {m.derived && <> <DerivedTag /></>}
               </td>
-              <td className="cell-meta">{unitSymbol(m.unit) ?? '—'}</td>
+              <td className="cell-meta">{unitSymbol(m.unit) ?? NO_VALUE}</td>
               <td className="cell-meta">
                 <RecordsCell
                   tags={(reporters.get(m.name) || []).map(deviceTag)}
