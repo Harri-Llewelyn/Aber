@@ -133,9 +133,9 @@ describe('schema registry search', () => {
     expect(registryNames()).toEqual(['Robot_Arm_Profile'])
   })
 
-  /* UUID and change description are matched too, unlike the metric catalog's name-only search:
-     every field matched here is a column of this table, so a hit can always be seen, and a schema
-     arrives from a log line as a UUID more often than as a name. */
+  /* UUID and change description are matched too, unlike the metric catalog's name-only search: the
+     UUID is not a column, but the drawer shows it first, and a schema arrives from a log line as a
+     UUID more often than as a name. */
   it('narrows by UUID', async () => {
     renderTab()
     await ready()

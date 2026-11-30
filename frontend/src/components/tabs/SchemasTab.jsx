@@ -17,7 +17,6 @@ import {
   schemaVersionLabel, schemaStatus, statusBadgeClass, statusLabel, isSchemaEditable,
   canForkSchema, nextVersion, schemaVersion, lineageName, lineageVersionLabel, SCHEMA_STATUS
 } from '../../utils/schemaVersion'
-import CopyableId from '../common/CopyableId'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { ActionButton } from '../common/ActionButton'
 import { SearchInput } from '../common/SearchInput'
@@ -271,8 +270,8 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
   const templateOf = (sc) => (sc?.template_id ? templateList(templateElements).find(t => t.id === sc.template_id) : null)
 
   /**
-   * Narrows the registry by name, UUID and change description, all columns of this table, so a hit
-   * can always be seen. The catalog on the Metrics page matches name alone for the same reason.
+   * Narrows the registry by name, UUID and change description. The UUID is not a column: the
+   * drawer shows it first, and a schema arrives from a log line as a UUID more often than as a name.
    */
   const schemaSearchTerm = schemaSearch.trim().toLowerCase()
   const matchesSchemaSearch = (s) =>
@@ -296,7 +295,6 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
       name: { type: 'text', value: s => s.schema_name },
       version: { type: 'number', value: s => schemaVersion(s) },
       change: { type: 'text', value: s => s.change_description },
-      uuid: { type: 'text', value: s => s.schema_uuid },
       devices: { type: 'number', value: s => deviceCounts.get(s.schema_uuid) || 0 }
     }
   }, [devices])
@@ -486,7 +484,6 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
                   <SortHeader sort={sort} column="name">Schema Name</SortHeader>
                   <SortHeader sort={sort} column="version" title="Lineage position and lifecycle state. Only a draft is editable.">Version</SortHeader>
                   <SortHeader sort={sort} column="change" className="fit-700" title="Why this version exists, recorded when it was created">Change Description</SortHeader>
-                  <SortHeader sort={sort} column="uuid" className="fit-id fit-700">Schema UUID</SortHeader>
                   <SortHeader sort={sort} column="devices" title="Devices in service using this version, not counting quarantined ones, each opening on the Devices page.">Devices</SortHeader>
                 </tr>
               </thead>
@@ -536,7 +533,6 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
                       <td className="cell-meta schema-change-cell fit-700">
                         {sch.change_description || '—'}
                       </td>
-                      <td className="fit-id fit-700"><CopyableId value={sch.schema_uuid} label="schema UUID" onNotify={showToast} /></td>
                       <td>
                         {/* The devices themselves, a chip each; past three, one link to the Devices
                             page filtered to this schema. None is the quiet dash. */}

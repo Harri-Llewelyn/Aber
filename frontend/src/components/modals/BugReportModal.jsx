@@ -46,13 +46,13 @@ ${desc || 'No detailed steps provided.'}
   return (
     <Modal
       title="Report Platform Bug / Create GitHub Issue"
-      icon={<IconBug size={18} style={{ color: 'var(--danger)' }} />}
+      icon={<IconBug size={18} className="bug-report-icon" />}
       onClose={onClose}
       lead="Opens a new GitHub issue in another tab, filled in with what you write here and the page you are on."
       problem={check.problem}
       dismiss="Cancel"
       footer={
-        <ActionButton className="btn btn-primary" onClick={() => check.press(submitToGithub)} style={{ gap: '6px' }}>
+        <ActionButton className="btn btn-primary bug-report-submit" onClick={() => check.press(submitToGithub)}>
           <IconExternalLink size={13} /> Submit Issue on GitHub ↗
         </ActionButton>
       }
@@ -63,7 +63,7 @@ ${desc || 'No detailed steps provided.'}
         <FieldError id="bug-title-error" error={check.errors.title} />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+      <div className="bug-report-pair">
         <div className="form-group">
           <label className="form-label">Category</label>
           <select className="form-control" value={category} onChange={e => setCategory(e.target.value)}>
@@ -88,10 +88,10 @@ ${desc || 'No detailed steps provided.'}
 
       <div className="form-group">
         <label className="form-label">Description &amp; Steps to Reproduce</label>
-        <textarea className="form-control" rows={4} value={desc} onChange={e => setDesc(e.target.value)} placeholder="Describe the unexpected behavior or steps to reproduce…" style={{ resize: 'vertical' }} />
+        <textarea className="form-control" rows={4} value={desc} onChange={e => setDesc(e.target.value)} placeholder="Describe the unexpected behavior or steps to reproduce…" />
       </div>
 
-      <div style={{ padding: '10px 12px', background: 'var(--bg-base)', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '16px' }}>
+      <div className="bug-report-context">
         <strong>Auto-Captured Environment Context:</strong><br />
         Page Path: <code>/{activeTab}</code> | Persona: <code>{persona}</code>
       </div>

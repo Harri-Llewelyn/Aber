@@ -132,7 +132,7 @@ describe('the Site Map', () => {
     expect(document.activeElement).toBe(expand)
   })
 
-  it('closes and opens the cell\'s panel when a pin in it is clicked', async () => {
+  it('closes and opens the area\'s panel at the cell when a pin in it is clicked', async () => {
     renderMap()
     await screen.findByRole('button', { name: 'North Shop' })
     press(within(card('North Shop')).getByRole('button', { name: 'Expand plan: North Shop' }))
@@ -140,6 +140,7 @@ describe('the Site Map', () => {
 
     expect(dialog()).toBeNull()
     expect(window.location.search).toMatch(/cell=cell-2/)
+    expect(window.location.search).toMatch(/area=/)
     await waitFor(() => expect(within(card('North Shop')).getByRole('button', { name: 'Paint Booth' })).toHaveAttribute('aria-pressed', 'true'))
   })
 

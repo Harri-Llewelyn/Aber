@@ -106,7 +106,9 @@ describe('a page with tabs', () => {
   })
 
   it('makes its chevron a 28px target, above the 24px minimum', () => {
-    const rule = APP_CSS.match(/\n\.sidebar-disclosure \{([\s\S]*?)\n\}/)[1]
+    renderRail()
+    expect(chevron('Devices')).toHaveClass('disclosure-toggle')
+    const rule = APP_CSS.match(/\n\.disclosure-toggle \{([\s\S]*?)\n\}/)[1]
     expect(rule).toMatch(/width:\s*28px/)
     expect(rule).toMatch(/height:\s*28px/)
   })

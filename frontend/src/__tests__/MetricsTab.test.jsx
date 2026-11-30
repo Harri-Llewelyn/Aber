@@ -2536,7 +2536,7 @@ describe('Add Metric: Reference Type says why it waits for an id', () => {
     await openForm()
     expect(semanticIdInput().value).toBe('')
     expect(referenceTypeSelect()).toBeDisabled()
-    const column = referenceTypeSelect().closest('div[style*="flex"]')
+    const column = referenceTypeSelect().closest('.metric-form-row')
     expect(column.textContent).toContain('Needs a semantic id first.')
     fireEvent.change(semanticIdInput(), { target: { value: 'https://example.org/term' } })
     expect(referenceTypeSelect()).toBeEnabled()

@@ -88,7 +88,7 @@ export function DerivedMetricsEditorModal({ uploads = false, catalog, showToast,
           </div>
         )}
         {editing && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div className="derived-editor-stack">
             <AutomationEditor
               key={file?.turn ?? 'new'}
               value={text}

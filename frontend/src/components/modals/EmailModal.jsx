@@ -61,19 +61,18 @@ export function EmailModal({ roles, relay, saveRoles, onSaved, onClose }) {
         <Callout tone="warning" data-testid="email-relay-unavailable">Email cannot be sent yet. {relay.reason}</Callout>
       )}
 
-      <fieldset className="form-group" disabled={pending} style={{ border: 0, padding: 0, margin: 0 }}>
+      <fieldset className="form-group fieldset-plain" disabled={pending}>
         <legend className="form-label">Roles Told</legend>
         {PERSON_ROLES.map(role => (
-          <label key={role.name} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', fontSize: '12px', margin: '6px 0' }}>
+          <label key={role.name} className="email-role">
             <input
               type="checkbox"
               checked={chosen.has(role.name)}
               onChange={() => toggle(role.name)}
-              style={{ marginTop: '2px' }}
             />
             <span>
               <strong>{role.label}</strong>
-              <span className="form-hint" style={{ display: 'block' }}>{role.description}</span>
+              <span className="form-hint">{role.description}</span>
             </span>
           </label>
         ))}

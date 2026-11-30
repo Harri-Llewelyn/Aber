@@ -47,9 +47,9 @@ const CONTACT_INFORMATION_TEMPLATE_ID = 'https://admin-shell.io/zvei/nameplate/1
 /**
  * Which nameplate fields a device can answer for itself, and the OPC 40001 Machinery concept that
  * answers them, by its ExpandedNodeId. Mirrors OPC_MACHINERY and the exporter's resolution order in
- * supabase/functions/_shared/aas/shell.ts (a published value wins over a stored one, and a metric
- * carrying the id as its own answers before one carrying it as a further id). Keyed by
- * `device_nameplate` column.
+ * supabase/functions/_shared/aas/shell.ts (a published value wins over a stored one, and of the
+ * metrics a device declared, one carrying the id as its own answers before one carrying it as a
+ * further id). Keyed by `device_nameplate` column.
  */
 const NAMEPLATE_PUBLISHED_BY = new Map([
   ['uri_of_the_product', 'nsu=http://opcfoundation.org/UA/Machinery/;i=6015'],
@@ -3527,6 +3527,16 @@ const apiMethods = {
       return (data || []).map(g => mapGatewayRow(g, locations));
     }
 
+    // Each device's Sparkplug B topic (0346): its DDATA topic under the group its gateway publishes
+    // under, and the parts. The view runs as the reader, so it lists the devices they may read.
+    if (path.startsWith('/api/v1/sparkplug-topics')) {
+      const { data, error } = await supabase
+        .from('device_sparkplug_topics')
+        .select('device_id, group_id, edge_node_id, topic_device_id, ddata_topic');
+      if (error) throw error;
+      return data || [];
+    }
+
     // Each device's place in the Unified Namespace (0214): its path below the root, or why it has
     // none. The view runs as the reader, so it lists the devices they may read.
     if (path.startsWith('/api/v1/uns-paths')) {
@@ -3541,14 +3551,15 @@ const apiMethods = {
      * Everything the nameplate editor needs, in one round trip: the template's element list, what the
      * template asks for, the stored row, and what the device publishes for itself. The AAS exporter
      * prefers a device-published value over a stored one, so the form shows which fields the device
-     * already answers. The join is on `semantic_id`, as the exporter does it: a metric carries the concept as
-     * its own id or as a further one (`metric_semantic_id_crosswalk` answers across both, and its
-     * rows come primary first).
+     * already answers. The join is on `semantic_id`, as the exporter does it, among the metrics the
+     * device's last DBIRTH declared: one carrying the concept as its own id before one with an own id
+     * carrying it as a further one (`metric_semantic_id_crosswalk` answers across both), each the
+     * first by name in code-unit order.
      */
     if (path.match(/\/api\/v1\/devices\/(.+)\/nameplate/)) {
       const deviceId = path.match(/\/api\/v1\/devices\/(.+)\/nameplate/)[1];
       const [{ data: stored, error: storedError }, { data: template, error: templateError },
-        { data: elements, error: elementsError }, { data: catalog }] =
+        { data: elements, error: elementsError }, { data: catalog }, { data: deviceRows }] =
         await Promise.all([
           supabase.from('device_nameplate').select('*').eq('device_id', deviceId),
           supabase.from('idta_submodel_templates')
@@ -3560,17 +3571,32 @@ const apiMethods = {
             .in('template_id', [NAMEPLATE_TEMPLATE_ID, CONTACT_INFORMATION_TEMPLATE_ID]),
           supabase.from('metric_semantic_id_crosswalk')
             .select('metric_name, semantic_id, held_as')
-            .in('semantic_id', [...NAMEPLATE_PUBLISHED_BY.values()])
+            .in('semantic_id', [...NAMEPLATE_PUBLISHED_BY.values()]),
+          supabase.from('devices').select('last_birth_metrics').eq('id', deviceId)
         ]);
       if (storedError) throw storedError;
       if (templateError) throw templateError;
       if (elementsError) throw elementsError;
 
+      const declared = new Set(deviceRows?.[0]?.last_birth_metrics || []);
+      const carriers = (catalog || []).filter(row => declared.has(row.metric_name));
+      const ownCarriers = carriers.filter(row => row.held_as === 'primary');
+      // A further id answers only where no declared metric carries the concept as its own, and only
+      // for a metric with an id of its own, as the exporter reads it.
+      const furtherCarriers = carriers.filter(row => row.held_as !== 'primary'
+        && !ownCarriers.some(o => o.semantic_id === row.semantic_id));
+      const ownIdUnseen = [...new Set(furtherCarriers.map(row => row.metric_name))]
+        .filter(name => !ownCarriers.some(o => o.metric_name === name));
+      const { data: ownIds } = ownIdUnseen.length > 0
+        ? await supabase.from('metric_catalog').select('name, semantic_id').in('name', ownIdUnseen)
+        : { data: [] };
+      const withOwnId = new Set([...ownCarriers.map(row => row.metric_name),
+        ...(ownIds || []).filter(row => row.semantic_id).map(row => row.name)]);
+      const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+      const byName = rows => [...rows].sort((a, b) => byCodeUnit(String(a.metric_name), String(b.metric_name)));
       const bySemanticId = new Map();
-      const byOwnIdFirst = [...(catalog || [])]
-        .sort((a, b) => (a.held_as === 'primary' ? 0 : 1) - (b.held_as === 'primary' ? 0 : 1)
-          || String(a.metric_name).localeCompare(String(b.metric_name)));
-      for (const metric of byOwnIdFirst) {
+      for (const metric of [...byName(ownCarriers),
+        ...byName(furtherCarriers.filter(row => withOwnId.has(row.metric_name)))]) {
         if (!bySemanticId.has(metric.semantic_id)) bySemanticId.set(metric.semantic_id, metric.metric_name);
       }
       const wanted = [...NAMEPLATE_PUBLISHED_BY.values()]
@@ -3682,11 +3708,16 @@ const apiMethods = {
       // the first page; a later page leaves them out, as they cannot have changed.
       const withCounts = url.searchParams.get('counts') === 'true';
 
-      // The keyset cursor: both halves or neither. `recorded_at` is not unique (one transaction's rows
-      // share one `now()`), so the id is what makes the position exact. The RPC ignores a half-cursor.
-      const beforeRecordedAt = (url.searchParams.get('before_recorded_at') || '').trim();
-      const beforeId = (url.searchParams.get('before_id') || '').trim();
-      const hasCursor = beforeRecordedAt !== '' && beforeId !== '';
+      // `order=oldest` reads the oldest events first (0348), as the List view sorted by Time asks;
+      // anything else is newest first.
+      const oldestFirst = url.searchParams.get('order') === 'oldest';
+      // The keyset cursor: both halves or neither, `before_` newest first and `after_` oldest first.
+      // `recorded_at` is not unique (one transaction's rows share one `now()`), so the id is what
+      // makes the position exact. The RPC ignores a half-cursor.
+      const side = oldestFirst ? 'after' : 'before';
+      const cursorAt = (url.searchParams.get(`${side}_recorded_at`) || '').trim();
+      const cursorId = (url.searchParams.get(`${side}_id`) || '').trim();
+      const hasCursor = cursorAt !== '' && cursorId !== '';
 
       // An EMPTY list must return nothing rather than everything -- "these ids, of which there are
       // none" is not "no filter". The Audit Trail page searches by name (`search` above); this
@@ -3707,7 +3738,7 @@ const apiMethods = {
         return [];
       }
 
-      const { data, error } = await supabase.rpc('audit_trail_page', {
+      const args = {
         p_limit: Number.isFinite(limit) && limit > 0 ? limit : 200,
         p_include_purged: includePurged,
         // Arrays, each matched as any of its values, and null for no constraint (0227). Kinds are
@@ -3726,11 +3757,20 @@ const apiMethods = {
         p_changed_by: changedBy.length ? changedBy : null,
         p_class: classes.length ? classes : null,
         p_counts: withCounts,
-        // Sent only with a cursor, both halves or neither.
-        ...(hasCursor
-          ? { p_before_recorded_at: beforeRecordedAt, p_before_id: Number(beforeId) }
-          : {}),
-      });
+      };
+      // Newest first through audit_trail_page(), as every release has it; oldest first through
+      // audit_trail_page_ordered(), its form that takes the order (0348). Both answer the same
+      // figures. The cursor is sent only when there is one, both halves or neither.
+      const { data, error } = oldestFirst
+        ? await supabase.rpc('audit_trail_page_ordered', {
+          ...args,
+          ...(hasCursor ? { p_cursor_recorded_at: cursorAt, p_cursor_id: Number(cursorId) } : {}),
+          p_oldest_first: true,
+        })
+        : await supabase.rpc('audit_trail_page', {
+          ...args,
+          ...(hasCursor ? { p_before_recorded_at: cursorAt, p_before_id: Number(cursorId) } : {}),
+        });
       if (error) throw error;
 
       const payload = data || {};

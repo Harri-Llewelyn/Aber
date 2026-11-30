@@ -257,3 +257,75 @@ code. Each act writes one Audit Trail row per automation, in the asset lane, nam
 
 The database design, and why it is shaped so, is in
 [`supabase/README.md`](../supabase/README.md#automations-are-kept-as-rows-0255).
+
+## Adding a trigger, condition or action type
+
+A type is part of a release, not a setting. This section is for whoever adds one. It lists every
+place a type is named today, in the order to change them. It was measured on a throwaway branch by
+adding a second trigger type, `stopped_reporting` (#1634).
+
+Most of these places have a test or a check that fails when they disagree. The ones marked
+**silent** have none: they go on working, and do the wrong thing with the new type.
+
+### The JSON Schema and the editor
+
+1. **Give the type a definition of its own** under `$defs`, titled with its name, with a `const` for
+   `trigger:`, `condition:` or `action:`.
+2. **List it in its list's items.** Today `triggers` holds one `$ref`. A second type makes it a
+   `oneOf` of them.
+3. **Teach the editor to read a `oneOf`.** `modelOf()` in `frontend/src/utils/automationEditorHelp.js`
+   reads one kind of map for each list. With a `oneOf` it finds none, and completion and hover stop
+   for every trigger. The editor also offers one snippet for each list, so it offers no snippet for a
+   second type.
+
+### The database
+
+Each of these functions is in a released migration. So a new migration declares each one again, whole,
+from its latest body, with the new type's arm added (`supabase/README.md`, the rules for released
+files). For `stopped_reporting` that was 6 functions, about 870 lines, to change about 130 of them.
+
+4. **The tables.** A trigger row has fixed columns for its settings: `entity_id` and `metric_name`, both
+   optional, and `comparison`, `threshold` and `hold_seconds`. A setting that fits none of them needs a
+   new column. Add a CHECK for the type's shape, as `automation_triggers_threshold_shape` is for a
+   threshold. `automation_trigger_states` requires a `comparison` of `above` or `below` and a
+   `threshold` (`0270`), so a type without them needs both made optional.
+5. **A file of it.** `automations_parse()` admits the type, its keys and the values of each, and
+   writes its rows.
+6. **The file it renders.** `automation_document_of()` writes each column back as a key. A column the
+   type leaves empty is written as `null` unless it is left out.
+7. **A re-upload.** `apply_automations()` keeps a trigger row that names the same device and metric, and
+   compares them with `=`. **Silent:** a trigger with no device or no metric never matches. Every
+   upload gives it a new id, and its open alert resolves.
+8. **The read.** `machine_condition_readings()` reads each type's pairs from the historian. Its columns
+   are `0270`'s and cannot change, because `0270` declares it again on every boot. It reads at
+   `now()`, and takes no instant.
+9. **The evaluator.** `evaluate_automations()` judges a breach again from the state row's comparison and
+   threshold, in three places. It words the alert's summary and its `values` as a threshold's. It
+   keeps the state rows of `threshold` triggers only. **Silent:** the state of any other type is
+   deleted on every run. For a trigger with no device, the same happens even once the type is listed.
+10. **The breaching rows.** `machine_condition_rows()` names the condition and words its detail.
+11. **An action.** The evaluator raises an alert from the automation's first `alert` action, and does
+    nothing else. A second action type needs a step that runs each action.
+12. **A condition.** `automations_parse()` refuses every condition. Nothing in the evaluator checks one.
+
+### The dashboard
+
+13. **The list's words.** `triggerWords()` in `frontend/src/utils/automations.js` says a trigger in the
+    list and the search. **Silent:** a type it does not know is shown as its name alone.
+
+### What needs nothing
+
+A device's lifecycle (`0257`), `automations_for_entity()`, which already gives the reason
+`site-wide`, the alert's fingerprint, resolving alerts (`0287`), the automation's drawer, History's
+alerts, i3X, the AAS export and the backups need no change.
+
+### The words for people, and the checks
+
+14. **The references.** This page: a section for the type, with a table of its keys. **Silent:** drift
+    check 290 checks the sections of `thresholdTrigger` and `alertAction` by name, so it says nothing
+    about a new definition. The help page, `help/pages/automations.md`.
+15. **The checks.** Mirror check 71 reads the lists in `automations_parse()` by their order, so a type's
+    own list of keys makes it fail until it is rewritten.
+16. **The tests.** Fixtures in `supabase/automations-fixtures/` for a valid file and for each new
+    refusal. Three db tests plant a `stopped_reporting` row as a kind the evaluator does not read, and
+    need another name once it does. Six editor tests say the trigger list holds `threshold` alone.

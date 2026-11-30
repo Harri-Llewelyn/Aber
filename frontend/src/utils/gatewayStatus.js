@@ -6,6 +6,7 @@
  */
 
 import { formatBytes as formatBytesBase, formatDuration, NO_VALUE } from './format';
+import { gatewayUrl } from '../routes';
 
 // The gateway appliance's flow beats every 30s; allow three missed beats before calling it stale.
 export const HEARTBEAT_STALE_MS = 90_000;
@@ -89,6 +90,30 @@ export function gatewayNeedsAttention(gateway, now = Date.now()) {
   if (!gateway || gateway.is_archived) return false;
   if (isGatewayPending(gateway)) return false;
   return gatewayLiveStatus(gateway, now) !== 'ONLINE';
+}
+
+/**
+ * A gateway's RecordChip, as `<RecordChip {...gatewayChipProps(g)} />`: it opens the gateway on the
+ * Gateways page, and its dot is its live status. One that needs attention says so in words as well
+ * (OFFLINE, STALE); one still being set up is a ring, an unfinished task rather than a fault.
+ */
+export function gatewayChipProps(gateway, now = Date.now()) {
+  const live = gatewayLiveStatus(gateway, now);
+  const archived = !!gateway?.is_archived;
+  const pending = !archived && PENDING_STATUSES.has(live);
+  const colour = archived ? 'var(--text-muted)'
+    : live === 'ONLINE' ? 'var(--success)'
+      : pending ? 'var(--accent)'
+        : live === 'STALE' ? 'var(--warning)' : 'var(--danger)';
+  return {
+    kind: 'gateways',
+    to: gatewayUrl(gateway.gateway_id, archived),
+    name: gateway.gateway_name,
+    note: archived ? 'It is archived.' : `Its status is ${GATEWAY_STATUS_LABELS[live] ?? live}.`,
+    dot: pending ? { background: 'transparent', boxShadow: `inset 0 0 0 1.5px ${colour}` } : { background: colour },
+    flag: archived ? ['ARCHIVED']
+      : gatewayNeedsAttention(gateway, now) ? [{ text: live, tone: live === 'STALE' ? 'warning' : 'danger' }] : [],
+  };
 }
 
 /**

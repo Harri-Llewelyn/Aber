@@ -55,7 +55,7 @@ const PLACEHOLDER = {
  */
 export function SemanticIdField({
   idPrefix, subject = 'schema', semanticId = '', semanticIdType = '', onChange, readOnly = false,
-  suggestion = null, candidates = null, ownStandard = '', error = null, style
+  suggestion = null, candidates = null, ownStandard = '', error = null, className
 }) {
   const idFor = `${idPrefix}-semantic-id`
   const typeFor = `${idPrefix}-semantic-id-type`
@@ -102,7 +102,7 @@ export function SemanticIdField({
 
   if (readOnly) {
     return (
-      <div className="semantic-id-fields" style={style}>
+      <div className={`semantic-id-fields${className ? ` ${className}` : ''}`}>
         <StaticField
           className="semantic-id-own"
           label="Semantic ID"
@@ -127,7 +127,7 @@ export function SemanticIdField({
   // Each tip is a sibling of its label, never a child: a button inside a label answers to the
   // label's name too, and the control stops being the only thing that does.
   return (
-    <div className="form-group" style={style}>
+    <div className={`form-group${className ? ` ${className}` : ''}`}>
       <div className="semantic-id-fields">
         <div className="semantic-id-own">
           <div className="semantic-id-label">

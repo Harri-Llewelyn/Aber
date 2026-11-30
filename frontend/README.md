@@ -501,7 +501,8 @@ row.
 tick that scroll inside themselves. The search narrows what is shown, never what is chosen, because
 the dialog holds the choice. `single` makes the ticks radio buttons for a dialog that takes one. The
 list takes the height the dialog leaves; a caller that cannot show a long list at the window's height
-gives it one with `listStyle`, or a class with `listClass`. With a `legend` it is a fieldset, named by
+gives it a class with `listClass` (`.dialog-picker-list` is 220px), or a size computed from its rows
+with `listStyle`, as `SchemaPicker` does. With a `legend` it is a fieldset, named by
 the legend and by how many are selected. Its rows are native checkboxes, so Tab and Space need no
 handler. Two pickers build on it.
 
@@ -563,6 +564,26 @@ are `xl`, and the dialogs that build a schema and show a version are `wide`. Dri
 families, and fails when one's members disagree or an `sm` dialog holds a field. Every step uses
 `.modal`'s padding except `full`, and a rule for one dialog's layout hangs on its own class
 (`className`), never on its step.
+
+### A dialog is drawn by classes
+
+A dialog's look is in `App.css`, where a reader finds it and a breakpoint can change it. Its contents
+use classes, never `style={{…}}`.
+
+- **A shared pattern has one class**, beside the modal rules. Every `textarea.form-control` resizes
+  downwards only. `.form-hint-above` is a hint between a label and its control, `.dialog-note` a muted
+  note, and `.fieldset-plain` a fieldset that only groups its controls.
+- **The bordered list box is the picker's.** `.list-picker-list` draws it, and `.dialog-list` (with
+  `.dialog-list-row`) shares it for any other list in a dialog. `.dialog-picker-list` gives a picker
+  a fixed height in a longer form.
+- **Add Metric and Add Derived Metric size each field with a modifier of `.metric-form`**, named by
+  what the field holds: `.metric-form-group`, `-instance`, `-name` and the rest. A field is one width
+  in both dialogs.
+- **One dialog's layout hangs on a class named for it**, such as `.entity-link` or
+  `.telemetry-export-chips`.
+- **What stays inline is computed**: a position, a size from data, or a CSS variable set per row.
+  Drift check 654 counts the `style={…}` in `components/modals/`, `MetricPicker` and
+  `SemanticIdField`. It fails when the count rises above its ceiling, which is 0.
 
 ### A dialog takes focus
 
@@ -829,8 +850,8 @@ its drawer ([A device's 3D model opens on request](#a-devices-3d-model-opens-on-
   a device pixel ratio of 1 and of 2. Chrome draws an SVG image by tiles, so the cap is about use,
   not memory.
 - **The Site Map's dialog** draws the card's own pins (`React.cloneElement` of `cellPin`, at the
-  one-column icon size), so their state comes from the same data. A click opens the cell's panel
-  and closes the dialog; it opens rather than toggles, as the panel behind cannot be seen. The
+  one-column icon size), so their state comes from the same data. A click opens the area's panel at
+  that cell and closes the dialog; it opens rather than toggles, as the panel behind cannot be seen. The
   page's legend is repeated in the dialog's header. The dialog is rendered outside the grid and the
   cards, whose click and `--pin-size` are not its own. The Areas and Cells dialogs draw the
   preview's marks (`previewPins` in `AreaPlanPreview.jsx`) at full size.
@@ -1020,6 +1041,16 @@ draws that order, so no page chooses its own.
     forge rows show only once they hold a value: as *Not set* on a new appliance they would add
     three rows to its drawer. One whose appliance should have reported, and has not, has the closed
     group **Reported** in that row's place (below).
+- **A place's equipment is a tree** (`PlaceTree`): the Site Map's area and lane panels and the Areas
+  and Cells drawers list an area's cells, a cell's gateways and a gateway's devices as disclosure
+  navigation, the rail's pattern (`DisclosureButton`), not an ARIA tree. Each row is the record's
+  `RecordChip`, a link to its page, carrying its state: a cell's rolled-up dot, a gateway's live status,
+  a device's dot and alert flag. The chevron after it opens the branch, one at a time at each level, and
+  a closed branch says what it holds. A device's cell is its own or its gateway's, so a gateway can
+  serve a cell it is not filed in: there it is dashed and muted, with where it is filed as a link, and
+  lists only the devices filed here. The tree lists what is in service, as every count of a place does.
+  A branch's list takes `.context-subtree`. On the Site Map the open cell is in the address (`?cell=`),
+  and its pin is drawn selected.
 - **A group of rows a reader seldom needs opens on request, and says its worst state while it is
   closed.** A Remote gateway's seven appliance rows (CA Expires, Disk Free, Memory Available, Load (1m),
   Flow, Platform and Custom) are one group, **Health**, closed when the drawer opens. Health Reported
@@ -1180,6 +1211,42 @@ The event drawer moves along a lane and between lanes, like a cursor in a grid:
   Its `scroll-margin` keeps it clear of the pinned axis row and the section heading. The timeline
   never scrolls sideways: the label column is a share of the width (140px to 260px) and the track
   takes the rest, however much the drawer takes.
+
+### The Audit Trail's views
+
+**The Audit Trail has two views of one read**: the timeline, and a List view with an event a row.
+A `SegmentedControl` in the toolbar, the theme switch's, chooses between them, after Filters as a
+view control is. The address carries it as `view=list`, and the timeline is the default. Both draw
+the events `load()` holds, under the same search, filters, classes and window, 200 at a time
+(`PAGE_SIZE`), so a switch in the default order reads nothing again.
+
+- **The list's columns are the CSV's, in the UI's words.** Time; Entity, named as its lane is
+  (`resolveLaneName()`, through `laneOf`), with its kind after it; Category, with its marker
+  (`TrailMarker`, `MARKERS`); Action, in the Action filter's words; Who (`actorLabel()`); and
+  Changed fields, from the diff the drawer and the CSV read. An empty cell is the muted `NO_VALUE`.
+- **A cell that names a record is a `RecordChip` where the drawer links one.** The Entity is a chip to
+  its page for a live area, cell, gateway, device or schema, the five the drawer's View in offers.
+  Who is a chip to Access Control for a viewer who may open it, as the drawer's User ID is, and the
+  name or the kind of actor as text for anyone else. Names are cut and slide (`OverflowText`).
+- **Time sorts both ways on the server**, as a paged table does. It is the one `SortHeader`; the
+  others are `ColumnHeader`s, since each is a filter already. Unsorted and descending, the read is the
+  timeline's, newest first. Ascending asks for `order=oldest`, which `api.js` reads through
+  `audit_trail_page_ordered()` (`0348`) with an `after_` cursor. The keyset cursor stays, as Time is
+  the one column the read orders by. Oldest first, the poll reads on from the newest event held once
+  the end is loaded, and appends what it finds (`appendAfter()`); before that it reads the figures.
+- **A row opens the drawer** (`rowSelectHandler`, Enter or Space), and again closes it. The drawer
+  steps as it does on the timeline, but across every lane, since the list draws every event. A step
+  scrolls the selected row into view.
+- **One transaction's rows sit together**: the read's order puts them side by side, as they share a
+  time, and `transactionRuns()` makes each run of two or more a `<tbody>` headed by a `th
+  scope="rowgroup"` reading Same transaction with its count, as the drawer's section does. A rule runs
+  down the rows' left edge as well. The heading row carries `table-group-row`, so `table-fit` hides a
+  column at no width rather than taking it out from under the heading's span.
+- **It is a real table**: a caption, six column headers, and rows in the read's order, so a screen
+  reader moves through the events in order (WCAG 2.2 SC 1.3.1). It fits its card (`table-fit`):
+  Changed fields goes below 1100px, Who below 880px and Category below 700px. Time never wraps.
+- **Only the timeline has Expand all.** The row above the list holds the key alone, at its
+  right-hand end, as the key is the Category column's filter.
 
 ### What the Access Control page claims, and how it says so
 
@@ -1670,6 +1737,28 @@ The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It 
 2.9 s, and help's 263 kB follow in the background. `test-harness/frontend-delivery.mjs` checks
 each rule above through the ingress, in CI's stack job.
 
+### A page whose file has gone offers Reload
+
+A tab opened before an upgrade asks for the old build's file names, and nginx answers 404 for each
+name that has gone. The page the person opens then says so in its place, *This page could not be
+loaded*, with **Reload**. The 3D viewer says the same in its own frame. Nothing reloads by itself,
+because a person may be typing in a dialog.
+
+- **How it knows.** Vite reports a failed import as a `vite:preloadError` event on `window`, then
+  rejects the import with the same error. `main.jsx` remembers each one before the first render
+  (`utils/chunkLoadErrors.js`). `NewerVersionBoundary` sits round the page area in `App.jsx` and
+  shows the banner for those errors alone. Any other error goes on up, as it did.
+- **Without it the dashboard goes blank.** A lazy page that fails to load throws, and React with no
+  boundary unmounts the whole tree.
+- **It says a newer version *may* have been installed.** A dropped connection fails an import the
+  same way, and the event does not tell the two apart. Reload is the remedy for both.
+- **A failed page stays failed until the reload.** React keeps a failed lazy import, so opening the
+  page again shows the banner again; another page draws. A dialog a page loads later, such as the
+  derived-metrics editor, takes the page's banner with it.
+- **The 3D viewer forgets a failed import**, so opening it again imports again. Chrome and Firefox
+  fetch the file again. WebKit keeps a failed import for the page's life, so in Safari only a reload
+  retries.
+
 ### The bundle's version and the release's are two different facts
 
 `src/version.js` states what **this bundle** is, baked at image build, and is the one setting that
@@ -1768,7 +1857,7 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | Cells | | `search`, `lifecycle`, `attention`, `empty`, `sort`; `cell` |
 | Gateways | | `search`, `lifecycle`, `status`, `type`, `quarantined`, `release`, `playback`, `sort`; `gateway` |
 | Devices | `quarantine` | `search`, `status`, `attention`, `lifecycle`, `type`, `schema`, `gateway`, `area`, `cell`, `replay`, `sort`; `device`. Quarantine: `sort`; `device`, the held device whose drawer is open |
-| Audit Trail | | `search`, `type`, `action`, `changed_by`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)), `deleted`; `event` |
+| Audit Trail | | `search`, `type`, `action`, `changed_by`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)), `deleted`; `view` (`list`) and the list's `sort` (`time`, `-time`); `event` |
 | Schemas | | `search`, `status`, `metric`, `sort`; `schema` |
 | Metrics | `derived`, `deprecated`, `uncatalogued` | `search`, `standard`, `unmapped`, `sort`; `metric`. Derived: `derived-search`, `sort`. Uncatalogued: `name`, `sort`; `declared`, the name a row's drawer is open on |
 | Automations | `<id>`, an automation's `id:` (`/automations/lathe-3-spindle-hot`); `new` for the starter; `built-in` for the Built-in tab | `search`, `entity` (a device's id), `sort`; `trigger`, which opens the automation that owns an alert's trigger; `open`, on `/automations/new` and `/automations/built-in`, for an automation whose id is `new` or `built-in`. Built-in: `search`, `sort`, `rule` (a built-in alert's uid, which opens its drawer) |
@@ -1909,7 +1998,7 @@ const [view, setView, viewHref] = useUrlTab('devices', DEVICES_TABS.map(t => t.i
 | `AreasTab` | The ISA-95 areas. Cells are filed by dragging a chip onto an area row; unfiled cells sit in a queue row above the table. Devices are never filed here: a device's area is its cell's, or its own when Area-Wide. An area's SVG plan is managed from its details panel (`common/AreaPlanPanel.jsx`); a plan is parsed as the browser parses it before upload (`utils/areaPlans.js` `readSvgPlan`), so a file that would draw as nothing, or whose stated size is not the one the browser would use, is refused with the reason. An area is archived from its panel the way a cell is, through the shared `ArchiveModal`, and hidden behind the lifecycle filter; it is deleted only from Entities' Archived tab. Its panel shows the Unified Namespace filter for everything beneath the area, and Edit Details says how many devices' topics a rename moves, while the bridge is on (`common/UnsPlace.jsx`) |
 | `CellsTab` | Cell management. Device membership is grouped from its own `/api/v1/devices` load. The area and the place on the area's plan are on the form; the place is picked by clicking the plan (`common/CellPlacementPicker.jsx`), which refuses a spot closer than `site_map.min_pin_spacing` to another pin. Its panel shows the Unified Namespace filter beneath the cell, and Edit Details what a rename moves, as the Areas page does |
 | `GatewaysTab` | Every action is in the details drawer, with one primary listed first; **Restore replaces Edit** on an archived gateway. The toolbar is Devices': search, Status and the page's toggles in the row, and Lifecycle, Type and the Playback check in the Filters panel, so it keeps to one line at 1366px. The seeded Playback gateway, found by `is_shadow`, is left off the list until **Show Playback gateway** is on (`utils/playbackGateway.js`), as replay lanes are on Devices. Its drawer opening turns that on. Something wrong with it lists it with the check off, and the check says so. It is taken out after the facets have counted, so every count includes it. It reads Playing back or Idle rather than Offline. **Release waiting** lists the gateways with a platform release to approve (`releaseWaits()`, which the drawer's Platform row reads too). It is a facet of one value, so its count is of those the other filters let through, and it is drawn only while that is above zero or it is on |
-| `DevicesTab` | One card, tabs **Registered** and **Quarantine**. A device in the Quarantine queue renders **on the Quarantine tab only** — `filteredAssets` excludes it (`isInQueue()`) before every other filter, so no filter combination can list one twice. An archived device is not in the queue, whose births it no longer holds, and is listed with the archived. A Quarantine row opens a drawer of its own (`QuarantineDrawer`, by `?device=` on that tab, where a link to a held device lands): every field the row has, each metric its birth declared (a catalogued one a link to its entry), its suggested match, and the row's acts. The row keeps **Approve & Onboard** until the narrowest step; Reject is the drawer's. A registered device held again has **Archive Device** in that drawer for Reject, the Registered drawer's `ArchiveModal`, and is then deleted from Entities. **Approve & Onboard** starts from the device's own location and gateway when it was registered before (`requarantined_at`), and from Follow Gateway when nobody registered it (`utils/quarantineHold.js`). For a `GATEWAY_MISMATCH` it names the gateway the device came through under the picker, which stays on the one it is bound to. The Filters panel's **Area** is the device's `effective_area_id`: its cell's area, or the one it or its gateway is Area-Wide in, so the Areas table's devices' "and N more" opens on it (`devicesInAreaUrl()`). The panel's **Export…** opens `modals/DeviceExportModal.jsx` (AAS JSON, AASX or Bundle), which Entities opens too. The panel's **Unified Namespace Topic** is the device's row in `device_uns_paths` (0214) under the chart's root, or the reason it has none in words (`utils/unsPath.js`); while the bridge is off (`VITE_UNS_MQTT_ENABLED`) it says so, and no page reads the view |
+| `DevicesTab` | One card, tabs **Registered** and **Quarantine**. A device in the Quarantine queue renders **on the Quarantine tab only** — `filteredAssets` excludes it (`isInQueue()`) before every other filter, so no filter combination can list one twice. An archived device is not in the queue, whose births it no longer holds, and is listed with the archived. A Quarantine row opens a drawer of its own (`QuarantineDrawer`, by `?device=` on that tab, where a link to a held device lands): every field the row has, each metric its birth declared (a catalogued one a link to its entry), its suggested match, and the row's acts. The row keeps **Approve & Onboard** until the narrowest step; Reject is the drawer's. A registered device held again has **Archive Device** in that drawer for Reject, the Registered drawer's `ArchiveModal`, and is then deleted from Entities. **Approve & Onboard** starts from the device's own location and gateway when it was registered before (`requarantined_at`), and from Follow Gateway when nobody registered it (`utils/quarantineHold.js`). For a `GATEWAY_MISMATCH` it names the gateway the device came through under the picker, which stays on the one it is bound to. The Filters panel's **Area** is the device's `effective_area_id`: its cell's area, or the one it or its gateway is Area-Wide in, so the Areas table's devices' "and N more" opens on it (`devicesInAreaUrl()`). The panel's **Export…** opens `modals/DeviceExportModal.jsx` (AAS JSON, AASX or Bundle), which Entities opens too. The panel's **Unified Namespace Topic** is the device's row in `device_uns_paths` (0214) under the chart's root, or the reason it has none in words (`utils/unsPath.js`); while the bridge is off (`VITE_UNS_MQTT_ENABLED`) it says so, and no page reads the view. Its **Sparkplug Topic Path** is the device's `ddata_topic` in `device_sparkplug_topics` (0346, `/api/v1/sparkplug-topics`), never built in the browser, so it names the group the gateway last published under, as the shell's Asset Interfaces Description does; a device with no gateway has wildcards for the group and the edge node (`sparkplugTopicField()`, `utils/sparkplugId.js`) |
 | `SchemasTab` | The schema registry: each schema, its versions and the devices on it. **Building from the catalog is the form for a schema, and Upload the file** ([Schemas read and write YAML](#schemas-read-and-write-yaml)); changing one is versioning, not editing. **Metric**, under Filters, lists the versions that model a metric or name a derived one (`?metric=`), and a line under the toolbar names it, as Devices names its schema; the Metrics drawer's "and N more" opens on it |
 | `AutomationsTab` | The Automations page (tab id `automations`), ungated: rules that watch a device's readings and raise an alert, written as YAML ([Automations and its editor](#automations-and-its-editor)). The list shows each automation's alias, its triggers in words, whether it is enabled, firing now and last fired. `AutomationDetail` is one automation in the YAML editor, or a new one on an example. The page's second tab, **Built-in**, is `BuiltInAlerts` and its drawer `BuiltInAlertDrawer`: the alerts Aber raises about itself, read-only ([The Built-in tab](#the-built-in-tab-lists-the-alerts-aber-raises-about-itself)) |
 | `AuditTrailTab` | Audit trail. The log records what was true when each row was written, and the UI says so |
@@ -3187,8 +3276,7 @@ in "building management system".
   drawer's field, a Site Map panel or a table's cell: the kind's icon, the name as an `OverflowText`, a
   status dot and flags in words where they apply, and the tooltip "Open {name} on the {page} page",
   with a sentence after it where there is more to say (a device's state or alert). Without a link it
-  is a button that acts on the page: the Site Map's cell chip, the Audit Trail's Changed by, a list's
-  "N more". Drift check 620 refuses one written by hand.
+  is a button that acts on the page: the Audit Trail's Changed by, a list's "N more". Drift check 620 refuses one written by hand.
 - **Callouts in a dialog.** A callout in a dialog's body leaves the gap it has above itself (12px)
   before a table, a list or a form, so a banner never sits flush on what it qualifies. One rule in
   `App.css` does it for every dialog. A replay lane that is offline gets an info callout, not the
@@ -3294,6 +3382,7 @@ that describes a component keeps the detail, and *Not* names what to use instead
 | :--- | :--- | :--- |
 | `ContextPanel` | Every drawer's frame: fields, warnings, sections and pinned actions | |
 | `GatewayRepositoryPanel` | A gateway's repository in the forge, and what its appliance runs | |
+| `PlaceTree` | A place's cells, gateways and devices as a tree, a branch open at a time | A drawer's group of rows: `ContextPanel`'s group |
 | `SuppressionWindows` | The Suppression windows section | |
 | `UnsPlace` | The Unified Namespace rows, and a rename's note | |
 
@@ -3307,6 +3396,7 @@ that describes a component keeps the detail, and *Not* names what to use instead
 | `Callout` | What the reader must not miss, tinted, with its tone's icon; `page` is a banner | A dialog's failure: `Modal`'s `error` |
 | `ConnectionStrip` | The row that says the page has stopped updating | |
 | `DerivedTag` | Marks a derived metric wherever one is named | |
+| `NewerVersion` | A view whose file has gone since the tab opened, with Reload | |
 | `NotificationHistory` | The top bar's bell, and the list behind it | |
 | `NotObserved` | A figure with no fresh value: Not observed, never a zero or the last value | A field with no value: `StaticField`'s Not set |
 | `PersonName` | A person's display name, with their email | The account's own mark: `AccountAvatar` |
@@ -3348,6 +3438,7 @@ The charts are History's alone so far, under [Used by one page](#used-by-one-pag
 | Component | What it is for | Not |
 | :--- | :--- | :--- |
 | `CardHeading` | A page's icon, title and one sentence, stated once | |
+| `DisclosureButton` | The chevron that shows or hides a list of links under the link it follows | A group of rows: `GroupHeading` |
 | `GlobalSearch` | The top bar's search: pages, settings, help and records | One list's search: `SearchInput` |
 | `RecordChip` | A record another names, as a chip that opens it | A link in running text: `RouteLink` |
 | `RouteLink` | A link to a page of the dashboard | The help: `HelpLink` |
@@ -4013,6 +4104,12 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     of the card, and its `CopyableId` is cut to it, ending in an ellipsis; its tooltip and the drawer
     have the whole of it. Below 520px an id goes to the drawer too: a cut id would show three
     characters.
+  - **A table whose chip columns are one line keeps every row one height** (the Areas and Cells
+    tables). Its name column (`fit-name`) takes a quarter of the card. The name and its description
+    are a line each, cut and sliding (`OverflowText`), with the Archived badge whole beside the name.
+    While any row has a description, every row keeps that line. Gateways goes below 1100 on both, so
+    at 1366 with the drawer open the Devices column has room for a flagged chip, cut, and its "and N
+    more".
   - **Text breaks anywhere** rather than widen its column. A name or an id in the name column breaks
     after its separators first (`_ - . / :`, `breakAfterSeparators()` in `utils/format.js`, a `<wbr>`
     each, so it reads and copies as written), and inside a word only where a part is still longer than
@@ -4032,10 +4129,10 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Page | Table | Stays | Hidden below 1400 | 1280 | 1100 | 880 | 700 | 520 |
   | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
   | Gateways | gateways | Gateway Name, Gateway Status | Location | Type | Devices | | Last Heartbeat | Gateway UUID |
-  | Cells | cells | Cell Name, Area | | | Assigned Gateways | | Devices | Cell UUID |
+  | Cells | cells | Cell, Area | | | Gateways | | Devices | |
   | Devices | Registered | Name, Status | | | | | Metric groups | Device UUID, Cell |
   | Devices | Quarantine | Reported Name | | Discovered At | Payload | | Gateway | Published ID, Actions |
-  | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description, Schema UUID | |
+  | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description | |
   | Metrics | Metric Catalog | Name, Units | Category | Standard | Description | Semantic ID | Datatype | |
   | Metrics | Deprecated Metrics | Name, Superseded By | Category | Standard | Description | Semantic ID | Datatype | Units |
   | Metrics | Derived | Name, Definition | | | Description | Kind | Units | |
@@ -4043,9 +4140,10 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Automations | automations | Automation, Enabled, Firing now | | | | Applies because | Last fired | Watches |
   | Capture | Gateways | Gateway, Stored capture | | | | Type | | |
   | Capture | Devices | Device, Stored capture | | | Gateway | Type | | |
-  | Areas | areas | Area, Devices | | | | | Cells | Plan |
+  | Areas | areas | Area, Devices | | | Gateways | | Cells | |
   | Vocabulary | Imported | Vocabulary | | | Imported by, Imported | Concepts, In use | What it is, Version | Definitions |
   | System | services | Service Name, Endpoint URL, Liveness | | | | | Service Type | Version, Reach |
+  | Audit Trail | events | Time, Entity, Action | | | Changed fields | Who | Category | |
 
   Automations' rows open the automation's own page, which has every field.
   A System row opens its service's drawer (`ServiceDrawer`), with the endpoint's Open or Copy pinned.
@@ -4112,7 +4210,9 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     for every column. A key holds what its cell shows: a status ranks in `severityRank()`'s order
     (mirror check 190), and text compares in natural order (the `natural_sort` collation). A column
     the server cannot order by, such as a name resolved in the browser or a value worked out there,
-    stays a `ColumnHeader`, and `sortableTables.test.js` says why.
+    stays a `ColumnHeader`, and `sortableTables.test.js` says why. The Audit Trail's List view sorts on
+    the server too, by Time alone, so it keeps its keyset cursor and reads oldest first through
+    `audit_trail_page_ordered()` (`0348`; [The Audit Trail's views](#the-audit-trails-views)).
   - **The arrow hangs in the header cell's right padding**, so a sortable column is no wider than it
     was and the header keeps its one line. The focus ring goes round the label and the arrow. `sortableTables.test.js` lists every file that draws a
     table, with the reason each unsortable one keeps its order, so a new table cannot ship unsorted.
