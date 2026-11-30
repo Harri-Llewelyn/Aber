@@ -4027,7 +4027,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Page | Table | Stays | Hidden below 1400 | 1280 | 1100 | 880 | 700 | 520 |
   | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
   | Gateways | gateways | Gateway Name, Gateway Status | Location | Type | Devices | | Last Heartbeat | Gateway UUID |
-  | Cells | cells | Cell Name, Area | | | Assigned Gateways | | Devices | Cell UUID |
+  | Cells | cells | Cell, Area | | | | Gateways | Devices | |
   | Devices | Registered | Name, Status | | | | | Metric groups | Device UUID, Cell |
   | Devices | Quarantine | Reported Name | | Discovered At | Payload | | Gateway | Published ID, Actions |
   | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description, Schema UUID | |

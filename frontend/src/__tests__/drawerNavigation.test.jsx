@@ -122,6 +122,8 @@ describe('a drawer names its neighbours, and each one is a way to reach them', (
       onSelectDevice={onSelectDevice} onSelectGateway={vi.fn()} />)
     await openRow('Assembly Line 1')
 
+    // Under its gateway in the cell's tree.
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Show the devices on Sim_Gateway_CNC' }))
     expect(chip('Sim_CNC_Mill_01')).toHaveAttribute('href', '/devices?search=dev-1')
     fireEvent.click(chip('Sim_CNC_Mill_01'))
     expect(onSelectDevice).toHaveBeenCalledWith('dev-1')

@@ -1,15 +1,15 @@
 import React, { useState, useCallback, useMemo } from 'react'
 import { Callout } from '../common/Callout'
 import { RecordChip } from '../common/RecordChip'
-import { areaUrl, cellHistoryUrl, cellUrl, deviceUrl, devicesInCellUrl, gatewayUrl, siteMapAreaUrl, trailUrl, unassignedDevicesUrl } from '../../routes'
+import { PlaceTree, cellEquipmentNodes, placeIndex } from '../common/PlaceTree'
+import { areaUrl, cellHistoryUrl, cellUrl, devicesInCellUrl, devicesInServiceInCellsUrl, siteMapAreaUrl, trailUrl, unassignedDevicesUrl } from '../../routes'
 import { api } from '../../api'
 import { PERMISSION_UUIDS, REALTIME_ENABLED, refreshInterval } from '../../constants'
 import { requiresRolesTitle } from '../../hooks/usePermissions'
 import { usePolling } from '../../hooks/usePolling'
 import { useRealtimeTable } from '../../hooks/useRealtimeTable'
-import { GATEWAY_STATUS_LABELS, gatewayLiveStatus, gatewayNeedsAttention } from '../../utils/gatewayStatus'
+import { gatewayChipProps, gatewayNeedsAttention } from '../../utils/gatewayStatus'
 import { groupDevicesByCell, NON_CELL_SOURCES } from '../../utils/cellResolution'
-import CopyableId from '../common/CopyableId'
 import { TagList } from '../common/TagList'
 import { ActionButton } from '../common/ActionButton'
 import { FieldError, fieldErrorProps } from '../common/FieldError'
@@ -52,8 +52,8 @@ import { LoadingState } from '../common/LoadingState'
 import { EmptyState } from '../common/EmptyState'
 import { Modal } from '../common/Modal'
 import { RequiredMark } from '../common/RequiredMark'
-import { breakAfterSeparators, NO_VALUE, plural } from '../../utils/format'
-import { deviceChipNote, deviceChipProps, deviceDotStyle, deviceColumnTags, devicesOnlineLabel } from '../../utils/deviceStatus'
+import { breakAfterSeparators, plural } from '../../utils/format'
+import { deviceChipProps, deviceColumnTags, devicesOnlineLabel } from '../../utils/deviceStatus'
 import { inServiceDevices, inServiceGateways } from '../../utils/inService'
 import { alertIndex, alertForDevice } from '../../utils/alertSubjects'
 import { useArrivalSelection } from '../../hooks/useArrivalSelection'
@@ -73,6 +73,9 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
   const [cells, setCells]       = useState([])
   const [areas, setAreas]       = useState([])
   const [assets, setAssets]     = useState([])
+  // Every gateway, for where a gateway that serves a cell from elsewhere is filed. Empty when the read
+  // failed: the cells' own gateways come embedded with them.
+  const [gatewayRows, setGatewayRows] = useState([])
   const [loading, setLoading]   = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [formError, setFormError] = useState(null)
@@ -107,14 +110,15 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
     try {
       // /api/v1/cells embeds each cell's gateways only. Device membership is the resolved effective
       // cell, grouped from `assets` by groupDevicesByCell.
-      const [c, a, ar, uns] = await Promise.all([
+      const [c, a, ar, g, uns] = await Promise.all([
         api.get('/api/v1/cells', { signal }),
         api.get('/api/v1/devices', { signal }),
         api.get('/api/v1/areas', { signal }).catch(() => []),
+        api.get('/api/v1/gateways', { signal }).catch(() => []),
         // Read only while the bridge publishes; tolerated, and the drawer says it could not be read.
         unsBridgeOn() ? api.get('/api/v1/uns-paths', { signal }).catch(() => null) : undefined
       ])
-      setCells(c); setAssets(a); setAreas(ar)
+      setCells(c); setAssets(a); setAreas(ar); setGatewayRows(g || [])
       setUnsPaths(uns === undefined ? undefined : unsPathIndex(uns))
 
       /* This person's open proposals, so the edit dialog can seed itself with an open patch rather
@@ -279,7 +283,6 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
     return {
       name: { type: 'text', value: c => c.cell_name },
       area: { type: 'text', value: c => (c.area_id ? areaNames.get(c.area_id) || c.area_id : null) },
-      uuid: { type: 'text', value: c => c.cell_id },
       gateways: { type: 'number', value: c => inServiceGateways(c.gateways).length },
       devices: { type: 'number', value: c => inServiceDevices(devicesByCell.get(c.cell_id)).length }
     }
@@ -319,6 +322,12 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
   // What the drawer counts: equipment in service, as the table does.
   const selectedCellLiveGateways = selectedCell ? liveGateways(selectedCell) : []
   const selectedCellLiveDevices = selectedCell ? liveDevices(selectedCell) : []
+  // The cell's branch of the Areas and Site Map tree: its gateways, each with the devices under it filed
+  // here, then its devices with no gateway. A cell's name in it selects that cell here.
+  const selectedCellTree = selectedCell ? cellEquipmentNodes(selectedCell, placeIndex({
+    cells, areas, devices: assets, alerts, onSelectDevice, onSelectGateway, onSelectCell: (id) => setSelectedId(id),
+    gateways: gatewayRows.length ? gatewayRows : cells.flatMap(c => c.gateways || []),
+  })) : []
 
   return (
     <div className="page-layout page-fill">
@@ -423,19 +432,18 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                   {/* The cell's own glyph, chosen in the New Cell form. Its header is a
                       screen-reader label, because a 32px column cannot carry a word. */}
                   <th className="cell-icon-col"><span className="sr-only">Icon</span></th>
-                  <SortHeader sort={sort} column="name">Cell Name</SortHeader>
-                  <SortHeader sort={sort} column="area" title="The ISA-95 area the cell is in, and whether it has a place on its plan. Edit Details files or places it.">Area</SortHeader>
-                  <SortHeader sort={sort} column="uuid" className="fit-id fit-520">Cell UUID</SortHeader>
-                  <SortHeader sort={sort} column="gateways" className="fit-1100">Assigned Gateways</SortHeader>
-                  <SortHeader sort={sort} column="devices" className="fit-700" title="Devices in this cell — its gateways' devices, plus any device filed here explicitly. Archived ones are listed, flagged.">Devices</SortHeader>
+                  <SortHeader sort={sort} column="name">Cell</SortHeader>
+                  <SortHeader sort={sort} column="area" title="The ISA-95 area the cell is in. NOT PLACED marks a cell with no place on its plan. Edit Details files or places it.">Area</SortHeader>
+                  <SortHeader sort={sort} column="gateways" className="fit-880" title="Gateways in service filed in this cell, each with its status.">Gateways</SortHeader>
+                  <SortHeader sort={sort} column="devices" className="fit-700" title="Devices in service in this cell: its gateways' devices, plus any device filed here explicitly, a quarantined one first.">Devices</SortHeader>
                 </tr>
               </thead>
               <tbody>
                 {filteredCells.map(c => {
-                  const cellGateways = c.gateways || []
+                  const cellGateways = liveGateways(c)
                   // Devices that RESOLVE to this cell, not those merely reachable through its
                   // gateways -- see groupDevicesByCell.
-                  const cellAssets = devicesByCell.get(c.cell_id) || []
+                  const cellAssets = liveDevices(c)
                   const cellArea = c.area_id ? areas.find(a => a.area_id === c.area_id) : null
 
                   return (
@@ -456,62 +464,44 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                       </td>
                       <td>
                         {/* Unfiled is a state to act on, in the queue's colour; a place is context,
-                            a chip that opens the area. */}
+                            a chip that opens the area, flagged while the cell has no place on its plan
+                            (the default outline takes a place as a plan does). */}
                         {!c.area_id
                           ? <Badge tone="warning" size="sm">Unfiled</Badge>
-                          : cellArea
-                            ? <RecordChip kind="areas" to={areaUrl(cellArea.area_id)} onNavigate={() => onSelectArea?.(cellArea.area_id)} icon={<AreaIcon area={cellArea} size={11} />} name={cellArea.area_name} />
-                            : <span className="mono">{c.area_id}</span>}
-                        {/* Only a cell with no place on its area's plan says so: the default outline
-                            takes a place as a plan does. */}
-                        {c.area_id && !isPlaced(c) && (
-                          <div className="cell-meta">
-                            <Badge tone="warning" size="sm">not placed</Badge>
-                          </div>
-                        )}
+                          : (
+                            <RecordChip
+                              kind="areas"
+                              to={areaUrl(c.area_id)}
+                              onNavigate={() => onSelectArea?.(c.area_id)}
+                              icon={cellArea ? <AreaIcon area={cellArea} size={11} /> : undefined}
+                              name={cellArea?.area_name || c.area_id}
+                              note={isPlaced(c) ? null : 'This cell has no place on its plan yet: set one in Edit Details.'}
+                              flag={!isPlaced(c) && { text: 'NOT PLACED', tone: 'warning' }}
+                            />
+                          )}
                       </td>
-                      <td className="fit-id fit-520"><CopyableId value={c.cell_id} label="cell UUID" onNotify={showToast} /></td>
-                      <td className="fit-1100">
-                        {cellGateways.length === 0 ? (
-                          <span className="cell-meta">{NO_VALUE}</span>
-                        ) : (
-                          /* One line, as the Gateways page's device column is; no page lists a cell's
-                             gateways, so the rest open in the cell's drawer. An archived gateway is
-                             pinned: it explains a cell whose devices have gone quiet. */
-                          <TagList
-                            line
-                            more={{ to: cellUrl(c.cell_id, c.is_archived), title: `Open ${c.cell_name}'s details, which list every gateway in it`, noun: 'gateways', onNavigate: () => setSelectedId(c.cell_id) }}
-                            tags={cellGateways.map(g => ({
-                              key: g.gateway_id,
-                              // The overflow tooltip reads names; these are keyed by UUID.
-                              label: g.gateway_name,
-                              priority: g.is_archived,
-                              chip: (
-                                <RecordChip
-                                  kind="gateways"
-                                  to={gatewayUrl(g.gateway_id)}
-                                  onNavigate={() => onSelectGateway?.(g.gateway_id)}
-                                  name={g.gateway_name}
-                                  note={g.is_archived ? null : `Its status is ${GATEWAY_STATUS_LABELS[gatewayLiveStatus(g)] ?? gatewayLiveStatus(g)}.`}
-                                  flag={g.is_archived && { text: 'ARCHIVED', tone: 'warning' }}
-                                />
-                              )
-                            }))}
-                          />
-                        )}
+                      <td className="fit-880">
+                        {/* One line, as the Areas page's gateways are; no page lists a cell's
+                            gateways, so the rest open in the cell's drawer. */}
+                        <TagList
+                          line
+                          more={{ to: cellUrl(c.cell_id, c.is_archived), title: `Open ${c.cell_name}'s details, which list every gateway in it`, noun: 'gateways', onNavigate: () => setSelectedId(c.cell_id) }}
+                          tags={cellGateways.map(g => ({
+                            key: g.gateway_id,
+                            // The overflow tooltip reads names; these are keyed by UUID.
+                            label: g.gateway_name,
+                            chip: <RecordChip {...gatewayChipProps(g)} onNavigate={() => onSelectGateway?.(g.gateway_id)} />
+                          }))}
+                        />
                       </td>
                       <td className="fit-700">
-                        {cellAssets.length === 0 ? (
-                          <span className="cell-meta">{NO_VALUE}</span>
-                        ) : (
-                          /* The same column as Devices on the Gateways page: past three, one link to
-                             the Devices page on this cell's devices, a quarantined device pinned. */
-                          <TagList
-                            line
-                            tags={deviceColumnTags(cellAssets, deviceChip)}
-                            more={{ to: devicesInCellUrl(c.cell_id), title: `Show every device in ${c.cell_name} on the Devices page`, noun: 'devices' }}
-                          />
-                        )}
+                        {/* The same column as Devices on the Areas and Gateways pages: the rest are one
+                            link to the Devices page on this cell's devices, a quarantined device first. */}
+                        <TagList
+                          line
+                          tags={deviceColumnTags(cellAssets, deviceChip)}
+                          more={{ to: devicesInServiceInCellsUrl([c.cell_id]), title: `Show every device in ${c.cell_name} on the Devices page`, noun: 'devices' }}
+                        />
                       </td>
                     </tr>
                   )
@@ -559,7 +549,7 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="cell-description">Description (Optional)</label>
-            <Tooltip text="Shown in the cell's details panel on the Site Map">
+            <Tooltip text="Shown under the cell's name in the table, and in its details panel">
               <input id="cell-description" className="form-control" value={formVal.description || ''} onChange={e => setFormVal(f => ({ ...f, description: e.target.value }))} placeholder="e.g. Five-axis machining, two shifts" />
             </Tooltip>
           </div>
@@ -687,56 +677,15 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
             help: 'The ISA-95 area this cell is in. Its devices derive their area from it.'
           },
           {
-            // Chips rather than a comma-joined string: a cell is a junction, and its panel must
-            // reach the gateways and devices it relates.
-            label: 'Assigned Gateways',
-            value: selectedCellGateways.length
-              ? (
-                <div className="context-device-list">
-                  {selectedCellGateways.map(g => (
-                    <RecordChip
-                      key={g.gateway_id}
-                      kind="gateways"
-                      to={gatewayUrl(g.gateway_id)}
-                      onNavigate={() => onSelectGateway?.(g.gateway_id)}
-                      name={g.gateway_name}
-                    />
-                  ))}
-                </div>
-              )
+            // The cell's branch of the area's tree: which device is behind which gateway. The devices'
+            // count stays on the label, so how big the cell is and whether it is healthy read at a
+            // glance; it counts what is in service, as the Site Map does.
+            label: devicesOnlineLabel(selectedCellLiveDevices, 'Gateways and Devices'),
+            value: selectedCellTree.length
+              ? <PlaceTree key={selectedCell.cell_id} nodes={selectedCellTree} label={`${selectedCell.cell_name}: its gateways and devices`} />
               : null,
             full: true,
-            help: 'Edge nodes serving this cell. Their devices resolve here unless a device carries a cell of its own.'
-          },
-          {
-            // The count stays on the label: how big is this cell and is it healthy reads at a
-            // glance, and the chips carry the navigation. It counts what is in service, with the
-            // function the Site Map's panel for the same cell uses.
-            label: devicesOnlineLabel(selectedCellLiveDevices),
-            value: selectedCellDevices.length
-              ? (
-                <div className="context-device-list">
-                  {selectedCellDevices.map(d => {
-                    const alert = alertForDevice(alerts, d)
-                    // The dot is a ring once the alert is acknowledged, filled while it is nobody's.
-                    return (
-                      <RecordChip
-                        key={d.asset_id}
-                        kind="devices"
-                        to={deviceUrl(d.asset_id)}
-                        onNavigate={() => onSelectDevice?.(d.asset_id)}
-                        name={d.asset_name}
-                        note={deviceChipNote(d, alert)}
-                        dot={deviceDotStyle(d, alert)}
-                        flag={d.is_archived && 'ARCHIVED'}
-                      />
-                    )
-                  })}
-                </div>
-              )
-              : null,
-            full: true,
-            help: "This cell's gateways' devices, plus any device filed here explicitly."
+            help: 'Its gateways, each with its devices filed here, then any device with no gateway. A gateway filed elsewhere is dashed, with where it is filed.'
           },
           unsFilterField({ index: unsPaths, cellId: selectedCell.cell_id, onCopy: showToast }),
           // The purge timer.
@@ -833,20 +782,17 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                 : 'Archive Cell'
           },
         ].filter(Boolean) : []}
-        // The plan itself, with this cell's pin ringed and the area's other cells dimmed, and Expand
-        // on it: under the fields, where the Areas drawer has an area's plan.
-        beforeActions={selectedCell && (
+        // Its area's plan, with this cell's pin ringed and the area's other cells dimmed, and Expand
+        // on it: a section after the fields, as the Areas drawer has it. A plan is managed from its
+        // area, and an unfiled cell has none.
+        beforeActions={selectedCellArea && (
           <div className="area-plan-panel">
             <div className="area-plan-panel-header">
-              <span className="context-panel-section-label">Place on plan</span>
+              <span className="context-panel-section-label">Area plan</span>
             </div>
-            {selectedCellArea && isPlaced(selectedCell)
+            {isPlaced(selectedCell)
               ? <ExpandablePlanPreview area={selectedCellArea} cells={cells} highlightCellId={selectedCell.cell_id} />
-              : (
-                <span className="area-plan-panel-meta context-field-empty">
-                  {!selectedCell.area_id ? 'Not set' : !isPlaced(selectedCell) ? 'Not placed' : "Placed on its area's plan"}
-                </span>
-              )}
+              : <span className="area-plan-panel-meta context-field-empty">Not placed — set a place in Edit Details</span>}
           </div>
         )}
       >
