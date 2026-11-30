@@ -2123,7 +2123,7 @@ tbody tr.table-group-foot:hover { background: none; }
 }
 /* A gateway's name is often one long word: on a wide card it keeps a share rather than break mid-word. */
 @container table (min-width: 1100px) {
-  .table-gateways th:first-child { width: 16%; }
+  .table-gateways th:first-child { width: 20%; }
 }
 
 /* What else a search found, between the toolbar and the table. */

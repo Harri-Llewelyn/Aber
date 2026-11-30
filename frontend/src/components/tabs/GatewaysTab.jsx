@@ -41,7 +41,6 @@ import {
 import { formatCount, formatRate } from '../../utils/systemFigures'
 import { LocationPicker, locationIncomplete } from '../common/LocationPicker'
 import { NotObserved } from '../common/NotObserved'
-import CopyableId from '../common/CopyableId'
 import { TagList } from '../common/TagList'
 import { StatusBadge, gatewayStatusTone } from '../common/StatusBadge'
 import { AlertBadge } from '../common/AlertBadge'
@@ -109,6 +108,9 @@ const STATUS_OPTIONS = [
   { value: 'OFFLINE', label: 'Offline' },
 ]
 const STATUS_VALUES = STATUS_OPTIONS.map(o => o.value)
+
+/** The Status column's sort: a status's band, wider than any heartbeat in epoch milliseconds. */
+const STATUS_BAND_MS = 1e13
 
 /** The Release waiting toggle's one value: it is a facet, so it counts as the list filters do. */
 const WAITING = 'waiting'
@@ -539,25 +541,31 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
 
   // Each column sorts on what its cell shows. An archived gateway shows no status and no devices,
   // and a location that does not apply shows none, so those go last. Status sorts as Devices does:
-  // a firing alert, then an acknowledged one, then the status (statusSortRank()).
+  // a firing alert, then an acknowledged one, then the status (statusSortRank()); within a status,
+  // the newest heartbeat first, and none after them. Location sorts by the name its chip shows.
   const sortColumns = React.useMemo(() => {
     const cellNames = new Map(cells.map(c => [c.cell_id, c.cell_name]))
+    const areaNames = new Map(areas.map(a => [a.area_id, a.area_name]))
     const location = (g) => {
       if (!gatewayAcceptsCell(g)) return null
       if (g.location_scope === SCOPE_SITE_WIDE) return 'Site-Wide'
-      if (g.location_scope === SCOPE_AREA_WIDE) return 'Area-Wide'
+      if (g.location_scope === SCOPE_AREA_WIDE) return areaNames.get(g.area_id) || 'Area-Wide'
       return g.cell_id ? cellNames.get(g.cell_id) || g.cell_id : null
     }
     return {
       name: { type: 'text', value: g => g.gateway_name },
-      uuid: { type: 'text', value: g => g.gateway_id },
       type: { type: 'text', value: g => gatewayTypeLabel(gatewayType(g)) },
       location: { type: 'text', value: location },
-      status: { type: 'rank', value: g => (g.is_archived ? null : statusSortRank(alertOf(g), gatewayStatusTone(gatewayDisplayStatus(g)))) },
-      last_heartbeat: { type: 'time', value: g => g.last_heartbeat },
+      // The status's band less the heartbeat, so a newer one ranks first within its status.
+      status: {
+        type: 'rank',
+        value: g => (g.is_archived ? null
+          : statusSortRank(alertOf(g), gatewayStatusTone(gatewayDisplayStatus(g))) * STATUS_BAND_MS
+            - (Date.parse(g.last_heartbeat) || 0))
+      },
       devices: { type: 'number', value: g => (g.is_archived ? null : countedDevices(g.devices).length) }
     }
-  }, [cells, alertOf])
+  }, [cells, areas, alertOf])
   const [filteredGateways, sort] = useSortableRows(matchingGateways, sortColumns)
 
   // The filters inside the Filters panel, which its button counts; the bar's Clear counts all.
@@ -819,12 +827,10 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                <thead>
                  <tr>
                    <SortHeader sort={sort} column="name">Gateway Name</SortHeader>
-                   <SortHeader sort={sort} column="uuid" className="fit-id fit-520" title="The id to quote in a query, a ticket or an API call. The Sparkplug edge node id is derived from it.">Gateway UUID</SortHeader>
-                   <SortHeader sort={sort} column="type" className="fit-1280" title={"Remote: an appliance on the plant network. Third-party: an edge node Aber does not manage. Host: inside this stack. Simulated: generated readings. Playback: republished captures."}>Type</SortHeader>
-                   <SortHeader sort={sort} column="location" className="fit-1400" title="The cell, area or site it serves; a dash for a simulated or playback one. Devices set to Follow Gateway take it.">Location</SortHeader>
-                   <SortHeader sort={sort} column="status" title="What the gateway last reported, shown as Stale once its heartbeat is over 90 seconds old">Gateway Status</SortHeader>
-                   <SortHeader sort={sort} column="last_heartbeat" className="fit-700" title="How long since the edge node's last Sparkplug B node message: its birth, data or death.">Last Heartbeat</SortHeader>
-                   <SortHeader sort={sort} column="devices" className="fit-1100" title="The devices this gateway serves, each with its state. It sorts by those in service; archived ones are listed, flagged.">Devices</SortHeader>
+                   <SortHeader sort={sort} column="type" className="fit-880" title={"Remote: an appliance on the plant network. Third-party: an edge node Aber does not manage. Host: inside this stack. Simulated: generated readings. Playback: republished captures."}>Type</SortHeader>
+                   <SortHeader sort={sort} column="location" className="fit-1100" title="The cell, area or site it serves; a dash for a simulated or playback one. Devices set to Follow Gateway take it.">Location</SortHeader>
+                   <SortHeader sort={sort} column="status" title="What the gateway last reported, and under it how long since its last heartbeat: its edge node's last birth, data or death. Stale once that is over 90 seconds.">Status</SortHeader>
+                   <SortHeader sort={sort} column="devices" className="fit-700" title="The devices this gateway serves, each with its state. It sorts by those in service; archived ones are listed, flagged.">Devices</SortHeader>
                  </tr>
                </thead>
                <tbody>
@@ -865,13 +871,12 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                              </Tooltip>
                            )}
                          </td>
-                         <td className="fit-id fit-520"><CopyableId value={g.gateway_id} label="Gateway UUID" onNotify={showToast} /></td>
-                         <td className="fit-1280">
+                         <td className="fit-880">
                            <Badge tone={gatewayTypeTone(type)} size="sm">
                              {gatewayTypeLabel(type)}
                            </Badge>
                          </td>
-                         <td className="fit-1400">
+                         <td className="fit-1100">
                            {/* Four answers, the first being that the question does not apply: a
                                simulated gateway cannot hold a cell, so its stored scope is inert and
                                not printed. Site-Wide is an answer for every other gateway and must
@@ -898,19 +903,20 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                            {g.is_archived
                              ? <span className="cell-meta">—</span>
                              : (
-                               // The alert sits beside the status, not instead of it, as on Devices.
+                               // Under the status, its heartbeat's age, quiet unless it has gone
+                               // stale. The alert sits beside the status, not instead of it, as on Devices.
                                <div className="badge-col">
                                  <StatusBadge status={liveStatus} size="sm" />
+                                 <Tooltip text={g.last_heartbeat ? new Date(g.last_heartbeat).toLocaleString() : null}>
+                                   <span className={`cell-meta${liveStatus === 'STALE' ? ' gateway-cell-warning' : ''}`}>
+                                     {formatHeartbeat(g.last_heartbeat)}
+                                   </span>
+                                 </Tooltip>
                                  <AlertBadge alert={alertOf(g)} />
                                </div>
                              )}
                          </td>
-                         <Tooltip text={g.last_heartbeat ? new Date(g.last_heartbeat).toLocaleString() : null}>
-                           <td className={`cell-meta fit-700${liveStatus === 'STALE' ? ' gateway-cell-warning' : ''}`}>
-                             {formatHeartbeat(g.last_heartbeat)}
-                           </td>
-                         </Tooltip>
-                         <td className="fit-1100">
+                         <td className="fit-700">
                            {g.is_archived ? (
                              <span className="cell-meta">—</span>
                            ) : gwAssets.length === 0 ? (

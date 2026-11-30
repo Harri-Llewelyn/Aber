@@ -58,8 +58,8 @@ const open = async (rows, { activeAlerts = [], address = '/gateways' } = {}) => 
 }
 
 const rowOf = (name) => screen.getByText(name, { selector: 'td strong' }).closest('tr')
-/** The row's status cell: the fifth, with the drawer closed. */
-const statusOf = (name) => rowOf(name).querySelectorAll('td')[4]
+/** The row's status cell: the fourth, with the drawer closed. */
+const statusOf = (name) => rowOf(name).querySelectorAll('td')[3]
 const alertBadgeIn = (cell) => [...cell.querySelectorAll('.badge')].find(b => /^(ALARM|WARNING|ACKNOWLEDGED)$/.test(b.textContent)) || null
 const listed = () => [...document.querySelectorAll('tbody tr td strong')].map(el => el.textContent)
 const banner = () => document.querySelector('.context-panel[aria-hidden="false"] .context-alert')
@@ -155,7 +155,7 @@ describe('sorting by status', () => {
       ],
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Gateway Status' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
     expect(listed()).toEqual(['Gateway_3', 'Gateway_2', 'Gateway_4', 'Gateway_5', 'Gateway_1', 'Gateway_6'])
   })
 
