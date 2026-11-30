@@ -3,6 +3,7 @@ import { act, render, screen, fireEvent, waitFor, within } from '@testing-librar
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CaptureTab } from '../components/tabs/CaptureTab'
 import { captureSubjectUrl, deviceUrl, gatewayUrl, personUrl } from '../routes'
+import { formatDateTime } from '../utils/format'
 
 /**
  * The Capture page names its records as chips that open them. The subject tables spend no column on
@@ -153,6 +154,17 @@ describe('the Captures and Playbacks tabs', () => {
     const who = await within(table()).findByText('Harri Williams')
     if (linked) expect(who.closest('a')).toHaveAttribute('href', personUrl(HARRI))
     else expect(who.closest('a')).toBeNull()
+  })
+
+  it("keeps Started's date and its time each whole, reading as one date and time", async () => {
+    at('/capture/captures')
+    api.jobHistory.mockResolvedValue(page([recording()]))
+    renderTab()
+    await waitFor(() => expect(bodyRows()).toHaveLength(1))
+    const cell = bodyRows()[0].children[0]
+    expect(cell.textContent).toBe(formatDateTime(recording().created_at))
+    expect([...cell.querySelectorAll('.capture-history-when')].map(part => part.textContent))
+      .toEqual([formatDateTime(recording().created_at).split(', ')[0] + ',', formatDateTime(recording().created_at).split(', ')[1]])
   })
 
   it('shows a job nobody is recorded as starting as the muted dash', async () => {

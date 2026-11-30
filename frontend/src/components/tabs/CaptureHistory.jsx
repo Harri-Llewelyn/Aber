@@ -15,7 +15,7 @@ import { RecordChip } from '../common/RecordChip'
 import { TagList } from '../common/TagList'
 import { Tooltip } from '../common/Tooltip'
 import { IconPlay, IconRecord } from '../common/Icons'
-import { formatBytes, formatDateTime, formatDuration, NO_VALUE, plural } from '../../utils/format'
+import { formatBytes, formatClockTime, formatDate, formatDuration, NO_VALUE, plural } from '../../utils/format'
 
 /** Rows the Captures and Playbacks tabs first show, and how many Show more adds. */
 export const HISTORY_PAGE = 20
@@ -338,7 +338,7 @@ function HistoryRow({ kind, job, name, findSubject }) {
   const outcome = OUTCOMES[kind][job.status] || { label: job.status, tone: 'neutral' }
   return (
     <tr>
-      <td className="cell-meta">{formatDateTime(job.created_at)}</td>
+      <td className="cell-meta"><StartedAt ts={job.created_at} /></td>
       <td>{subjectOf(kind, job, findSubject)}</td>
       <td><Badge tone={outcome.tone} size="sm">{outcome.label}</Badge></td>
       <td className="cell-meta">{lengthOf(kind, job)}</td>
@@ -347,6 +347,14 @@ function HistoryRow({ kind, job, name, findSubject }) {
     </tr>
   )
 }
+
+/**
+ * When it was started: the date, then the time, each kept whole, so a narrow column takes two lines,
+ * never three. The text reads as formatDateTime() writes it.
+ */
+const StartedAt = ({ ts }) => (
+  <><span className="capture-history-when">{formatDate(ts)},</span> <span className="capture-history-when">{formatClockTime(ts)}</span></>
+)
 
 /**
  * One chip as a one-line column draws it, so a long name is cut to its cell rather than widening the
