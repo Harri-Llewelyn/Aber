@@ -896,9 +896,10 @@ a.sidebar-item { text-decoration: none; }
 .sidebar-page-row { display: flex; align-items: center; gap: 2px; }
 .sidebar-page-row > .sidebar-item { flex: 1 1 auto; min-width: 0; }
 
-/* 28px square, above WCAG 2.2's 24px minimum target. */
-.sidebar-disclosure {
-  display: none;
+/* A disclosure's chevron (DisclosureButton.jsx), in the rail and in a place's tree: 28px square,
+   above WCAG 2.2's 24px minimum target. */
+.disclosure-toggle {
+  display: inline-flex;
   flex: 0 0 28px;
   align-items: center;
   justify-content: center;
@@ -911,9 +912,12 @@ a.sidebar-item { text-decoration: none; }
   color: var(--text-muted);
   cursor: pointer;
 }
+.disclosure-toggle:hover { color: var(--text-primary); }
+.disclosure-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sidebar-disclosure {
+  display: none;
+}
 .sidebar-expanded .sidebar-disclosure { display: inline-flex; }
-.sidebar-disclosure:hover { color: var(--text-primary); }
-.sidebar-disclosure:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* The tabs, on a guide line under the page's icon, their labels in line with the page's. No display
    here, so `hidden` takes the list away. */
@@ -5665,6 +5669,23 @@ td > .chip-link { width: fit-content; }
 .context-device-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .context-device-row > .chip { min-width: 0; }
 .context-device-last { font-size: 11px; color: var(--text-muted); white-space: nowrap; flex: none; }
+
+/* A place's equipment as a tree (PlaceTree.jsx): a row for each record, its chip first and a branch's
+   count and chevron at the row's end, so the chevrons line up down the drawer. A row is as tall as the
+   chevron whether it has one or not. A branch's list is a sub-tree, indented on a guide line; `hidden`
+   takes a closed one away. A gateway filed elsewhere is dashed and muted, with where it is filed. */
+.place-tree { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.place-tree[hidden] { display: none; }
+.place-tree-row { display: flex; align-items: center; gap: 6px; min-height: 28px; min-width: 0; }
+.place-tree-row > .chip { flex: 0 1 auto; }
+.place-tree-end { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
+.place-tree-count,
+.place-tree-aside { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.place-tree-row.is-muted > .chip { border-style: dashed; color: var(--text-muted); }
+.place-tree-where { color: var(--accent-text); text-decoration: none; }
+.place-tree-where:hover,
+.place-tree-where:focus-visible { text-decoration: underline; }
+.place-tree-group { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-primary); padding: 3px 0; }
 
 /* The Devices drawer's derived metrics: a name, its tag, and its value with the window it is over. */
 .derived-values { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
