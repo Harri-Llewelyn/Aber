@@ -102,6 +102,18 @@ function OneLine({ ordered, more }) {
     document.fonts?.ready?.then(() => { if (live) setMeasured(null) })
     return () => { live = false }
   }, [])
+  // A column measured while a narrower card hid it read every chip as 0: measure again once it shows,
+  // once, so chips that are 0 wide however they are read cannot measure for ever.
+  const seen = !measuring && measured.widths.some(w => w > 0)
+  const unseen = !measuring && candidates.length > 0 && !seen
+  const retried = useRef(false)
+  useEffect(() => {
+    if (seen) retried.current = false
+    else if (unseen && rowPx > 0 && !retried.current) {
+      retried.current = true
+      setMeasured(null)
+    }
+  }, [seen, unseen, rowPx])
 
   const widths = measuring ? [] : measured.widths
   const known = widths.some(w => w > 0) && rowPx > 0

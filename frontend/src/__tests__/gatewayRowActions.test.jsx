@@ -336,7 +336,7 @@ describe('the playback gateway', () => {
 
   it('reads Idle between playbacks, never Offline', async () => {
     await show([playback({ status: 'OFFLINE', last_heartbeat: null })])
-    const statusCell = rowNamed('Playback').querySelectorAll('td')[4]
+    const statusCell = rowNamed('Playback').querySelectorAll('td')[3]
 
     expect(statusCell).toHaveTextContent('IDLE')
     expect(statusCell).not.toHaveTextContent('OFFLINE')
@@ -344,14 +344,14 @@ describe('the playback gateway', () => {
 
   it('reads Playing back while it publishes', async () => {
     await show([playback({ status: 'ONLINE', last_heartbeat: new Date().toISOString() })])
-    expect(rowNamed('Playback').querySelectorAll('td')[4]).toHaveTextContent('PLAYING BACK')
+    expect(rowNamed('Playback').querySelectorAll('td')[3]).toHaveTextContent('PLAYING BACK')
   })
 
   it('reads Idle once its heartbeat goes quiet, rather than Stale', async () => {
     await show([playback({ status: 'ONLINE', last_heartbeat: new Date(Date.now() - 10 * 60_000).toISOString() })])
     const row = rowNamed('Playback')
 
-    expect(row.querySelectorAll('td')[4]).toHaveTextContent('IDLE')
+    expect(row.querySelectorAll('td')[3]).toHaveTextContent('IDLE')
     // The heartbeat age is not flagged either: a quiet Playback gateway is not a fault.
     expect(row.querySelector('.gateway-cell-warning')).toBeNull()
   })
@@ -470,7 +470,7 @@ describe('the Gateways list', () => {
     fireEvent.keyDown(row, { key: ' ' })
     expect(panelOpen()).toBe(false)
     // A key pressed on a control inside the row is that control's, not the row's.
-    fireEvent.keyDown(row.querySelector('button'), { key: 'Enter' })
+    fireEvent.keyDown(row.querySelector('a, button'), { key: 'Enter' })
     expect(panelOpen()).toBe(false)
   })
 
@@ -478,7 +478,7 @@ describe('the Gateways list', () => {
     await open([live()])
     const headers = () => [...document.querySelectorAll('thead th')].map(th => th.textContent)
     const before = headers()
-    expect(before).toContain('Gateway UUID')
+    expect(before).toContain('Location')
     expect(before).toContain('Devices')
 
     // The drawer narrows the card, and the table's query hides what it has no room for

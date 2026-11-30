@@ -241,31 +241,24 @@ describe('the gateways table sorts by a column (#801)', () => {
   const names = () => rows().map(r => r.querySelector('strong').textContent.replace('_Gateway', ''))
   const address = () => window.location.pathname + window.location.search
 
-  it('ranks Gateway Status by the badge’s severity, not its word, with an archived gateway last either way', async () => {
+  it('ranks Status by the badge’s severity, not its word, with an archived gateway last either way', async () => {
     await showFleet()
-    const header = screen.getByRole('columnheader', { name: 'Gateway Status' })
+    const header = screen.getByRole('columnheader', { name: 'Status' })
 
     // Stale's amber, then waiting on a person, waiting on a machine, grey Offline, green Online.
-    fireEvent.click(screen.getByRole('button', { name: 'Gateway Status' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
     expect(names()).toEqual(['Stale', 'Pending', 'Enrolled', 'Offline', 'Online', 'Archived'])
     expect(header).toHaveAttribute('aria-sort', 'ascending')
     expect(address()).toBe('/gateways?lifecycle=active,archived&sort=status')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Gateway Status' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
     expect(names()).toEqual(['Online', 'Offline', 'Enrolled', 'Pending', 'Stale', 'Archived'])
     expect(header).toHaveAttribute('aria-sort', 'descending')
     expect(address()).toBe('/gateways?lifecycle=active,archived&sort=-status')
   })
 
-  it('sorts Last Heartbeat by instant with Never last, and Devices by count with an archived gateway last', async () => {
+  it('sorts Devices by count with an archived gateway last', async () => {
     await showFleet()
-    expect(within(rows()[3]).getByText('Never')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Last Heartbeat' }))
-    expect(names()).toEqual(['Enrolled', 'Archived', 'Offline', 'Stale', 'Online', 'Pending'])
-    fireEvent.click(screen.getByRole('button', { name: 'Last Heartbeat' }))
-    expect(names()).toEqual(['Online', 'Stale', 'Offline', 'Archived', 'Enrolled', 'Pending'])
-
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
     expect(names()).toEqual(['Pending', 'Offline', 'Online', 'Enrolled', 'Stale', 'Archived'])
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }))
