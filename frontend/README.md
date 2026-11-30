@@ -829,8 +829,8 @@ its drawer ([A device's 3D model opens on request](#a-devices-3d-model-opens-on-
   a device pixel ratio of 1 and of 2. Chrome draws an SVG image by tiles, so the cap is about use,
   not memory.
 - **The Site Map's dialog** draws the card's own pins (`React.cloneElement` of `cellPin`, at the
-  one-column icon size), so their state comes from the same data. A click opens the cell's panel
-  and closes the dialog; it opens rather than toggles, as the panel behind cannot be seen. The
+  one-column icon size), so their state comes from the same data. A click opens the area's panel at
+  that cell and closes the dialog; it opens rather than toggles, as the panel behind cannot be seen. The
   page's legend is repeated in the dialog's header. The dialog is rendered outside the grid and the
   cards, whose click and `--pin-size` are not its own. The Areas and Cells dialogs draw the
   preview's marks (`previewPins` in `AreaPlanPreview.jsx`) at full size.
@@ -3181,8 +3181,7 @@ in "building management system".
   drawer's field, a Site Map panel or a table's cell: the kind's icon, the name as an `OverflowText`, a
   status dot and flags in words where they apply, and the tooltip "Open {name} on the {page} page",
   with a sentence after it where there is more to say (a device's state or alert). Without a link it
-  is a button that acts on the page: the Site Map's cell chip, the Audit Trail's Changed by, a list's
-  "N more". Drift check 620 refuses one written by hand.
+  is a button that acts on the page: the Audit Trail's Changed by, a list's "N more". Drift check 620 refuses one written by hand.
 - **Callouts in a dialog.** A callout in a dialog's body leaves the gap it has above itself (12px)
   before a table, a list or a form, so a banner never sits flush on what it qualifies. One rule in
   `App.css` does it for every dialog. A replay lane that is offline gets an info callout, not the
@@ -3342,6 +3341,7 @@ The charts are History's alone so far, under [Used by one page](#used-by-one-pag
 | Component | What it is for | Not |
 | :--- | :--- | :--- |
 | `CardHeading` | A page's icon, title and one sentence, stated once | |
+| `DisclosureButton` | The chevron that shows or hides a list of links under the link it follows | A group of rows: `GroupHeading` |
 | `GlobalSearch` | The top bar's search: pages, settings, help and records | One list's search: `SearchInput` |
 | `RecordChip` | A record another names, as a chip that opens it | A link in running text: `RouteLink` |
 | `RouteLink` | A link to a page of the dashboard | The help: `HelpLink` |
@@ -3395,6 +3395,7 @@ second page uses one of these, its row moves to the group it belongs to.
 | Schemas | `SchemaEditor` | A schema's form, to build, edit or read | |
 | Schemas | `SchemaTemplateElements` | A template's elements no metric of a schema fills | |
 | Sign-in | `AmbientPipeline` | The moving background behind the sign-in card | |
+| Site Map | `PlaceTree` | A place's cells, gateways and devices, a branch open at a time | |
 | Vocabulary | `ASHRAE223VocabularyPanel` | The ASHRAE 223P tab | |
 | Vocabulary | `IDTATemplatePanel` | The Templates tab | |
 | Vocabulary | `ISO22400VocabularyPanel` | The ISO 22400 tab | |
