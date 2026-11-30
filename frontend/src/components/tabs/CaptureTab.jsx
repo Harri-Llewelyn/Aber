@@ -38,7 +38,7 @@ import { ClearFilters } from '../common/ClearFilters'
 import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
 import { CAPTURE_FILE, CAPTURE_FILE_LIMIT } from '../../utils/captureFile'
-import { breakAfterSeparators, formatBytes, formatDateTime, formatDuration, plural } from '../../utils/format'
+import { breakAfterSeparators, formatBytes, formatDateTime, formatDuration, NO_VALUE, plural } from '../../utils/format'
 
 // Role checks, as the RLS makes them (`has_role`), not a permission; the title names the same list.
 const WRITE_ROLES = ['Administrator', 'Shopfloor_Manager']
@@ -1362,7 +1362,7 @@ function SubjectRow({ row, selected, onSelect }) {
         </Badge>
       </td>
       <td>
-        {!capture && <span style={{ color: 'var(--text-dim)' }}>—</span>}
+        {!capture && <span className="cell-meta">{NO_VALUE}</span>}
         {capture && (
           <div style={{ fontSize: '12px' }}>
             <div>

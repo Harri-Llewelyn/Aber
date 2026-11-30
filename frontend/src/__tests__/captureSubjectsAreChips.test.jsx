@@ -84,6 +84,15 @@ describe('the subject tables', () => {
     expect(bodyRows()[0]).toHaveTextContent(name)
   })
 
+  it('shows a subject with no capture as the muted dash every empty list cell is', async () => {
+    at('/capture')
+    renderTab()
+    const row = (await screen.findByText('Line 1 Gateway')).closest('tr')
+    const dash = within(row).getByText('—')
+    expect(dash).toHaveClass('cell-meta')
+    expect(dash).not.toHaveAttribute('style')
+  })
+
   it.each([
     ['/capture', 'Line 1 Gateway', 'Gateway UUID', 'gw-1', 'View in Gateways', gatewayUrl('gw-1')],
     ['/capture/device', 'CNC Spindle', 'Device UUID', 'dev-1', 'View in Devices', deviceUrl('dev-1')],
@@ -144,5 +153,15 @@ describe('the Captures and Playbacks tabs', () => {
     const who = await within(table()).findByText('Harri Williams')
     if (linked) expect(who.closest('a')).toHaveAttribute('href', personUrl(HARRI))
     else expect(who.closest('a')).toBeNull()
+  })
+
+  it('shows a job nobody is recorded as starting as the muted dash', async () => {
+    at('/capture/captures')
+    api.jobHistory.mockResolvedValue(page([recording({ requested_by: null })]))
+    renderTab()
+    await waitFor(() => expect(bodyRows()).toHaveLength(1))
+    const dash = within(bodyRows()[0]).getByText('—')
+    expect(dash).toHaveClass('cell-meta')
+    expect(dash).not.toHaveClass('context-field-empty')
   })
 })

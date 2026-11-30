@@ -15,7 +15,7 @@ import { RecordChip } from '../common/RecordChip'
 import { TagList } from '../common/TagList'
 import { Tooltip } from '../common/Tooltip'
 import { IconPlay, IconRecord } from '../common/Icons'
-import { formatBytes, formatDateTime, formatDuration, plural } from '../../utils/format'
+import { formatBytes, formatDateTime, formatDuration, NO_VALUE, plural } from '../../utils/format'
 
 /** Rows the Captures and Playbacks tabs first show, and how many Show more adds. */
 export const HISTORY_PAGE = 20
@@ -391,7 +391,7 @@ function lengthOf(kind, job) {
  */
 function Starter({ id, name }) {
   const linked = useContext(PeopleLinked)
-  if (!id) return <span className="context-field-empty">—</span>
+  if (!id) return <span className="cell-meta">{NO_VALUE}</span>
   if (name && linked) return <OneChip id={id} chip={<RecordChip kind="user_roles" to={personUrl(id)} name={name} />} />
   if (name) return <Tooltip text={id}><span><PersonName name={name} /></span></Tooltip>
   return <Tooltip text={id}><span className="mono">{String(id).slice(0, 8)}</span></Tooltip>
