@@ -1536,8 +1536,9 @@ not do:
   that each appliance installs the roots in the trust bundle on the platform playbook's `main` at
   every convergence, so a gateway behind the platform's root has not converged since it was
   re-issued.
-- **`cells.description`** was a help tip on the Site Map. It is a field in the cell's panel there,
-  it sits under the name on the Cells page and in the drawer, and i3X serves it.
+- **`cells.description`** was a help tip on the Site Map. It sits under the name on the Cells page
+  and in the drawer, and i3X serves it. `0200` also named a field of the Site Map's cell panel, which
+  has since gone; `0350` states the comment again without it.
 - **`areas.auto_delete_at`** said the purge skips an area an Area-Wide asset names. It still does,
   but `0199` refuses archiving such an area and making anything Area-Wide in an archived one, so
   the skip is a guard no row reaches.
@@ -10111,7 +10112,7 @@ here rather than left on a checklist.
 | `Service_Ingestor` (`0046`) | `telemetry:read` | Nothing directly. Eight `SECURITY DEFINER` functions -- seven gates in `0047` plus `record_ingestion_rejection()` from `0026`, brought under the same rule by `0051` -- each checking the caller **is** this principal |
 | `Service_Playback` (`0056`) | `telemetry:read` | Nothing directly. The `playback_*` gates, each checking `is_playback_caller()` |
 | `Service_ReleaseCheck` (`0181`) | nothing | Nothing directly. `record_release_check()`, which checks `is_release_check_caller()`; its key is read only with `releaseCheck.enabled` |
-| Read-only API client (`0034`) | `telemetry:read` | Reads the five relations the i3X address space is assembled from. Writes nothing; cannot read `audit_trail` |
+| Read-only API client (`0034`) | `telemetry:read` | Reads what i3X serves, as a signed-in person does: the areas, cells, gateways and devices, their schemas and nameplates, the metric catalogue, and history. Writes nothing; cannot read `audit_trail` |
 | `aber_i3x` | broker account | Reads the namespace, publishes nothing |
 | `gateway-credential-service` | broker admin, scoped | Issues or disables one gateway's account at a time, lists the broker's clients and roles, and serves the CA; nothing else |
 
@@ -10427,7 +10428,7 @@ between, for the Unified Namespace bridge to name a reading's place
 - **An area is one part of the site, such as a hall, a yard or a plant room**: `public.areas`,
   with `cells.area_id` nullable and `ON DELETE SET NULL`, so deleting an area un-files its cells
   into the Areas page's queue rather than deleting them. `cells.description` is free text, shown
-  under the cell's name on the Cells page and in its panel on the Site Map, and served by i3X.
+  under the cell's name on the Cells page and in its drawer, and served by i3X.
   `areas.icon` is a closed set of keys (`areas_icon_valid`) mirrored by
   `frontend/src/utils/areaIcon.jsx`, as `cells.icon` is.
 - **`location_scope` gains `area_wide`**: an area's building management system, with no single
@@ -10496,9 +10497,10 @@ outline and a `NOTICE` names the plans to upload again. An open cells proposal n
 `jsonb_populate_record()`, which ignores a key with no matching column, so a patch left alone would
 approve cleanly having relocated nothing.
 
-Unplaced is a state, not an error: a cell filed in an area with no place is listed beside the plan,
-in the area's own panel on the Site Map. Filing a cell into an area is what puts its devices under
-the right Unified Namespace topic, and that must never wait on somebody opening a drawing.
+Unplaced is a state, not an error: a cell filed in an area with no place is marked **NOT PLACED** in
+the area's tree on the Site Map, and the area's card says how many it has. Filing a cell into an area
+is what puts its devices under the right Unified Namespace topic, and that must never wait on somebody
+opening a drawing.
 
 ### The playback gateway is visible and almost inert (archived migration 0067)
 
