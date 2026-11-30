@@ -38,7 +38,7 @@ Every state is what Aber last read. If the dashboard cannot reach the server for
 
 The sidebar marks the pages that have work waiting, with the reason in the item's tooltip. A firing alert that nobody has acknowledged turns the page red: Devices while a device has one, and Gateways while a gateway does. The count is of devices or gateways, not alerts. Amber marks the other work. Devices turns amber while a device is in quarantine. Gateways turns amber while a gateway that should be reporting is offline, but one still being set up does not count. Areas turns amber while a cell is in no area. When a page has both, it shows the red number and the tooltip names both. They are never added together. When a page's tabs are open in the sidebar, each number moves to the tab the work is in: Registered and Quarantine under Devices.
 
-Nothing on this page changes anything. Equipment is filed on the Devices, Gateways and Cells pages, an area's plan is uploaded on the Areas page, and a cell is placed on its plan from the Cells page. The plan in an area's or a cell's panel on those pages opens this map on that area.
+Nothing on this page changes anything. Equipment is filed on the Devices, Gateways and Cells pages, an area's plan is uploaded on the Areas page, and a cell is placed on its plan from the Cells page. **View in Site Map**, in an area's or a cell's panel on those pages, opens this map on that area.
 
 ## The alert counter
 
