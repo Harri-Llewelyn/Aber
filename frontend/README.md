@@ -4126,7 +4126,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Cells | cells | Cell, Area | | | Gateways | | Devices | |
   | Devices | Registered | Name, Status | | | | | Metric groups | Device UUID, Cell |
   | Devices | Quarantine | Reported Name | | Discovered At | Payload | | Gateway | Published ID, Actions |
-  | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description, Schema UUID | |
+  | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description | |
   | Metrics | Metric Catalog | Name, Units | Category | Standard | Description | Semantic ID | Datatype | |
   | Metrics | Deprecated Metrics | Name, Superseded By | Category | Standard | Description | Semantic ID | Datatype | Units |
   | Metrics | Derived | Name, Definition | | | Description | Kind | Units | |
