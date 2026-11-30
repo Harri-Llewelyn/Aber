@@ -68,6 +68,7 @@ const routeGet = (overrides = {}) => (path) => {
   if (path.startsWith('/api/v1/gateways')) return Promise.resolve(overrides.gateways ?? [gateway])
   if (path.startsWith('/api/v1/devices')) return Promise.resolve(overrides.devices ?? [device])
   if (path.startsWith('/api/v1/schemas')) return Promise.resolve(overrides.schemas ?? [])
+  if (path.startsWith('/api/v1/sparkplug-topics')) return Promise.resolve(overrides.topics ?? [])
   return Promise.resolve([])
 }
 
@@ -1073,11 +1074,16 @@ describe('Context panel layout invariants', () => {
     expect(facts.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('resolves the device topic group from its serving gateway', async () => {
-    // A device's address is its edge node's address plus its own id, and the group lives on the
-    // gateway (archived migration 0008). Printing `+` there threw away a segment we hold.
+  it('shows the device topic device_sparkplug_topics names, group and all', async () => {
+    // A device's address is its edge node's address plus its own id, and the group is the one its
+    // gateway publishes under. Printing `+` there threw away a segment we hold.
     api.get.mockImplementation(routeGet({
-      gateways: [{ ...gateway, sparkplug_group: 'Wales' }]
+      gateways: [{ ...gateway, sparkplug_group: 'Wales' }],
+      topics: [{
+        device_id: 'dev-1', group_id: 'Wales', edge_node_id: 'gwy_aaaabbbbccccdddd',
+        topic_device_id: 'dev_1111222233334444',
+        ddata_topic: 'spBv1.0/Wales/DDATA/gwy_aaaabbbbccccdddd/dev_1111222233334444'
+      }]
     }))
     render(
       <DevicesTab showToast={vi.fn()} hasPermission={() => true} initialSearchFilter="" onClearFilter={vi.fn()}
@@ -1092,6 +1098,11 @@ describe('Context panel layout invariants', () => {
   })
 
   it('says why the device topic group is a wildcard when it is', async () => {
+    // Only a device with no gateway has wildcards: the view names no group or edge node for it.
+    api.get.mockImplementation(routeGet({
+      devices: [{ ...device, active_gateway_id: null }],
+      topics: [{ device_id: 'dev-1', group_id: null, edge_node_id: null, topic_device_id: 'dev_1111222233334444', ddata_topic: null }]
+    }))
     render(
       <DevicesTab showToast={vi.fn()} hasPermission={() => true} initialSearchFilter="" onClearFilter={vi.fn()}
         initialSchemaFilter="" onClearSchemaFilter={vi.fn()} onSelectDevice={vi.fn()} onViewTrail={vi.fn()} />
@@ -1101,8 +1112,8 @@ describe('Context panel layout invariants', () => {
     fireEvent.click(list().getByText('Simulated_CNC_01'))
     await waitFor(() => expect(isOpen()).toBe(true))
 
-    expect(within(panel()).getByText(/^spBv1\.0\/\+\/DDATA/)).toBeInTheDocument()
-    expect(helpTipText('What Sparkplug Topic Path means', panel())).toMatch(/No Sparkplug group is recorded/)
+    expect(within(panel()).getByText('spBv1.0/+/DDATA/+/dev_1111222233334444')).toBeInTheDocument()
+    expect(helpTipText('What Sparkplug Topic Path means', panel())).toMatch(/no serving gateway, so the group and edge node segments are wildcards/)
   })
 
   /* The model was the last section, after the actions, and on a 1080 screen it started below the

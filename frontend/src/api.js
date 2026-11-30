@@ -3527,6 +3527,16 @@ const apiMethods = {
       return (data || []).map(g => mapGatewayRow(g, locations));
     }
 
+    // Each device's Sparkplug B topic (0346): its DDATA topic under the group its gateway publishes
+    // under, and the parts. The view runs as the reader, so it lists the devices they may read.
+    if (path.startsWith('/api/v1/sparkplug-topics')) {
+      const { data, error } = await supabase
+        .from('device_sparkplug_topics')
+        .select('device_id, group_id, edge_node_id, topic_device_id, ddata_topic');
+      if (error) throw error;
+      return data || [];
+    }
+
     // Each device's place in the Unified Namespace (0214): its path below the root, or why it has
     // none. The view runs as the reader, so it lists the devices they may read.
     if (path.startsWith('/api/v1/uns-paths')) {
