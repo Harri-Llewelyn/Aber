@@ -517,7 +517,7 @@ describe('Gateways page drawer', () => {
     expect(p.getByText('gw-1')).toBeTruthy()
     // The topic path is the thing a drawer buys that a table column cannot: too long for a cell,
     // and the answer to "what do I subscribe to".
-    expect(p.getByText(/spBv1\.0\/\+\/NDATA\/gwy_aaaabbbbccccdddd/)).toBeTruthy()
+    expect(p.getByText(/spBv1\.0\/[^/]+\/NDATA\/gwy_aaaabbbbccccdddd/)).toBeTruthy()
   })
 
   it('marks the row it is describing', async () => {
@@ -1016,19 +1016,6 @@ describe('Gateway topic path carries the real Sparkplug group', () => {
     await waitFor(() => expect(isOpen()).toBe(true))
 
     expect(within(panel()).getByText('spBv1.0/Wales/NDATA/gwy_aaaabbbbccccdddd')).toBeTruthy()
-  })
-
-  it('falls back to a wildcard only where no group is recorded', async () => {
-    render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} initialSearchFilter="" onClearFilter={vi.fn()} onViewTrail={vi.fn()} />)
-    await waitFor(() => expect(screen.getByText('Host_Gateway_NodeRED')).toBeInTheDocument())
-
-    fireEvent.click(list().getByText('Host_Gateway_NodeRED'))
-    await waitFor(() => expect(isOpen()).toBe(true))
-
-    const topic = within(panel()).getByText(/spBv1\.0\/\+\/NDATA/)
-    expect(topic).toBeTruthy()
-    // And says why, rather than leaving the wildcard unexplained.
-    expect(helpTipText('What Sparkplug Topic Path means', panel())).toMatch(/No Sparkplug group is recorded/)
   })
 
   it('names the gateway’s devices once, not a count and then a list', async () => {

@@ -1215,16 +1215,21 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
         fields={selected ? foldHealthRows([
           // The id it publishes under: what a Sparkplug trace or an MQTT subscription is keyed on.
           { label: 'Sparkplug Edge Node ID', value: selected.sparkplug_id || gatewaySparkplugId(selected.gateway_id), mono: true, copyable: true },
-          {
-            // The real group id where recorded, so the topic can be pasted into an MQTT client; else `+`.
-            label: 'Sparkplug Topic Path',
-            value: `spBv1.0/${selected.sparkplug_group || '+'}/NDATA/${selected.sparkplug_id || gatewaySparkplugId(selected.gateway_id)}`,
-            mono: true,
-            copyable: true,
-            help: selected.sparkplug_group
-              ? 'The NDATA topic this edge node publishes on.'
-              : 'The NDATA topic this edge node publishes on. No Sparkplug group is recorded for it, so that segment is a wildcard.'
-          },
+          (() => {
+            // The group it last published under, else its own, as device_sparkplug_topics takes a
+            // device's: ingestion accepts a node under any group, so the topic can be pasted into an
+            // MQTT client. sparkplug_group is NOT NULL.
+            const group = selected.observed_sparkplug_group || selected.sparkplug_group
+            return {
+              label: 'Sparkplug Topic Path',
+              value: `spBv1.0/${group}/NDATA/${selected.sparkplug_id || gatewaySparkplugId(selected.gateway_id)}`,
+              mono: true,
+              copyable: true,
+              help: group !== selected.sparkplug_group
+                ? `The NDATA topic this edge node publishes on. It publishes under group ${group}; it is registered under ${selected.sparkplug_group}.`
+                : 'The NDATA topic this edge node publishes on.'
+            }
+          })(),
           {
             label: 'Location',
             // A link when there is a cell or an area to open, the area as the Devices drawer draws
