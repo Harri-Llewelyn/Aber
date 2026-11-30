@@ -1727,6 +1727,28 @@ The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It 
 2.9 s, and help's 263 kB follow in the background. `test-harness/frontend-delivery.mjs` checks
 each rule above through the ingress, in CI's stack job.
 
+### A page whose file has gone offers Reload
+
+A tab opened before an upgrade asks for the old build's file names, and nginx answers 404 for each
+name that has gone. The page the person opens then says so in its place, *This page could not be
+loaded*, with **Reload**. The 3D viewer says the same in its own frame. Nothing reloads by itself,
+because a person may be typing in a dialog.
+
+- **How it knows.** Vite reports a failed import as a `vite:preloadError` event on `window`, then
+  rejects the import with the same error. `main.jsx` remembers each one before the first render
+  (`utils/chunkLoadErrors.js`). `NewerVersionBoundary` sits round the page area in `App.jsx` and
+  shows the banner for those errors alone. Any other error goes on up, as it did.
+- **Without it the dashboard goes blank.** A lazy page that fails to load throws, and React with no
+  boundary unmounts the whole tree.
+- **It says a newer version *may* have been installed.** A dropped connection fails an import the
+  same way, and the event does not tell the two apart. Reload is the remedy for both.
+- **A failed page stays failed until the reload.** React keeps a failed lazy import, so opening the
+  page again shows the banner again; another page draws. A dialog a page loads later, such as the
+  derived-metrics editor, takes the page's banner with it.
+- **The 3D viewer forgets a failed import**, so opening it again imports again. Chrome and Firefox
+  fetch the file again. WebKit keeps a failed import for the page's life, so in Safari only a reload
+  retries.
+
 ### The bundle's version and the release's are two different facts
 
 `src/version.js` states what **this bundle** is, baked at image build, and is the one setting that
@@ -3358,6 +3380,7 @@ that describes a component keeps the detail, and *Not* names what to use instead
 | `Callout` | What the reader must not miss, tinted, with its tone's icon; `page` is a banner | A dialog's failure: `Modal`'s `error` |
 | `ConnectionStrip` | The row that says the page has stopped updating | |
 | `DerivedTag` | Marks a derived metric wherever one is named | |
+| `NewerVersion` | A view whose file has gone since the tab opened, with Reload | |
 | `NotificationHistory` | The top bar's bell, and the list behind it | |
 | `NotObserved` | A figure with no fresh value: Not observed, never a zero or the last value | A field with no value: `StaticField`'s Not set |
 | `PersonName` | A person's display name, with their email | The account's own mark: `AccountAvatar` |

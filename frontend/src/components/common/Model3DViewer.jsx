@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { model3dPublicUrl } from '../../api'
 import { IconAlertTriangle, IconScan } from './Icons'
+import { NEWER_VERSION_TEXT, ReloadButton } from './NewerVersion'
+import { isChunkLoadError } from '../../utils/chunkLoadErrors'
 
 /**
  * An interactive view of a device's attached 3D model. `<model-viewer>` is bundled rather than
@@ -22,8 +24,8 @@ export const DECODER_LOCATIONS = {
 }
 
 function loadModelViewer() {
-  // Failures are not cached: the caller clears the promise on rejection, so opening the view again
-  // retries.
+  // A failure is forgotten here, so opening the view again imports again. Chrome and Firefox then
+  // fetch the file again; WebKit keeps a failed import for the page's life, so Safari needs a reload.
   if (!modelViewerModule) {
     // The viewer reads this global config each time it constructs an element and falls back to
     // its CDN defaults, so it is set here rather than on the class after the import.
@@ -57,8 +59,8 @@ const START_VIEW_ATTRIBUTES = {
  */
 export function Model3DViewer({ path, name }) {
   // 'loading' covers fetching the viewer module; 'ready' means the element is defined;
-  // 'unavailable' means it could not be loaded; 'broken' means the model failed. The last two have
-  // different causes and different advice.
+  // 'unavailable' means it could not be loaded, and 'stale' that its file could not be fetched, as
+  // after an upgrade, which a reload mends; 'broken' means the model failed. Each has its own advice.
   const [state, setState] = useState('loading')
   const elementRef = useRef(null)
 
@@ -72,9 +74,9 @@ export function Model3DViewer({ path, name }) {
 
     loadModelViewer().then(
       () => { if (!cancelled) setState('ready') },
-      () => {
+      (error) => {
         modelViewerModule = null
-        if (!cancelled) setState('unavailable')
+        if (!cancelled) setState(isChunkLoadError(error) ? 'stale' : 'unavailable')
       }
     )
 
@@ -98,6 +100,16 @@ export function Model3DViewer({ path, name }) {
     return (
       <div className="model-viewer-frame model-viewer-message" data-testid="model-3d-viewer-loading">
         <span className="spinner spinner-sm" /> Loading viewer…
+      </div>
+    )
+  }
+
+  if (state === 'stale') {
+    return (
+      <div className="model-viewer-frame model-viewer-message" data-testid="model-3d-viewer-error">
+        <IconAlertTriangle size={14} />
+        <span>The 3D viewer could not be loaded. {NEWER_VERSION_TEXT}</span>
+        <ReloadButton />
       </div>
     )
   }

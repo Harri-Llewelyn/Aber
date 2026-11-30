@@ -1886,6 +1886,8 @@ tbody tr:hover { background: var(--bg-glass); }
 
 .callout-page > :not(.callout-icon) { flex: 1; min-width: 0; }
 .callout-page .callout-icon { margin-top: 0; }
+/* A banner's action (Reload) keeps its own width at the end, as in any other callout. */
+.callout-page > .btn { flex: none; }
 
 .callout-warning.callout-page {
   border-color: var(--warning);
@@ -5252,6 +5254,10 @@ td > .chip-link { width: fit-content; }
   line-height: 1.4;
   color: var(--text-muted);
 }
+
+/* The icon and the Reload keep their size beside a line that wraps. */
+.model-viewer-message > svg,
+.model-viewer-message > .btn { flex: none; }
 
 /* The expanded plan (PlanViewer.jsx) and the Expand button that opens it (ExpandButton.jsx). The
    button sits in the top-right corner of what it enlarges: an
