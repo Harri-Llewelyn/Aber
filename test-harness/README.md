@@ -533,7 +533,8 @@ and the TCK asks on a console topic. [`sparkplug_tck.py`](sparkplug_tck.py) play
 - it starts each test on `SPARKPLUG_TCK/TEST_CONTROL` and answers its prompts;
 - it reads each test's summary from `SPARKPLUG_TCK/RESULT`, and fails on anything not recorded.
 
-The script pins the TCK release and the HiveMQ image, each by its SHA-256.
+The script pins the TCK release and the HiveMQ image, each by its SHA-256. The TCK is EPL-2.0 and
+HiveMQ CE Apache-2.0. Both run in CI and on a developer's machine only, and no image ships them.
 
 ### Running it by hand
 
