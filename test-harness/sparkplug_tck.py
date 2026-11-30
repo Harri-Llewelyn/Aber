@@ -1,12 +1,12 @@
 """
 Eclipse's Sparkplug TCK against ingestion: the Host Application profile, driven over MQTT.
 
-    python test-harness/sparkplug_tck.py fetch DIR
+    python test-harness/sparkplug_tck.py unpack ZIP DIR
     python test-harness/sparkplug_tck.py run --broker HOST:PORT --host-id ID
         [--api URL --apikey KEY --token TOKEN] [--tests NAME,...] [--log FILE]
         -- python ingestion/ingestion.py
 
-`fetch` downloads the TCK release TCK_URL names, checks it and its HiveMQ extension against the
+`unpack` checks the TCK release (ZIP, downloaded from TCK_URL) and its HiveMQ extension against the
 SHA-256 sums below, and unpacks the extension into DIR/sparkplug-tck, the folder HiveMQ CE
 (HIVEMQ_IMAGE) loads it from. test-harness/README.md, "The Sparkplug TCK", runs one by hand.
 
@@ -32,13 +32,14 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 import zipfile
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import aas_fixture  # noqa: E402  -- after sys.path, by necessity; its _request() is the API call
 
 TCK_VERSION = "3.0.0"
 # The TCK's published binary. github.com/eclipse-sparkplug/sparkplug publishes tags and no release
@@ -134,7 +135,7 @@ EXPECTED = {
 
 
 # -------------------------------------------------------------------------------------------------
-# Fetching the TCK
+# Unpacking the TCK
 # -------------------------------------------------------------------------------------------------
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
@@ -142,8 +143,8 @@ def sha256(data):
 
 def unpack(archive, into):
     """
-    The extension folder from the release's bytes, written under `into`. Each sum is checked before
-    anything is written, and a member that would land outside `into` stops it.
+    The extension folder from the release's bytes, written under `into`. Both sums and every
+    member's path are checked before anything is written: one that would land outside `into` stops it.
     """
     if sha256(archive) != TCK_SHA256:
         raise ValueError(f"the TCK release's SHA-256 is {sha256(archive)}, not TCK_SHA256")
@@ -152,22 +153,17 @@ def unpack(archive, into):
         raise ValueError(f"{EXTENSION_MEMBER}'s SHA-256 is {sha256(extension)}, not EXTENSION_SHA256")
     root = Path(into).resolve()
     with zipfile.ZipFile(io.BytesIO(extension)) as inner:
-        for member in inner.infolist():
-            target = (root / member.filename).resolve()
+        members = [(member, (root / member.filename).resolve()) for member in inner.infolist()]
+        for member, target in members:
             if target != root and root not in target.parents:
                 raise ValueError(f"{member.filename} would unpack outside {root}")
+        for member, target in members:
             if member.is_dir():
                 target.mkdir(parents=True, exist_ok=True)
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(inner.read(member))
     return root / "sparkplug-tck"
-
-
-def fetch(into):
-    with urllib.request.urlopen(TCK_URL, timeout=300) as response:  # noqa: S310 -- a pinned https URL
-        archive = response.read()
-    return unpack(archive, into)
 
 
 # -------------------------------------------------------------------------------------------------
@@ -323,12 +319,12 @@ class Ingestion:
     def start(self):
         self.stop()
         self.process = subprocess.Popen(self.command, env=self.env, stdout=subprocess.PIPE,
-                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                        errors="replace")
+                                        stderr=subprocess.STDOUT)
         threading.Thread(target=self._read, args=(self.process,), daemon=True).start()
 
     def _read(self, process):
-        for line in process.stdout:
+        for raw in process.stdout:
+            line = raw.decode("utf-8", "replace")
             self.lines.append(line.rstrip())
             if self.log:
                 self.log.write(line)
@@ -379,20 +375,11 @@ class Stack:
         self.request = request or self._request
 
     def _request(self, method, path, payload=None, headers=None):
-        req = urllib.request.Request(f"{self.base}/rest/v1{path}", method=method,
-                                     data=json.dumps(payload).encode() if payload is not None else None)
-        req.add_header("apikey", self.apikey)
-        req.add_header("Authorization", f"Bearer {self.token}")
-        req.add_header("Content-Type", "application/json")
-        for key, value in (headers or {}).items():
-            req.add_header(key, value)
+        """One PostgREST call, as the AAS fixture makes its own."""
         try:
-            with urllib.request.urlopen(req, timeout=30) as response:  # noqa: S310 -- the stack's own URL
-                raw = response.read()
-                return json.loads(raw) if raw else None
-        except urllib.error.HTTPError as err:
-            detail = (err.read() or b"").decode(errors="replace")[:300]
-            raise StackError(f"{method} {path} -> HTTP {err.code}: {detail}") from err
+            return aas_fixture._request(self.base, self.token, self.apikey, method, path, payload, headers)
+        except (aas_fixture.FixtureError, OSError) as err:
+            raise StackError(f"{method} {path}: {err}") from err
 
     def _upsert(self, table, row, on_conflict):
         return self.request("POST", f"/{table}?on_conflict={on_conflict}", row,
@@ -717,7 +704,8 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     sub = parser.add_subparsers(dest="action", required=True)
-    get = sub.add_parser("fetch", help="download and check the TCK, and unpack its HiveMQ extension")
+    get = sub.add_parser("unpack", help="check the TCK release and unpack its HiveMQ extension")
+    get.add_argument("zip", help="the release, as downloaded from TCK_URL")
     get.add_argument("into", help="the folder to unpack sparkplug-tck/ into")
     go = sub.add_parser("run", help="drive the Host Application tests against an ingestion instance")
     go.add_argument("--broker", required=True, help="HOST:PORT of HiveMQ CE with the TCK extension")
@@ -729,8 +717,8 @@ def main(argv=None):
     go.add_argument("--log", help="a file to append the instance's output to")
     args = parser.parse_args(argv)
 
-    if args.action == "fetch":
-        print(f"unpacked {fetch(args.into)}")
+    if args.action == "unpack":
+        print(f"unpacked {unpack(Path(args.zip).read_bytes(), args.into)}")
         return 0
 
     tests = [t for t in args.tests.split(",") if t]

@@ -541,13 +541,15 @@ You need Docker, and Python with `ingestion/requirements.txt` and the Sparkplug 
 (`npm run proto`). The driver stops the instance with SIGTERM, which Windows cannot send: on
 Windows, run the last step inside the ingestion image instead.
 
-1. Fetch the TCK and start HiveMQ CE with it:
+1. Download the TCK, unpack it, and start HiveMQ CE with it. `unpack` refuses a download whose
+   SHA-256 is not the pinned one.
 
    ```bash
-   python test-harness/sparkplug_tck.py fetch /tmp/sparkplug-tck
-   IMAGE=$(python -c 'import sys; sys.path.insert(0, "test-harness"); import sparkplug_tck; print(sparkplug_tck.HIVEMQ_IMAGE)')
+   pin() { python -c 'import sys; sys.path.insert(0, "test-harness"); import sparkplug_tck; print(getattr(sparkplug_tck, sys.argv[1]))' "$1"; }
+   curl -fsSL -o /tmp/sparkplug-tck.zip "$(pin TCK_URL)"
+   python test-harness/sparkplug_tck.py unpack /tmp/sparkplug-tck.zip /tmp/sparkplug-tck
    docker run -d --name sparkplug-tck -p 127.0.0.1:1884:1883 \
-     -v /tmp/sparkplug-tck/sparkplug-tck:/opt/hivemq/extensions/sparkplug-tck:ro "$IMAGE"
+     -v /tmp/sparkplug-tck/sparkplug-tck:/opt/hivemq/extensions/sparkplug-tck:ro "$(pin HIVEMQ_IMAGE)"
    ```
 
    It is ready when `docker logs sparkplug-tck` says `Eclipse™ Sparkplug™ TCK" version 3.0.0

@@ -2332,10 +2332,11 @@ jobs:
         run: |
           set -eu
           TCK=test-harness/sparkplug_tck.py
-          IMAGE=$(python3 -c 'import sys; sys.path.insert(0, "test-harness"); import sparkplug_tck; print(sparkplug_tck.HIVEMQ_IMAGE)')
-          python3 "$TCK" fetch /tmp/sparkplug-tck
+          pin() { python3 -c 'import sys; sys.path.insert(0, "test-harness"); import sparkplug_tck; print(getattr(sparkplug_tck, sys.argv[1]))' "$1"; }
+          curl -fsSL --retry 3 -o /tmp/sparkplug-tck.zip "$(pin TCK_URL)"
+          python3 "$TCK" unpack /tmp/sparkplug-tck.zip /tmp/sparkplug-tck
           docker run -d --name sparkplug-tck -p 127.0.0.1:1884:1883 \
-            -v /tmp/sparkplug-tck/sparkplug-tck:/opt/hivemq/extensions/sparkplug-tck:ro "$IMAGE"
+            -v /tmp/sparkplug-tck/sparkplug-tck:/opt/hivemq/extensions/sparkplug-tck:ro "$(pin HIVEMQ_IMAGE)"
 
           # The suites' forwards, the historian's relayed: under TLS a plain forward dies at the first
           # session's end, and the driver starts the instance once a test.

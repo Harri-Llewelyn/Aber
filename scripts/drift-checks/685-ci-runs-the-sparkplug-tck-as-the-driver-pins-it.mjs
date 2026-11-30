@@ -2,9 +2,9 @@ import { fail, pass, read } from './lib.mjs';
 
 // -------------------------------------------------------------------------------------------------
 // 685. CI runs Eclipse's Sparkplug TCK as test-harness/sparkplug_tck.py pins it, and the READMEs state
-// what it found. The step fetches the release through the driver, which checks both sums, takes the
-// HiveMQ image from the driver rather than naming one, and runs every test: a `--tests` there would
-// leave the others unrun while the step passed. Each assertion the driver records as a failure of
+// what it found. The step downloads the release from the driver's TCK_URL and unpacks it through the
+// driver, which checks both sums, takes the HiveMQ image from the driver rather than naming one, and
+// runs every test: a `--tests` there would leave the others unrun while the step passed. Each assertion the driver records as a failure of
 // ingestion's (FINDINGS) is named by its tck-id in ingestion/README.md and test-harness/README.md,
 // and test-harness/README.md states the TCK and HiveMQ versions the driver pins.
 // -------------------------------------------------------------------------------------------------
@@ -38,8 +38,11 @@ export default function check() {
   if (!step.startsWith('- name: Sparkplug Conformance')) {
     wrong.push('ci.yml has no "Sparkplug Conformance" step');
   } else {
-    if (!step.includes('"$TCK" fetch ') || !step.includes('TCK=test-harness/sparkplug_tck.py')) wrong.push('the CI step does not fetch the TCK through the driver');
-    if (!step.includes('sparkplug_tck.HIVEMQ_IMAGE')) wrong.push('the CI step does not take the HiveMQ image from the driver');
+    const pins = step.includes('import sparkplug_tck');
+    if (!pins || !step.includes('pin TCK_URL') || !step.includes('"$TCK" unpack ') || !step.includes('TCK=test-harness/sparkplug_tck.py')) {
+      wrong.push('the CI step does not download the driver\'s TCK_URL and unpack it through the driver');
+    }
+    if (!pins || !step.includes('pin HIVEMQ_IMAGE')) wrong.push('the CI step does not take the HiveMQ image from the driver');
     if (!step.includes('"$TCK" run ') || !step.includes('-- python3 ingestion/ingestion.py')) wrong.push('the CI step does not run the driver against an ingestion instance of the checkout');
     if (step.includes('--tests')) wrong.push('the CI step names --tests, so some of the six do not run');
   }
@@ -59,6 +62,6 @@ export default function check() {
   if (wrong.length) {
     fail('CI\'s Sparkplug TCK step, the driver\'s pins and the READMEs disagree:\n' + wrong.map((w) => `        ${w}`).join('\n'));
   } else {
-    pass(`CI fetches the Sparkplug TCK ${version} and HiveMQ CE ${image} as ${DRIVER} pins them, runs all six host tests, and both READMEs name the ${findings.filter((s) => !s.endsWith('Test')).length} assertions it records as failing`);
+    pass(`CI unpacks the Sparkplug TCK ${version} through ${DRIVER}'s sums, runs it on the HiveMQ CE ${image} the driver pins, runs all six host tests, and both READMEs name the ${findings.filter((s) => !s.endsWith('Test')).length} assertions it records as failing`);
   }
 }
