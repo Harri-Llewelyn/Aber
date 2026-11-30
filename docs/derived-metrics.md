@@ -167,36 +167,35 @@ Most of these places have a test or a check that fails when they disagree. The o
 
 Each of these functions is in a released migration. So a new migration declares each one again, whole,
 from its latest body, with the new kind's arm added (`supabase/README.md`, the rules for released
-files). For `ratio` that was 10 functions, about 1,350 lines, to change about 100 of them.
+files). For `ratio` that was 10 functions, about 1,350 lines, to change about 100 of them. Two of
+them, the exports, now need nothing (below). That leaves 8 functions and about 900 lines.
 
 1. **Its shape.** `derivation_shape_problem()` admits the kind and checks its keys. It is the
    catalogue's CHECK, so nothing saves a kind it does not know.
 2. **A file of it.** `derived_metrics_parse()` admits the kind, its keys and their refusals.
    `derived_metric_refusal_path()` points a refusal at the kind's own key.
 3. **Its inputs.** `derivation_input_names()` lists them. `enforce_derived_metric()` checks each one:
-   that it is in the catalogue, measured, and of a datatype the kind reads.
+   that it is in the catalogue, measured, and of a datatype the kind reads. The export of values
+   takes them from here too.
 4. **Its unit.** `enforce_derived_metric()` sets it from the inputs. If the unit follows an input, add
    the kind to the rule that refuses to change that input's unit.
 5. **Its window.** `derived_window_minutes()` says how far back the current value looks.
 6. **Its value.** One arm of `derived_series()` computes it from the minutes. This is the only arm that
    is code, not a fact about the kind. `derived_series()` also counts the kind's inputs, to bound a read.
-7. **Its words.** `derivation_words()` says the definition in the export's comment row.
-8. **An export of the file.** `derived_metric_document_of()` writes each key of a definition by name.
-   **Silent:** a key it does not name is left out, and the exported file is then refused on upload.
-9. **An export of the values.** `export_telemetry()` lists each derived metric's inputs, and sizes its
-   reads by them. **Silent:** for a kind it does not know, it finds no device with the inputs, and
-   exports no rows.
+7. **Its words.** `derivation_words()` says the definition in the export's comment row. Mirror check
+   109 holds its words to the dashboard's, and fails until it has an example of the new kind.
 
 ### The dashboard and the AAS exporter
 
-10. **The Add Derived Metric dialog.** In `frontend/src/utils/derivedMetric.js`: `DERIVATION_KINDS`
-    (its label and hint), `derivationInputs()`, `eligibleInputs()`, `derivedUnit()`, `describeUnit()`,
-    `buildDerivation()`, `derivationProblem()` and `derivedWindowMinutes()`. In
-    `AddDerivedMetricModal.jsx`, how its inputs are picked.
-11. **Its words.** `describeDerivation()` in `derivedMetric.js`, and `describeDerivation()` in
-    `supabase/functions/_shared/aas/shell.ts`. **Silent:** the AAS exporter describes a kind it does
-    not know with an empty sentence. Mirror check 109 compares only the kinds it lists.
-12. **The JSON Schema.** Add the kind to `kind`'s `enum` and its description, add its keys, and add an
+8. **The Add Derived Metric dialog.** In `frontend/src/utils/derivedMetric.js`: `DERIVATION_KINDS`
+   (its label and hint), `derivationInputs()`, `eligibleInputs()`, `derivedUnit()`, `describeUnit()`,
+   `buildDerivation()`, `derivationProblem()` and `derivedWindowMinutes()`. In
+   `AddDerivedMetricModal.jsx`, how its inputs are picked.
+9. **Its words.** `describeDerivation()` in `derivedMetric.js`, and `describeDerivation()` in
+   `supabase/functions/_shared/aas/shell.ts`. Without an arm for the kind, each says `unknown kind
+   ratio`. Mirror check 199 runs the exporter's and holds its words to the dashboard's for every kind
+   of `DERIVATION_KINDS`. It fails until it has an example of the new kind.
+10. **The JSON Schema.** Add the kind to `kind`'s `enum` and its description, add its keys, and add an
     `if`/`then` that requires them. Refuse its keys in the other kinds' `then`, and the other kinds'
     keys in its own. The YAML editor needs nothing more: it reads the kinds and keys from the schema.
 
@@ -205,17 +204,28 @@ files). For `ratio` that was 10 functions, about 1,350 lines, to change about 10
 History, the Devices drawer, the evaluator, i3X and the backups need no change. They read a derived
 metric through `derived_series()` and `derived_current()`, or leave derived metrics out.
 
+The two exports need no change either:
+
+- **The export of the file.** `derived_metric_document_of()` writes every key of a definition, from
+  the definition itself.
+- **The export of the values.** `export_telemetry()` takes each derived metric's inputs from
+  `derivation_input_names()` (step 3), and sizes its reads by them.
+
+Drift check 671 fails if either names a kind's keys again.
+
 ### The words for people, and the checks
 
-13. **The references.** This page: the kinds, the keys and the example (drift checks 429 and 433). The
+11. **The references.** This page: the kinds, the keys and the example (drift checks 429 and 433). The
     write-out of each shape in `supabase/README.md` and `docs/openapi.yaml` (drift check 314). **Silent:**
     the table of current values in [the automations reference](automations.md).
     - Drift check 314 also looks for each shape in the header of `0267`. That migration is released, so
       change the check to read the shapes from the newest migration first.
-14. **The help.** `help/pages/metrics.md` (the kinds, their inputs and units) and `help/pages/history.md`
+12. **The help.** `help/pages/metrics.md` (the kinds, their inputs and units) and `help/pages/history.md`
     (how each is drawn and exported). **Silent:** no check names the kinds there.
-15. **The checks that list the kinds.** Mirror check 94 writes the kinds out, so add the new one there.
-16. **The tests.** Fixtures in `supabase/derived-metrics-fixtures/` for a valid file and for each new
+13. **The checks that name the kinds.** Mirror checks 94, 109 and 199 read the kinds from
+    `DERIVATION_KINDS`. Add an example of the new kind to 109 and 199. Check 94 fails until
+    `derived_window_minutes()` gives the kind a window (step 5).
+14. **The tests.** Fixtures in `supabase/derived-metrics-fixtures/` for a valid file and for each new
     refusal. A case for the kind in the db suites of the shape, the series, the current value and the
     export, in `derivedMetric.test.js`, and in the AAS exporter's `shell_test.ts`. Two tests list the
     kinds today, and fail until the list is extended.
