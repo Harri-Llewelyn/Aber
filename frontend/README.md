@@ -4019,7 +4019,9 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     (`@container entities`), and below 520px they too send the UUID to the drawer.
   - **A table with group rows** (Metric Catalog, Entities) keeps a hidden column in its grid at no
     width, out of sight, rather than taking it out: a group row spans every column, and a column taken
-    out leaves the span a phantom one at the end, which takes the room the others should have.
+    out leaves the span a phantom one at the end, which takes the room the others should have. A cell
+    kept so gives back the padding a wider step gave it for the chevron or the sort arrow, or its column
+    would stay a blank strip.
   - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below: its header and
     every cell of a column carry the same step, and the steps are App.css's. Whether a table fits is
     measured in a browser; jsdom lays nothing out.

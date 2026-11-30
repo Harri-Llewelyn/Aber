@@ -295,10 +295,10 @@ describe('App.css', () => {
     if (n <= 880) expect(block).toContain(`.table-fit thead th:nth-last-child(1 of :not(${wider})) { padding-right: 16px; }`)
   })
 
-  // A table with group rows keeps a hidden cell in its grid, where a wider step's chevron padding would
-  // show as a blank strip.
+  // A table with group rows keeps a hidden cell in its grid, where a wider step's chevron or sort-arrow
+  // padding would show as a blank strip.
   it.each(STEPS)('gives a cell hidden below %i back the padding a wider step gave it for the chevron', (n) => {
-    expect(blockOf(`max-width: ${n - 1}px`)).toContain(`.table-fit:has(.table-group-row) tr.row-selectable > td.fit-${n} { padding: 0; }`)
+    expect(blockOf(`max-width: ${n - 1}px`)).toContain(`.table-fit:has(.table-group-row) :is(tr.row-selectable > td, thead th).fit-${n} { padding: 0; }`)
   })
 
   it('draws the moved chevron only where a step put it', () => {
