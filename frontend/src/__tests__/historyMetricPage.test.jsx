@@ -133,20 +133,21 @@ describe('the Metric tab and its address', () => {
     expect(tabs[2]).toHaveAttribute('aria-current', 'page')
     expect(tabs[2]).toHaveAttribute('href', '/history/metric')
     const table = screen.getByRole('table', { name: /choose a metric/i })
-    const links = within(table).getAllByRole('link')
+    const links = [...table.querySelectorAll('tbody td:first-child a')]
     expect(links.map(l => l.textContent)).toEqual(['Controller/EXECUTION', 'Spindle/LOAD', 'Spindle/SPEED', 'Weld/CURRENT'])
     expect(links[1]).toHaveAttribute('href', '/history/metric/Spindle%2FLOAD?range=7d')
-    // Each with its unit and how many devices report it.
+    // Each with its unit and the devices that report it, a chip each: four, so three and one link to the rest.
     const row = links[1].closest('tr')
     expect(within(row).getByText('kW')).toBeInTheDocument()
-    expect(within(row).getByText('4')).toBeInTheDocument()
+    expect(row.querySelectorAll('td:last-child a.chip-link')).toHaveLength(3)
+    expect(within(row).getByRole('link', { name: 'and 1 more devices' })).toHaveAttribute('href', '/history/metric/Spindle%2FLOAD?range=7d')
     expect(api.readCarriedTelemetry).not.toHaveBeenCalled()
   })
 
   it('narrows the picker to the metrics of the devices the address names, and each link keeps them', async () => {
     const keys = [LATHE4, ROBOT].map(d => telemetryKey({ asset_id: d }))
     await visit(`/history/metric?devices=${keys.join(',')}`)
-    const links = within(screen.getByRole('table')).getAllByRole('link')
+    const links = [...screen.getByRole('table').querySelectorAll('tbody td:first-child a')]
     expect(links.map(l => l.textContent)).toEqual(['Controller/EXECUTION', 'Spindle/LOAD'])
     expect(links[1]).toHaveAttribute('href', `/history/metric/Spindle%2FLOAD?devices=${keys.join(',')}`)
   })

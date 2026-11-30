@@ -111,7 +111,7 @@ const visitDevice = (id, search = '') => visit(`/history/device/${id}${search}`,
 const query = () => new URLSearchParams(window.location.search)
 const groupNames = () => [...document.querySelectorAll('.trail-section .group-heading-label')].map(el => el.textContent)
 const laneNames = () => [...document.querySelectorAll('.overview-lane-name')].map(el => el.textContent)
-const pickerNames = () => within(screen.getByRole('table', { name: /choose a device/i })).getAllByRole('link').map(l => l.textContent)
+const pickerNames = () => [...screen.getByRole('table', { name: /choose a device/i }).querySelectorAll('tbody td:first-child a')].map(l => l.textContent)
 const check = (scope = openFiltersPanel()) => within(scope).queryByRole('checkbox', { name: /^Show replay lanes/ })
 const lastCoverageKeys = () => api.readCoverage.mock.calls.at(-1)[0].assetIds
 const idOf = (link) => decodeURIComponent(new URL(link.getAttribute('href'), 'http://aber.test').pathname.split('/').pop())

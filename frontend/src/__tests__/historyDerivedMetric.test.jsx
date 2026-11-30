@@ -287,13 +287,15 @@ describe('the Metric tab', () => {
   it('lists each derived metric with the devices whose schemas name it, and its tag', async () => {
     await visit('/history/metric')
     const table = await screen.findByRole('table', { name: /choose a metric/i })
-    const rows = within(table).getAllByRole('row').slice(1).map(r => [...r.querySelectorAll('td')].map(c => c.textContent))
+    // The devices are a chip each: how many chips each row has.
+    const rows = within(table).getAllByRole('row').slice(1)
+      .map(r => [...r.querySelectorAll('td')].map((c, i) => (i === 2 ? c.querySelectorAll('a.chip-link').length : c.textContent)))
     expect(rows).toEqual([
-      ['Controller/EXECUTION', '—', '1'],
-      ['Controller/PART_COUNT', 'count', '2'],
-      ['Controller/PARTS_PER_HOUR Derived', 'count/h', '2'],
-      ['Controller/UPTIME Derived', '% of the time', '1'],
-      ['Spindle/LOAD', 'kW', '1'],
+      ['Controller/EXECUTION', '—', 1],
+      ['Controller/PART_COUNT', 'count', 2],
+      ['Controller/PARTS_PER_HOUR Derived', 'count/h', 2],
+      ['Controller/UPTIME Derived', '% of the time', 1],
+      ['Spindle/LOAD', 'kW', 1],
     ])
   })
 

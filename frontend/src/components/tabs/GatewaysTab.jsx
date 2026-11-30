@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { Callout } from '../common/Callout'
 import { RecordChip } from '../common/RecordChip'
-import { areaUrl, cellUrl, deviceUrl, gatewayUrl, trailUrl } from '../../routes'
+import { areaUrl, cellUrl, deviceUrl, devicesOnGatewayUrl, gatewayUrl, offlineGatewaysUrl, trailUrl } from '../../routes'
 import { api } from '../../api'
 import { PERMISSION_UUIDS, REALTIME_ENABLED, STALENESS_TICK_MS, refreshInterval } from '../../constants'
 import { usePolling } from '../../hooks/usePolling'
@@ -15,7 +15,7 @@ import {
   gatewayGroupMismatch
 } from '../../utils/gatewayStatus'
 import { gatewaySparkplugId, sparkplugGroupProblem } from '../../utils/sparkplugId'
-import { breakAfterSeparators } from '../../utils/format'
+import { breakAfterSeparators, NO_VALUE } from '../../utils/format'
 import {
   GATEWAY_TYPES, SELECTABLE_TYPES, LISTED_TYPES, gatewayType, gatewayTypeFields,
   gatewayTypeLabel, gatewayTypeDescription, gatewayTypeTone, credentialIssuedHere,
@@ -23,7 +23,7 @@ import {
 } from '../../utils/gatewayType'
 import { enrolmentStands, hadEnrolled, setupRevokesCredential } from '../../utils/credentialState'
 import { CONVERGE_JOURNAL, FLOW_SYNC_LOG, RESET_BUNDLE_EDITOR_PASSWORD, RESET_EDITOR_PASSWORD } from '../../utils/applianceCommands'
-import { deviceChipNote, deviceDotStyle, deviceColumnTags } from '../../utils/deviceStatus'
+import { deviceChipNote, deviceChipProps, deviceDotStyle, deviceColumnTags } from '../../utils/deviceStatus'
 import { inServiceDevices } from '../../utils/inService'
 import { alertIndex, alertForDevice, alertForGateway, statusSortRank } from '../../utils/alertSubjects'
 import { SCOPE_CELL, SCOPE_AREA_WIDE, SCOPE_SITE_WIDE, gatewayAcceptsCell } from '../../utils/cellResolution'
@@ -201,6 +201,8 @@ const editorPasswordGroup = (gatewayId, showToast) => ({
 export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevice, hasPermission, userRole, activeAlerts = [] }) {
   /** Devices Grafana currently has an alert firing on, for the drawer's device chips: see utils/alertSubjects.js. */
   const alerts = React.useMemo(() => alertIndex(activeAlerts), [activeAlerts])
+  /** A device in the table's Devices column, as the drawer draws it, with its state in words too. */
+  const deviceChip = (d) => <RecordChip {...deviceChipProps(d, alertForDevice(alerts, d))} onNavigate={() => onSelectDevice?.(d.asset_id)} />
   /**
    * The gateway's own alert, drawn on its row and at the top of its drawer as Devices draws a
    * device's. A suppressed one colours no row; only the drawer's banner, which says so, is handed one.
@@ -653,20 +655,30 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
     <div className="page-layout page-fill">
       <div className="page-main">
 
+      {/* Each device or gateway named is a chip that opens it. No list holds the devices with no
+          gateway, so past five they open in place; the offline gateways are the Status filter's. */}
       {unassignedDevices.length > 0 && (
         <Callout tone="warning" page>
-          <strong>{unassignedDevices.length} device{unassignedDevices.length === 1 ? '' : 's'} not assigned to any gateway:</strong>{' '}
-          {unassignedDevices.slice(0, 5).map(a => a.asset_name).join(', ')}{unassignedDevices.length > 5 ? ', …' : ''}.
+          <strong>{unassignedDevices.length} device{unassignedDevices.length === 1 ? '' : 's'} not assigned to any gateway.</strong>{' '}
           Assign them from the Devices page.
+          <TagList limit={5} tags={unassignedDevices.map(a => ({ key: a.asset_id, label: a.asset_name, chip: deviceChip(a) }))} />
         </Callout>
       )}
 
       {/* Says what the rail's colour means before the table is read. */}
       {offlineGateways.length > 0 && (
         <Callout tone="warning" page>
-          <strong>{offlineGateways.length} gateway{offlineGateways.length === 1 ? '' : 's'} offline:</strong>{' '}
-          {offlineGateways.slice(0, 5).map(g => g.gateway_name).join(', ')}{offlineGateways.length > 5 ? ', …' : ''}.
+          <strong>{offlineGateways.length} gateway{offlineGateways.length === 1 ? '' : 's'} offline.</strong>{' '}
           Every device underneath is silent with it. Check the appliance, its network, and its broker credential.
+          <TagList
+            limit={5}
+            tags={offlineGateways.map(g => ({
+              key: g.gateway_id,
+              label: g.gateway_name,
+              chip: <RecordChip kind="gateways" to={gatewayUrl(g.gateway_id)} onNavigate={() => setSelectedId(g.gateway_id)} name={g.gateway_name} note={`Its status is ${gatewayDisplayStatus(g)}.`} />
+            }))}
+            more={{ to: offlineGatewaysUrl(), title: 'Show every offline or stale gateway, by the Status filter', noun: 'gateways offline' }}
+          />
         </Callout>
       )}
 
@@ -812,12 +824,14 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                    <SortHeader sort={sort} column="location" className="fit-1400" title="The cell, area or site it serves; a dash for a simulated or playback one. Devices set to Follow Gateway take it.">Location</SortHeader>
                    <SortHeader sort={sort} column="status" title="What the gateway last reported, shown as Stale once its heartbeat is over 90 seconds old">Gateway Status</SortHeader>
                    <SortHeader sort={sort} column="last_heartbeat" className="fit-700" title="How long since the edge node's last Sparkplug B node message: its birth, data or death.">Last Heartbeat</SortHeader>
-                   <SortHeader sort={sort} column="devices" className="fit-1100" title="The devices this gateway serves. The summary counts them by state; archived ones are listed, not counted.">Devices</SortHeader>
+                   <SortHeader sort={sort} column="devices" className="fit-1100" title="The devices this gateway serves, each with its state. It sorts by those in service; archived ones are listed, flagged.">Devices</SortHeader>
                  </tr>
                </thead>
                <tbody>
                  {filteredGateways.map(g => {
                    const gwAssets = g.devices || []
+                   const gwCell = g.cell_id ? cells.find(c => c.cell_id === g.cell_id) : null
+                   const gwArea = g.location_scope === SCOPE_AREA_WIDE ? areas.find(ar => ar.area_id === g.area_id) : null
                    const liveStatus = gatewayDisplayStatus(g)
                    const type = gatewayType(g)
                    const groupMismatch = gatewayGroupMismatch(g)
@@ -867,9 +881,17 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                              : g.location_scope === SCOPE_SITE_WIDE
                                ? <Badge tone="neutral" size="sm">Site-Wide</Badge>
                                : g.location_scope === SCOPE_AREA_WIDE
-                                 ? <Badge tone="neutral" size="sm" title={`Serves the whole of ${areas.find(ar => ar.area_id === g.area_id)?.area_name || 'its area'}`}>Area-Wide</Badge>
+                                 ? (
+                                   // The area as a chip that opens it, then the lane, as the drawer draws it.
+                                   <div className="device-location">
+                                     {gwArea && <RecordChip kind="areas" to={areaUrl(gwArea.area_id)} icon={<AreaIcon area={gwArea} size={11} />} name={gwArea.area_name} />}
+                                     <Badge tone="neutral" size="sm" title={`Serves the whole of ${gwArea?.area_name || 'its area'}`}>Area-Wide</Badge>
+                                   </div>
+                                 )
                                : g.cell_id
-                                 ? (cells.find(c => c.cell_id === g.cell_id)?.cell_name || <span className="mono">{g.cell_id}</span>)
+                                 ? (gwCell
+                                   ? <RecordChip kind="cells" to={cellUrl(gwCell.cell_id)} onNavigate={() => onSelectCell?.(gwCell.cell_id)} icon={<CellIcon cell={gwCell} size={11} />} name={gwCell.cell_name} />
+                                   : <span className="mono">{g.cell_id}</span>)
                                  : <span className="cell-meta gateway-cell-warning">No cell</span>}
                          </td>
                          <td>
@@ -892,12 +914,20 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                            {g.is_archived ? (
                              <span className="cell-meta">—</span>
                            ) : gwAssets.length === 0 ? (
-                             <span className="cell-meta gateway-cell-italic">No devices assigned</span>
+                             <span className="cell-meta">{NO_VALUE}</span>
                            ) : (
-                             /* Collapsed past three (the TagList limit; the summary counts as one).
-                                The summary is pinned because it is the question the column
-                                answers, and a quarantined device because it calls for action. */
-                             <TagList limit={3} tags={deviceColumnTags(gwAssets, countedDevices(gwAssets))} />
+                             /* A chip each, whose dot says its state; past three, one link to the
+                                Devices page on this gateway's devices. A quarantined device is
+                                pinned, because it calls for action. */
+                             <TagList
+                               line
+                               tags={deviceColumnTags(gwAssets, deviceChip)}
+                               more={{
+                                 to: devicesOnGatewayUrl(g.gateway_id, isShadowGateway(g)),
+                                 title: `Show every device on ${g.gateway_name} on the Devices page`,
+                                 noun: 'devices'
+                               }}
+                             />
                            )}
                          </td>
                        </tr>

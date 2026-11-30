@@ -52,11 +52,11 @@ const renderCells = async (showToast = vi.fn()) => {
 }
 
 describe('CellsTab places a cell on its area plan', () => {
-  it('names the area and whether the cell is placed, on the row and in the panel', async () => {
+  it('names the area, and says only of a cell with no place that it is not placed', async () => {
     await renderCells()
     const row1 = screen.getByText('Bay 1').closest('tr')
     expect(within(row1).getByText('North Shop')).toBeInTheDocument()
-    expect(within(row1).getByText('placed')).toBeInTheDocument()
+    expect(within(row1).queryByText(/placed/)).toBeNull()
     const row2 = screen.getByText('Bay 2').closest('tr')
     expect(within(row2).getByText('not placed')).toBeInTheDocument()
 

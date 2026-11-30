@@ -10,7 +10,6 @@ import { DevicesTab } from '../components/tabs/DevicesTab'
 import { CellsTab } from '../components/tabs/CellsTab'
 import { api } from '../api'
 import { getByTooltip, helpTipText } from '../test/tooltips'
-import { deviceSummaries } from '../test/deviceSummary'
 
 /**
  * The right-hand context drawer. Three properties distinguish it from a modal: it pushes rather
@@ -966,18 +965,19 @@ describe('The cells table hands its neighbours over, and stays one row tall', ()
     expect(within(cellsTable()).queryByRole('button', { name: /Telemetry/i })).toBeNull()
   })
 
-  it('summarises a cell\u2019s devices the way the Gateways page summarises a gateway\u2019s', async () => {
-    // The same question about a different container, so it is deliberately the same column: an
-    // Online/Offline summary that is never collapsed, then the devices themselves.
+  it('draws a cell\u2019s devices the way the Gateways page draws a gateway\u2019s', async () => {
+    // The same question about a different container, so it is deliberately the same column: the
+    // devices themselves, a chip each.
     renderCells()
     await waitFor(() => expect(screen.getByText('Assembly Line 1')).toBeInTheDocument())
 
-    expect(deviceSummaries(cellsTable())).toContain('1 Online / 0 Offline')
+    expect(within(cellsTable()).getByRole('link', { name: 'Simulated_CNC_01' })).toBeTruthy()
     expect(within(cellsTable()).getByText('Host_Gateway_NodeRED')).toBeTruthy()
   })
 
-  it('renders a cell with nothing in it as one row, marked empty', async () => {
+  it('renders a cell with nothing in it as one row, its columns saying so', async () => {
     // An empty cell has to say it is empty rather than look like one whose contents failed to load.
+    // Its two columns say it, so no Empty badge repeats them.
     api.get.mockImplementation(routeGet({
       cells: [cell, { cell_id: 'cell-empty', cell_name: 'TEST2', is_archived: false, gateways: [], gateway_count: 0 }]
     }))
@@ -985,9 +985,9 @@ describe('The cells table hands its neighbours over, and stays one row tall', ()
     await waitFor(() => expect(screen.getByText('TEST2')).toBeInTheDocument())
 
     const emptyRow = within(cellsTable()).getByText('TEST2').closest('tr')
-    expect(within(emptyRow).getByText('Empty')).toBeTruthy()
-    expect(within(emptyRow).getByText('No gateways assigned')).toBeTruthy()
-    expect(within(emptyRow).getByText('No devices here')).toBeTruthy()
+    expect(within(emptyRow).queryByText('Empty')).toBeNull()
+    // Its Assigned Gateways and Devices are the quiet dash.
+    expect([...emptyRow.querySelectorAll('td')].slice(-2).map(td => td.textContent)).toEqual(['—', '—'])
     // Still selectable, and still opens the drawer.
     expect(emptyRow.className).toMatch(/row-selectable/)
 

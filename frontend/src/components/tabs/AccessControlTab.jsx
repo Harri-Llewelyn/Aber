@@ -34,6 +34,9 @@ import { useSortableRows } from '../../hooks/useTableSort'
 import { severityRank } from '../../utils/tableSort'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
+import { RecordChip } from '../common/RecordChip'
+import { RouteLink } from '../common/RouteLink'
+import { brokerCredentialUrl, tabUrl } from '../../routes'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { formatDateTime } from '../../utils/format'
 import {
@@ -75,6 +78,9 @@ const ACL_VERB = {
   unsubscribePattern: 'unsubscribe',
   unsubscribeLiteral: 'unsubscribe',
 }
+
+/** The accounts a role's Held by draws as chips before one link to the rest. */
+const HELD_BY_SHOWN = 6
 
 /** Usernames shaped like a gateway id, which is what an orphaned account looks like. */
 const GATEWAY_USERNAME = /^gwy[0-9a-f]{21}$/
@@ -297,6 +303,8 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
     () => new Map((inventory?.clients || []).map(c => [c.username, c])),
     [inventory]
   )
+  // The gateway each gateway account belongs to, by its MQTT username, for a role's Held by.
+  const rowsByUsername = useMemo(() => new Map(rows.map(r => [r.sparkplug_id, r])), [rows])
   const rolesByName = useMemo(
     () => new Map((inventory?.roles || []).map(r => [r.rolename, r])),
     [inventory]
@@ -1041,9 +1049,23 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
         const allowed = acls.filter(a => a.allow)
         const denied = acls.filter(a => !a.allow)
         const writes = allowed.some(a => a.acltype === 'publishClientSend')
+        // A gateway's account is named for its gateway and opens its row on Broker credentials; any
+        // other is its username, on Broker accounts. In name order.
+        const holderName = (c) => rowsByUsername.get(c.username)?.name ?? c.username
         const holders = entry
-          ? (inventory?.clients || []).filter(c => (c.roles || []).includes(entry.rolename)).length
-          : 0
+          ? (inventory?.clients || []).filter(c => (c.roles || []).includes(entry.rolename))
+            .sort((a, b) => holderName(a).localeCompare(holderName(b)))
+          : []
+        const holderChip = (c) => {
+          const gateway = rowsByUsername.get(c.username)
+          return gateway
+            ? <RecordChip key={c.username} kind="gateways" page="Access Control" to={brokerCredentialUrl(c.username, gateway.is_archived)} name={gateway.name} />
+            : <RecordChip key={c.username} icon={<IconRadio size={11} />} page="Access Control" to={tabUrl('access-control', 'accounts')} name={c.username} />
+        }
+        const restOn = entry?.rolename === GATEWAY_ROLE.role
+          ? { to: tabUrl('access-control', 'credentials'), title: "Open Broker credentials, which lists every gateway's account" }
+          : { to: tabUrl('access-control', 'accounts'), title: "Open Broker accounts, which lists the broker's own accounts" }
+        const rest = holders.length - HELD_BY_SHOWN
         return (
           <ContextPanel
             open={!!entry}
@@ -1061,8 +1083,14 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
               { label: 'Purpose', value: entry.purpose, full: true },
               {
                 label: 'Held by',
-                value: `${holders} account${holders === 1 ? '' : 's'}`,
-                help: 'Broker accounts holding this role at the moment of the read',
+                value: holders.length === 0 ? 'No account' : (
+                  <div className="context-device-list">
+                    {holders.slice(0, HELD_BY_SHOWN).map(holderChip)}
+                    {rest > 0 && <RouteLink className="count-link" to={restOn.to} title={restOn.title}>and {rest} more</RouteLink>}
+                  </div>
+                ),
+                full: holders.length > 0,
+                help: 'Broker accounts holding this role at the moment of the read. Each opens on its tab.',
               },
               ...(entry.usernameRule ? [{
                 label: 'Own edge node',

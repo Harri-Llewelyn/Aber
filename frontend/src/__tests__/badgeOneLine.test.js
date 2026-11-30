@@ -4,8 +4,8 @@ import path from 'node:path'
 
 /**
  * A badge is one line. Its pill radius rounds a badge that wraps into an oval, which is what the
- * Devices column's summary became in a narrow column. A long label widens its column instead, or
- * is drawn as several badges (TagList's `parts`), so the row wraps between them.
+ * Devices column's old summary became in a narrow column. A long label widens its column instead, or
+ * is drawn as several badges, so the row wraps between them.
  */
 const css = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }))

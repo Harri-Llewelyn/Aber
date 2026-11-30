@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { DerivedTag } from './DerivedTag'
+import { RecordChip } from './RecordChip'
+import { metricUrl } from '../../routes'
 import { currentWords, derivedDefinitions, derivedMetricsOfDevice, unitOf } from '../../utils/derivedMetric'
 import { readingWords, telemetryKey } from '../../utils/history'
 
 /**
- * The Devices drawer's derived metrics: each derived metric the device's schemas name, with its
- * current value by the rule derived_current() holds (a counter rate and a time in state over the last
+ * The Devices drawer's derived metrics: each derived metric the device's schemas name, as a chip that
+ * opens it on the Metrics page's Derived tab, with its current value by the rule derived_current() holds (a counter rate and a time in state over the last
  * hour, a sum at the last whole minute), the unit, its tag and the window in words. One read when the
  * drawer opens on the device, so a value is as old as the opening. A device with no value yet says so,
  * and a read that fails says that: neither is shown as zero.
@@ -27,6 +29,7 @@ export function DeviceDerivedValues({ device, names, catalog }) {
 
   const definitions = derivedDefinitions(catalog)
   const units = new Map((catalog || []).map(m => [m.name, unitOf(m)]))
+  const uuids = new Map((catalog || []).map(m => [m.name, m.metric_uuid]))
   const byName = new Map((state.rows || []).map(r => [r.metric_name, r]))
   return (
     <ul className="derived-values">
@@ -34,7 +37,7 @@ export function DeviceDerivedValues({ device, names, catalog }) {
         const row = byName.get(name)
         return (
           <li key={name}>
-            <span className="mono">{name}</span>
+            <RecordChip kind="metric_catalog" to={metricUrl(uuids.get(name), false, true)} name={name} />
             {' '}
             <DerivedTag />
             {' '}
