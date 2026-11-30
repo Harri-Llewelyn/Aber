@@ -727,6 +727,10 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     [areas]
   )
 
+  /** A device's metric groups as tags, in their own case: names, not records and not states. */
+  const metricGroupTags = (device) => deviceTagList(device, schemasForDevice(device, schemas))
+    .map(tag => ({ key: tag, className: 'chip', content: tag }))
+
   /**
    * The gateway serving a device, as a chip that opens it on the Gateways page, its live status the
    * dot and the tooltip's words: the roster's Gateway column and the drawer's Serving Gateway.
@@ -1314,9 +1318,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                         </td>
                         <td className="fit-520 device-record-cell">
                           {(() => {
-                            // The resolved cell and how it was resolved: following the gateway and
-                            // set-on-device behave differently when the gateway is reassigned. The
-                            // cell, and the area of an Area-Wide lane, are chips that open them.
+                            // The resolved cell, one line: the cell, and the area of an Area-Wide
+                            // lane, are chips that open them. Where the cell came from is the drawer's
+                            // Location; a cell its gateway does not serve is the chip's flag.
                             const gw = gatewayById.get(a.active_gateway_id) || null
                             const cell = cellById.get(a.effective_cell_id)
 
@@ -1340,36 +1344,35 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                                   {locationSourceLabel(a.location_source)}
                                 </Badge>
                               )
-                              return area ? (
-                                <div className="device-location">
-                                  <RecordChip kind="areas" to={areaUrl(area.area_id)} onNavigate={() => onSelectArea?.(area.area_id)} icon={<AreaIcon area={area} size={11} />} name={area.area_name} />
+                              // A line of its own, as a chip is, so the row is no taller for a badge.
+                              return (
+                                <div className="device-location device-location-line">
+                                  {area && <RecordChip kind="areas" to={areaUrl(area.area_id)} onNavigate={() => onSelectArea?.(area.area_id)} icon={<AreaIcon area={area} size={11} />} name={area.area_name} />}
                                   {lane}
                                 </div>
-                              ) : lane
+                              )
                             }
                             if (!cell) {
                               return (
-                                <Badge tone="warning" size="sm"
-                                       icon={<IconAlertTriangle size={10} />}
-                                       title={unassignedHint(a, gw) || 'No cell resolved'}>
-                                  Unassigned
-                                </Badge>
+                                <div className="device-location device-location-line">
+                                  <Badge tone="warning" size="sm"
+                                         icon={<IconAlertTriangle size={10} />}
+                                         title={unassignedHint(a, gw) || 'No cell resolved'}>
+                                    Unassigned
+                                  </Badge>
+                                </div>
                               )
                             }
                             return (
-                              <>
-                                <RecordChip kind="cells" to={cellUrl(cell.cell_id)} onNavigate={() => onSelectCell?.(cell.cell_id)} icon={<CellIcon cell={cell} size={11} />} name={cell.cell_name} />
-                                {a.location_source === SOURCE_EXPLICIT && (
-                                  <div className="cell-meta">Set on device</div>
-                                )}
-                                {a.cell_mismatch && (
-                                  <Tooltip text={`Its gateway serves ${cellById.get(a.gateway_cell_id)?.cell_name || 'another cell'}`}>
-                                    <div className="cell-flag cell-flag-warning">
-                                      <IconAlertTriangle size={10} /> Gateway elsewhere
-                                    </div>
-                                  </Tooltip>
-                                )}
-                              </>
+                              <RecordChip
+                                kind="cells"
+                                to={cellUrl(cell.cell_id)}
+                                onNavigate={() => onSelectCell?.(cell.cell_id)}
+                                icon={<CellIcon cell={cell} size={11} />}
+                                name={cell.cell_name}
+                                note={a.cell_mismatch && `Its gateway serves ${cellById.get(a.gateway_cell_id)?.cell_name || 'another cell'}.`}
+                                flag={a.cell_mismatch && { text: 'GATEWAY ELSEWHERE', tone: 'warning' }}
+                              />
                             )
                           })()}
                         </td>
@@ -1417,7 +1420,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                               "and N more", which opens the device's details. */}
                           <TagList
                             line
-                            tags={deviceTagList(a, schemasForDevice(a, schemas)).map(tag => ({ key: tag, className: 'chip', content: tag }))}
+                            tags={metricGroupTags(a)}
                             more={{
                               to: deviceUrl(a.asset_id),
                               title: `Open ${a.asset_name}'s details, which list every metric group`,
@@ -1902,6 +1905,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                   )}
                   {place}
                   {isFollowedSource(source) && <span className="cell-meta">(from gateway)</span>}
+                  {source === SOURCE_EXPLICIT && <span className="cell-meta">(set on device)</span>}
                 </div>
               )
             })(),
@@ -1953,7 +1957,11 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           },
           {
             label: 'Metric groups',
-            value: deviceTagList(selectedDevice, schemasForDevice(selectedDevice, schemas)).join(', ') || null,
+            // Every group, as the table's tags.
+            value: (() => {
+              const tags = metricGroupTags(selectedDevice)
+              return tags.length ? <TagList tags={tags} limit={tags.length} /> : null
+            })(),
             full: true,
             help: "The metric groups this device's schemas model: the part of each metric name before its first /."
           },
