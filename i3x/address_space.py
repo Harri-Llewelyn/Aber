@@ -1287,6 +1287,12 @@ def _newest(timestamps) -> Optional[str]:
     return max(dated)[1] if dated else None
 
 
+def _is_doubtful(entry: Optional[dict]) -> bool:
+    """Whether a cached value is one a DBIRTH stated that may no longer be the device's: one the
+    server filled from the device's stored birth and could not show current."""
+    return bool(entry) and entry.get("value") is not None and bool(entry.get("doubtful"))
+
+
 def device_value(device: dict, metrics: Dict[str, dict], gateway: Optional[dict] = None, *,
                  unavailable: bool = False, now: Optional[float] = None) -> dict:
     """
@@ -1296,13 +1302,16 @@ def device_value(device: dict, metrics: Dict[str, dict], gateway: Optional[dict]
     stays the device's value: its ObjectType is its schemas, whose `properties` are the metric
     names, and one read at the default depth returns the whole device. Its quality is the worst
     among the metrics it holds, which is `value_quality` for a held value; `unavailable` means a
-    metric could not be read, so a map is at best Uncertain. The timestamp is the newest sample's,
-    else the device's last status change (`_status_changed_at`), else the current time.
+    metric could not be read, so a map is at best Uncertain, as is one holding a `doubtful` value.
+    The timestamp is the newest sample's, else the device's last status change
+    (`_status_changed_at`), else the current time.
     """
     value = {name: entry.get("value") for name, entry in metrics.items()} or None
     quality = value_quality(device, gateway, value is not None, now)
     if unavailable:
         quality = worst_quality(quality, "Uncertain" if value is not None else "Bad")
+    if any(_is_doubtful(entry) for entry in metrics.values()):
+        quality = worst_quality(quality, "Uncertain")
     latest = _newest(entry.get("timestamp") for entry in metrics.values())
     return value_envelope(
         device["sparkplug_id"], value, quality,
@@ -1315,14 +1324,17 @@ def device_metric_value(device: dict, element_id: str, entry: Optional[dict],
                         now: Optional[float] = None) -> dict:
     """
     One metric's value: its cache `entry`, with `value_quality` for its device and gateway. A
-    metric that could not be read (`unavailable`) and has no value is Bad. The timestamp is the
-    sample's, else the device's last status change, else the current time.
+    metric that could not be read (`unavailable`) and has no value is Bad, and a `doubtful` value
+    is at best Uncertain. The timestamp is the sample's, else the device's last status change,
+    else the current time.
     """
     value = entry.get("value") if entry else None
     if unavailable and value is None:
         quality = "Bad"
     else:
         quality = value_quality(device, gateway, value is not None, now)
+    if _is_doubtful(entry):
+        quality = worst_quality(quality, "Uncertain")
     return value_envelope(
         element_id, value, quality,
         (entry or {}).get("timestamp") or device.get("_status_changed_at") or _now_iso(),
