@@ -4018,6 +4018,12 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     of the card, and its `CopyableId` is cut to it, ending in an ellipsis; its tooltip and the drawer
     have the whole of it. Below 520px an id goes to the drawer too: a cut id would show three
     characters.
+  - **A table whose chip columns are one line keeps every row one height** (the Areas and Cells
+    tables). Its name column (`fit-name`) takes a quarter of the card. The name and its description
+    are a line each, cut and sliding (`OverflowText`), with the Archived badge whole beside the name.
+    While any row has a description, every row keeps that line. Gateways goes below 1100 on both, so
+    at 1366 with the drawer open the Devices column has room for a flagged chip, cut, and its "and N
+    more".
   - **Text breaks anywhere** rather than widen its column. A name or an id in the name column breaks
     after its separators first (`_ - . / :`, `breakAfterSeparators()` in `utils/format.js`, a `<wbr>`
     each, so it reads and copies as written), and inside a word only where a part is still longer than
@@ -4037,7 +4043,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Page | Table | Stays | Hidden below 1400 | 1280 | 1100 | 880 | 700 | 520 |
   | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
   | Gateways | gateways | Gateway Name, Gateway Status | Location | Type | Devices | | Last Heartbeat | Gateway UUID |
-  | Cells | cells | Cell, Area | | | | Gateways | Devices | |
+  | Cells | cells | Cell, Area | | | Gateways | | Devices | |
   | Devices | Registered | Name, Status | | | | | Metric groups | Device UUID, Cell |
   | Devices | Quarantine | Reported Name | | Discovered At | Payload | | Gateway | Published ID, Actions |
   | Schemas | schemas | Schema Name, Version, Devices | | | | | Change Description, Schema UUID | |
@@ -4048,7 +4054,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Automations | automations | Automation, Enabled, Firing now | | | | Applies because | Last fired | Watches |
   | Capture | Gateways | Gateway, Stored capture | | | | Type | | Sparkplug ID |
   | Capture | Devices | Device, Stored capture | | | Gateway | Type | | Sparkplug ID |
-  | Areas | areas | Area, Devices | | | | Gateways | Cells | |
+  | Areas | areas | Area, Devices | | | Gateways | | Cells | |
   | Vocabulary | Imported | Vocabulary | | | Imported by, Imported | Concepts, In use | What it is, Version | Definitions |
   | System | services | Service Name, Endpoint URL, Liveness | | | | | Service Type | Version, Reach |
 

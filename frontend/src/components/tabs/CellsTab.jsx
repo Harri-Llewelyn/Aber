@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useMemo } from 'react'
 import { Callout } from '../common/Callout'
 import { RecordChip } from '../common/RecordChip'
+import { OverflowText } from '../common/OverflowText'
 import { PlaceTree, cellEquipmentNodes, placeIndex } from '../common/PlaceTree'
 import { areaUrl, cellHistoryUrl, cellUrl, devicesInCellUrl, devicesInServiceInCellsUrl, siteMapAreaUrl, trailUrl, unassignedDevicesUrl } from '../../routes'
 import { api } from '../../api'
@@ -52,7 +53,7 @@ import { LoadingState } from '../common/LoadingState'
 import { EmptyState } from '../common/EmptyState'
 import { Modal } from '../common/Modal'
 import { RequiredMark } from '../common/RequiredMark'
-import { breakAfterSeparators, plural } from '../../utils/format'
+import { plural } from '../../utils/format'
 import { deviceChipProps, deviceColumnTags, devicesOnlineLabel } from '../../utils/deviceStatus'
 import { inServiceDevices, inServiceGateways } from '../../utils/inService'
 import { alertIndex, alertForDevice } from '../../utils/alertSubjects'
@@ -288,6 +289,8 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
     }
   }, [areas, devicesByCell])
   const [filteredCells, sort] = useSortableRows(matchingCells, sortColumns)
+  // Whether a row has a description, so every row keeps the line one takes.
+  const described = filteredCells.some(c => c.description)
 
   const attentionCount = cells.filter(c => !c.is_archived && cellNeedsAttention(c)).length
   const emptyCount = cells.filter(c => !c.is_archived && cellIsEmpty(c)).length
@@ -432,9 +435,9 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                   {/* The cell's own glyph, chosen in the New Cell form. Its header is a
                       screen-reader label, because a 32px column cannot carry a word. */}
                   <th className="cell-icon-col"><span className="sr-only">Icon</span></th>
-                  <SortHeader sort={sort} column="name">Cell</SortHeader>
+                  <SortHeader sort={sort} column="name" className="fit-name">Cell</SortHeader>
                   <SortHeader sort={sort} column="area" title="The ISA-95 area the cell is in. NOT PLACED marks a cell with no place on its plan. Edit Details files or places it.">Area</SortHeader>
-                  <SortHeader sort={sort} column="gateways" className="fit-880" title="Gateways in service filed in this cell, each with its status.">Gateways</SortHeader>
+                  <SortHeader sort={sort} column="gateways" className="fit-1100" title="Gateways in service filed in this cell, each with its status.">Gateways</SortHeader>
                   <SortHeader sort={sort} column="devices" className="fit-700" title="Devices in service in this cell: its gateways' devices, plus any device filed here explicitly, a quarantined one first.">Devices</SortHeader>
                 </tr>
               </thead>
@@ -455,12 +458,16 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                       onKeyDown={onOwnKey(() => toggleCell(c.cell_id))}
                     >
                       <td className="cell-icon-col"><CellIcon cell={c} size={16} /></td>
-                      <td>
-                        <strong>{breakAfterSeparators(c.cell_name)}</strong>
-                        {c.description && <div className="cell-meta">{c.description}</div>}
-                        {c.is_archived && (
-                          <ArchivedBadge size="sm" className="badge-follow" title="Archived: out of service, with no devices or gateways in it" />
-                        )}
+                      <td className="fit-name">
+                        {/* One line for the name and one for the description, each cut and sliding, as
+                            on the Areas page. */}
+                        <div className="fit-name-line">
+                          <strong><OverflowText>{c.cell_name}</OverflowText></strong>
+                          {c.is_archived && (
+                            <ArchivedBadge size="sm" className="badge-follow" title="Archived: out of service, with no devices or gateways in it" />
+                          )}
+                        </div>
+                        {described && <OverflowText className="cell-meta">{c.description || '\u00a0'}</OverflowText>}
                       </td>
                       <td>
                         {/* Unfiled is a state to act on, in the queue's colour; a place is context,
@@ -480,7 +487,7 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                             />
                           )}
                       </td>
-                      <td className="fit-880">
+                      <td className="fit-1100">
                         {/* One line, as the Areas page's gateways are; no page lists a cell's
                             gateways, so the rest open in the cell's drawer. */}
                         <TagList

@@ -90,6 +90,28 @@ describe('the Areas table', () => {
   })
 })
 
+describe('every row one height', () => {
+  /* The chip columns are one line, so the name column is too: the name and the description a line
+     each, cut and sliding, and the description's line kept in a row that has none. */
+  it('cuts the name and the description to a line each, and keeps the line in a row with no description', async () => {
+    render(<AreasTab {...props} />)
+    const row = await waitFor(() => rowFor('North Shop'))
+    const name = row.querySelector('td.fit-name')
+    expect(name.querySelector('strong .overflow-text')).toHaveTextContent('North Shop')
+    expect(name.querySelector(':scope > .overflow-text.cell-meta')).toHaveTextContent('The main hall')
+    expect(document.querySelector('thead th.fit-name')).toHaveTextContent('Area')
+    const css = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf8')
+    expect(css).toContain('.table-fit td.fit-name { max-width: 0; }')
+  })
+
+  it('keeps the description\'s line on the Cells page for a cell that has none', async () => {
+    render(<CellsTab {...props} />)
+    const bay2 = await waitFor(() => rowFor('Bay 2'))
+    // Bay 1 has a description, so Bay 2 keeps an empty line where its own would be.
+    expect(bay2.querySelector('td.fit-name > .overflow-text.cell-meta').textContent).toBe('\u00a0')
+  })
+})
+
 describe('the Areas and Cells drawers', () => {
   it('starts the area\'s with its id and description, then the tree, the filter, and the plan after the fields', async () => {
     window.history.replaceState(null, '', '/areas?area=area-a')

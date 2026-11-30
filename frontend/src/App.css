@@ -2056,6 +2056,14 @@ tbody tr.table-group-foot:hover { background: none; }
 .table-fit td { overflow-wrap: anywhere; }
 .table-fit .fit-id { width: 20%; }
 .table-fit td.fit-id { max-width: 0; }
+/* A name column that keeps every row one height (`fit-name`, the Areas and Cells tables) takes a
+   quarter of the card: its name and its description are a line each, cut and sliding (OverflowText),
+   with the Archived badge whole beside the name. */
+.table-fit .fit-name { width: 25%; }
+.table-fit td.fit-name { max-width: 0; }
+.fit-name-line { display: flex; align-items: center; min-width: 0; }
+.fit-name-line > strong { min-width: 0; }
+.fit-name-line > .badge { flex: none; }
 .table-fit tr.row-selectable > td:not(:last-child)::after {
   content: var(--fit-chevron, none);
   position: absolute;

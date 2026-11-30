@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react'
 import { RecordChip } from '../common/RecordChip'
+import { OverflowText } from '../common/OverflowText'
 import { Tooltip } from '../common/Tooltip'
 import { TagList } from '../common/TagList'
 import { AREA_WIDE_FLAG, PlaceTree, areaNodes, placeIndex } from '../common/PlaceTree'
@@ -44,7 +45,7 @@ import { LoadingState } from '../common/LoadingState'
 import { EmptyState } from '../common/EmptyState'
 import { Modal } from '../common/Modal'
 import { RequiredMark } from '../common/RequiredMark'
-import { breakAfterSeparators, plural } from '../../utils/format'
+import { plural } from '../../utils/format'
 import { AreaPlanPanel } from '../common/AreaPlanPanel'
 import { ArchiveModal } from '../modals/ArchiveModal'
 import { ConfirmModal } from '../modals/ConfirmModal'
@@ -337,6 +338,8 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
     devices: { type: 'number', value: a => countsByArea.get(a.area_id)?.devices ?? 0 }
   }), [countsByArea])
   const [filteredAreas, sort] = useSortableRows(matchingAreas, sortColumns)
+  // Whether a row has a description, so every row keeps the line one takes.
+  const described = filteredAreas.some(a => a.description)
 
   // An arrival by id opens the area whatever its state, so a link to an archived one still lands.
   useArrivalSelection(searchQuery, areas, (a, term) => a.area_id === term, (a) => {
@@ -379,7 +382,8 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
       {unfiled.length > 0 && (
         <Callout tone="warning" page onDragOver={handleDragOver} onDrop={e => handleDrop(e, null)}>
           <strong>{plural(unfiled.length, 'unfiled cell')}:</strong>{' '}
-          {unfiled.map(cellChip)}{' '}
+          {/* A row of chips at their own width, wrapping, as a drawer's list is. */}
+          <div className="context-device-list">{unfiled.map(cellChip)}</div>
           <span className="cell-meta">
             {canManage
               ? 'Drag each onto an area below. A cell dropped here is taken out of its area.'
@@ -445,9 +449,9 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
               <thead>
                 <tr>
                   <th className="cell-icon-col"><span className="sr-only">Icon</span></th>
-                  <SortHeader sort={sort} column="name" title="Also the area's segment of every topic beneath it in the Unified Namespace.">Area</SortHeader>
+                  <SortHeader sort={sort} column="name" className="fit-name" title="Also the area's segment of every topic beneath it in the Unified Namespace.">Area</SortHeader>
                   <SortHeader sort={sort} column="cells" className="fit-700" title="Its cells in service. Drag one onto another area's row to file it there.">Cells</SortHeader>
-                  <SortHeader sort={sort} column="gateways" className="fit-880" title="Gateways in service in this area: its cells' gateways, then any Area-Wide in it, each with its status.">Gateways</SortHeader>
+                  <SortHeader sort={sort} column="gateways" className="fit-1100" title="Gateways in service in this area: its cells' gateways, then any Area-Wide in it, each with its status.">Gateways</SortHeader>
                   <SortHeader sort={sort} column="devices" title="Devices in service in this area, in its cells or Area-Wide in it, each with its state. AREA-WIDE marks one that belongs to no one cell.">Devices</SortHeader>
                 </tr>
               </thead>
@@ -465,12 +469,17 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
                       onDrop={e => handleDrop(e, a.area_id)}
                     >
                       <td className="cell-icon-col"><AreaIcon area={a} size={16} /></td>
-                      <td>
-                        <strong>{breakAfterSeparators(a.area_name)}</strong>
-                        {a.is_archived && (
-                          <ArchivedBadge size="sm" className="badge-follow" title="Archived: its cells are still filed here and its topics are unchanged" />
-                        )}
-                        {a.description && <div className="cell-meta">{a.description}</div>}
+                      <td className="fit-name">
+                        {/* One line for the name and one for the description, each cut and sliding, so
+                            every row is one height; while any row has a description, every row keeps
+                            its line. */}
+                        <div className="fit-name-line">
+                          <strong><OverflowText>{a.area_name}</OverflowText></strong>
+                          {a.is_archived && (
+                            <ArchivedBadge size="sm" className="badge-follow" title="Archived: its cells are still filed here and its topics are unchanged" />
+                          )}
+                        </div>
+                        {described && <OverflowText className="cell-meta">{a.description || '\u00a0'}</OverflowText>}
                       </td>
                       <td className="fit-700">
                         {/* One line of chips; the rest open in the area's drawer, whose tree lists them
@@ -481,7 +490,7 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
                           more={{ to: areaUrl(a.area_id, a.is_archived), title: `Open ${a.area_name}'s details, which list every cell in it`, noun: 'cells', onNavigate: () => setSelectedId(a.area_id) }}
                         />
                       </td>
-                      <td className="fit-880">
+                      <td className="fit-1100">
                         {/* No page lists an area's gateways, so the rest open in its drawer, as the
                             cells do. */}
                         <TagList
