@@ -1020,6 +1020,16 @@ draws that order, so no page chooses its own.
     forge rows show only once they hold a value: as *Not set* on a new appliance they would add
     three rows to its drawer. One whose appliance should have reported, and has not, has the closed
     group **Reported** in that row's place (below).
+- **A place's equipment is a tree** (`PlaceTree`): the Site Map's area and lane panels and the Areas
+  and Cells drawers list an area's cells, a cell's gateways and a gateway's devices as disclosure
+  navigation, the rail's pattern (`DisclosureButton`), not an ARIA tree. Each row is the record's
+  `RecordChip`, a link to its page, carrying its state: a cell's rolled-up dot, a gateway's live status,
+  a device's dot and alert flag. The chevron after it opens the branch, one at a time at each level, and
+  a closed branch says what it holds. A device's cell is its own or its gateway's, so a gateway can
+  serve a cell it is not filed in: there it is dashed and muted, with where it is filed as a link, and
+  lists only the devices filed here. The tree lists what is in service, as every count of a place does.
+  A branch's list takes `.context-subtree`. On the Site Map the open cell is in the address (`?cell=`),
+  and its pin is drawn selected.
 - **A group of rows a reader seldom needs opens on request, and says its worst state while it is
   closed.** A Remote gateway's seven appliance rows (CA Expires, Disk Free, Memory Available, Load (1m),
   Flow, Platform and Custom) are one group, **Health**, closed when the drawer opens. Health Reported
