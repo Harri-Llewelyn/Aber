@@ -759,14 +759,17 @@ describe('AreasTab files cells into areas', () => {
     expect(api.post).not.toHaveBeenCalled()
   })
 
-  it('says only whether an area carries a plan', async () => {
+  it('lists an area\'s cells, gateways and devices in the hierarchy\'s order, and leaves its plan to the drawer', async () => {
     await renderAreas()
+    const headers = [...document.querySelectorAll('.table-wrap thead th')].map(th => th.textContent)
+    expect(headers).toEqual(['Icon', 'Area', 'Cells', 'Gateways', 'Devices'])
     const rowA = rowFor('North Shop')
-    expect(within(rowA).getByText('Plan')).toBeInTheDocument()
-    expect(within(rowA).queryByText(/cells? placed/)).toBeNull()
+    expect(within(rowA).queryByText('Plan')).toBeNull()
+    expect(within(rowA).getByRole('link', { name: /^Line_Gateway/ })).toHaveAttribute('href', '/gateways?search=gw-1')
+    // Press Hall has neither: the one quiet dash in each.
     const rowB = rowFor('Press Hall')
-    expect(within(rowB).getByText('Default outline')).toBeInTheDocument()
-    expect(within(rowB).queryByText(/cells placed/)).toBeNull()
+    expect(within(rowB).queryByText('Default outline')).toBeNull()
+    expect([...rowB.querySelectorAll('td')].slice(3).map(td => td.textContent)).toEqual(['—', '—'])
   })
 
   it('shows no banner at all once every cell is filed', async () => {
@@ -820,15 +823,17 @@ describe('AreasTab files cells into areas', () => {
     expect(within(panel()).getByText('2 Cells · 2 Gateways · 2 Devices')).toBeInTheDocument()
   })
 
-  it('counts only active cells in the panel, as the table does', async () => {
+  it('counts and lists only active cells in the panel, as the table does', async () => {
     api.get.mockImplementation(routeGet({
       cells: [...cells, { cell_id: 'cell-old', cell_name: 'Old Bay', area_id: 'area-a', is_archived: true, gateways: [], gateway_count: 0 }]
     }))
     await renderAreas()
     fireEvent.click(screen.getByText('North Shop'))
     expect(within(panel()).getByText('2 Cells · 1 Gateway · 2 Devices')).toBeInTheDocument()
-    // Still listed, and marked, so the count is not a puzzle.
-    expect(within(panel()).getByRole('link', { name: /Old Bay/ })).toHaveTextContent('ARCHIVED')
+    // The tree is what is in service, as on the Site Map; the Cells page's lifecycle filter finds the rest.
+    const tree = within(panel()).getByRole('list', { name: /^North Shop: its cells/ })
+    expect(within(tree).getByRole('link', { name: /^Bay 1/ })).toBeInTheDocument()
+    expect(within(tree).queryByRole('link', { name: /Old Bay/ })).toBeNull()
   })
 
   /** Drops the chip of `cellId` on `target`, as a drag from the page does. */
@@ -1213,9 +1218,15 @@ describe('AreasTab: sorting by a column (#801)', () => {
     ...[1, 2, 3, 4, 5].map(n => areaWide(`BH_${n}`, 'area-bh'))
   ]
 
+  // Line 9 has a gateway in its cell, Boiler House two Area-Wide, Line 10 none.
+  const GATEWAYS = [
+    { ...gateway, gateway_id: 'gw-9', gateway_name: 'GW_9', cell_id: 'Bay 9A' },
+    ...[1, 2].map(n => ({ ...gateway, gateway_id: `gw-bh${n}`, gateway_name: `GW_BH${n}`, cell_id: null, location_scope: 'area_wide', area_id: 'area-bh' }))
+  ]
+
   const renderSorted = async (url = '/areas') => {
     window.history.replaceState(null, '', url)
-    api.get.mockImplementation(routeGet({ areas: AREAS, cells: CELLS, devices: DEVICES, gateways: [] }))
+    api.get.mockImplementation(routeGet({ areas: AREAS, cells: CELLS, devices: DEVICES, gateways: GATEWAYS }))
     render(<AreasTab showToast={vi.fn()} hasPermission={() => true} onSelectCell={vi.fn()} onSelectDevice={vi.fn()} onSelectGateway={vi.fn()} />)
     await waitFor(() => expect(screen.getByText('Boiler House')).toBeInTheDocument())
   }
@@ -1238,7 +1249,7 @@ describe('AreasTab: sorting by a column (#801)', () => {
     expect(address()).toBe('/areas?sort=-name')
   })
 
-  it('sorts Cells and Devices by the counts the row shows, and Plan with the plans first', async () => {
+  it('sorts Cells, Gateways and Devices by the counts the row shows', async () => {
     await renderSorted()
     // 1, 2 and 3 cells in service; counting the archived three would put Line 10 last.
     fireEvent.click(screen.getByRole('button', { name: 'Cells' }))
@@ -1252,9 +1263,11 @@ describe('AreasTab: sorting by a column (#801)', () => {
     expect(boiler.querySelectorAll('td:last-child a.chip-link')).toHaveLength(3)
     expect(within(boiler).getByRole('link', { name: 'and 2 more devices' })).toBeInTheDocument()
 
-    // The two with the default outline keep the order they came in.
-    fireEvent.click(screen.getByRole('button', { name: 'Plan' }))
-    expect(names()).toEqual(['Line 9', 'Line 10', 'Boiler House'])
+    // 0, 1 and 2: a cell's gateway and the Area-Wide ones, which say so.
+    fireEvent.click(screen.getByRole('button', { name: 'Gateways' }))
+    expect(names()).toEqual(['Line 10', 'Line 9', 'Boiler House'])
+    expect(within(boiler).getByRole('link', { name: /^GW_BH1/ })).toHaveTextContent('AREA-WIDE')
+    expect(screen.queryByRole('button', { name: 'Plan' })).toBeNull()
   })
 
   it('opens sorted when the address already holds a sort', async () => {

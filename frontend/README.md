@@ -3287,6 +3287,7 @@ that describes a component keeps the detail, and *Not* names what to use instead
 | :--- | :--- | :--- |
 | `ContextPanel` | Every drawer's frame: fields, warnings, sections and pinned actions | |
 | `GatewayRepositoryPanel` | A gateway's repository in the forge, and what its appliance runs | |
+| `PlaceTree` | A place's cells, gateways and devices as a tree, a branch open at a time | A drawer's group of rows: `ContextPanel`'s group |
 | `SuppressionWindows` | The Suppression windows section | |
 | `UnsPlace` | The Unified Namespace rows, and a rename's note | |
 
@@ -3395,7 +3396,6 @@ second page uses one of these, its row moves to the group it belongs to.
 | Schemas | `SchemaEditor` | A schema's form, to build, edit or read | |
 | Schemas | `SchemaTemplateElements` | A template's elements no metric of a schema fills | |
 | Sign-in | `AmbientPipeline` | The moving background behind the sign-in card | |
-| Site Map | `PlaceTree` | A place's cells, gateways and devices, a branch open at a time | |
 | Vocabulary | `ASHRAE223VocabularyPanel` | The ASHRAE 223P tab | |
 | Vocabulary | `IDTATemplatePanel` | The Templates tab | |
 | Vocabulary | `ISO22400VocabularyPanel` | The ISO 22400 tab | |
@@ -4038,7 +4038,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Automations | automations | Automation, Enabled, Firing now | | | | Applies because | Last fired | Watches |
   | Capture | Gateways | Gateway, Stored capture | | | | Type | | Sparkplug ID |
   | Capture | Devices | Device, Stored capture | | | Gateway | Type | | Sparkplug ID |
-  | Areas | areas | Area, Devices | | | | | Cells | Plan |
+  | Areas | areas | Area, Devices | | | | Gateways | Cells | |
   | Vocabulary | Imported | Vocabulary | | | Imported by, Imported | Concepts, In use | What it is, Version | Definitions |
   | System | services | Service Name, Endpoint URL, Liveness | | | | | Service Type | Version, Reach |
 

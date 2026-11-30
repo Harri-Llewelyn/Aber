@@ -2,7 +2,10 @@ import React, { useState, useCallback, useMemo } from 'react'
 import { RecordChip } from '../common/RecordChip'
 import { Tooltip } from '../common/Tooltip'
 import { TagList } from '../common/TagList'
-import { areaHistoryUrl, areaUrl, cellUrl, deviceUrl, devicesInAreaUrl, gatewayUrl, siteMapAreaUrl, trailUrl } from '../../routes'
+import { AREA_WIDE_FLAG, PlaceTree, areaNodes, placeIndex } from '../common/PlaceTree'
+import { areaHistoryUrl, areaUrl, cellUrl, devicesInAreaUrl, siteMapAreaUrl, trailUrl } from '../../routes'
+import { alertForDevice, alertIndex } from '../../utils/alertSubjects'
+import { gatewayChipProps } from '../../utils/gatewayStatus'
 import { api } from '../../api'
 import { PERMISSION_UUIDS, REALTIME_ENABLED, refreshInterval } from '../../constants'
 import { requiresRolesTitle } from '../../hooks/usePermissions'
@@ -17,14 +20,12 @@ import {
   LIFECYCLE_ALIASES, LIFECYCLE_DEFAULT, LIFECYCLE_OPTIONS, LIFECYCLE_VALUES, applyFacets, lifecycleChanged, lifecycleOf
 } from '../../utils/listFilters'
 import { useSortableRows } from '../../hooks/useTableSort'
-import {
-  SCOPE_AREA_WIDE, isAreaWideSource, groupCellsByArea, groupDevicesByCell
-} from '../../utils/cellResolution'
+import { isAreaWideSource, groupCellsByArea, groupDevicesByCell } from '../../utils/cellResolution'
 import { isPlaced } from '../../utils/areaPlans'
 import { areaWarnings } from '../../utils/drawerWarnings'
 import { areaWideIn, archiveRefusal } from '../../utils/areaArchive'
 import { areaWideInService, inServiceDevices, inServiceGateways } from '../../utils/inService'
-import { deviceChipProps, deviceColumnTags } from '../../utils/deviceStatus'
+import { deviceChipProps, deviceColumnTags, devicesOnlineLabel } from '../../utils/deviceStatus'
 import { CellIcon } from '../../utils/cellIcon'
 import { AreaIcon, AREA_ICONS, DEFAULT_AREA_ICON } from '../../utils/areaIcon'
 import { placeNameProblem, unsBridgeOn, unsPathIndex, unsTopicRoot } from '../../utils/unsPath'
@@ -43,7 +44,7 @@ import { LoadingState } from '../common/LoadingState'
 import { EmptyState } from '../common/EmptyState'
 import { Modal } from '../common/Modal'
 import { RequiredMark } from '../common/RequiredMark'
-import { breakAfterSeparators, NO_VALUE, plural } from '../../utils/format'
+import { breakAfterSeparators, plural } from '../../utils/format'
 import { AreaPlanPanel } from '../common/AreaPlanPanel'
 import { ArchiveModal } from '../modals/ArchiveModal'
 import { ConfirmModal } from '../modals/ConfirmModal'
@@ -70,7 +71,9 @@ import {
  * Area-Wide, which is set on the Devices page. An area's plan is managed from its details panel,
  * whose View in Site Map action opens the Site Map on the area through `onShowOnSiteMap`.
  */
-export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGateway, onViewTrail, onShowOnSiteMap, hasPermission }) {
+export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGateway, onViewTrail, onShowOnSiteMap, hasPermission, activeAlerts = [] }) {
+  /** The firing alerts by device, for the device chips' dots and flags (utils/alertSubjects.js). */
+  const alerts = useMemo(() => alertIndex(activeAlerts), [activeAlerts])
   const [areas, setAreas]       = useState([])
   const [cells, setCells]       = useState([])
   const [assets, setAssets]     = useState([])
@@ -272,39 +275,50 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
   const unfiled = (cellsByArea.get(null) || []).filter(c => !c.is_archived)
 
   /**
-   * An area's counts, made as the Site Map's card makes them: its active cells, and the gateways
-   * and devices in service in them or Area-Wide in the area. `deviceList` is the devices counted, its
-   * cells' first; `wideDevices` is a breakdown of `devices`, not an addition to it.
+   * An area's equipment, made as the Site Map's card makes it: its active cells, and the gateways and
+   * devices in service in them or Area-Wide in the area, its cells' first. `wideGateways` and
+   * `wideDevices` are a breakdown of the lists, not an addition to them.
    */
   const countsByArea = useMemo(() => {
     const liveGateways = inServiceGateways(gateways)
     return new Map(areas.map(a => {
       const activeCells = (cellsByArea.get(a.area_id) || []).filter(c => !c.is_archived)
       const wide = areaWideInService(a.area_id, assets, gateways)
-      const sum = (of) => activeCells.reduce((n, c) => n + of(c).length, 0)
+      const gatewayList = [...activeCells.flatMap(c => liveGateways.filter(g => g.cell_id === c.cell_id)), ...wide.gateways]
       const deviceList = [...activeCells.flatMap(c => inServiceDevices(devicesByCell.get(c.cell_id))), ...wide.devices]
       return [a.area_id, {
         cells: activeCells.length,
-        gateways: sum(c => liveGateways.filter(g => g.cell_id === c.cell_id)) + wide.gateways.length,
+        activeCells,
+        gateways: gatewayList.length,
+        gatewayList,
         devices: deviceList.length,
         deviceList,
-        wideDevices: wide.devices.length
+        wideGateways: wide.gateways,
       }]
     }))
   }, [areas, cellsByArea, devicesByCell, assets, gateways])
-  const countsOf = (area) => countsByArea.get(area.area_id) || { cells: 0, gateways: 0, devices: 0, deviceList: [], wideDevices: 0 }
+  const countsOf = (area) => countsByArea.get(area.area_id) || { cells: 0, activeCells: [], gateways: 0, gatewayList: [], devices: 0, deviceList: [], wideGateways: [] }
 
   /**
-   * The Devices column's entries, a chip for each device as the Gateways and Cells tables draw theirs; one
-   * that belongs to the area rather than to a cell in it says AREA-WIDE.
+   * The Devices column's entries, a chip for each device as the Gateways and Cells tables draw theirs, a
+   * quarantined one first; one that belongs to the area rather than to a cell in it says AREA-WIDE.
    */
   const deviceTags = ({ deviceList }) => deviceColumnTags(deviceList, d => {
-    const chip = deviceChipProps(d)
-    const flag = isAreaWideSource(d.location_source) ? [...chip.flag, { text: 'AREA-WIDE', tone: 'muted' }] : chip.flag
+    const chip = deviceChipProps(d, alertForDevice(alerts, d))
+    const flag = isAreaWideSource(d.location_source) ? [...chip.flag, AREA_WIDE_FLAG] : chip.flag
     return <RecordChip {...chip} flag={flag} onNavigate={() => onSelectDevice?.(d.asset_id)} />
   })
-  const areaWideDevices = (areaId) => assets.filter(a => isAreaWideSource(a.location_source) && a.effective_area_id === areaId)
-  const areaWideGateways = (areaId) => gateways.filter(g => g.location_scope === SCOPE_AREA_WIDE && g.area_id === areaId)
+
+  /** The Gateways column's entries: its cells' gateways, then the Area-Wide ones, which say AREA-WIDE. */
+  const gatewayTags = ({ gatewayList, wideGateways }) => gatewayList.map(g => {
+    const chip = gatewayChipProps(g)
+    const flag = wideGateways.includes(g) ? [...chip.flag, AREA_WIDE_FLAG] : chip.flag
+    return {
+      key: g.gateway_id,
+      label: g.gateway_name,
+      chip: <RecordChip {...chip} flag={flag} onNavigate={() => onSelectGateway?.(g.gateway_id)} />
+    }
+  })
 
   // Lifecycle is any of its values; its counts are over what the search lets through.
   const { rows: matchingAreas, counts: facetCounts } = applyFacets(areas, [
@@ -315,11 +329,11 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
     return String(a.area_id).toLowerCase().includes(q) || a.area_name.toLowerCase().includes(q)
   })
 
-  // The counts the Cells and Devices columns show.
+  // The counts of what the Cells, Gateways and Devices columns show.
   const sortColumns = useMemo(() => ({
     name: { type: 'text', value: a => a.area_name },
-    plan: { type: 'rank', value: a => (a.plan_path ? 0 : 1) },
     cells: { type: 'number', value: a => countsByArea.get(a.area_id)?.cells ?? 0 },
+    gateways: { type: 'number', value: a => countsByArea.get(a.area_id)?.gateways ?? 0 },
     devices: { type: 'number', value: a => countsByArea.get(a.area_id)?.devices ?? 0 }
   }), [countsByArea])
   const [filteredAreas, sort] = useSortableRows(matchingAreas, sortColumns)
@@ -332,8 +346,11 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
 
   const selectedArea = areas.find(a => a.area_id === selectedId) || null
   const selectedCells = selectedArea ? (cellsByArea.get(selectedArea.area_id) || []) : []
-  const selectedWideDevices = selectedArea ? areaWideDevices(selectedArea.area_id) : []
-  const selectedWideGateways = selectedArea ? areaWideGateways(selectedArea.area_id) : []
+  // The drawer's tree reads the lists this page holds, as the Site Map's does.
+  const tree = selectedArea && (() => {
+    const ix = placeIndex({ cells, areas, gateways, devices: assets, alerts, onSelectDevice, onSelectGateway, onSelectCell })
+    return areaNodes(selectedArea, countsOf(selectedArea).activeCells, ix)
+  })()
 
   // A link to the cell's page; the click stops here, so it does not also select the area row.
   const cellChip = (c) => (
@@ -429,14 +446,13 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
                 <tr>
                   <th className="cell-icon-col"><span className="sr-only">Icon</span></th>
                   <SortHeader sort={sort} column="name" title="Also the area's segment of every topic beneath it in the Unified Namespace.">Area</SortHeader>
-                  <SortHeader sort={sort} column="plan" className="fit-520" title="Whether the area has an SVG plan for the Site Map to draw. Without one it draws a default outline.">Plan</SortHeader>
-                  <SortHeader sort={sort} column="cells" className="fit-700">Cells</SortHeader>
+                  <SortHeader sort={sort} column="cells" className="fit-700" title="Its cells in service. Drag one onto another area's row to file it there.">Cells</SortHeader>
+                  <SortHeader sort={sort} column="gateways" className="fit-880" title="Gateways in service in this area: its cells' gateways, then any Area-Wide in it, each with its status.">Gateways</SortHeader>
                   <SortHeader sort={sort} column="devices" title="Devices in service in this area, in its cells or Area-Wide in it, each with its state. AREA-WIDE marks one that belongs to no one cell.">Devices</SortHeader>
                 </tr>
               </thead>
               <tbody>
                 {filteredAreas.map(a => {
-                  const areaCells = (cellsByArea.get(a.area_id) || []).filter(c => !c.is_archived)
                   const counts = countsOf(a)
                   return (
                     <tr
@@ -456,32 +472,32 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
                         )}
                         {a.description && <div className="cell-meta">{a.description}</div>}
                       </td>
-                      <td className="fit-520">
-                        <Badge size="sm">
-                          {a.plan_path ? 'Plan' : 'Default outline'}
-                        </Badge>
-                      </td>
                       <td className="fit-700">
-                        {/* One line of chips; past three, the rest open in the area's drawer, which
-                            lists them all. A chip drags onto another area's row to file the cell. */}
+                        {/* One line of chips; the rest open in the area's drawer, whose tree lists them
+                            all. A chip drags onto another area's row to file the cell. */}
                         <TagList
                           line
-                          tags={areaCells.map(c => ({ key: c.cell_id, label: c.cell_name, chip: cellChip(c) }))}
+                          tags={counts.activeCells.map(c => ({ key: c.cell_id, label: c.cell_name, chip: cellChip(c) }))}
                           more={{ to: areaUrl(a.area_id, a.is_archived), title: `Open ${a.area_name}'s details, which list every cell in it`, noun: 'cells', onNavigate: () => setSelectedId(a.area_id) }}
                         />
                       </td>
+                      <td className="fit-880">
+                        {/* No page lists an area's gateways, so the rest open in its drawer, as the
+                            cells do. */}
+                        <TagList
+                          line
+                          tags={gatewayTags(counts)}
+                          more={{ to: areaUrl(a.area_id, a.is_archived), title: `Open ${a.area_name}'s details, which list every gateway in it`, noun: 'gateways', onNavigate: () => setSelectedId(a.area_id) }}
+                        />
+                      </td>
                       <td>
-                        {/* The devices themselves, as the Gateways and Cells tables draw theirs: past
-                            three, one link to the Devices page filtered to this area. */}
-                        {counts.devices === 0 ? (
-                          <span className="cell-meta">{NO_VALUE}</span>
-                        ) : (
-                          <TagList
-                            line
-                            tags={deviceTags(counts)}
-                            more={{ to: devicesInAreaUrl(a.area_id), title: `Show every device in ${a.area_name} on the Devices page`, noun: 'devices' }}
-                          />
-                        )}
+                        {/* The devices themselves: the rest are one link to the Devices page filtered to
+                            this area. */}
+                        <TagList
+                          line
+                          tags={deviceTags(counts)}
+                          more={{ to: devicesInAreaUrl(a.area_id), title: `Show every device in ${a.area_name} on the Devices page`, noun: 'devices' }}
+                        />
                       </td>
                     </tr>
                   )
@@ -629,29 +645,12 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
         description={selectedArea && { value: selectedArea.description }}
         fields={selectedArea ? [
           {
-            label: 'Cells',
-            value: selectedCells.length
-              ? <div className="context-device-list">{selectedCells.map(cellChip)}</div>
+            label: devicesOnlineLabel(countsOf(selectedArea).deviceList, 'Cells, Gateways and Devices'),
+            value: tree.length
+              ? <PlaceTree key={selectedArea.area_id} nodes={tree} label={`${selectedArea.area_name}: its cells, gateways and devices`} />
               : null,
             full: true,
-            help: 'Cells filed in this area. File one from the Cells page or by dragging it onto this area.'
-          },
-          {
-            label: 'Area-Wide Assets',
-            value: selectedWideDevices.length + selectedWideGateways.length
-              ? (
-                <div className="context-device-list">
-                  {selectedWideGateways.map(g => (
-                    <RecordChip key={g.gateway_id} kind="gateways" to={gatewayUrl(g.gateway_id)} onNavigate={() => onSelectGateway?.(g.gateway_id)} name={g.gateway_name} />
-                  ))}
-                  {selectedWideDevices.map(d => (
-                    <RecordChip key={d.asset_id} kind="devices" to={deviceUrl(d.asset_id)} onNavigate={() => onSelectDevice?.(d.asset_id)} name={d.asset_name} />
-                  ))}
-                </div>
-              )
-              : null,
-            full: true,
-            help: 'Assets marked Area-Wide here: they belong to the area rather than to any one cell in it. Set on the Devices and Gateways pages.'
+            help: 'Its cells, each with its gateways and their devices, then what serves the whole area (Area-Wide). File a cell from the Cells page, or by dragging it onto an area\'s row.'
           },
           unsFilterField({ index: unsPaths, areaId: selectedArea.area_id, onCopy: showToast })
         ].filter(Boolean) : []}
