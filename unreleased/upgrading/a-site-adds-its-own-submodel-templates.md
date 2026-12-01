@@ -14,5 +14,5 @@ upgrade: the site starts with none of its own.
 - **A script that reads the Audit Trail** finds a new `entity_type`, `site_templates`, in the asset lane, with
   two new actions: `SITE_TEMPLATE_ADDED` and `SITE_TEMPLATE_REMOVED`.
 - **Adding and removing ask for the second factor** while it is required, as importing a vocabulary does.
-  The dashboard reads the file in the browser, so it checks the file's SHA-256 only on a page served over
-  HTTPS, as Import Vocabulary does.
+  The dashboard reads the file in the browser. The browser checks the file's SHA-256 only on a page served
+  over HTTPS, so a dashboard on plain HTTP cannot add a template, and says so, as with Import Vocabulary.

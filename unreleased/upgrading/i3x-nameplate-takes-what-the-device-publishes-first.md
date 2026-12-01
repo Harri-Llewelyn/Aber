@@ -17,9 +17,10 @@ From 1.11.0, a device's i3X `Nameplate` gives each field as its AAS shell's Digi
   null and its quality `GoodNoData`.
 - **Its timestamp is its newest value's.** That is the newest time a field it gives was recorded or
   published. In 1.10.0 it was the time the nameplate was saved.
-- **It can be `Uncertain`.** After the i3X server restarts, a value a device published only at its birth
-  is missing until the device publishes it again. Until then, a field that falls back to the recorded
-  value makes the `Nameplate` `Uncertain`.
+- **It can be `Uncertain`.** After the i3X server restarts, it reads a value a device published only at
+  its birth from the stored birth. A metric the device declared that neither the historian nor a stored
+  birth holds is missing until the device publishes it. Until then, a field that falls back to the
+  recorded value makes the `Nameplate` `Uncertain`.
 
 #### In a shell
 
@@ -27,5 +28,8 @@ From 1.11.0, a device's i3X `Nameplate` gives each field as its AAS shell's Digi
   was left empty. It now takes the `SERIAL_NUMBER` or `Controller/FIRMWARE` metric's value.
 - **A value from those two metrics says the device published it.** Its element's description was
   "Recorded against the asset by an operator." It is now "Published by the device at DBIRTH."
-- **Of two metrics carrying one Machinery id, the first by name answers.** In 1.10.0 it was the first in
-  the order the catalogue was read in, which nothing fixed.
+- **A field is answered from the metrics the device declared.** Of the metrics its last DBIRTH declared,
+  one carrying the field's Machinery id as its own id answers first, then one carrying it as a further id,
+  each the first by name. The i3X server chooses the same. In 1.10.0 one metric answered each id for the
+  whole site, the first in the order the catalogue was read in, which nothing fixed. A device that
+  published another metric under that id did not answer from it.

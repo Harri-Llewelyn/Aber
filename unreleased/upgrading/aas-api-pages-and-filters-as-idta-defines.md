@@ -11,7 +11,8 @@ From 1.11.0, `aas-api` answers these as IDTA-01002 defines them:
   from the first page.
 - **A shell's submodel references and a submodel's elements are paged.** In 1.10.0 one page held
   them all. A page now holds `limit` of them, 20 unless asked, with a cursor to the next. **A client
-  that read one page** follows `paging_metadata.cursor` until it is gone, or asks for `limit=100`.
+  that read one page** follows `paging_metadata.cursor` until it is gone. `limit=100`, the most a page
+  holds, reads a list of up to 100 in one page.
 - **`/shells` reads `idShort` and `assetIds`.** In 1.10.0 it ignored both and listed every shell. It
   now keeps the shells that match. An `assetIds` that is not a base64url-encoded SpecificAssetId is
   refused with `400`.

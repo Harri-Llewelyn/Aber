@@ -16,4 +16,4 @@ it was.
 
 Playback makes its replay lanes from this list. Before 1.11.0 a capture uploaded without it was stored, and
 could not then be played back from the dashboard. Such a capture is left as it is, and the playback dialog
-still says why it cannot map it. To play it, **Download** it, then **Play a file…**.
+still says why it cannot map it. To play it, **Download** it, then **Play a File…**.
