@@ -11,8 +11,8 @@ import { AuditTrailTab } from '../components/tabs/AuditTrailTab'
 import { trailRecordLink } from '../utils/entityPages'
 import { TABS, tabIsVisible } from '../navigation'
 import {
-  appUrl, automationUrl, backupUrl, brokerAccountUrl, captureJobUrl, captureSubjectUrl, deviceUrl, findEntityUrl, identityUrl,
-  metricUrl, notificationsUrl, personUrl, settingUrl, siteVocabularyUrl, areaUrl, cellUrl, gatewayUrl, schemaUrl,
+  appUrl, automationUrl, backupUrl, captureJobUrl, captureSubjectUrl, deviceUrl, findEntityUrl, identityUrl,
+  metricUrl, notificationsUrl, personUrl, settingUrl, siteVocabularyUrl, areaUrl, cellUrl, gatewayUrl, schemaUrl, tabUrl,
 } from '../routes'
 import { api } from '../api'
 
@@ -79,7 +79,7 @@ const KINDS = [
   ['backup_jobs', 'job-1', null, backupUrl('job-1'), null],
   ['user_roles', 'u-1', null, personUrl('u-1'), null],
   ['service_principals', 'p-1', null, identityUrl('p-1'), findEntityUrl('p-1')],
-  ['broker_accounts', 'ba-1', { username: 'reader-1' }, brokerAccountUrl('reader-1'), null],
+  ['broker_accounts', 'ba-1', { username: 'reader-1' }, tabUrl('access-control', 'accounts'), null],
   ['oauth_clients', 'app-1', null, appUrl('app-1'), null],
   ['system_settings', 'set-1', { key: 'site.name' }, settingUrl('site.name'), settingUrl('site.name')],
   ['notification_channels', 'ch-1', null, notificationsUrl(), notificationsUrl()],

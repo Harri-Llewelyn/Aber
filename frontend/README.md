@@ -1024,10 +1024,9 @@ draws that order, so no page chooses its own.
   agree. A record opens on its own page (`ENTITY_PAGES`, every kind with one) while it still exists and
   the viewer may open that page (`tabIsVisible`), by the id that page finds it by: a capture's subject,
   a backup's run and an automation's key from `entity_directory`'s `page_id` (one read,
-  `api.trailDirectory()`), a setting's key and a broker account's username from the row, a nameplate's
-  and a device schema's device, a further semantic id's metric on its tab. A kind nothing looks up (a
-  recording, a playback, an imported vocabulary, an app, a setting) counts as there unless an event the
-  page holds deleted it. Otherwise View in Entities (`findEntityUrl`), where `entity_directory` lists
+  `api.trailDirectory()`), a setting's key from the row, a nameplate's and a device schema's device, a
+  further semantic id's metric on its tab. A kind nothing looks up (a recording, a playback, an imported
+  vocabulary, an app, a setting) counts as there unless an event the page holds deleted it. Otherwise View in Entities (`findEntityUrl`), where `entity_directory` lists
   the record, retired ones included; otherwise nothing, so no link opens an empty page. People and apps
   are not in the directory, so they are text for anyone who cannot open Access Control.
 - **A drawer section's buttons use the Actions grid.** Each is a `context-action` in a

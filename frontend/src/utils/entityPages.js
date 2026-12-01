@@ -87,7 +87,6 @@ const pageIdOf = (table, event) => {
   if (table === 'captures') return read('device_id') ?? read('gateway_id')
   if (table === 'backups') return read('job_id')
   if (table === 'system_settings') return read('key')
-  if (table === 'broker_accounts') return read('username')
   return event?.entity_id
 }
 
