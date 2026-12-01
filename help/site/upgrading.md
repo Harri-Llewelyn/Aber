@@ -142,6 +142,24 @@ It applies from 1.0.0 onwards. An install older than that is reinstalled rather 
 - **A client that reads Aber's AAS shells or its i3X server?** Check it meets the new parts: see
   [*aas-api says where a device's live readings are read*](#from-1100-aas-api-says-where-a-devices-live-readings-are-read)
   and [*a shell and its i3X device name each other*](#from-1100-a-shell-and-its-i3x-device-name-each-other).
+- **A client that reads `aas-api`'s lists, or reads it with `/$value`?** Change it first: a list comes a
+  page at a time, and a value comes in another form. See
+  [*aas-api pages every list by `limit`*](#from-1110-aas-api-pages-every-list-by-limit-filters-shells-and-writes-one-elements-value-as-an-object),
+  [*`$value` writes a Property by its type*](#from-1110-aas-apis-value-writes-a-property-by-its-type-and-a-path-can-name-a-lists-item)
+  and [*`$value` writes a list as an array*](#from-1110-aas-apis-value-writes-a-list-as-the-array-of-its-items-values).
+- **A script that uploads captures through the API?** Make it send each capture's `device_ids` first: see
+  [*a capture uploaded through the API must list its devices*](#from-1110-a-capture-uploaded-through-the-api-must-list-its-devices).
+- **Something that reads a device's Nameplate from i3X, or a shell's Digital Nameplate?** Check it takes
+  what the device publishes: see
+  [*i3X's Nameplate takes what the device publishes first*](#from-1110-i3xs-nameplate-takes-what-the-device-publishes-first).
+- **A client that reads a shell's Asset Interfaces Description by position?** Make it pick an interface by
+  its `idShort` first: see
+  [*the Asset Interfaces Description names the device's Sparkplug B topic*](#from-1110-a-shells-asset-interfaces-description-names-the-devices-sparkplug-b-topic).
+- **A script that reads `entity_directory` or calls `find_entities`?** Check what it does with `state`: see
+  [*a schema version a newer one replaced is listed as archived*](#from-1110-a-schema-version-a-newer-one-replaced-is-listed-as-archived).
+- **A site that ran a release before 1.8.0, then upgraded to 1.8.0, 1.9.x or 1.10.0?** Plan to count
+  History's missed hour once after the upgrade: see
+  [*History's Overview no longer misses an hour of older readings*](#from-1110-historys-overview-no-longer-misses-an-hour-of-older-readings).
 
 ### The command
 
@@ -3326,6 +3344,237 @@ packages and `aas-api` all carry the new link.
   nameplate is now `isComposition: true`.
 - **One more namespace while a device has a nameplate:**
   `https://admin-shell.io/idta/nameplate/3/0?projection=i3X`, for the `Nameplate` type.
+
+### From 1.11.0, aas-api pages every list by `limit`, filters `/shells`, and writes one element's `$value` as an object
+
+Read this if a client reads `aas-api`'s lists, or one element with `/$value`. Nothing on the site has to
+be changed, and exported files do not change.
+
+From 1.11.0, `aas-api` answers these as IDTA-01002 defines them:
+
+- **`/submodels` counts submodels.** In 1.10.0, `limit` counted devices, and a page held every
+  submodel of each. A page now holds `limit` submodels. Its cursor names the next submodel by its
+  device and its place there, so a cursor from 1.10.0 is refused with `400`. Start the walk again
+  from the first page.
+- **A shell's submodel references and a submodel's elements are paged.** In 1.10.0 one page held
+  them all. A page now holds `limit` of them, 20 unless asked, with a cursor to the next. **A client
+  that read one page** follows `paging_metadata.cursor` until it is gone. `limit=100`, the most a page
+  holds, reads a list of up to 100 in one page.
+- **`/shells` reads `idShort` and `assetIds`.** In 1.10.0 it ignored both and listed every shell. It
+  now keeps the shells that match. An `assetIds` that is not a base64url-encoded SpecificAssetId is
+  refused with `400`.
+- **`level` and `extent` are checked.** A value other than `deep` or `core`, or `withBlobValue` or
+  `withoutBlobValue`, is refused with `400` on the submodel routes. The answer to either valid value
+  is as before.
+- **One element's `$value` is an object under its idShort.** In 1.10.0,
+  `/submodel-elements/SerialNumber/$value` answered the bare value, such as `"SN-0001"`. It now
+  answers `{"SerialNumber": "SN-0001"}`. **A client that read the bare value** reads it under the
+  element's idShort. An item of a list, reached by `[n]`, has no idShort, so it answers as before.
+
+See [Connecting an AAS client](../../supabase/README.md#connecting-an-aas-client).
+
+### From 1.11.0, aas-api's `$value` writes a Property by its type, and a path can name a list's item
+
+Read this if something reads `aas-api` with `/$value`, the ValueOnly form. Nothing on the site has to be
+changed, and exported files do not change.
+
+From 1.11.0, a Property in the ValueOnly form is its value in the JSON kind of its `valueType`, as
+IDTA-01001's table gives it:
+
+| `valueType` | In 1.10.0 | From 1.11.0 |
+| :--- | :--- | :--- |
+| `xs:boolean` | `"true"` | `true` |
+| A number type, such as `xs:int`, `xs:long` or `xs:double` | `"42"` | `42` |
+| Any other type, such as `xs:string`, `xs:date` or `xs:anyURI` | `"42"` | `"42"`, as before |
+
+A value that does not parse as its type is still a string. So is a whole number larger than 2^53, because
+a JSON number would round it. A Property with no value is still `null`.
+
+So the Asset Interfaces Description's `observable` reads `true`, and a telemetry metric's number reads as a
+number. **A client that compared a value to a string,** such as `observable == "true"`, compares it to the
+JSON value instead. A request without `/$value` answers as before: every value there is a string, as the
+metamodel requires.
+
+An idShortPath can also name an item of a list, as `name[n]`, counted from 0. So
+`I3X.EndpointMetadata.security[0]` is the first item of that `security` list. In 1.10.0 it answered `404`.
+An index past the end of a list answers `404`.
+
+### From 1.11.0, aas-api's `$value` writes a list as the array of its items' values
+
+Read this if something reads `aas-api` with `/$value`, the ValueOnly form. Nothing on the site has to be
+changed, and exported files do not change.
+
+From 1.11.0, a `SubmodelElementList` in the ValueOnly form is the array of its items' values, in order, as
+IDTA-01001 writes one. A `ReferenceElement` is its Reference, an object of `type` and `keys`. In 1.10.0
+each item in a list kept its metamodel, as `{"modelType": "ReferenceElement", "value": {...}}`.
+
+The only lists a shell carries are the `security` lists of the Asset Interfaces Description, which 1.10.0
+added. So `security` now reads `[{"type": "ModelReference", "keys": [...]}]`. **A client that read
+`security[0].value`** reads `security[0]` instead. A request without `/$value` answers as before.
+
+### From 1.11.0, a capture uploaded through the API must list its devices
+
+Read this if a script of your own uploads captures through the API. The dashboard needs nothing: its upload
+always sends the list.
+
+From 1.11.0, `register_uploaded_capture()` refuses a manifest whose `device_ids` is missing or is not an array
+of strings. The refusal is HTTP 400, and its message names `device_ids`. The capture already stored stays as
+it was.
+
+- **Send `device_ids` in `p_manifest`:** the id of each device the file records messages from, as the device
+  segment of its topics (`spBv1.0/<group>/<type>/<edge node>/<device>`). Send `[]` for a file with no device
+  messages.
+- **When the register is refused,** call it again with the list: the upload stays open for an hour. Or
+  delete the file you uploaded, as the dashboard does. The ingestion daemon deletes one left behind at its
+  first hourly sweep after the upload is two hours old.
+
+Playback makes its replay lanes from this list. Before 1.11.0 a capture uploaded without it was stored, and
+could not then be played back from the dashboard. Such a capture is left as it is, and the playback dialog
+still says why it cannot map it. To play it, **Download** it, then **Play a File…**.
+
+### From 1.11.0, i3X's Nameplate takes what the device publishes first
+
+Read this if something reads a device's `Nameplate` on Aber's i3X server, or a shell's Digital Nameplate.
+Nothing on the site has to be changed.
+
+From 1.11.0, a device's i3X `Nameplate` gives each field as its AAS shell's Digital Nameplate does. In
+1.10.0 it gave the recorded nameplate alone.
+
+#### On the i3X server
+
+- **A field the device publishes comes first.** A device may publish a field under its OPC 40001
+  Machinery id, such as its serial number over OPC UA. That value is now the field's, and the recorded one
+  fills the fields the device does not publish. `SerialNumber` and `FirmwareVersion` then fall back to the
+  `SERIAL_NUMBER` and `Controller/FIRMWARE` metrics, as the shell's do.
+- **More devices have a `Nameplate`.** A device with nothing recorded now has one when its last DBIRTH
+  declared a metric that may answer a field. Until that metric has a value, the `Nameplate`'s value is
+  null and its quality `GoodNoData`.
+- **Its timestamp is its newest value's.** That is the newest time a field it gives was recorded or
+  published. In 1.10.0 it was the time the nameplate was saved.
+- **It can be `Uncertain`.** After the i3X server restarts, it reads a value a device published only at
+  its birth from the stored birth. A metric the device declared that neither the historian nor a stored
+  birth holds is missing until the device publishes it. Until then, a field that falls back to the
+  recorded value makes the `Nameplate` `Uncertain`.
+
+#### In a shell
+
+- **A recorded value of only spaces gives way.** A `SerialNumber` or `FirmwareVersion` recorded as spaces
+  was left empty. It now takes the `SERIAL_NUMBER` or `Controller/FIRMWARE` metric's value.
+- **A value from those two metrics says the device published it.** Its element's description was
+  "Recorded against the asset by an operator." It is now "Published by the device at DBIRTH."
+- **A field is answered from the metrics the device declared.** Of the metrics its last DBIRTH declared,
+  one carrying the field's Machinery id as its own id answers first, then one carrying it as a further id,
+  each the first by name. The i3X server chooses the same. In 1.10.0 one metric answered each id for the
+  whole site, the first in the order the catalogue was read in, which nothing fixed. A device that
+  published another metric under that id did not answer from it.
+
+### From 1.11.0, a shell's Asset Interfaces Description names the device's Sparkplug B topic
+
+Read this if something reads the `AssetInterfacesDescription` submodel that `aas-api` serves. Nothing on
+the site has to be changed, and exported files do not change.
+
+From 1.11.0, the submodel has a third interface, `SparkplugB`, after `I3X` and `UnifiedNamespace`:
+
+- **Its base is the broker as an enrolled gateway dials it,** `mqtts://<MQTT_PUBLIC_HOST>:<MQTT_PUBLIC_TLS_PORT>`.
+  These are the values the chart already gives enrolment (`supabaseFunctions.gatewayEnrolment`).
+- **Each modelled metric is a property,** and its form is the device's DDATA topic,
+  `spBv1.0/<group>/DDATA/<edge node>/<device>`. The device's part is the id it publishes under, which
+  for a device admitted from Quarantine is its own id. The `device_sparkplug_topics` view gives the same
+  topic.
+- **The payload is Sparkplug B protobuf** (`application/x-protobuf`). A metric is named by the device's
+  DBIRTH, so a generic MQTT client cannot read the values from the description alone.
+
+So on a site with neither the i3X server nor the UNS bridge on, a shell now carries an Asset Interfaces
+Description. **A client that reads the first interface,** `submodelElements[0]`, should pick the one it
+wants by its `idShort` instead. There is no `SparkplugB` interface for a device with no gateway or no
+modelled metric, or while `MQTT_PUBLIC_HOST` is unset or names a host only the stack resolves.
+
+### From 1.11.0, a schema version a newer one replaced is listed as archived
+
+Read this if a script of your own reads `/rest/v1/entity_directory` or calls `/rest/v1/rpc/find_entities`.
+Nothing on the site has to be changed.
+
+From 1.11.0, a schema version whose status is `archived` has the `state` `archived`. Publishing a newer
+version gives an older one that status. In 1.10.0 its `state` was `active`. Its `variant` is still its
+status.
+
+- **A filter on `state=eq.active`** no longer lists such a version. **`state=eq.archived`** lists it, beside
+  the archived areas, cells, gateways and devices.
+- **Nothing restores, deletes or purges it.** Archive did not archive it, so it has no timer and no row in
+  `retired_entities`.
+- **The columns, the row type and who may read them** are as before.
+
+On the Entities page the Archived tab lists these versions under **Schema Versions**. See
+[An archived schema version is listed as archived (0356)](../../supabase/README.md#an-archived-schema-version-is-listed-as-archived-0356).
+
+### From 1.11.0, History's Overview no longer misses an hour of older readings
+
+Read this if your site ran a release before 1.8.0 and then upgraded to 1.8.0, 1.9.x or 1.10.0. A site
+installed at 1.8.0 or later needs nothing: it had no readings in the hour that was missed. Nor does a site
+that upgrades from a release before 1.8.0 straight to 1.11.0.
+
+When the historian first counted older readings for History's Overview, after the upgrade to 1.8.0, it
+missed up to an hour: the hour 25 hours before the count began. Overview shows that hour as no readings,
+though the readings are there and the Device tab's charts show them. From 1.11.0 the count starts an hour
+later, so a new count misses nothing. A count that has already run does not run again, so it keeps the
+gap.
+
+**Count that hour once, after the upgrade.** The historian keeps when the count began, as the start of its
+`backfill_device_rollups` job. This command finds the hour from it, and counts the hour in both of
+Overview's rollups:
+
+```bash
+kubectl -n aber exec -i statefulset/timescaledb -- psql -U postgres -d postgres <<'SQL'
+DO $$
+DECLARE
+  missed timestamptz;
+BEGIN
+  SELECT time_bucket('1 hour', initial_start - interval '25 hours') INTO missed
+    FROM timescaledb_information.jobs WHERE proc_name = 'backfill_device_rollups';
+  CALL refresh_continuous_aggregate('telemetry_device_5m', missed, missed + interval '1 hour');
+  CALL refresh_continuous_aggregate('telemetry_device_1h', missed, missed + interval '1 hour');
+  RAISE NOTICE 'counted the hour from %', missed;
+END $$;
+SQL
+```
+
+It prints the hour it counted, such as `counted the hour from 2026-10-14 09:00:00+00`, and takes a few
+seconds. Running it again changes nothing. It does not start the count over, which would take up to a day
+on a large site.
+
+### From 1.11.0, the primary host answers a death on its own STATE topic
+
+Read this if a gateway on the site watches the primary host's STATE topic, as a Sparkplug edge node
+configured with the site's primary host id does. Nothing on the site has to be changed.
+
+- **The ingestion daemon subscribes to its STATE topic by name**, `spBv1.0/STATE/<primary host id>`,
+  beside `spBv1.0/#`. The broker's `ingestion` role already allows it.
+- **A death published there is answered with the birth.** The topic then says `online: true` again,
+  with the same timestamp as before. In 1.10.0 a death could stay on the topic while the daemon was
+  running. That happened when the broker published an earlier connection's will after the daemon had
+  reconnected. A gateway that follows STATE then held its data back until the daemon next connected.
+
+[`ingestion/README.md`, *The Primary Host*](../../ingestion/README.md#the-primary-host-and-the-state-every-gateway-watches)
+says what is answered and what is left alone.
+
+### From 1.11.0, a site adds its own submodel templates
+
+The Vocabulary page's Templates tab has **Add Template**. An Administrator adds a submodel template from an
+`.aasx`, AAS JSON or AAS XML file, such as one IDTA published after this release. Nothing needs doing on the
+upgrade: the site starts with none of its own.
+
+- **A template the site added builds a schema as a seeded one does.** Build Schema from Template lists it,
+  marked as the site's, and a file of device schemas may name it in `template`.
+- **A draft built from a template can move to another template, or to none,** in the schema editor. The
+  editor says what the move does to the element each metric fills and to the semantic id before it is saved.
+- **A script that reads `/rest/v1/idta_template_elements`** still reads the seeded templates alone.
+  `/rest/v1/template_elements` reads every template Aber holds, with `site_template_id` set on one the site
+  added, and `/rest/v1/site_templates` the site's own.
+- **A script that reads the Audit Trail** finds a new `entity_type`, `site_templates`, in the asset lane, with
+  two new actions: `SITE_TEMPLATE_ADDED` and `SITE_TEMPLATE_REMOVED`.
+- **Adding and removing ask for the second factor** while it is required, as importing a vocabulary does.
+  The dashboard reads the file in the browser. The browser checks the file's SHA-256 only on a page served
+  over HTTPS, so a dashboard on plain HTTP cannot add a template, and says so, as with Import Vocabulary.
 
 ## Backups
 
