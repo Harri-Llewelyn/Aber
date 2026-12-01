@@ -6,8 +6,12 @@
 
 const PROVISIONING_OVERDUE_MS = 24 * 60 * 60 * 1000 // 24h
 
+/**
+ * No DBIRTH 24h after the device was provisioned. Never a replay lane (`shadow_of`): a lane publishes
+ * only while a playback plays it, so having sent no birth is its normal state.
+ */
 export function isProvisioningOverdue(device, now = Date.now()) {
-  if (!device || device.is_quarantined || device.is_archived || device.first_dbirth_at) return false
+  if (!device || device.is_quarantined || device.is_archived || device.first_dbirth_at || device.shadow_of) return false
   if (!device.created_at) return false
   const createdAt = new Date(device.created_at).getTime()
   if (Number.isNaN(createdAt)) return false
