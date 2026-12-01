@@ -1139,7 +1139,7 @@ and discover it during their own integration.
 | Replicas | **Exactly one, always.** `replicas: 1` with `strategy: Recreate` is a correctness constraint, not tuning — see [`templates/apps/i3x-service.yaml`](../deploy/helm/aber/templates/apps/i3x-service.yaml) |
 | Endpoint reachability across a restart | **None.** `Recreate` stops the old pod before starting the new one, so there is a window with no i3X endpoint at all rather than a degraded one |
 | Subscription survival across a restart | **None.** Queues, sequence numbers and open SSE streams are process memory |
-| Current values immediately after a restart | **Filled on the first read.** The MQTT cache refills from `spBv1.0/#` as devices publish, and the first `/objects/value` naming a device fills what it lacks from `telemetry_latest`, with each sample's stored time ([Address space](#address-space)). A metric the device's last DBIRTH declared that the historian lacks is filled from the stored birth (`asset_config`), at the time it was stored: `Good` while the birth is shown current, `Uncertain` otherwise. Only a metric that neither holds is `GoodNoData` until it next changes. A subscription registration fills the devices it names the same way, so the first map staged for one is complete |
+| Current values immediately after a restart | **Filled on the first read.** The MQTT cache refills from `spBv1.0/#` as devices publish, and the first `/objects/value` naming a device fills what it lacks from `telemetry_latest`, with each sample's stored time ([Address space](#address-space)). A metric the device's last DBIRTH declared that the historian lacks is filled from the stored birth (`asset_config`), at the time it was stored: `Good` while the birth is shown current, `Uncertain` otherwise. A metric the historian holds is its newest sample, even where a later birth restated it ([Known limitations](#known-limitations)). Only a metric that neither holds is `GoodNoData` until it next changes. A subscription registration fills the devices it names the same way, so the first map staged for one is complete |
 | Metadata and history across a restart | **Unaffected.** Neither is held here — metadata is PostgREST's and history is TimescaleDB's, so a restart cannot lose either |
 | Client contract | `/subscriptions/sync` and `/subscriptions/stream` answer **404** for a subscriptionId this process has never seen. Create a new subscription |
 | Subscription limits | **20 per principal, 500 in total, 50 open streams**, each set in the chart. Past one, `POST /subscriptions` or `/subscriptions/stream` answers **429** naming the limit. Each subscription queues **500 batches**, a principal's queues **32 MiB** and the server's **128 MiB**; past any of them the oldest drop and `/sync` answers **206** ([Memory](#memory)). A principal is the token's `sub`, so every token minted for one service principal shares its 20 |
@@ -1323,6 +1323,13 @@ than minutes, and why `0` disables the cache outright.
   the birth is older than the raw samples, since a DDATA older than them may have changed it. A
   device's history maps leave it out until it changes too, unless the read before the
   window reaches into a rollup and meets it there ([History](#history)).
+- **After a restart, a value a later birth restated reads as the older DDATA sample**, until the
+  device publishes it again. Say a device sent a metric in a DDATA, then rebirthed with a new
+  value. The fill serves the DDATA sample, `Good`, while the AAS shell shows the birth value. The
+  fill reads the stored birth only for a metric the historian lacks, because it cannot order the
+  two. A sample's time is the device's clock. A stored birth's `updated_at` is when the database
+  wrote it, since ingestion keeps no birth time with the values. A birth this process hears after
+  the restart is served as it arrives.
 - **Writes are not implemented, and that is a decision rather than a gap.** `PUT /objects/value`
   answers 405 and `/info` declares `update.current: false`. A server that does not implement the
   verb cannot be talked into it.
