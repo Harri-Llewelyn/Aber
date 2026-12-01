@@ -5611,6 +5611,8 @@ td > .chip-link { width: fit-content; }
   gap: 6px;
 }
 
+/* Its icon is 16px: 4px in from the 1px border, so a 24-unit glyph's strokes start and end on whole
+   pixels at 100% zoom. An odd size centres on a half pixel and draws one edge heavier. */
 .context-panel-close,
 .context-panel-expand {
   flex-shrink: 0;
