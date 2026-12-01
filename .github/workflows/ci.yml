@@ -2320,6 +2320,94 @@ jobs:
             --server "http://127.0.0.1:18080/functions/v1/aas-api" --token "$TOKEN" \
             --provision "http://127.0.0.1:18080" --apikey "$KEY" --report-dir /tmp/aas-conformance
 
+      # Sparkplug 3.0 conformance, judged by Eclipse's own TCK rather than by assertions of ours, for
+      # the reason i3X runs CESMII's suite: the Host Application profile, against ingestion. HiveMQ CE
+      # runs the TCK's extension beside the stack, and test-harness/sparkplug_tck.py pins both, starts
+      # an ingestion instance of the checkout on it with a primary host id of its own, writing to the
+      # stack's databases through the dev loop's forwards, drives the six tests and holds what was
+      # measured. The stack's own ingestion is scaled to zero meanwhile, and back after: a Request
+      # Rebirth is sent by whichever daemon claims it first, and SendCommandTest needs it on HiveMQ.
+      # A run that passes takes two to three minutes. The driver starts no test after five (its
+      # RUN_BUDGET_S), and one test at its longest takes about four more.
+      - name: Sparkplug Conformance — Eclipse TCK, Host Application Profile
+        timeout-minutes: 12
+        run: |
+          set -eu
+          TCK=test-harness/sparkplug_tck.py
+          pin() { python3 -c 'import sys; sys.path.insert(0, "test-harness"); import sparkplug_tck; print(getattr(sparkplug_tck, sys.argv[1]))' "$1"; }
+          curl -fsSL --retry 3 -o /tmp/sparkplug-tck.zip "$(pin TCK_URL)"
+          python3 "$TCK" unpack /tmp/sparkplug-tck.zip /tmp/sparkplug-tck
+          docker run -d --name sparkplug-tck -p 127.0.0.1:1884:1883 \
+            -v /tmp/sparkplug-tck/sparkplug-tck:/opt/hivemq/extensions/sparkplug-tck:ro "$(pin HIVEMQ_IMAGE)"
+
+          # The suites' forwards, the historian's relayed: under TLS a plain forward dies at the first
+          # session's end, and the driver starts the instance once a test. Opened BEFORE the stack's
+          # ingestion is scaled down: `forward` opens ingestion-metrics too, and stops when no pod
+          # backs a Service. That one forward then ends with the pod; the relays keep `forward` up,
+          # and the rest stay open until this step stops it.
+          node scripts/dev-cluster.mjs forward >/tmp/pf-tck.log 2>&1 &
+          PF=$!
+          restore() {
+            status=$?
+            kill $PF 2>/dev/null || true
+            docker logs sparkplug-tck >/tmp/sparkplug-tck-broker.log 2>&1 || true
+            if [ "$status" -ne 0 ]; then
+              echo "--- the TCK's broker, last lines"
+              grep -v '^\s*at ' /tmp/sparkplug-tck-broker.log | tail -60 || true
+            fi
+            docker rm -f sparkplug-tck >/dev/null 2>&1 || true
+            kubectl -n $NS scale deployment/ingestion --replicas=1 || true
+            kubectl -n $NS rollout status deployment/ingestion --timeout=180s \
+              || echo "::warning::the stack's ingestion did not come back after the TCK"
+          }
+          trap restore EXIT
+          # The list is printed once every forward is open; a forward that fails ends the process.
+          for _ in $(seq 1 60); do
+            grep -q -- '-> timescaledb:5432' /tmp/pf-tck.log && break
+            kill -0 $PF 2>/dev/null || break
+            sleep 1
+          done
+          grep -q -- '-> supabase-envoy:8000' /tmp/pf-tck.log || {
+            cat /tmp/pf-tck.log
+            echo "::error::the dev loop's port-forwards did not open"
+            exit 1
+          }
+
+          kubectl -n $NS scale deployment/ingestion --replicas=0
+          kubectl -n $NS wait --for=delete pod -l app.kubernetes.io/component=ingestion --timeout=120s || true
+
+          for _ in $(seq 1 60); do
+            docker logs sparkplug-tck 2>&1 | grep -q 'Started HiveMQ' && break
+            sleep 2
+          done
+          docker logs sparkplug-tck 2>&1 | grep -q 'TCK" version 3.0.0 started successfully' || {
+            docker logs sparkplug-tck 2>&1 | tail -40
+            echo "::error::HiveMQ did not start the Sparkplug TCK extension"
+            exit 1
+          }
+
+          secret() { kubectl -n $NS get secret $RELEASE-secrets -o jsonpath="{.data.$1}" | base64 -d; }
+          KEY=$(secret SUPABASE_PUBLISHABLE_KEY)
+          TOKEN=$(python3 -c 'import sys; sys.path.insert(0, "test-harness"); import stack_sign_in
+          status, body = stack_sign_in.password_grant("http://127.0.0.1:54321", sys.argv[1], "admin@aber.local", "aber123")
+          print(body["access_token"] if status == 200 else "")' "$KEY")
+          test -n "$TOKEN"
+
+          # The daemon's settings as the chart gives them, through the forwards; the driver adds the
+          # broker and the host id. Both databases take TLS, verified against the cluster's CA.
+          SUPABASE_INGESTION_KEY=$(secret SUPABASE_INGESTION_KEY)
+          DB_PASSWORD=$(secret INGEST_WRITER_PASSWORD)
+          test -n "$SUPABASE_INGESTION_KEY" && test -n "$DB_PASSWORD"
+          kubectl -n $NS get secret supabase-db-tls -o jsonpath='{.data.ca\.crt}' | base64 -d >/tmp/aber-db-ca.crt
+          export SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_PUBLISHABLE_KEY="$KEY" SUPABASE_INGESTION_KEY
+          export DB_HOST=localhost DB_PORT=5433 DB_NAME=postgres DB_USER=ingest_writer DB_PASSWORD
+          export PGSSLMODE=verify-full PGSSLROOTCERT=/tmp/aber-db-ca.crt
+          export INGESTION_METRICS_PORT=0 PYTHONUNBUFFERED=1
+
+          python3 "$TCK" run --broker 127.0.0.1:1884 --host-id AberTCK \
+            --api http://127.0.0.1:54321 --apikey "$KEY" --token "$TOKEN" \
+            --log /tmp/sparkplug-tck-ingestion.log -- python3 ingestion/ingestion.py
+
       # Through the ingress, not a port-forward: the request crosses Traefik and carries the Realtime
       # tenant hostname. A healthy container behind a misconfigured route would otherwise pass and
       # fail in the browser.

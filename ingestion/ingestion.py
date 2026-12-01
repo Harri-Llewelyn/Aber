@@ -3612,12 +3612,13 @@ def process_ddata(wire_id: str, gateway_wire_id: str, payload, group_id: str = N
 # See docs/incidents.md -> "CI waited for a message count on a stack with no publisher".
 _mqtt_subscribed = False
 
-# The timestamp the primary host's death certificate was registered with, and the client to
-# publish its birth and death on. Set in main() before connect(); read by on_connect and by the
-# signal handler, neither of which is passed them. None means the will was never registered, which
-# main() does not allow -- primary_host.state_topic() raises there first.
+# The timestamp the primary host's death certificate was registered with, the client to publish
+# its birth and death on, and its STATE topic. Set in main() before connect(); read by on_connect,
+# on_message and the signal handler, none of which is passed them. None means the will was never
+# registered, which main() does not allow -- primary_host.state_topic() raises there first.
 _primary_host_timestamp_ms = None
 _primary_host_client = None
+_primary_host_topic = None
 
 # QoS 1: Sparkplug 3.0.0 sets no QoS for a host application's subscription. Data arrives at the QoS
 # 0 it is published at; an NDEATH and a STATE certificate, QoS 1, arrive acknowledged.
@@ -3639,9 +3640,15 @@ def on_connect(client, userdata, flags, rc, properties=None):
     global _mqtt_subscribed
     if rc == 0:
         logger.info("Connected to MQTT Broker successfully.")
-        client.subscribe("spBv1.0/#", qos=SUBSCRIBE_QOS)
+        # Its own STATE topic by name as well, though the wildcard matches it: Sparkplug 3.0.0 asks
+        # for both before the birth (tck-id-host-topic-phid-birth-sub-required), in one SUBSCRIBE.
+        filters = [("spBv1.0/#", SUBSCRIBE_QOS)]
+        if _primary_host_topic is not None:
+            filters.append((_primary_host_topic, SUBSCRIBE_QOS))
+        client.subscribe(filters)
         _mqtt_subscribed = True
-        logger.info("Subscribed to 'spBv1.0/#'")
+        # scripts/load-test.mjs waits for "Subscribed to 'spBv1.0/#'", so the wildcard stays first.
+        logger.info("Subscribed to %s", ", ".join("'%s'" % f for f, _q in filters))
         # AFTER the subscribe, not before: the birth certificate says this host is consuming, and
         # until the subscription is in place it is not. Re-published on every reconnect because a
         # retained message survives the session that wrote it but the daemon's absence in between
@@ -3767,6 +3774,12 @@ def resolve_wire_identity(parts, payload):
 def on_message(client, userdata, msg):
     global _last_message_at
     _last_message_at = time.monotonic()
+    # Its own STATE topic, where a death is answered with the birth (primary_host.answer_state()).
+    # Ahead of the length check below, which drops every other topic of three levels or fewer.
+    if _primary_host_topic is not None and msg.topic == _primary_host_topic:
+        primary_host.answer_state(client, msg.payload, msg.retain, _primary_host_timestamp_ms,
+                                  stopping=_shutdown_requested.is_set())
+        return
     parts = msg.topic.split('/')
     if len(parts) < 4 or parts[0] != 'spBv1.0':
         return
@@ -4254,10 +4267,11 @@ def main():
     # topic those gateways watch permanently empty -- which is the state this was built to end.
     # The chart fails the render first (templates/apps/ingestion.yaml), so an operator normally
     # meets this at `helm upgrade` rather than here.
-    global _primary_host_timestamp_ms, _primary_host_client
+    global _primary_host_timestamp_ms, _primary_host_client, _primary_host_topic
     try:
         _primary_host_timestamp_ms = primary_host.register_will(client)
         _primary_host_client = client
+        _primary_host_topic = primary_host.state_topic()
     except primary_host.PrimaryHostIdError as err:
         logger.critical("CRITICAL CONFIGURATION ERROR: %s", err)
         raise SystemExit(1)

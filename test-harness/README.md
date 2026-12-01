@@ -12,6 +12,8 @@ Fixtures and suites that need the assembled stack rather than a module.
 | [`load_generator.py`](load_generator.py) | Synthetic Sparkplug load, and the report that says what gave way |
 | [`test_load_generator.py`](test_load_generator.py) | The generator's arithmetic — the part that decides what a run reports — and its behaviour as a Sparkplug edge node: `seq`, rebirth, primary host, buffer and replay |
 | [`test_load_generator_payloads.py`](test_load_generator_payloads.py) | Its Sparkplug payloads, read back with the real protobuf module: bdSeq, NDEATH without `seq`, a timestamp on every metric, `is_historical` |
+| [`sparkplug_tck.py`](sparkplug_tck.py) | Eclipse's Sparkplug TCK against an ingestion instance: the Host Application profile's six tests, and what each reports that is not a pass ([*The Sparkplug TCK*](#the-sparkplug-tck)) |
+| [`test_sparkplug_tck.py`](test_sparkplug_tck.py) | That driver with no broker: its verdict on a summary, the prompts answered from the stack's record, the release unpacked only when both sums match |
 | [`test_log_pipeline.py`](test_log_pipeline.py) | A drop is countable in Prometheus *and* readable in Loki, for the same device |
 | [`aas_fixture.py`](aas_fixture.py) | The device both AAS suites provision and assert against |
 | [`stack_exec.py`](stack_exec.py) | Reaching into the stack's own processes — `kubectl exec`, a Service taken off the network |
@@ -515,6 +517,128 @@ Three faults, all fixed at this commit and all invisible without a real run: the
 `msg_type="DDATA"` where the daemon writes `"ddata"`, so it read zero received messages while the
 write path ran flat out and the unit fixture agreed with it; the launcher's `kubectl wait` raced
 the pod's creation; and the report showed the undelivered gap without saying who dropped it.
+
+---
+
+## The Sparkplug TCK
+
+**In short:** Eclipse's own test kit for Sparkplug 3.0 judges ingestion as a host application. CI
+runs it in the k8s-validation job. Read this to run it by hand, or to see what it found.
+
+The TCK (Technology Compatibility Kit) is an extension that runs inside a HiveMQ CE broker. It
+checks every message against the specification's `tck-id` statements. Some steps need an operator,
+and the TCK asks on a console topic. [`sparkplug_tck.py`](sparkplug_tck.py) plays that operator:
+
+- it starts an ingestion instance on the TCK's broker, and stops it, as each test needs;
+- it starts each test on `SPARKPLUG_TCK/TEST_CONTROL` and answers its prompts;
+- it reads each test's summary from `SPARKPLUG_TCK/RESULT`, and fails on anything not recorded.
+
+The script pins the TCK release and the HiveMQ image, each by its SHA-256. The TCK is EPL-2.0 and
+HiveMQ CE Apache-2.0. Both run in CI and on a developer's machine only, and no image ships them.
+
+### Running it by hand
+
+You need Docker, and Python with `ingestion/requirements.txt` and the Sparkplug binding
+(`npm run proto`). The driver stops the instance with SIGTERM, which Windows cannot send: on
+Windows, run the last step inside the ingestion image instead.
+
+1. Download the TCK, unpack it, and start HiveMQ CE with it. `unpack` refuses a download whose
+   SHA-256 is not the pinned one.
+
+   ```bash
+   pin() { python -c 'import sys; sys.path.insert(0, "test-harness"); import sparkplug_tck; print(getattr(sparkplug_tck, sys.argv[1]))' "$1"; }
+   curl -fsSL -o /tmp/sparkplug-tck.zip "$(pin TCK_URL)"
+   python test-harness/sparkplug_tck.py unpack /tmp/sparkplug-tck.zip /tmp/sparkplug-tck
+   docker run -d --name sparkplug-tck -p 127.0.0.1:1884:1883 \
+     -v /tmp/sparkplug-tck/sparkplug-tck:/opt/hivemq/extensions/sparkplug-tck:ro "$(pin HIVEMQ_IMAGE)"
+   ```
+
+   It is ready when `docker logs sparkplug-tck` says `Eclipse™ Sparkplug™ TCK" version 3.0.0
+   started successfully`.
+
+2. Run the four tests that need only the broker:
+
+   ```bash
+   DB_PASSWORD=not-a-real-password SUPABASE_URL=http://127.0.0.1:9 \
+   SUPABASE_PUBLISHABLE_KEY=not-a-real-key SUPABASE_INGESTION_KEY=not-a-real-key INGESTION_METRICS_PORT=0 \
+   python test-harness/sparkplug_tck.py run --broker 127.0.0.1:1884 --host-id AberTCK \
+     --tests SessionEstablishmentTest,SessionTerminationTest,MultipleBrokerTest,MessageOrderingTest \
+     -- python ingestion/ingestion.py
+   ```
+
+   The instance warns that it cannot reach its databases. These four judge only what it does on
+   the broker. Inside the ingestion image, mount the checkout, use `host.docker.internal:1884` as
+   the broker, and run the same command.
+
+3. Remove the broker: `docker rm -f sparkplug-tck`.
+
+**EdgeSessionTerminationTest and SendCommandTest need a stack.** The driver makes its own gateway
+and device there, asks for a rebirth through the API, and reads their status back. Give it
+`--api`, `--apikey` and an Administrator's `--token`, and give the instance the stack's
+databases. CI's step, *Sparkplug Conformance — Eclipse TCK, Host Application Profile* in
+[`ci.yml`](../.github/workflows/ci.yml), is the recipe. It scales the stack's own ingestion to zero
+while it runs, so on the dev cluster nothing is ingested meanwhile.
+
+**The driver picks its own MQTT client id.** HiveMQ runs each client's extension work on one of a
+few executors, one for each CPU it sees, chosen by a hash of the client id. EdgeSessionTerminationTest
+connects the TCK's simulated edge node from the work it does for the driver's `NEW_TEST`. If the
+driver and that edge node share an executor, the broker deadlocks and answers nothing more. On CI's
+four-CPU runner they did. So `driver_client_id()` takes an id on another executor than the edge
+node's, for every count from 2 to 64.
+
+**A run stops early rather than wait.** No test starts after `RUN_BUDGET_S` (five minutes), or once
+the TCK has sent no result even after `END_TEST`. A run that passes takes about two minutes.
+
+### What it found
+
+Measured on 2026-11-30 with TCK 3.0.0 on HiveMQ CE 2026.5, on a laptop. The two tests that need a
+stack are measured by CI's run.
+
+| Test | Result |
+| :--- | :--- |
+| SessionEstablishment | Passes, but for `tck-id-message-flow-phid-sparkplug-clean-session-311`: it is the MQTT 3.1.1 statement, and ingestion connects with MQTT 5, which `-clean-session-50` tests |
+| SessionTermination | Passes, but for `tck-id-host-topic-phid-death-payload-timestamp-disconnect-clean`: it is for a host that sends a DISCONNECT, and ingestion sends none |
+| MultipleBroker | Passes, but for `tck-id-operational-behavior-host-application-multi-server-timestamp`: ingestion connects to one broker |
+| MessageOrdering | Passes |
+| EdgeSessionTermination | Passes, each prompt answered from the stack's record (below) |
+| SendCommand | Passes, but for the eleven DCMD assertions: ingestion sends no DCMD, and a write path to the edge is [#311](https://github.com/Harri-Llewelyn/Aber/issues/311) |
+
+`EXPECTED` in the script records each, with its reason. A fix that makes one pass fails the run
+until `EXPECTED` moves with it, so the record cannot go stale. A test that fails one of
+ingestion's own statements is listed in `FINDINGS` too, and its row here says **Fails**.
+
+**MessageOrdering passes on the rebirth throttle.** Ingestion has no Reorder Timeout
+(`tck-id-operational-behavior-host-reordering-param`, a SHOULD): it asks for a rebirth on the first
+gap. The test's second gap gets no request only because `REBIRTH_REQUEST_INTERVAL_SECONDS` (300 s)
+holds it back.
+
+### How the prompts are answered
+
+EdgeSessionTerminationTest kills the simulated device, then its edge node, and asks six times
+whether the host marked each offline and each one's metrics stale. The driver answers from the
+stack's record:
+
+- **A device offline:** it reads OFFLINE, and the audit trail holds its change to OFFLINE during
+  the test.
+- **The edge node offline:** its gateway reads OFFLINE, with its change recorded, and its
+  `last_heartbeat`, the host's clock, at the time of the NDEATH.
+- **Metrics stale:** Aber keeps no staleness for each metric. A metric's value is held, and
+  Uncertain, while its device or gateway is OFFLINE (`value_quality()` in
+  [`i3x/address_space.py`](../i3x/address_space.py)). So each is answered as its device or gateway
+  is.
+
+The DDEATH prompts also ask for the payload's timestamp to be used. The stack records no time from
+a DDEATH, so the driver does not judge that part.
+
+SendCommandTest asks for a rebirth, which the driver requests as **Request Rebirth** does
+(`request_gateway_rebirth()`). It then asks for commands that change a metric's value, and for a
+device rebirth. Ingestion sends neither, so the driver ends the test there.
+
+### What it leaves behind
+
+The driver's gateway and device are removed at the end, by their pinned ids (`5f000000-…` and
+`6f000000-…`). The historian keeps the readings MessageOrdering's simulated device publishes, and
+the audit trail keeps every status change.
 
 ---
 

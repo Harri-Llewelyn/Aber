@@ -130,6 +130,35 @@ def announce_online(client, timestamp_ms, host_id=PRIMARY_HOST_ID):
     logger.info("Sparkplug primary host '%s' is ONLINE (retained on %s).", host_id, topic)
 
 
+def answer_state(client, payload, retained, timestamp_ms, stopping=False, host_id=PRIMARY_HOST_ID):
+    """
+    A STATE message on this host's own topic. Returns whether the birth was published again.
+
+    A death delivered live while the daemon runs is answered with the birth, at the will's
+    timestamp (tck-id-message-flow-hid-sparkplug-state-message-delivered): an earlier connection's
+    will, fired after this one connected, would otherwise leave the topic saying offline. A
+    retained one is what the broker held before this session, which the birth on connect replaces.
+    A birth (its own echo), anything while stopping, and a payload that is not STATE are left alone.
+    """
+    if not payload or timestamp_ms is None:
+        return False
+    try:
+        online = json.loads(payload)["online"]
+        if not isinstance(online, bool):
+            raise TypeError("online is not a boolean")
+    except (ValueError, KeyError, TypeError) as err:
+        logger.warning("A message on this host's own STATE topic is not a STATE payload (%s); ignored.", err)
+        return False
+    if online or retained or stopping:
+        return False
+    logger.info(
+        "A STATE message on this host's own topic says '%s' is offline; publishing its birth again.",
+        host_id,
+    )
+    announce_online(client, timestamp_ms, host_id)
+    return True
+
+
 def announce_offline(client, connected_at_ms, host_id=PRIMARY_HOST_ID, now_ms=None):
     """
     Publish the death certificate on a shutdown this daemon asked for. Returns whether the broker
