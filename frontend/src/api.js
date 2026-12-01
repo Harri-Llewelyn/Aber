@@ -3582,12 +3582,13 @@ const apiMethods = {
     }
 
     /**
-     * Everything the nameplate editor needs, in one round trip: the template's element list, what the
-     * template asks for, the stored row, and what the device publishes for itself. The AAS exporter
-     * prefers a device-published value over a stored one, so the form shows which fields the device
-     * already answers. The join is on `semantic_id`, as the exporter does it, among the metrics the
-     * device's last DBIRTH declared: one carrying the concept as its own id before one with an own id
-     * carrying it as a further one (`metric_semantic_id_crosswalk` answers across both), each the
+     * Everything the nameplate editor needs: the template's element list, what the template asks for,
+     * the stored row, and what the device publishes for itself. Five reads go at once, then up to two
+     * more, one after the other, where the device declares a metric that answers a field. The AAS
+     * exporter prefers a device-published value over a stored one, so the form shows which fields the
+     * device already answers. The join is on `semantic_id`, as the exporter does it, among the metrics
+     * the device's last DBIRTH declared: one carrying the concept as its own id before one with an own
+     * id carrying it as a further one (`metric_semantic_id_crosswalk` answers across both), each the
      * first by name in code-unit order.
      */
     if (path.match(/\/api\/v1\/devices\/(.+)\/nameplate/)) {

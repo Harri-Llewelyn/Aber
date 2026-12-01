@@ -3385,7 +3385,7 @@ is fresh.
 | Which settings had a part value rounded down (upgrading to 1.9.0) | `kubectl -n aber logs job/aber-db-init \| grep '0285:'` — no line means none; each is a change in the Audit Trail, from the migration |
 | The historian's extension matches its image | `kubectl -n aber logs job/aber-timescaledb-maintenance` — the first step names the version, and fails the step if it drifted |
 | Policy jobs are getting workers | `kubectl -n aber logs statefulset/timescaledb \| grep -c 'failed to start a background worker'` — expect `0` |
-| Gateways still reporting | Dashboard → Gateways: `Last Heartbeat` under 90s |
+| Gateways still reporting | Dashboard → Gateways: under each **Status**, the last heartbeat is under 90s old, so none is **STALE** |
 | Telemetry still landing | Grafana → *Stack & Ingestion Health* → rows ingested per second |
 | Ingestion is not dropping anything new | `curl localhost:9108/metrics \| grep dropped` — every reason is a separate series |
 | Gateway bundles still current | Dashboard → Gateways → `Bundle`, per gateway |
