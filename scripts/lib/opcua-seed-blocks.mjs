@@ -24,10 +24,10 @@
  * in unreleased/migrations/ (the release folds the note into supabase/README.md and deletes it). A
  * released block is only verified: the generator builds what the block would hold now, and a block
  * that differs stops the run with the regions that moved. So a corrected description or a NodeSet that
- * changed under its pin can never rewrite a migration that has shipped. What this does not do yet is
- * revise a row a released block seeded: that needs a later block to seed the changed row beside the
- * original (the rows are ON CONFLICT ... DO UPDATE, so it would become the one an installed database
- * holds), and an entry that can name both. Build it with the first correction that needs it.
+ * changed under its pin can never rewrite a migration that has shipped. A row a released block seeded is
+ * revised by the rule supabase/README.md's "A seeded row takes a later release" settles, which the IDTA
+ * templates follow (scripts/lib/idta-template.mjs, 0354). The vocabulary's rows carry no release yet, so it
+ * does not take it here: that is the first thing a correction of a released row adds.
  *
  * A GROUP is registered by the first block that has an entry in it, `ON CONFLICT DO NOTHING`, with
  * the description it had then. Its description can change after that. The change is a `{ description,

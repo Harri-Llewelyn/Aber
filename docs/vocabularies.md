@@ -467,6 +467,10 @@ of each. A submodel that names the template's id claims to hold them. Built as m
   `TEMPLATES` (`scripts/lib/idta-template.mjs`). The generator stops at a model type, a qualifier, a
   cardinality or an id it does not know, rather than dropping it. A block is written only while its migration is
   unreleased, as the OPC UA blocks are, so the next template goes in a block of the migration that adds it.
+- **So does IDTA's later fix of a seeded template.** Its line names the release it revises (`revises`), in the
+  block of a later migration. That block replaces the earlier release's rows and deletes the elements the fix
+  dropped, and a replay of the released block writes none of them again (`0354`). A release with a new
+  template id, such as a new minor version, is a new template beside the old one.
 - **A table of its own, beside `idta_submodel_templates`.** The older table is released, and its key,
   `(template_id, id_short)`, cannot hold a nested element. Its 20 rows stay, with their readers: the
   Nameplate dialog, the semantic id picker, `concept_definitions` and the AAS export. Drift check 567 holds them
