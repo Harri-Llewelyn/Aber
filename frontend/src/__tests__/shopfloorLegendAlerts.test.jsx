@@ -270,10 +270,15 @@ describe('drawer badges', () => {
     expect(badge('Alert firing')).toHaveClass('badge-danger')
   })
 
-  it('spells the counts out', async () => {
+  // The tree below says what the area holds, so the subtitle carries its state alone.
+  it('leaves the counts to the tree, the subtitle saying the state', async () => {
     renderMap({ devices: [device()] })
     fireEvent.click(await pin())
-    expect(badge('1 Cell · 0 Gateways · 1 Device')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.context-panel-open')).toBeTruthy())
+    const subtitle = document.querySelector('.context-panel-open .context-panel-subtitle')
+    expect(subtitle.querySelectorAll('.badge')).toHaveLength(1)
+    expect(subtitle).not.toHaveTextContent(/Cell|Gateway|Device/)
+    expect(screen.getByText(/^Cells, Gateways and Devices \(\d\/1 online\)$/)).toBeInTheDocument()
   })
 })
 

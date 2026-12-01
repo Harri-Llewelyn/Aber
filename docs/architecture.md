@@ -250,6 +250,7 @@ Aber and people who connect another system to it.
 | A standard's entry | The standard's own name or id for it, in that vocabulary's table | Its semantic id | The generators, `scripts/generate-*-vocabulary.mjs`, into the seed. [Vocabularies](vocabularies.md) | Exported shells, i3X clients | No |
 | Imported vocabulary | `site_vocabularies.id`: uuid. The file's SHA-256 is unique | Each concept's semantic id, as the file gives it | `import_site_vocabulary()` | Wherever the file came from | No |
 | Submodel template's element | `template_id` and `path`, its idShortPath in the template. `template_id` and `id_short` in `idta_submodel_templates` | The template's IRI and the element's semantic id, as IDTA publishes them | The seed | Exported shells | No |
+| A site's submodel template | `site_templates.id`: uuid. Its `template_id` is unique, and never one the seed holds | The template's IRI and each element's semantic id, as the file gives them | `add_site_template()` | Wherever the file came from | No |
 
 ### People, machine identities and access
 
@@ -403,6 +404,7 @@ keeps its style, so a new word there is singular too.
 | `metric_catalog` | A metric, measured or derived | Its uuid |
 | `metric_semantic_ids` | A metric's further semantic ids | The metric's uuid |
 | `site_vocabularies` | An imported vocabulary | Its uuid |
+| `site_templates` | A submodel template the site added | Its uuid |
 | `change_proposals` | A proposal that expired. One that was applied is filed under its subject | Its uuid |
 | `automations` | An automation, with its triggers and actions | Its uuid |
 | `capture_jobs`, `captures`, `playback_jobs` | A recording, the capture it stored, a playback | Its uuid |

@@ -228,6 +228,63 @@ the refresh policy backfills in bounded increments. Real-time aggregation is on
 (`materialized_only = false`) so a query sees the current bucket by unioning the materialised part
 with the raw tail; without it a live dashboard trails by up to one schedule interval.
 
+**A read that names many devices names their metrics too.** A read of `telemetry_1m`, `telemetry_5m`
+or `telemetry_1h` that names more than one device names the metrics it wants as well. If it cannot,
+it reads below the 1-minute rollup's watermark only, from a rollup that is materialised only, as
+History's Overview does. The reason is the raw tail
+([#1412](https://github.com/Harri-Llewelyn/Aber/issues/1412)). Past that watermark the read unions
+raw telemetry, whose indexes are the primary key `(time, asset_id, metric_name)`, `time` alone, and
+`(asset_id, metric_name, time)`. A read that names devices and no metric can be planned on the last
+one. That index cannot reach a device's tail without its metric, so the scan walks every entry the
+named devices have in the chunk, whatever the tail holds.
+
+- **What the walk costs: the whole chunk.** Measured on a private historian (TimescaleDB 2.31 in
+  2 GiB, 1-day chunks) holding 1,000 devices of ten metrics. The read asked for the last hour of all
+  1,000, with the watermark 5 minutes behind, forced onto that plan. At 4.55 million rows in the
+  chunk the tail read 54,000 buffers, every page of that index, and the read took 588 ms. At 9.15 million the planner read the chunk's heap end to end instead:
+  94,000 buffers, 759 ms in all. History's Overview met the walk unforced on 2026-11-05, while it
+  still read the series rollups: 79,003 buffers and 1.2 to 2.5 s, with the watermark 15 minutes
+  behind.
+- **It grows with the open chunk.** `timescaledb.retention.chunkInterval` sizes a chunk to about a
+  quarter of the historian's memory. At the storage basis (1,000 devices of ten metrics at 1 Hz) in
+  the chart's 2 GiB, the chunk is the 1-hour clamp: 36 million rows by its end. The walk would then
+  read about four times the larger chunk measured, some 3 GB, more than that historian holds in
+  memory. That is extrapolated, not measured.
+- **Naming the metrics bounds it.** Each probe is then one series from the watermark on. On the same
+  forced plan the tail read about 40,000 buffers at both sizes, one probe for each of the 10,000
+  series, whatever the chunk holds. The read took 163 and 337 ms; the larger chunk's hour held four
+  times the rows.
+- **One device, or none, is fine.** One device's entries are a thousandth of the chunk: 2 ms forced.
+  A read that names no device has none to walk, and reads the tail by time.
+- **What the planner picks today.** On TimescaleDB 2.31, with these indexes, every read measured
+  went through the primary key, at the tail's cost: 83 and 282 ms as shipped. That held for each
+  series rollup, with the watermark current and behind, vacuumed, through a cursor as `postgres_fdw`
+  sends it, and for the read History's Overview once made. The walk is still a plan the planner can
+  choose, as it did for History's Overview, so the rule does not rest on an estimate.
+- **Rejected: an index on raw `(asset_id, time)`.** It turns the walk into a range for each device:
+  135 and 186 ms forced. It took 57 and 115 MB on the chunk at the two sizes, about 13 bytes a row
+  against the 367 a raw row takes, and was built in 15 and 17 s. A batch of 500,000 readings took
+  29.6 to 31.7 s without it and 29.8 to 33.8 s with it, within this laptop's noise and far below the
+  storage basis's rate. Nothing Aber reads needs it, since each of its reads names its metrics or one
+  device. Naming the metrics costs ingestion nothing.
+
+**Who reads the series rollups, and what each names:**
+
+| Reader | Names | Read by |
+| :--- | :--- | :--- |
+| `telemetry_carried()` (platform `0233`), and through it `telemetry_hour_of_day()`, `telemetry_carried_by_group()`, `derived_series()` and `derived_current()` | A list of devices and a list of metrics, both required | History's Device, Cell, Area and Metric tabs, a device's derived values, and the evaluator's derived metrics |
+| `telemetry_changes()` (`0313`) | A list of devices and a list of metrics | History's text and flag charts |
+| `export_telemetry()` (`0296`) | A list of devices and a list of metrics, both required | The export dialog |
+| `telemetry_page_start()` and `telemetry_rollup_page()` (`0315`) | One device or none, and one metric or none | i3X's history and the AAS bundle's hourly part (one device each), and `/api/v1/telemetry` with a resolution, which no page calls |
+| `telemetry_horizons` | No device: each rollup's oldest bucket | The export dialog, the AAS bundle and i3X |
+| Grafana's *Rollup Bucket Coverage* panel | No device | *Stack & Ingestion Health*, every 30 seconds |
+| `telemetry_gapfill()`, below | What its caller passes | Grafana and BI readers; nothing in Aber calls it |
+| `/rest/v1/telemetry_1m`, `_5m` and `_1h` | What a client filters on | No page; an API client |
+
+So no read Aber makes pays the walk today. The last two take whatever a caller names.
+`check-docs-drift.mjs` (check 680) lists the platform's functions that read a series rollup, each
+with the shape that keeps it bounded, and fails on a new one until it is listed there.
+
 **`telemetry_horizons` reports what is there, not what the policy promises.** `retention.sql`
 and the rollup policies say what will eventually be dropped; they say nothing about a stack
 installed three weeks ago, which holds three weeks of raw whatever `retain_after` is set to. A
@@ -442,6 +499,8 @@ minute. Each series is seeded with one lookup strictly earlier than the window, 
 still fills. Buckets are aligned to the epoch, the grid `time_bucket()` uses, so a window that
 opens mid-bucket still lines up with the rollup it reads from. `is_carried` distinguishes a
 carried value from an observed one, so an alert rule can refuse to fire on a reading nobody took.
+A caller that names many devices names their metrics too, by the rule above: the function passes
+on what it is given.
 
 ## `storage.sql`
 

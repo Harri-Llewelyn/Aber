@@ -36,37 +36,34 @@ PROFILES = {
     "submodel-repository": "https://admin-shell.io/aas/API/3/0/SubmodelRepositoryServiceSpecification/SSP-002",
 }
 
-# What passed, measured with 1.0.3 on 2026-11-30 against a private database of five devices, the
-# fixture's and four more (7 and 4 passed before the parameters, the paging, the /shells filters and
-# one element's ValueOnly form were fixed). Four of these pass whatever aas-api answers: GetThumbnail
-# and GetFileByPath (the first submodel holds no File) check no status, and
-# GetSubmodelElementByPath's -Metadata and -Path accept its 404.
+# What passed, measured with 1.0.3 on 2026-11-30 against a private database of 305 devices. Four of
+# these pass whatever aas-api answers: GetThumbnail and GetFileByPath (the first submodel holds no
+# File) check no status, and GetSubmodelElementByPath's -Metadata and -Path accept its 404.
 PASSING = {
     "aas-repository": [
-        "GetAllAssetAdministrationShells", "GetAssetAdministrationShellById", "GetAssetInformation", "GetThumbnail",
-        "GetAllSubmodelReferences", "GetSubmodelById", "GetSubmodelById-ValueOnly", "GetAllSubmodelElements",
-        "GetAllSubmodelElements-ValueOnly", "GetSubmodelElementByPath", "GetSubmodelElementByPath-Metadata",
-        "GetSubmodelElementByPath-ValueOnly", "GetSubmodelElementByPath-Path", "GetFileByPath", "GetDescription",
+        "GetAllAssetAdministrationShells", "GetAllAssetAdministrationShells-Reference",
+        "GetAssetAdministrationShellById", "GetAssetAdministrationShellById-Reference", "GetAssetInformation",
+        "GetThumbnail", "GetAllSubmodelReferences", "GetSubmodelById", "GetSubmodelById-Metadata",
+        "GetSubmodelById-ValueOnly", "GetSubmodelById-Reference", "GetSubmodelById-Path", "GetAllSubmodelElements",
+        "GetAllSubmodelElements-Metadata", "GetAllSubmodelElements-ValueOnly", "GetAllSubmodelElements-Reference",
+        "GetAllSubmodelElements-Path", "GetSubmodelElementByPath", "GetSubmodelElementByPath-Metadata",
+        "GetSubmodelElementByPath-ValueOnly", "GetSubmodelElementByPath-Reference", "GetSubmodelElementByPath-Path",
+        "GetFileByPath", "GenerateSerializationByIds", "GetDescription",
     ],
     "submodel-repository": [
-        "GetAllSubmodels", "GetAllSubmodels-ValueOnly", "GetSubmodelById", "GetSubmodelById-ValueOnly",
-        "GetAllSubmodelElements", "GetAllSubmodelElements-ValueOnly", "GetSubmodelElementByPath",
-        "GetSubmodelElementByPath-Metadata", "GetSubmodelElementByPath-ValueOnly", "GetSubmodelElementByPath-Path",
-        "GetFileByPath", "GetDescription",
+        "GetAllSubmodels", "GetAllSubmodels-Metadata", "GetAllSubmodels-ValueOnly", "GetAllSubmodels-Reference",
+        "GetSubmodelById", "GetSubmodelById-Metadata", "GetSubmodelById-ValueOnly", "GetSubmodelById-Reference",
+        "GetSubmodelById-Path", "GetAllSubmodelElements", "GetAllSubmodelElements-Metadata",
+        "GetAllSubmodelElements-ValueOnly", "GetAllSubmodelElements-Reference", "GetAllSubmodelElements-Path",
+        "GetSubmodelElementByPath", "GetSubmodelElementByPath-Metadata", "GetSubmodelElementByPath-ValueOnly",
+        "GetSubmodelElementByPath-Reference", "GetSubmodelElementByPath-Path", "GetFileByPath",
+        "GenerateSerializationByIds", "GetDescription",
     ],
 }
 
 # Why each other operation fails, by what the engine met.
-MODIFIER = "the $metadata, $reference and $path modifiers are not served (404, or 400 on a list)"
 KNOWN_FAILURES = {
-    "GenerateSerializationByIds": "/serialization is not served; aas-export writes the files",
-    **{op: MODIFIER for op in (
-        "GetAllAssetAdministrationShells-Reference", "GetAssetAdministrationShellById-Reference",
-        "GetSubmodelById-Metadata", "GetSubmodelById-Reference", "GetSubmodelById-Path",
-        "GetAllSubmodels-Metadata", "GetAllSubmodels-Reference", "GetAllSubmodels-Path",
-        "GetAllSubmodelElements-Metadata", "GetAllSubmodelElements-Reference", "GetAllSubmodelElements-Path",
-        "GetSubmodelElementByPath-Reference",
-    )},
+    "GetAllSubmodels-Path": "/submodels/$path is not served: an idShortPath names an element inside one submodel",
 }
 
 # The engine's levels (aas_test_engines/result.py): INFO, WARNING, ERROR, CRITICAL.

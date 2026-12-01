@@ -35,9 +35,8 @@ const row = (event_id, entity_type, entity_id, time, extra = {}) => ({
 const EVENTS = [
   row(1, 'devices', 'dev-1', '09:00'),
   row(2, 'devices', 'dev-1', '10:00', { changed_by: ROBOT, actor_source: 'service' }),
-  row(3, 'system_settings', 'set-1', '11:00', {
-    old_data: { key: 'ui.x', label: 'Poll interval' }, new_data: { key: 'ui.x', label: 'Poll interval' },
-  }),
+  // A read of a service's log lines: no page holds one, and the Entities page does not list it.
+  row(3, 'service_logs', 'log-1', '11:00', { old_data: null, new_data: { service: 'ingestion' } }),
   row(4, 'devices', 'dev-gone', '08:00', { event_type: 'DELETE', old_data: { name: 'Old_Press' }, new_data: null }),
 ]
 

@@ -1,8 +1,9 @@
 /**
- * The IDTA submodel templates, as served from `idta_template_elements` (migration 0320): one row for each
- * element a template defines, nested ones included, generated from the templates' own JSON. A template
- * says which elements a submodel holds; it is not a standard a metric is named from, so it is not one of
- * `STANDARDS` and starts no metric. The rows are IDTA's, under CC BY 4.0, which asks that IDTA is credited.
+ * The submodel templates Aber holds, as served from `template_elements` (migration 0353): one row for each
+ * element a template defines, nested ones included. The seeded ones are generated from IDTA's own JSON
+ * (0320), and the rows of one the site added carry `site_template_id`. A template says which elements a
+ * submodel holds; it is not a standard a metric is named from, so it is not one of `STANDARDS` and starts no
+ * metric. IDTA's rows are under CC BY 4.0, which asks that IDTA is credited.
  */
 
 // With the extension: scripts/mirror-checks imports this file in Node.
@@ -39,12 +40,19 @@ export const elementDepth = (element) => (element?.path || '').split('').filter(
 /** An element's AAS model type, and the type of its value where it has one. */
 export const elementType = (element) => [element?.model_type, element?.value_type].filter(Boolean).join(' · ')
 
+/**
+ * What names a template where one is chosen: its IDTA number where it has one, and that the site added it,
+ * since that is the exception. Empty for neither.
+ */
+export const templateNote = (template) => [template?.number, template?.site ? 'added by this site' : null].filter(Boolean).join(', ')
+
 /** The key of an element: a path names one element of one template. */
 export const elementKey = (templateId, path) => `${templateId} ${path}`
 
 /**
- * One section for each template, by its IDTA number, with its elements in the template's own order, so
- * each element follows the one it is inside.
+ * One section for each template, the seeded ones by their IDTA number and then the site's, with its elements in
+ * the template's own order, so each element follows the one it is inside. `template.site` is the
+ * `site_templates` row's id of a template the site added, and null for a seeded one.
  */
 export function templateSections(elements) {
   const buckets = new Map()
@@ -55,19 +63,21 @@ export function templateSections(elements) {
   return [...buckets.values()]
     .map(entries => {
       const { template_id: id, template_name: name, template_number: number, template_version: version } = entries[0]
+      const site = entries[0].site_template_id ?? null
       const top = entries.filter(e => !e.parent_path).length
       return {
         key: `idta:${id}`,
         title: `${name} ${version}`,
-        hint: `${number}. ${plural(entries.length, 'element')}: ${top} at the top, and the rest inside them.`,
-        template: { id, name, number, version },
+        hint: `${number ? `${number}. ` : ''}${plural(entries.length, 'element')}: ${top} at the top, and the rest inside them.${site ? ' Added by this site.' : ''}`,
+        template: { id, name, number: number ?? null, version, site },
         entries: entries.slice().sort((a, b) => a.ordinal - b.ordinal)
       }
     })
-    .sort((a, b) => a.template.number.localeCompare(b.template.number) || a.title.localeCompare(b.title))
+    .sort((a, b) => Boolean(a.template.site) - Boolean(b.template.site)
+      || (a.template.number ?? '').localeCompare(b.template.number ?? '') || a.title.localeCompare(b.title))
 }
 
-/** The templates the rows hold, one each, by IDTA number: `{ id, name, number, version, title }`. */
+/** The templates the rows hold, one each, the seeded ones first: `{ id, name, number, version, site, title }`. */
 export function templateList(elements) {
   return templateSections(elements).map(s => ({ ...s.template, title: s.title }))
 }

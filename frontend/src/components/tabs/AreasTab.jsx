@@ -36,7 +36,7 @@ import { ActionButton } from '../common/ActionButton'
 import { FieldError, fieldErrorProps } from '../common/FieldError'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { CardHeading } from '../common/CardHeading'
-import { Badge, ArchivedBadge } from '../common/Badge'
+import { ArchivedBadge } from '../common/Badge'
 import { Callout } from '../common/Callout'
 import { SearchInput } from '../common/SearchInput'
 import { SortHeader } from '../common/SortHeader'
@@ -644,11 +644,7 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
         onCopy={showToast}
         title={selectedArea?.area_name || ''}
         icon={selectedArea && <AreaIcon area={selectedArea} size={16} />}
-        subtitle={selectedArea && (
-          <Badge size="sm">
-            {plural(countsOf(selectedArea).cells, 'Cell')} · {plural(countsOf(selectedArea).gateways, 'Gateway')} · {plural(countsOf(selectedArea).devices, 'Device')}
-          </Badge>
-        )}
+        subtitle={selectedArea?.is_archived && <ArchivedBadge size="sm" />}
         warnings={areaWarnings(selectedArea, selectedCells)}
         recordId={selectedArea && { label: 'Area UUID', value: selectedArea.area_id }}
         description={selectedArea && { value: selectedArea.description }}

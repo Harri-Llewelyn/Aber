@@ -4,7 +4,7 @@ import { PERMISSION_UUIDS } from '../../constants'
 import { requiresRolesTitle } from '../../hooks/usePermissions'
 import { TABS, tabIsVisible } from '../../navigation'
 import { areaUrl, automationsForEntityUrl, cellUrl, deviceUrl, entityUrl, gatewayUrl, trailUrl } from '../../routes'
-import { entityWarnings, kindLabel, purgeWarning, secondIdFields, variantBadge } from '../../utils/entities'
+import { REPLACED_VERSION_WORDS, entityWarnings, isReplacedVersion, kindLabel, purgeWarning, secondIdFields, variantBadge } from '../../utils/entities'
 import { ENTITY_PAGES, KIND_ICONS } from '../../utils/entityPages'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { ArchivedBadge, Badge } from '../common/Badge'
@@ -77,7 +77,8 @@ function retiredBy(entity) {
  *
  * Its state decides the rest. One in service offers its own page first. An archived one says when its
  * auto-purge is, offers Restore first and Permanent Delete last, and opens its page with the lifecycle
- * filter on Archived. A retired one has no page and no acts: it says when it went, and links to what survives it.
+ * filter on Archived. A schema version a newer one replaced is archived with none of those acts: it says why,
+ * and offers its page first. A retired one has no page and no acts: it says when it went, and links to what survives it.
  *
  * @param {object|null} entity The row (utils/entities.js), or null while the drawer is closed.
  *
@@ -101,6 +102,9 @@ export function EntityDrawer({ entity, nameOf, lastExport = null, onRestore, onE
   const badge = variantBadge(entity)
   const archived = entity?.state === 'archived'
   const retired = entity?.state === 'retired'
+  // A schema version a newer one replaced: archived, with none of the archive's acts or its timer.
+  const replaced = isReplacedVersion(entity)
+  const lifecycle = archived && !replaced
 
   /* How many automations apply to a device in service, as its own drawer counts them. A failed read leaves
      the action without its count. Devices are the one kind an automation names (automations_for_entity()). */
@@ -148,9 +152,10 @@ export function EntityDrawer({ entity, nameOf, lastExport = null, onRestore, onE
     place(isCapture ? 'Recorded Gateway' : 'Serving Gateway', 'gateways', entity.gateway_id, gatewayUrl),
     place('Cell', 'cells', entity.cell_id, cellUrl),
     place('Area', 'areas', entity.area_id, areaUrl),
-    (archived || retired) && { label: 'Archived At', value: entity.archived_at && formatDateTime(entity.archived_at) },
+    replaced && { label: 'Why Archived', full: true, value: REPLACED_VERSION_WORDS },
+    (lifecycle || retired) && { label: 'Archived At', value: entity.archived_at && formatDateTime(entity.archived_at) },
     // Held, or due within a week, it is one of the warnings.
-    archived && !purgeWarning(entity)
+    lifecycle && !purgeWarning(entity)
       && { label: 'Auto-Purge', value: entity.auto_delete_at ? formatDate(entity.auto_delete_at) : 'Never auto-purged' },
     archived && lastExport && { label: 'Last Bundle', value: formatDateTime(lastExport.taken_at) },
     retired && { label: 'Retired At', value: formatDateTime(entity.retired_at) },
@@ -168,7 +173,7 @@ export function EntityDrawer({ entity, nameOf, lastExport = null, onRestore, onE
       subtitle={entity && (
         <>
           <Badge size="sm">{kind}</Badge>
-          {archived && <ArchivedBadge size="sm" title="Archived: out of service. Restore it below." />}
+          {archived && <ArchivedBadge size="sm" title={replaced ? 'Archived: a newer version of this schema replaced it.' : 'Archived: out of service. Restore it below.'} />}
           {retired && <Badge size="sm" icon={<IconTrash size={11} />} title="Retired: deleted, and this record of it is what is left">Retired</Badge>}
           {badge && <Badge size="sm" tone={badge.tone} title={badge.title}>{badge.label}</Badge>}
         </>
@@ -179,7 +184,7 @@ export function EntityDrawer({ entity, nameOf, lastExport = null, onRestore, onE
       fields={fields}
       beforeActions={retired ? <WhatSurvives entity={entity} canReadTrail={canReadTrail} onDownload={onDownload} /> : null}
       actions={entity && !retired ? [
-        archived && {
+        lifecycle && {
           label: 'Restore', icon: <IconRefreshCw size={13} />,
           primary: true,
           onClick: () => onRestore(entity),
@@ -188,7 +193,7 @@ export function EntityDrawer({ entity, nameOf, lastExport = null, onRestore, onE
         },
         pageUrl && mayOpenPage && {
           label: `View in ${entityPage.page}`, icon: Icon && <Icon size={13} />,
-          primary: !archived,
+          primary: !lifecycle,
           to: entityUrl(entityPage.type, entity.page_id, entity.variant, entity.state),
           title: `Open ${entity.name} on the ${entityPage.page} page`,
         },
@@ -211,7 +216,7 @@ export function EntityDrawer({ entity, nameOf, lastExport = null, onRestore, onE
           disabled: !canArchive,
           title: canArchive ? 'An AASX bundle of its shell, audit trail and live telemetry, with a copy kept beside the cold tier' : deniedTitle,
         },
-        archived && {
+        lifecycle && {
           label: 'Permanent Delete', icon: <IconTrash size={13} />,
           danger: true,
           onClick: () => onPurge(entity),

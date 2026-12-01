@@ -329,8 +329,10 @@ export function i3xElementId(sparkplugId: string, metricName?: string): string {
 
 /**
  * A definition in words, as the Metrics page says it: "rate of Controller/PART_COUNT, per hour",
- * "share of time Controller/EXECUTION is ACTIVE", "Power/PHASE_A + Power/PHASE_B − Power/PHASE_C".
- * Kept in step with describeDerivation() in frontend/src/utils/derivedMetric.js.
+ * "share of time Controller/EXECUTION is ACTIVE", "Power/PHASE_A + Power/PHASE_B − Power/PHASE_C", and
+ * "unknown kind ratio" for a kind it does not know. Mirror check 199 cuts it out of this file and runs
+ * it, so it uses nothing else here, and holds its words to describeDerivation() in
+ * frontend/src/utils/derivedMetric.js for every kind the dashboard offers.
  */
 export function describeDerivation(derivation: Record<string, unknown> | null): string {
   if (!derivation || typeof derivation !== "object") return "";
@@ -355,7 +357,7 @@ export function describeDerivation(derivation: Record<string, unknown> | null): 
       })
       .join("");
   }
-  return "";
+  return `unknown kind ${String(derivation.kind)}`;
 }
 
 /**

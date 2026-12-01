@@ -31,12 +31,20 @@ import { ConfirmModal } from '../modals/ConfirmModal'
 import { ImportVocabularyModal } from '../modals/ImportVocabularyModal'
 
 /**
- * Who imported a file: for a viewer who may open Access Control, a chip that opens the person on its
- * People tab, as the Audit Trail links a person; otherwise, or with no name to show, their name.
+ * Who imported a file, or added a template: for a viewer who may open Access Control, a chip that opens the
+ * person on its People tab, as the Audit Trail links a person; otherwise, or with no name to show, their name.
  */
-const ImportedBy = ({ id, name, linked }) => (linked && id && name
+export const ImportedBy = ({ id, name, linked }) => (linked && id && name
   ? <RecordChip kind="user_roles" to={personUrl(id)} name={name} />
   : <PersonName name={name} id={id} emailOnHover fallback="someone" />)
+
+/** Whether `ImportedBy` opens the person on Access Control: whether the rail lets this role open it. */
+export function useCanOpenPeople(userRole) {
+  return useMemo(() => {
+    const page = TABS.find(t => t.id === 'access-control')
+    return Boolean(page) && tabIsVisible(page, () => true, userRole)
+  }, [userRole])
+}
 
 /** A catalog metric that uses a file, as a chip that opens it on the Metrics page. */
 const MetricInUse = ({ metric }) => (
@@ -108,10 +116,7 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
 
   const names = useDisplayNames(files.map(f => f.imported_by))
   // Whether Imported by opens the person on Access Control, as the rail decides who may open it.
-  const canOpenPeople = useMemo(() => {
-    const page = TABS.find(t => t.id === 'access-control')
-    return Boolean(page) && tabIsVisible(page, () => true, userRole)
-  }, [userRole])
+  const canOpenPeople = useCanOpenPeople(userRole)
   const deniedTitle = requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE)
 
   // The ids a catalog metric carries, as its own or a further one: a concept with one is in use.

@@ -153,7 +153,9 @@ A run reads the historian, judges each device, and writes the alerts. It writes 
 alert is written, so acknowledging, suppressing and sending one work as they do for the rest.
 
 - **A run reads the latest value of each metric an automation watches.** It asks the historian once
-  for each metric, and names only the devices that metric is watched on. A derived metric's current
+  for each metric. A metric watched on 150 devices or more is read on every device that publishes
+  it, and the run keeps the devices it watches. Naming that many devices would cost the historian
+  more. A metric watched on fewer devices is read on those devices only. A derived metric's current
   value is [computed from the minutes](#a-threshold-on-a-derived-metric) instead.
 - **The latest value is compared, whenever it arrived.** A device that sends a reading only when it
   changes is compared by its last reading. A value that is a flag, a text or not a number is no

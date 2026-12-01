@@ -44,6 +44,7 @@ import { CardHeading } from '../common/CardHeading'
 import { TabStrip } from '../common/TabStrip'
 import { FiltersPopover } from '../common/FiltersPopover'
 import { FilterCheck, FilterDropdown, FilterList } from '../common/FilterChecklist'
+import { devicesInGroupUrl } from '../../routes'
 import { REPLAY_LANES_LABEL, REPLAY_LANES_TIP } from '../../utils/replayLanes'
 import { ApproveQuarantineModal } from '../modals/ApproveQuarantineModal'
 import { ArchiveModal } from '../modals/ArchiveModal'
@@ -733,9 +734,25 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     [areas]
   )
 
-  /** A device's metric groups as tags, in their own case: names, not records and not states. */
-  const metricGroupTags = (device) => deviceTagList(device, schemasForDevice(device, schemas))
-    .map(tag => ({ key: tag, className: 'chip', content: tag }))
+  /**
+   * A device's metric groups as tags in their own case, each a link that sets the Metric groups filter
+   * to that group alone, as a record's chip opens one record. Names, not records and not states, so no
+   * icon and no dot. `onPick` follows the filter's change: the drawer closes onto the list.
+   */
+  const metricGroupTags = (device, onPick) => deviceTagList(device, schemasForDevice(device, schemas))
+    .map(tag => ({
+      key: tag,
+      label: tag,
+      chip: (
+        <RecordChip
+          icon={null}
+          to={devicesInGroupUrl(tag)}
+          name={tag}
+          title={`Show the devices in ${tag}`}
+          onNavigate={() => { setTagFilter([tag]); onPick?.() }}
+        />
+      ),
+    }))
 
   /**
    * The gateway serving a device, as a chip that opens it on the Gateways page, its live status the
@@ -809,6 +826,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     { key: 'area', chosen: areaFilter, values: a => (a.effective_area_id ? [a.effective_area_id] : []) },
     { key: 'cell', chosen: cellFilter, values: cellLanesOf },
     { key: 'status', chosen: statusFilter, values: statusesOf },
+    // A facet, so the button's count is this facet's own: what pressing it shows, over what every
+    // other filter lets through. A replay lane the list hides is not counted.
+    { key: 'attention', chosen: attentionOnly ? [true] : [], values: a => (needsAttention(a) ? [true] : []) },
   ], (a) => {
     // A device in the Quarantine queue belongs to its tab and nowhere else; an archived one is listed
     // with the archived. The two lists come from different sources, so the separation is enforced here.
@@ -817,7 +837,6 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     // a playback starts, which would otherwise double the list. Not a lifecycle, which is the
     // archived axis; a shadow can be archived or not.
     if (!showShadows && a.shadow_of) return false
-    if (attentionOnly && !needsAttention(a)) return false
     if (searchQuery) {
       // Searchable by everything an engineer might paste in: the friendly name, the internal
       // UUID (for log correlation), the issued Sparkplug id and the one the device publishes under.
@@ -861,13 +880,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   const [filteredAssets, rosterSort] = useSortableRows(matchingAssets, rosterSortColumns, { active: view === 'registered' })
   const [quarantineRows, quarantineSort] = useSortableRows(quarantine, QUARANTINE_SORT, { active: view === 'quarantine' })
 
-  // Counts only what the Needs attention filter can reveal; quarantined devices are counted by the
-  // Quarantine queue instead. `needsAttention` is rebuilt every render, so its inputs are the
-  // dependencies.
-  const attentionCount = useMemo(
-    () => assets.filter(a => !isInQueue(a) && needsAttention(a)).length,
-    [assets, gatewayById, cellById, findingsFor]
-  )
+  // The attention facet's count: exactly the rows pressing Needs attention shows, so the two cannot
+  // disagree. Quarantined devices are counted by the Quarantine queue instead.
+  const attentionCount = facetCounts.attention.get(true) ?? 0
   // Counted across every device, not the filtered list: it is the number the toggle reveals.
   // Quarantined lanes are excluded as attentionCount excludes them.
   const shadowCount = useMemo(
@@ -1157,7 +1172,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           width="md"
         />
 
-        <Tooltip text="Devices late with their first birth, publishing unmodelled metrics or values out of vocabulary, with no cell, or in a cell apart from their gateway's.">
+        <Tooltip text="Devices late with their first birth, publishing unmodelled metrics or values out of vocabulary, with no cell, or in a cell apart from their gateway's. Counted among those the other filters show.">
           <button
             className={`btn btn-sm ${attentionOnly ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => setAttentionOnly(v => !v)}
@@ -1422,8 +1437,8 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                           )}
                         </td>
                         <td className="fit-1100">
-                          {/* Names in their own case, not records: one line of those that fit, then
-                              "and N more", which opens the device's details. */}
+                          {/* Names in their own case, each a link to the list filtered to it: one line
+                              of those that fit, then "and N more", which opens the device's details. */}
                           <TagList
                             line
                             tags={metricGroupTags(a)}
@@ -1953,9 +1968,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           },
           {
             label: 'Metric groups',
-            // Every group, as the table's tags.
+            // Every group, as the table's tags; one sets the filter and closes the drawer onto the list.
             value: (() => {
-              const tags = metricGroupTags(selectedDevice)
+              const tags = metricGroupTags(selectedDevice, () => setSelectedId(''))
               return tags.length ? <TagList tags={tags} limit={tags.length} /> : null
             })(),
             full: true,

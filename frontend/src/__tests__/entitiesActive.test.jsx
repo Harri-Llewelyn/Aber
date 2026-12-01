@@ -42,7 +42,7 @@ const DEVICE = row('devices', uuid(4), 'Lathe 10', {
   second_ids: ['deva00000000000400080000', 'plc-10'], area_id: AREA.id, cell_id: CELL.id, gateway_id: GATEWAY.id,
 })
 const HELD = row('devices', uuid(5), 'Lathe 9', { second_ids: ['devb00000000000400080000'], variant: 'quarantined' })
-const SCHEMA = row('schemas', uuid(6), 'Lathe_Schema', { variant: 'archived', second_ids: ['https://example.org/lathe'] })
+const SCHEMA = row('schemas', uuid(6), 'Lathe_Schema', { variant: 'draft', second_ids: ['https://example.org/lathe'] })
 const METRIC = row('metric_catalog', uuid(7), 'Axes/TEMP', { second_ids: ['0112/2///61987#ABA951#009', 'https://example.org/temp'] })
 const DERIVED = row('metric_catalog', uuid(8), 'Parts/RATE', { variant: 'derived' })
 const AUTOMATION = row('automations', uuid(9), 'Coolant is low', { second_ids: ['coolant-low'], page_id: 'coolant-low', variant: 'disabled' })
@@ -130,9 +130,11 @@ describe('the Active tab', () => {
     expect(cells('Axes/TEMP')[2]).toHaveTextContent('0112/2///61987#ABA951#009 · https://example.org/temp')
     expect(cells('Axes/TEMP')[2].querySelector('.overflow-text')).not.toBeNull()
     expect(cells('Machine Shop')[2]).toHaveTextContent('—')
-    for (const [name, badge] of [['Lathe 9', 'Quarantined'], ['Lathe_Schema', 'Archived version'], ['Parts/RATE', 'Derived'], ['Coolant is low', 'Disabled']]) {
+    for (const [name, badge] of [['Lathe 9', 'Quarantined'], ['Lathe_Schema', 'Draft'], ['Parts/RATE', 'Derived']]) {
       expect(cells(name)[0]).toHaveTextContent(badge)
     }
+    // Whether an automation is on is the Automations page's to say.
+    expect(cells('Coolant is low')[0].querySelector('.badge')).toBeNull()
   })
 
   it('sorts by a column, held in the address', async () => {

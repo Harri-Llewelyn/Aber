@@ -12,7 +12,8 @@ import { plural } from '../../utils/format'
  * documents, whose `isUsed`, `isActionable`, `onUse`, `metaFor`, `tooltipFor`, `idFor` and `noteFor`
  * decide what a chip says and does; `isOpen(key)` and `toggle(key)` are the caller's (`useOpenGroups`). A tab's
  * `actionFor(section)` is drawn at the end of a section's heading: an act on the section as a whole, such as
- * building a schema from a template.
+ * building a schema from a template. A section's `detail` is a fact drawn after its count, cut before its name
+ * is, such as a template the site added.
  * Each section carries its key as `data-section`, so a caller can scroll to one.
  * VocabularyPanel draws the standards' tabs with it, and a tab with a panel of its own (Imported) draws
  * its concepts with it, so a chip looks and acts the same on every tab.
@@ -39,6 +40,7 @@ export function VocabularySections({ sections, tab: active, canAddMetric, isOpen
                 label={section.title}
                 count={section.items.length}
                 countLabel={plural(section.items.length, 'entry', 'entries')}
+                detail={section.detail}
                 controls={bodyId}
               />
               {section.hint && <HelpTip label={`About ${section.title}`} text={section.hint} />}

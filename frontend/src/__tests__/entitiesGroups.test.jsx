@@ -87,7 +87,7 @@ describe('the groups', () => {
     await show()
     expect(opened()).toEqual([])
     expect(names()).toEqual([])
-    expect(headings().map(b => b.querySelector('.group-heading-label').textContent)).toEqual(['Areas', 'Gateways', 'Devices', 'Schemas'])
+    expect(headings().map(b => b.querySelector('.group-heading-label').textContent)).toEqual(['Areas', 'Gateways', 'Devices', 'Schema Versions'])
   })
 
   it('say how many rows they hold, drawn after the name and heard as words', async () => {
@@ -174,7 +174,7 @@ describe('Expand all', () => {
     expect(button.closest('.groups-header').firstElementChild).toContainElement(button)
     expect(button.closest('.groups-header').nextElementSibling).toHaveClass('table-wrap')
     fireEvent.click(button)
-    expect(opened()).toEqual(['Areas', 'Gateways', 'Devices', 'Schemas'])
+    expect(opened()).toEqual(['Areas', 'Gateways', 'Devices', 'Schema Versions'])
     all('Collapse all')
     expect(opened()).toEqual([])
   })
@@ -249,7 +249,7 @@ describe('a search', () => {
     api.findEntities.mockResolvedValue([DEVICE, SCHEMA])
     await show({ url: '/entities?find=lathe' })
     await waitFor(() => expect(names()).toEqual(['Lathe 10', 'Lathe_Schema']))
-    expect(said()).toEqual(['Devices· 1, 1 device', 'Schemas· 1, 1 schema'])
+    expect(said()).toEqual(['Devices· 1, 1 device', 'Schema Versions· 1, 1 schema'])
   })
 
   it('opens one a person had closed, and leaves them as they were once it is cleared', async () => {
@@ -343,7 +343,7 @@ describe('an address that names a kind', () => {
     await show({ url: '/entities?find=lathe&kind=devices' })
     await waitFor(() => expect(names()).toEqual(['Lathe 10']))
     type('lathe ')
-    await waitFor(() => expect(opened()).toEqual(['Devices', 'Schemas']))
+    await waitFor(() => expect(opened()).toEqual(['Devices', 'Schema Versions']))
     expect(address()).not.toContain('kind=')
   })
 

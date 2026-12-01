@@ -4044,6 +4044,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | Function | Final form | Asks | Why |
 | :--- | :--- | :--- | :--- |
 | `acknowledge_alert()` | `0231` | no | An Operator's write as much as a manager's: acknowledging an alert changes no platform state. |
+| `add_site_template()` | `0353` | yes | Adds a submodel template read from an AAS file: Administrator only |
 | `app_approvals()` | `0217` | no | A read: who allows an app. |
 | `apply_automations()` | `0256` | yes | Applies a document of automations (a preview too: the same call) |
 | `apply_derived_metrics()` | `0297` | yes | Applies a document of derived metrics: adds the new and changes a description (a preview too: the same call) |
@@ -4110,6 +4111,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `release_backup()` | `0001` | yes | Releases a kept backup |
 | `relocate_devices()` | `0165` | yes | Moves devices between cells |
 | `remove_app()` | `0217` | yes | Removes an app |
+| `remove_site_template()` | `0353` | yes | Removes a submodel template the site added, and its elements |
 | `remove_site_vocabulary()` | `0306` | yes | Removes an imported vocabulary and its concepts |
 | `request_backup()` | `0001` | yes | Takes a backup |
 | `revoke_service_principal()` | `0001` | yes | Revokes a machine identity |
@@ -4959,6 +4961,10 @@ is still one metric at a time with each metric's devices in the filter.
 that a pair on a derived metric has a value: the read above finds nothing for one, since no device
 publishes its name. See *A threshold automation reads a derived metric (0283)*. A measured metric is
 read as it was.
+
+**`0351` reads a measured metric watched on 150 devices or more whole**, by its name alone, and joins
+it to its pairs in the platform database. Carrying that many ids took 18 s a run at 1,000 devices of
+ten metrics. See *The evaluator reads a metric watched on many devices whole (0351)*.
 
 ### A threshold automation raises its alert from the database (0271)
 
@@ -7710,8 +7716,9 @@ Active, Archived and Retired.
 | `areas`, `cells`, `gateways`, `devices`, retired | the Sparkplug id and the reported identity it had | `replay_lane` | none: it has no page |
 
 - **`kind` is the word `audit_trail.entity_type` uses,** so a row's link to its Audit Trail needs no mapping.
-- **`state` is the archive lifecycle's alone.** Only an area, a cell, a gateway or a device can be archived and
-  deleted from the archive. So a superseded schema version, a deprecated metric and a disabled automation are
+- **`state` is the archive lifecycle's,** and a replaced schema version's. Only an area, a cell, a gateway or a
+  device can be archived and deleted from the archive. A schema version a newer one replaced is `archived` as
+  well (`0356`), with nothing to restore, delete or purge. A deprecated metric and a disabled automation are
   `active`, and `variant` says which. A quarantined device is in service, as every count says.
 - **`second_ids` holds ids and never a subject's.** A capture is of a device, whose id is in `device_id`. Were the
   device's Sparkplug id in the capture's `second_ids`, that id would name two rows and open neither.
@@ -11733,16 +11740,14 @@ and get from an asset id, such as the serial number on a machine, to its shell t
 **What is verified, and by what.** Three results, each covering only what it tests:
 
 - **IDTA's own test engine, `aas-test-engines` 1.0.3: not compliant.** It tests the read profiles
-  `aas-api` declares for the AAS Repository and the Submodel Repository. 15 of the first's 25
-  operations pass, and 12 of the second's 23. That was measured on 2026-11-30 on a private database
-  of five devices, and CI holds each pass (`test-harness/aas_conformance.py`). Four of the passes hold
+  `aas-api` declares for the AAS Repository and the Submodel Repository. 25 of the first's 25
+  operations pass, and 22 of the second's 23. That was measured on 2026-11-30 on a private database
+  of 305 devices, and CI holds each pass (`test-harness/aas_conformance.py`). Four of the passes hold
   whatever `aas-api` answers: `GetThumbnail`, `GetFileByPath` (the first submodel holds no File),
-  and `GetSubmodelElementByPath`'s `-Metadata` and `-Path`. So what is shown to work is listing
-  shells and finding them by `idShort` and asset id, and reading a shell and its asset information.
-  So is reading submodels and their elements, whole or in their ValueOnly form, a page at a time.
-- **The rest fail for one reason, not a deliberate one.** The `$metadata`, `$reference` and `$path`
-  modifiers and `/serialization` are not served. So not *Compatible* either: that would claim that
-  what `aas-api` serves passes.
+  and `GetSubmodelElementByPath`'s `-Metadata` and `-Path`.
+- **The one failure is deliberate.** `/submodels/$path` is not served: an idShortPath names an
+  element inside one submodel, so a list of them across submodels names nothing. So not
+  *Compatible* either: that would claim that what `aas-api` serves passes.
 - **The Registry and Discovery are read by our own suites.** IDTA's suites for the AAS Registry,
   the Submodel Registry, Discovery and the ConceptDescription Repository are for its members only.
   `aas-api/registry_test.ts` and `discovery_test.ts` hold the projection and the matching.
@@ -11754,8 +11759,8 @@ both. So each profile `/description` declares is a read-only SSP-002 one.
 
 **The base URL** is `https://api.<domain>/functions/v1/aas-api` on a site, and
 `http://api.localhost/functions/v1/aas-api` on the development stack. A client adds `/shells`,
-`/submodels`, `/concept-descriptions`, `/shell-descriptors`, `/lookup/shells` and `/description`
-after it.
+`/submodels`, `/concept-descriptions`, `/shell-descriptors`, `/lookup/shells`, `/serialization` and
+`/description` after it.
 
 **What a request sends** is a bearer token in `Authorization`, and nothing else:
 
@@ -11916,19 +11921,41 @@ sends back the one a page returned.
 - **`/submodels` counts submodels.** Its cursor names the next submodel by its device and its place
   there, so a page may end part way through a device's submodels.
 - **A shell's submodel references and a submodel's elements** are paged by their ids and idShorts, as
-  the Registry pages a shell's submodel descriptors.
-- **`level` and `extent` are read only to refuse a value IDTA-01002 does not define,** with `400`.
-  Every answer is the whole element, as `deep` asks. No submodel holds a Blob, so either `extent`
-  gives the same answer.
+  the Registry pages a shell's submodel descriptors. The elements' `/$path` is paged by the paths
+  themselves.
+- **A `level` or `extent` IDTA-01002 does not define is refused,** with `400`. Only `/$path` reads
+  `level=core`: every other answer is the whole element, as `deep` asks. No submodel holds a Blob, so
+  either `extent` gives the same answer.
 - **One element's ValueOnly form is an object,** `{"<idShort>": value}`, as each item of the
   element list is. An item of a list has no idShort, so it is its form alone.
+
+**A path's last segment may ask for another form,** as IDTA-01002 defines them. Each is served where
+the specification defines it, and any other answers `404`.
+
+- **`/$reference`** is a ModelReference to the shell, submodel or element. An element's keys are its
+  submodel's id, then one key for each step of its path, a list's item keyed by its index.
+- **`/$metadata`** is a submodel without its elements, or an element without its value.
+- **`/$path`** lists the idShortPaths below a submodel, or below a collection, a list or an entity,
+  each before those under it. `level=core` keeps one level. Any other element has none, so it
+  answers `400`. `/submodels/$path` is not served, as above.
+- **`/$value`** is the ValueOnly form, as before.
+
+**`/serialization` is one Environment of the shells and submodels a client names.** `aasIds` and
+`submodelIds` each take a base64url-encoded id, and may repeat, up to 100 ids in all.
+
+- **A named shell comes with its whole Environment,** as `aas-export` builds it: the shell, its
+  submodels and their ConceptDescriptions.
+- **A named submodel comes alone,** with its shell's ConceptDescriptions.
+- **`includeConceptDescriptions=false` leaves the ConceptDescriptions out.**
+- **An id nobody publishes answers `404`,** and naming none answers an empty Environment, not every
+  shell.
+- **It is JSON only.** `aas-export` writes the `.aasx` package.
 
 **What is not served:**
 
 - the Submodel Registry (`/submodel-descriptors`): each shell's descriptor carries its submodels';
 - writes, as above;
-- the `$metadata`, `$reference` and `$path` modifiers, which answer `404`, or `400` straight
-  after `/shells` or `/submodels`, where they are read as an identifier. Only `/$value` is handled;
+- `/submodels/$path`, and the forms IDTA-01002 does not define, such as a shell's `$metadata`;
 - a search of the submodels or the ConceptDescriptions. `GET /submodels` ignores `semanticId` and
   `idShort`, and `GET /concept-descriptions` ignores `idShort`, `isCaseOf` and
   `dataSpecificationRef`.

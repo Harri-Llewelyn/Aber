@@ -99,6 +99,13 @@ export default function check() {
           if (pages.length === 0) offences.push(`${file}: could not read ENTITY_PAGES`);
           continue;
         }
+        // The Audit Trail's record, on the page trailRecordLink() names: ENTITY_PAGES's, or Entities.
+        if (label === 'View in ${selectedLink.page}' && url.startsWith('selectedLink.to')) {
+          const pages = [...read('frontend/src/utils/entityPages.js').matchAll(/type: '[A-Za-z]+',\s+page: '([^']+)'/g)].map((x) => x[1]);
+          for (const p of [...pages, 'Entities']) if (!PAGES.has(p)) offences.push(`${file}: trailRecordLink() opens ${p}, which the rail does not name`);
+          if (pages.length === 0) offences.push(`${file}: could not read ENTITY_PAGES`);
+          continue;
+        }
         const name = label.match(/^View in ([A-Z][A-Za-z ]+?)(?: \(\$\{.+\}\))?$/)?.[1];
         if (!name || !PAGES.has(name)) {
           offences.push(`${at}: "${label}" opens a page, so it is named View in <page>, with the page's name in the rail`);

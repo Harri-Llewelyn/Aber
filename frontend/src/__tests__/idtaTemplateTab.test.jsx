@@ -79,7 +79,7 @@ describe('the Templates tab of the Vocabulary page', () => {
     const labels = [...tabBar().querySelectorAll('a')].map(a => a.textContent)
     expect(labels.slice(-2)).toEqual(['Templates', 'Imported'])
     expect(tabLink(/Templates/).querySelector('.section-count')).toBeNull()
-    expect(getByTooltip(/^IDTA submodel templates/)).toBe(tabLink(/Templates/))
+    expect(getByTooltip(/^Submodel templates/)).toBe(tabLink(/Templates/))
   })
 
   it('is at the address the sidebar gives it, which names the browser tab', () => {
@@ -174,7 +174,7 @@ describe('the Templates tab of the Vocabulary page', () => {
     fireEvent.click(rows()[0])
     expect(onUseEntry).not.toHaveBeenCalled()
     expect(cardEl().querySelector('.card-heading-description').textContent).toBe(
-      'What each IDTA template asks a submodel to hold, not what a device publishes.')
+      'What each submodel template asks a submodel to hold, not what a device publishes.')
   })
 
   it('is the same for a viewer who may not add a metric', async () => {

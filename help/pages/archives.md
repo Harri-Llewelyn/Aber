@@ -6,7 +6,7 @@ This page lists every entity this site has. An entity is anything Aber keeps und
 - To see what is in service, of every kind, in one list.
 - To bring back something archived, or to delete it for good.
 
-It has three tabs. **Active** lists what is in service. **Archived** lists what was taken out of service and can come back. **Retired** lists what was deleted.
+It has three tabs. **Active** lists what is in service. **Archived** lists what was taken out of service, and the schema versions that newer ones replaced. **Retired** lists what was deleted.
 
 ## Open a group
 
@@ -42,7 +42,7 @@ If the whole of the ID names one entity, its panel opens, on the tab that lists 
 
 The **Active** tab lists what is in service:
 
-- **Name** is what the entity is called. A capture is named for what it recorded, and a backup by its stamp. A metric that Aber computes is marked **Derived** beside its name. A schema version that a newer one replaced is marked **Archived version**.
+- **Name** is what the entity is called. A capture is named for what it recorded, and a backup by its stamp. A metric that Aber computes is marked **Derived** beside its name. A schema version not yet published is marked **Draft**.
 - **UUID** is the entity's own ID. Select it to copy it. Nothing changes it, and a deleted entity's is not used again.
 - **Second IDs** are the other IDs it goes by. An ID too long for its column slides into view when you point at it.
 
@@ -65,7 +65,7 @@ Select a row to open its panel. It starts with the UUID and the description. The
 
 ## Archived entities
 
-The **Archived** tab lists the areas, cells, gateways and devices taken out of service.
+The **Archived** tab lists the areas, cells, gateways and devices taken out of service. It also lists each schema version that a newer one replaced, under **Schema Versions**.
 
 Taking something out of service has two steps. Archiving is the step you can undo. The record, its history and its identifiers are all kept, but nothing that reads the live plant counts it any more. Deleting is the second step, and this page is the only place it happens.
 
@@ -79,12 +79,14 @@ Select a row to open its panel. It shows what an active entity's panel does, and
 
 **Restore**, **Export Bundle…** and **Permanent Delete** need the archive permission (Administrator or Shopfloor Manager). Without it they are greyed out, and say who can use them.
 
-- **Auto-purge** is the timer: the date the archived record will be removed for good. It is chosen when the entity is archived. Within a week of that date it turns red and shows a warning icon. The panel then says so at its top. An entity marked **Never auto-purged** is kept until someone deletes it. When the timer deletes an area, its plan is removed within the hour after.
+- **Auto-purge** is the timer: the date the archived record will be removed for good. It is chosen when the entity is archived. Within a week of that date it turns red and shows a warning icon. The panel then says so at its top. An area, cell, gateway or device marked **Never auto-purged** is kept until someone deletes it. When the timer deletes an area, its plan is removed within the hour after.
 - **Held** takes the place of the date on a gateway that a playback was published as. The record of each playback is kept, and it names that gateway. So neither the timer nor **Permanent Delete** removes the gateway. Restore it, or leave it archived.
 - Archiving a gateway also disables its broker credential and archives its repository in the forge. Restore brings the repository back, but not the credential: issue a new one once the gateway is restored.
 - **UUID** and **Archived At** are the two facts to quote when the question is whether something was taken out on purpose.
 
 Archiving an area changes nothing beneath it. Its cells stay filed in it, and every topic under its name keeps that name. The Site Map leaves it off unless archived areas are shown there. Only deleting an area takes its cells out of it.
+
+**A schema version under Schema Versions** was archived when a newer version of its schema was published. Nobody archived it here, so it has no **Restore**, no **Permanent Delete** and no auto-purge: its panel says so. It stays as the record of what that version said. **View in Schemas** opens it on the Schemas page, with the archived versions shown.
 
 ## Retired entities
 

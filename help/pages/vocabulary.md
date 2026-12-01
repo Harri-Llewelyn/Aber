@@ -1,6 +1,6 @@
 ## What this page is for
 
-This page holds reference vocabularies: the published sets of terms that industrial standards define. Use them to label a metric in this deployment with the same term somebody else's system already uses. The standards are for reading, and nothing in them is edited. The **Templates** tab lists the IDTA submodel templates, and [The Templates tab](#the-templates-tab) says how to read one. The **Imported** tab holds vocabularies your own site brought in. [The Imported tab](#the-imported-tab) says how.
+This page holds reference vocabularies: the published sets of terms that industrial standards define. Use them to label a metric in this deployment with the same term somebody else's system already uses. The standards are for reading, and nothing in them is edited. The **Templates** tab lists the submodel templates, and [The Templates tab](#the-templates-tab) says how to read one. The **Imported** tab holds vocabularies your own site brought in. [The Imported tab](#the-imported-tab) says how.
 
 ## What the controls do
 
@@ -80,7 +80,7 @@ The readings an automated guided vehicle (AGV) reports in the `state` message of
 
 ## The Templates tab
 
-The Templates tab lists **submodel templates** from IDTA, the Industrial Digital Twin Association. A submodel is one part of an Asset Administration Shell, such as its nameplate. A template says which elements a submodel of that kind holds.
+The Templates tab lists **submodel templates**. A submodel is one part of an Asset Administration Shell, such as its nameplate. A template says which elements a submodel of that kind holds. Aber comes with three from IDTA, the Industrial Digital Twin Association. An Administrator can add others: see [Add a template](#add-a-template).
 
 To read a template:
 
@@ -94,7 +94,7 @@ To read a template:
 - **Not stated** means the template does not say how many. A dash in place of an id means it gives none.
 - **Under a name** is what the template says of the element, and the example it gives. Many elements have neither. The definitions IEC CDD and ECLASS wrote are left out, because those bodies license them separately.
 
-Three templates are listed:
+Aber comes with three templates:
 
 - **Digital Nameplate** (IDTA 02006): who made a machine, its serial number and its markings. Its `AddressInformation` has nothing inside it here. Its elements are the ones inside `ContactInformation` in Contact Information, below.
 - **Contact Information** (IDTA 02002): how to reach a manufacturer. A Digital Nameplate takes its address from here. The Nameplate needs `Street`, `Zipcode`, `CityTown` and `NationalCode`, though this template marks them optional.
@@ -102,9 +102,26 @@ Three templates are listed:
 
 **Build Schema** at the end of a template's heading opens **Build Schema from Template** on the [Schemas page](schemas.md), with that template chosen. It ticks the catalog metrics that fill the template's elements. Only a role that may build schemas can use it.
 
-**A template is for looking up.** Nothing on this tab starts a metric or changes anything, and every role sees the same. Listing a template does not make a device's export conform to it. A device's Digital Nameplate says what that takes, on the [Devices page](devices.md).
+**A template is for looking up.** Nothing on this tab starts a metric, and every role sees the same. Listing a template does not make a device's export conform to it. A device's Digital Nameplate says what that takes, on the [Devices page](devices.md).
 
-The elements come from IDTA's own files, which are under CC BY 4.0. The credit is on the tab, and the licence is linked from it.
+The elements of the three come from IDTA's own files, which are under CC BY 4.0. The credit is on the tab, and the licence is linked from it.
+
+## Add a template
+
+Add a template IDTA published after this release, or one of your own. Only an Administrator can add or remove one. The buttons are greyed for anyone else.
+
+1. Open the **Templates** tab and press **Add Template**.
+2. Drop a file on the zone, or click the zone to choose one. It can be an `.aasx` package, or an AAS JSON or XML file, with one submodel of kind Template. Aber reads it in your browser. Nothing is written yet.
+3. Read what the file holds: the template's id and how many elements it has.
+4. Check the name, version and IDTA number. They start as the file suggests them. Leave the number empty for a template IDTA did not publish.
+5. Press **Add Template**.
+
+- **It is read as Aber reads its own templates.** A file Aber cannot read is refused, and the message names the element it stopped at. The texts IEC CDD and ECLASS wrote are left out, and the ids stay.
+- **A template is added once.** One Aber comes with is refused, and so is one your site added already. To take a later release of one you added, remove it first.
+- **Your site's templates are listed after the others, marked "added here".** Open one to see who added it, and when.
+- **Remove Template** is inside an added template's section. A template that a schema version is built from stays. The dialog names each version, a link to it on the Schemas page.
+- **"Set aside"** marks a template your site added that a later release of Aber now comes with. Aber's copy is the one used, so nothing uses yours. Remove it.
+- **Adding and removing are in the Audit Trail,** with who did it.
 
 ## The Imported tab
 

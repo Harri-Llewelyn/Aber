@@ -2515,6 +2515,29 @@ const apiMethods = {
     return data;
   },
 
+  /**
+   * Add a submodel template read from an AAS file (`add_site_template()`, 0353). `template` describes it
+   * (template_id, name, number, version, source_format, sha256) and `elements` are its rows, as
+   * utils/submodelTemplate.js reads them. The database checks every element again and refuses in a
+   * sentence, shown as it came: an element it would not store, an id Aber seeds or the site holds, a
+   * caller who is not an Administrator behind the second factor. Returns `{ id, template_id, elements }`.
+   */
+  addSiteTemplate: async (template, elements) => {
+    const { data, error } = await supabase.rpc('add_site_template', { p_template: template, p_elements: elements });
+    if (error) throw new Error(error.message || 'Could not add the template');
+    return data;
+  },
+
+  /**
+   * Remove a template the site added, and its elements (`remove_site_template()`, 0353). One a schema
+   * version is built from is refused, naming the versions. Returns `{ id, name, version, elements }`.
+   */
+  removeSiteTemplate: async (id) => {
+    const { data, error } = await supabase.rpc('remove_site_template', { p_id: id });
+    if (error) throw new Error(error.message || 'Could not remove the template');
+    return data;
+  },
+
   /** Enable or disable the automation with this key. Returns its row. */
   setAutomationEnabled: async (key, enabled) => {
     const { data, error } = await supabase.rpc('set_automation_enabled', { p_key: key, p_enabled: enabled });
@@ -3454,7 +3477,18 @@ const apiMethods = {
         auto_delete_at: d.auto_delete_at
       }));
 
-      const combined = [...areas, ...cells, ...gateways, ...devices]
+      // A schema version a newer one replaced is archived in the directory alone (0356): the publish
+      // archived it, so it has no archived_at, no timer and none of the lifecycle's acts. It goes with
+      // the directory's read, so without that read it is not listed.
+      const versions = (directoryRes.data || []).filter(row => row.kind === 'schemas').map(row => ({
+        entity_id: row.id,
+        name: row.name,
+        entity_type: 'schema',
+        archived_at: null,
+        auto_delete_at: null
+      }));
+
+      const combined = [...areas, ...cells, ...gateways, ...devices, ...versions]
         .map(row => ({ ...row, directory: directory.get(`${row.entity_type}s:${row.entity_id}`) || null }));
       combined.sort((a, b) => new Date(b.archived_at || 0) - new Date(a.archived_at || 0));
       return combined;
@@ -4011,14 +4045,25 @@ const apiMethods = {
       return data || [];
     }
 
+    if (path.startsWith('/api/v1/site-templates')) {
+      // The templates a site added (0353), newest first. Every signed-in role reads them; only the two
+      // functions write them. Their elements arrive with every template's, from /api/v1/idta-template-elements.
+      const { data, error } = await supabase
+        .from('site_templates')
+        .select('*')
+        .order('added_at', { ascending: false });
+      if (error) throw error;
+      return data || [];
+    }
+
     if (path.startsWith('/api/v1/idta-template-elements')) {
-      // Reference data (migration 0320), generated from IDTA's submodel templates (CC BY 4.0) and read-only to
-      // the app: every element of each template, nested ones included, in the template's own order. Read in
-      // pages of 1000, the most a server may be set to return, since a further template may pass that.
+      // Every element of every template Aber holds (template_elements, 0353): the ones generated from IDTA's
+      // submodel templates (0320, CC BY 4.0), then the ones the site added, each with `site_template_id`.
+      // Read-only to the app. Read in pages of 1000, the most a server may be set to return.
       const rows = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await supabase
-          .from('idta_template_elements')
+          .from('template_elements')
           .select('*')
           .order('template_id', { ascending: true })
           .order('ordinal', { ascending: true })
@@ -4797,7 +4842,7 @@ const apiMethods = {
       }
     }
 
-    // Editing a draft version: its metric set, description and semantic id. No status guard here
+    // Editing a draft version: its metric set, description, semantic id and template. No status guard here
     // beyond sending only the editable keys: `prevent_active_schema_mutation()` refuses this write
     // against an active or archived row.
     if (path.startsWith('/api/v1/schemas/')) {
@@ -4808,6 +4853,9 @@ const apiMethods = {
       if ('change_description' in body) patch.change_description = emptyToNull(body.change_description);
       // The pair travels together, so clearing the id clears the type with it.
       if ('semantic_id' in body) Object.assign(patch, semanticIdPair(body));
+      // A draft moved to another template, or to none: trg_schemas_template (0342) works out the element
+      // each metric fills again, or clears them.
+      if ('template_id' in body) patch.template_id = body.template_id || null;
 
       const { data, error } = await supabase.from('schemas').update(patch).eq('id', id).select();
       if (error) throw error;
@@ -5083,6 +5131,21 @@ const apiMethods = {
     });
     if (error) throw new Error(error.message || 'Could not search the entities');
     return withHeldAgain(data);
+  },
+
+  /**
+   * The entity_directory rows (0321) the Audit Trail opens a record by, in one read: the kinds whose page
+   * finds them by another id (a capture's subject, a backup's run, an automation's key), the machine
+   * identities, and the retired, which only the Entities page lists. As its reader, so the policies of
+   * the tables beneath decide the rows.
+   */
+  trailDirectory: async () => {
+    const { data, error } = await supabase
+      .from('entity_directory')
+      .select('kind,id,state,variant,page_id')
+      .or('kind.in.(captures,backups,automations,service_principals),state.eq.retired');
+    if (error) throw error;
+    return data || [];
   },
 
   delete: async (path, _options = {}) => {
