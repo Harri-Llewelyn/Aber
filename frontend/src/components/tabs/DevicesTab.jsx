@@ -809,6 +809,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     { key: 'area', chosen: areaFilter, values: a => (a.effective_area_id ? [a.effective_area_id] : []) },
     { key: 'cell', chosen: cellFilter, values: cellLanesOf },
     { key: 'status', chosen: statusFilter, values: statusesOf },
+    // A facet, so the button's count is this facet's own: what pressing it shows, over what every
+    // other filter lets through. A replay lane the list hides is not counted.
+    { key: 'attention', chosen: attentionOnly ? [true] : [], values: a => (needsAttention(a) ? [true] : []) },
   ], (a) => {
     // A device in the Quarantine queue belongs to its tab and nowhere else; an archived one is listed
     // with the archived. The two lists come from different sources, so the separation is enforced here.
@@ -817,7 +820,6 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     // a playback starts, which would otherwise double the list. Not a lifecycle, which is the
     // archived axis; a shadow can be archived or not.
     if (!showShadows && a.shadow_of) return false
-    if (attentionOnly && !needsAttention(a)) return false
     if (searchQuery) {
       // Searchable by everything an engineer might paste in: the friendly name, the internal
       // UUID (for log correlation), the issued Sparkplug id and the one the device publishes under.
@@ -861,13 +863,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   const [filteredAssets, rosterSort] = useSortableRows(matchingAssets, rosterSortColumns, { active: view === 'registered' })
   const [quarantineRows, quarantineSort] = useSortableRows(quarantine, QUARANTINE_SORT, { active: view === 'quarantine' })
 
-  // Counts only what the Needs attention filter can reveal; quarantined devices are counted by the
-  // Quarantine queue instead. `needsAttention` is rebuilt every render, so its inputs are the
-  // dependencies.
-  const attentionCount = useMemo(
-    () => assets.filter(a => !isInQueue(a) && needsAttention(a)).length,
-    [assets, gatewayById, cellById, findingsFor]
-  )
+  // The attention facet's count: exactly the rows pressing Needs attention shows, so the two cannot
+  // disagree. Quarantined devices are counted by the Quarantine queue instead.
+  const attentionCount = facetCounts.attention.get(true) ?? 0
   // Counted across every device, not the filtered list: it is the number the toggle reveals.
   // Quarantined lanes are excluded as attentionCount excludes them.
   const shadowCount = useMemo(
@@ -1157,7 +1155,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           width="md"
         />
 
-        <Tooltip text="Devices late with their first birth, publishing unmodelled metrics or values out of vocabulary, with no cell, or in a cell apart from their gateway's.">
+        <Tooltip text="Devices late with their first birth, publishing unmodelled metrics or values out of vocabulary, with no cell, or in a cell apart from their gateway's. Counted among those the other filters show.">
           <button
             className={`btn btn-sm ${attentionOnly ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => setAttentionOnly(v => !v)}

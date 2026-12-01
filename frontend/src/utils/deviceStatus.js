@@ -120,6 +120,9 @@ export function deviceStatusBadge(device) {
         ? 'Awaiting first birth — provisioned more than 24h ago and has never sent a Sparkplug B '
           + 'DBIRTH. Check that the device is powered, reachable and publishing under the Sparkplug '
           + 'ID this platform issued it'
+        : device.shadow_of
+        ? 'Awaiting first birth — a replay lane publishes only while a playback plays it, and none '
+          + 'has yet. Nothing is wrong'
         : 'Awaiting first birth — registered here and has never sent a Sparkplug B DBIRTH. Nothing '
           + 'is wrong yet: the device has not connected for the first time',
     };
