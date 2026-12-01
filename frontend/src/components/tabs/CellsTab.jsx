@@ -322,8 +322,7 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
     selectedCellGateways.length > 0 && plural(selectedCellGateways.length, 'gateway')
   ].filter(Boolean).join(' and ')
   const selectedCellQuarantined = selectedCellDevices.filter(d => d.is_quarantined).length
-  // What the drawer counts: equipment in service, as the table does.
-  const selectedCellLiveGateways = selectedCell ? liveGateways(selectedCell) : []
+  // What the drawer counts: devices in service, as the table does.
   const selectedCellLiveDevices = selectedCell ? liveDevices(selectedCell) : []
   // The cell's branch of the Areas and Site Map tree: its gateways, each with the devices under it filed
   // here, then its devices with no gateway. A cell's name in it selects that cell here.
@@ -658,12 +657,7 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
         onCopy={showToast}
         title={selectedCell?.cell_name || ''}
         icon={selectedCell && <CellIcon cell={selectedCell} size={16} />}
-        subtitle={selectedCell && (
-          <>
-            <Badge size="sm">{plural(selectedCellLiveGateways.length, 'Gateway')} · {plural(selectedCellLiveDevices.length, 'Device')}</Badge>
-            {selectedCell.is_archived && <ArchivedBadge size="sm" />}
-          </>
-        )}
+        subtitle={selectedCell?.is_archived && <ArchivedBadge size="sm" />}
         warnings={cellWarnings(selectedCell)}
         recordId={selectedCell && { label: 'Cell UUID', value: selectedCell.cell_id }}
         description={selectedCell && { value: selectedCell.description }}

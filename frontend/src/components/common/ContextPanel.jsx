@@ -170,7 +170,7 @@ export function ContextPanel({ open, type, title, icon, subtitle, nav = null, al
               aria-keyshortcuts="Escape"
               tabIndex={open ? 0 : -1}
             >
-              <IconX size={15} />
+              <IconX size={16} />
             </button>
           </Tooltip>
         </div>

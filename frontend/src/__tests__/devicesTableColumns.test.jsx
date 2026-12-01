@@ -139,11 +139,12 @@ describe('the Metric groups column', () => {
   it('names each group in its own case, as a tag and not a badge, and its "and N more" opens the device\'s drawer', async () => {
     await show([device('Press_01')])
     const cell = cellOf('Press_01', 'Metric groups')
-    // Unmeasured in jsdom, the line shows three, in the order the groups sort.
-    const tags = [...cell.querySelectorAll('.tag-list-shown > span')]
+    // Unmeasured in jsdom, the line shows three, in the order the groups sort. Each is a link to the
+    // list filtered to it (metricGroupsFilterTheList.test.jsx).
+    const tags = [...cell.querySelectorAll('.tag-list-shown > .chip')]
     expect(tags.map(t => t.textContent)).toEqual(['AGV', 'Energy', 'MotionDevice'])
     for (const tag of tags) {
-      expect(tag).toHaveClass('chip')
+      expect(tag.tagName).toBe('A')
       expect(tag).not.toHaveClass('badge')
     }
     expect(drawerOpen()).toBe(false)

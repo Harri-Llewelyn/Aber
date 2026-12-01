@@ -105,7 +105,7 @@ function HelpExpandButton({ expanded, onChange }) {
         {...trigger}
         onClick={() => { onTipClick(); onChange(!expanded) }}
       >
-        {expanded ? <IconChevronsRightLeft size={15} /> : <IconChevronsLeftRight size={15} />}
+        {expanded ? <IconChevronsRightLeft size={16} /> : <IconChevronsLeftRight size={16} />}
       </button>
       <TooltipBubble {...tooltip.bubble} text={expanded ? 'Shrink the help panel' : 'Expand the help panel'} />
     </>

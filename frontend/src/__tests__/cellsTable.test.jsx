@@ -157,8 +157,9 @@ describe('assigned gateways and devices', () => {
 
     fireEvent.click(within(table()).getByText('Assembly Line 1'))
     await waitFor(() => expect(panel()).toBeTruthy())
-    expect(within(panel()).getByText('1 Gateway · 1 Device')).toBeTruthy()
+    // The tree's label says the count, so the subtitle does not say it again.
     expect(within(panel()).getByText('Gateways and Devices (1/1 online)')).toBeTruthy()
+    expect(panel().querySelector('.context-panel-subtitle')).toBeNull()
     expect(panel().querySelector('.place-tree')).not.toHaveTextContent('CNC_Old')
   })
 

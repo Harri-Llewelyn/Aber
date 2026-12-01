@@ -44,6 +44,7 @@ import { CardHeading } from '../common/CardHeading'
 import { TabStrip } from '../common/TabStrip'
 import { FiltersPopover } from '../common/FiltersPopover'
 import { FilterCheck, FilterDropdown, FilterList } from '../common/FilterChecklist'
+import { devicesInGroupUrl } from '../../routes'
 import { REPLAY_LANES_LABEL, REPLAY_LANES_TIP } from '../../utils/replayLanes'
 import { ApproveQuarantineModal } from '../modals/ApproveQuarantineModal'
 import { ArchiveModal } from '../modals/ArchiveModal'
@@ -733,9 +734,25 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     [areas]
   )
 
-  /** A device's metric groups as tags, in their own case: names, not records and not states. */
-  const metricGroupTags = (device) => deviceTagList(device, schemasForDevice(device, schemas))
-    .map(tag => ({ key: tag, className: 'chip', content: tag }))
+  /**
+   * A device's metric groups as tags in their own case, each a link that sets the Metric groups filter
+   * to that group alone, as a record's chip opens one record. Names, not records and not states, so no
+   * icon and no dot. `onPick` follows the filter's change: the drawer closes onto the list.
+   */
+  const metricGroupTags = (device, onPick) => deviceTagList(device, schemasForDevice(device, schemas))
+    .map(tag => ({
+      key: tag,
+      label: tag,
+      chip: (
+        <RecordChip
+          icon={null}
+          to={devicesInGroupUrl(tag)}
+          name={tag}
+          title={`Show the devices in ${tag}`}
+          onNavigate={() => { setTagFilter([tag]); onPick?.() }}
+        />
+      ),
+    }))
 
   /**
    * The gateway serving a device, as a chip that opens it on the Gateways page, its live status the
@@ -1422,8 +1439,8 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                           )}
                         </td>
                         <td className="fit-1100">
-                          {/* Names in their own case, not records: one line of those that fit, then
-                              "and N more", which opens the device's details. */}
+                          {/* Names in their own case, each a link to the list filtered to it: one line
+                              of those that fit, then "and N more", which opens the device's details. */}
                           <TagList
                             line
                             tags={metricGroupTags(a)}
@@ -1953,9 +1970,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           },
           {
             label: 'Metric groups',
-            // Every group, as the table's tags.
+            // Every group, as the table's tags; one sets the filter and closes the drawer onto the list.
             value: (() => {
-              const tags = metricGroupTags(selectedDevice)
+              const tags = metricGroupTags(selectedDevice, () => setSelectedId(''))
               return tags.length ? <TagList tags={tags} limit={tags.length} /> : null
             })(),
             full: true,
