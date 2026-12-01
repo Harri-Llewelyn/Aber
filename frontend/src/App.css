@@ -2069,7 +2069,17 @@ table td.fit-name { max-width: 0; }
 /* One line of text high, so a badge, a little taller than the text, makes no row taller. */
 .fit-name-line { display: flex; align-items: center; min-width: 0; height: 1lh; }
 .fit-name-line > * { flex: none; }
-.fit-name-line > :first-child { flex: 0 1 auto; min-width: 0; }
+/* The name keeps four letters, as a chip keeps them, before what follows it. */
+.fit-name-line > :first-child { flex: 0 1 auto; min-width: 4ch; }
+/* Under 520px a quarter of the card has no room for a name's four letters and a whole tag: a tag with
+   an icon (Archived, Replay lane) is its icon and Derived is its letter. The word is still the tag's
+   text, read aloud, and its tooltip says what it means; a shape and a word, never a colour alone. */
+@container table (width < 520px) {
+  .fit-name-line > .badge { padding: 2px 5px; margin-left: 4px; }
+  .fit-name-line > .badge:has(> svg) { font-size: 0; letter-spacing: 0; gap: 0; }
+  .fit-name-line > .derived-tag { font-size: 0; letter-spacing: 0; }
+  .fit-name-line > .derived-tag::before { content: 'D' / ''; font-size: 11px; letter-spacing: 0.5px; }
+}
 /* Any other text in a table cell, one line around its OverflowText: the line asks its column for the
    text's whole width and gives way to nothing, so the column takes what room the card has, the text is
    cut to it, and the table never widens for it. */
@@ -8590,8 +8600,8 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 }
 
 /* Badges on one line, so a row is no taller for an alert or a finding beside its status: the Gateways
-   and Devices tables' Status. One line of text high, as the name's line is, so a dash in its place
-   stands as tall. */
+   and Devices tables' Status, and System's endpoint, reach and liveness. One line of text high, as the
+   name's line is, so a dash, a chip or Not observed in its place stands as tall. */
 .badge-line {
   display: flex;
   align-items: center;

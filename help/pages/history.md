@@ -184,7 +184,7 @@ A chart with nothing to draw says **No readings in this window, and none before 
 
 ## Derived metrics
 
-A derived metric is one Aber computes from others, such as parts per hour. Its chart, and its name wherever you choose a metric, carry a **Derived** tag. No machine sent its values, so Aber computes them, in the charts and in an export.
+A derived metric is one Aber computes from others, such as parts per hour. Its chart, and its name wherever you choose a metric, carry a **Derived** tag. In a narrow window the tag beside a name in a list is its letter, **D**: point at it for what it means. No machine sent its values, so Aber computes them, in the charts and in an export.
 
 - **Which devices.** The Device, Cell, Metric and Area tabs offer a derived metric on every device whose [schema](schemas.md) names it. The Metric tab's list counts those devices. A device with several schemas has every one they name, and a replay lane has those of the device it replays.
 - **A schema that starts naming one shows its whole past.** Nothing is stored, so the values are there from the first reading of the inputs. One a schema stops naming is no longer drawn for its devices, and nothing is lost.

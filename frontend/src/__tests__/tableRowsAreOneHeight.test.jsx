@@ -128,7 +128,10 @@ describe('History\'s pickers', () => {
     const cell = link.closest('td')
     expectCutName(cell, 'Metric')
     expect(cell.querySelector('.fit-name-line > .badge')).toHaveTextContent('Derived')
+    expect(cell.querySelector('.fit-name-line > .badge')).toHaveClass('derived-tag')
     expect(cell.closest('table').querySelector('thead th')).toHaveClass('fit-name')
+    // Its unit, % of the time, is one line too, cut and sliding.
+    expect(cell.closest('tr').children[1].querySelector('.cut-line .overflow-text')).toBeTruthy()
   })
 
   it.each([['/history/device', 'Lathe_With_A_Name_Longer_Than_Its_Column'], ['/history/cell', 'Bay 1'], ['/history/area', 'Hall']])('cuts each name on %s to one line', async (address, name) => {
@@ -144,6 +147,13 @@ describe('App.css', () => {
     expect(APP_CSS).toContain('table .fit-name { width: 25%; }')
     expect(APP_CSS).toContain('table td.fit-name { max-width: 0; }')
     expect(APP_CSS).toMatch(/\.fit-name-line \{[^}]*height: 1lh;/)
+  })
+
+  it('keeps four letters of a name, and under 520px makes a tag beside it its icon or its letter', () => {
+    expect(APP_CSS).toMatch(/\.fit-name-line > :first-child \{[^}]*min-width: 4ch;/)
+    const narrow = APP_CSS.slice(APP_CSS.indexOf('@container table (width < 520px) {'))
+    expect(narrow).toContain('.fit-name-line > .badge:has(> svg) { font-size: 0;')
+    expect(narrow).toContain(".fit-name-line > .derived-tag::before { content: 'D' / '';")
   })
 
   it('cuts any other text to the room its column is given, and never widens the table for it', () => {

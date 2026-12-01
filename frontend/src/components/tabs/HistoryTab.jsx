@@ -87,7 +87,7 @@ function DevicePicker({ devices, search, win, hidden }) {
   }
   return (
     <div className="table-wrap">
-      <table>
+      <table className="table-fit">
         <caption className="sr-only">Choose a device to chart its readings</caption>
         <thead>
           <tr>
@@ -152,7 +152,7 @@ function CellPicker({ cells, search, win }) {
   }
   return (
     <div className="table-wrap">
-      <table>
+      <table className="table-fit">
         <caption className="sr-only">Choose a cell to compare its machines</caption>
         <thead>
           <tr>
@@ -218,7 +218,7 @@ function MetricChooser({ devices, schemas, catalog, search, win }) {
   }
   return (
     <div className="table-wrap">
-      <table>
+      <table className="table-fit">
         <caption className="sr-only">Choose a metric to compare across the devices that report it</caption>
         <thead>
           <tr>
@@ -233,7 +233,7 @@ function MetricChooser({ devices, schemas, catalog, search, win }) {
               <PickerName to={metricAddress(m.name, win, { devices: keys })} title={`Compare ${m.name} across the devices that report it`} name={m.name}>
                 {m.derived && <> <DerivedTag className="badge-follow" /></>}
               </PickerName>
-              <td className="cell-meta">{unitSymbol(m.unit) ?? NO_VALUE}</td>
+              <td className="cell-meta"><div className="cut-line"><OverflowText>{unitSymbol(m.unit) ?? NO_VALUE}</OverflowText></div></td>
               <td className="cell-meta">
                 <RecordsCell
                   tags={(reporters.get(m.name) || []).map(deviceTag)}
@@ -271,7 +271,7 @@ function AreaPicker({ areas, search, win }) {
   }
   return (
     <div className="table-wrap">
-      <table>
+      <table className="table-fit">
         <caption className="sr-only">Choose an area to compare its cells</caption>
         <thead>
           <tr>

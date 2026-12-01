@@ -455,21 +455,25 @@ function ServiceTable({ rows, selectedId, onSelect, onNotify }) {
               <td className="fit-name"><div className="fit-name-line"><strong><OverflowText>{s.service_name}</OverflowText></strong></div></td>
               <Tooltip text={`Registered as ${s.service_type}`}><td className="fit-700">{serviceTypeLabel(s.service_type)}</td></Tooltip>
               <td className="cell-version fit-520">
-                <VersionCell service={s} />
+                <div className="badge-line"><VersionCell service={s} /></div>
               </td>
               <td className="fit-id">
-                <EndpointCell
-                  url={s.endpoint_url}
-                  exposure={s.exposure}
-                  viewerOnHost={viewerOnHost}
-                  onNotify={onNotify}
-                />
+                {/* Each cell one line high, a chip or a badge centred in it, so every row is one height
+                    whether it has a badge, a chip or Not observed. */}
+                <div className="badge-line">
+                  <EndpointCell
+                    url={s.endpoint_url}
+                    exposure={s.exposure}
+                    viewerOnHost={viewerOnHost}
+                    onNotify={onNotify}
+                  />
+                </div>
               </td>
               <td className="fit-520">
-                <ExposureCell exposure={s.exposure} />
+                <div className="badge-line"><ExposureCell exposure={s.exposure} /></div>
               </td>
               <td>
-                <LivenessCell status={s.status} lastHeartbeat={s.last_heartbeat} />
+                <div className="badge-line"><LivenessCell status={s.status} lastHeartbeat={s.last_heartbeat} /></div>
               </td>
             </tr>
           ))}

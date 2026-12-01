@@ -7,8 +7,9 @@ export const DERIVED_TAG_TITLE = 'Aber computes this metric from others. Its dra
 /**
  * The small tag that marks a derived metric wherever one is named, so nobody mistakes it for
  * something the machine said: the Metrics page's tables, History's pickers and chart titles, and the
- * Devices drawer. Text, never a colour alone. One component, so every place says it alike.
+ * Devices drawer. Text, never a colour alone. One component, so every place says it alike. Beside a
+ * table's name in a narrow card it is its letter (App.css, `.derived-tag`), the word still its text.
  */
 export function DerivedTag({ size = 'sm', className }) {
-  return <Badge tone="neutral" size={size} title={DERIVED_TAG_TITLE} className={className}>Derived</Badge>
+  return <Badge tone="neutral" size={size} title={DERIVED_TAG_TITLE} className={className ? `derived-tag ${className}` : 'derived-tag'}>Derived</Badge>
 }

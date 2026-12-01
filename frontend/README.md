@@ -4111,7 +4111,9 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   - **Every row of a table is one height, at every card width** (#1770). The name column (`fit-name`)
     takes a quarter of the card. The name and its description are a line each, cut with an ellipsis
     that slides on hover or focus (`OverflowText`), and what follows the name on its line (Archived, a
-    lock, Derived) stays whole, no taller than the text (`.fit-name-line`). Any other text is one line,
+    lock, Derived) stays whole, no taller than the text (`.fit-name-line`), after the name's four
+    letters; under 520px a tag with an icon (Archived, Replay lane) is its icon and Derived its letter, the
+    word still its text and its tooltip saying what it means. Any other text is one line,
     cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`);
     badges beside a status are one line (`.badge-line`). A cell takes two lines only where it takes
     them in every row: a time's date then its time, Gateways' status then its heartbeat, a Backups
@@ -4135,8 +4137,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     would stay a blank strip.
   - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below: its header and
     every cell of a column carry the same step, and the steps are App.css's.
-    `tableRowsAreOneHeight.test.jsx` holds each one's name cell, and History's pickers', to `fit-name`,
-    cut to one line. Whether a table fits, and whether its rows are one height, is measured in a
+    `tableRowsAreOneHeight.test.jsx` holds each one's name cell to `fit-name`, cut to one line. Whether a table fits, and whether its rows are one height, is measured in a
     browser; jsdom lays nothing out.
 
   | Page | Table | Stays | Hidden below 1400 | 1280 | 1100 | 880 | 700 | 520 |
@@ -4161,8 +4162,14 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | Cold Storage | catalogue | Chunk, State | | | | Object | Rows, Size | Range |
   | System | services | Service Name, Endpoint URL, Liveness | | | | | Service Type | Version, Reach |
   | Audit Trail | events | Time, Entity, Action | | | Changed fields | Who | Category | |
+  | History | Device | Device, Cell, Area | | | | | | |
+  | History | Metric | Metric, Unit, Devices | | | | | | |
+  | History | Cell | Cell, Area, Machines | | | | | | |
+  | History | Area | Area, Cells, Machines | | | | | | |
 
   Automations' rows open the automation's own page, which has every field.
+  History's pickers open no drawer, so every column stays: a name is a link to its charts, and the
+  other columns are a line of chips or a unit cut to one line.
   A Quarantine row's name has one line of flags under it (why the device is held, a possible match,
   held again), each cut to its share; its Payload is one line of the metric names, and "and N more"
   opens the row's drawer, which lists them all, as Uncatalogued's Declared By opens its row's.

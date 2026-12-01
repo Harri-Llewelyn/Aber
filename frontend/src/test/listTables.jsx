@@ -14,13 +14,14 @@ import { AreasTab } from '../components/tabs/AreasTab'
 import { VocabularyTab } from '../components/tabs/VocabularyTab'
 import { SystemTab } from '../components/tabs/SystemTab'
 import { AuditTrailTab } from '../components/tabs/AuditTrailTab'
+import { HistoryTab } from '../components/tabs/HistoryTab'
 import { api } from '../api'
 
 /**
  * Every list page's table, drawn from fixtures: the pages, their reads, and the README's fit table, for
- * the tests that hold the tables (tablesFitTheirCards, tableRowsAreOneHeight). A test file mocks `../api`
- * and `../lib/supabaseClient` itself, as tablesFitTheirCards.test.jsx does, and calls primeListReads()
- * before each test.
+ * the tests that hold the tables (tablesFitTheirCards, tableRowsAreOneHeight). A test file mocks `../api`,
+ * `../lib/supabaseClient` and `uplot` (History's charts) itself, as tablesFitTheirCards.test.jsx does, and
+ * calls primeListReads() before each test.
  */
 
 const NOW = new Date().toISOString()
@@ -159,6 +160,10 @@ export const PAGES = {
   'Vocabulary Imported': ['/vocabulary/imported', () => <VocabularyTab {...props} />],
   'System services': ['/system', () => <SystemTab {...props} />],
   'Audit Trail events': ['/audit-trail?view=list', () => <AuditTrailTab {...props} />],
+  'History Device': ['/history/device', () => <HistoryTab {...props} />],
+  'History Metric': ['/history/metric', () => <HistoryTab {...props} />],
+  'History Cell': ['/history/cell', () => <HistoryTab {...props} />],
+  'History Area': ['/history/area', () => <HistoryTab {...props} />],
 }
 /**
  * The column a README row's rows are named by, where it is not the first: the Audit Trail's list opens

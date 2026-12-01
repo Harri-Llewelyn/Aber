@@ -31,6 +31,12 @@ vi.mock('../api', async () => {
 })
 
 vi.mock('../lib/supabaseClient', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
+// History's charts draw nothing here: its pickers are tables.
+vi.mock('uplot', () => {
+  class FakePlot { setSize() {} destroy() {} }
+  FakePlot.paths = { stepped: () => () => null }
+  return { default: FakePlot }
+})
 
 const APP_CSS = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf8')
 const README = fs.readFileSync(path.resolve(__dirname, '../../README.md'), 'utf8')
