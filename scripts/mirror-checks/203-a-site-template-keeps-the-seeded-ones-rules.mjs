@@ -13,8 +13,23 @@ import { compare, lastDefinition, need, problems, read, ROOT, SCHEMA } from './l
 const RULES = ['path_under_parent', 'id_short_shape', 'ordinal_positive', 'model_type_valid', 'semantic_id_type_valid',
   'supplemental_ids_shape', 'cardinality_valid'];
 
-const tableBody = (table) => need(SCHEMA, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${table} \\(([\\s\\S]*?)\\n\\);`),
-  `the table ${table} in the migrations`)?.[1];
+/** The text between a table's CREATE TABLE line and its closing line, or null with a problem said. */
+const tableBody = (table) => {
+  const head = `CREATE TABLE IF NOT EXISTS public.${table} (`;
+  const at = SCHEMA.indexOf(head);
+  const end = at < 0 ? -1 : SCHEMA.indexOf('\n);', at);
+  if (end < 0) {
+    problems.push(`siteTemplate: found no CREATE TABLE of ${table} in the migrations -- its shape changed, so this check is no longer checking it`);
+    return null;
+  }
+  return SCHEMA.slice(at + head.length, end);
+};
+
+/** The whole number written right after `marker` in `text`, or undefined. */
+const numberAfter = (text, marker) => {
+  const at = text.indexOf(marker);
+  return at < 0 ? undefined : /^\d+/.exec(text.slice(at + marker.length))?.[0];
+};
 
 /** A CHECK of a table, from its name to the next constraint, with the table's prefix taken out. */
 const ruleOf = (body, table, rule) => {
@@ -50,8 +65,10 @@ export default async function check() {
   if (!limits) return;
   const held = new Map([...limits[1].matchAll(/([a-z]+): (\d+)/g)].map((m) => [m[1], Number(m[2])]));
   for (const column of ['name', 'number', 'version']) {
-    const sqlLimit = templates.match(new RegExp(`char_length\\(${column}\\) <= (\\d+)`))?.[1];
-    const argument = fn.body.match(new RegExp(`site_vocabulary_text_problem\\(p_template, '${column}', '(?:[^']|'')*', (\\d+),`))?.[1];
+    const sqlLimit = numberAfter(templates, `char_length(${column}) <= `);
+    // The function's check of the field: the key, its label in quotes, then the limit.
+    const call = fn.body.indexOf(`site_vocabulary_text_problem(p_template, '${column}', '`);
+    const argument = call < 0 ? undefined : /^'(?:[^']|'')*', (\d+),/.exec(fn.body.slice(fn.body.indexOf("', '", call) + 3))?.[1];
     if (!sqlLimit || !argument) {
       problems.push(`siteTemplate: site_templates.${column} or add_site_template()'s check of it has no length -- its shape changed, so this check is no longer checking it`);
       continue;
