@@ -1025,8 +1025,10 @@ draws that order, so no page chooses its own.
   the viewer may open that page (`tabIsVisible`), by the id that page finds it by: a capture's subject,
   a backup's run and an automation's key from `entity_directory`'s `page_id` (one read,
   `api.trailDirectory()`), a setting's key from the row, a nameplate's and a device schema's device, a
-  further semantic id's metric on its tab. A kind nothing looks up (a recording, a playback, an imported
-  vocabulary, an app, a setting) counts as there unless an event the page holds deleted it. Otherwise View in Entities (`findEntityUrl`), where `entity_directory` lists
+  further semantic id's metric on its tab, a change proposal on Approvals' Decided queue once its row says
+  it is no longer open. A kind nothing looks up (a recording, a playback, an imported vocabulary, an app,
+  a setting, a proposal) counts as there unless an event the page holds deleted it. Approvals is gated by
+  a permission, so the page is given the rail's `hasPermission`. Otherwise View in Entities (`findEntityUrl`), where `entity_directory` lists
   the record, retired ones included; otherwise nothing, so no link opens an empty page. People and apps
   are not in the directory, so they are text for anyone who cannot open Access Control.
 - **A drawer section's buttons use the Actions grid.** Each is a `context-action` in a

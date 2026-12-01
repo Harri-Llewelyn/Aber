@@ -1,5 +1,5 @@
 import {
-  IconClipboardList, IconCpu, IconFactory, IconFileCode, IconGlobe, IconHardDrive, IconLayoutDashboard, IconLock, IconRadio,
+  IconClipboardList, IconCpu, IconFactory, IconFileCode, IconGlobe, IconHardDrive, IconInbox, IconLayoutDashboard, IconLock, IconRadio,
   IconRecord, IconRefreshCw, IconSettings, IconTag, IconUser, IconZap,
 } from '../components/common/Icons'
 import { entityUrl, findEntityUrl } from '../routes'
@@ -8,7 +8,7 @@ import { entityUrl, findEntityUrl } from '../routes'
  * Each kind's own page, as `entityUrl` names the kind and as the rail names the page. The kinds after the
  * entity_directory's are those only the Audit Trail names: a device's nameplate and schemas open the
  * device, a metric's further ids the metric, a recording or a playback its tab of the Capture page, a
- * backup job its run.
+ * backup job its run, a change proposal its queue on Approvals.
  */
 export const ENTITY_PAGES = {
   areas: { type: 'area', page: 'Areas' },
@@ -33,6 +33,7 @@ export const ENTITY_PAGES = {
   oauth_clients: { type: 'app', page: 'Access Control' },
   system_settings: { type: 'setting', page: 'Settings' },
   notification_channels: { type: 'notifications', page: 'Settings' },
+  change_proposals: { type: 'proposal', page: 'Approvals' },
 }
 
 /** Each kind's glyph, as its own page and the Audit Trail's sections draw it. */
@@ -59,6 +60,7 @@ export const KIND_ICONS = {
   oauth_clients: IconGlobe,
   system_settings: IconSettings,
   notification_channels: IconSettings,
+  change_proposals: IconInbox,
 }
 
 /**
@@ -91,6 +93,16 @@ const pageIdOf = (table, event) => {
 }
 
 /**
+ * What an event's row says sets the record apart on its page, where nothing looked it up: a proposal no
+ * longer open is on Approvals' Decided queue. A row that does not say opens it as awaiting a decision.
+ */
+const variantOf = (table, event) => {
+  if (table !== 'change_proposals') return null
+  const status = event?.new_data?.status ?? event?.old_data?.status
+  return (status && status !== 'open') || event?.event_type === 'PROPOSAL_EXPIRED' ? 'decided' : null
+}
+
+/**
  * Where the Audit Trail opens the record an event is about, `{ to, page }`, or null to leave it text: the
  * List view's Entity chip and the drawer's View in <page> both ask this, so they always agree.
  *
@@ -117,7 +129,7 @@ export function trailRecordLink(event, { live, directory, gone, mayOpen }) {
     } else if (BY_PAGE_ID.has(table)) {
       if (listed?.state === 'active') to = entityUrl(own.type, listed.page_id || pageIdOf(table, event), listed.variant)
     } else if (!gone(table, id)) {
-      to = entityUrl(own.type, pageIdOf(table, event))
+      to = entityUrl(own.type, pageIdOf(table, event), variantOf(table, event))
     }
     if (to) return { to, page: own.page }
   }

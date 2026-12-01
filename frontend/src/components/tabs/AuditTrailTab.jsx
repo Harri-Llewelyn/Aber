@@ -545,6 +545,9 @@ function StepButton({ label, glyph, glyphAfter = false, keyName, tip, atEnd, onS
   )
 }
 
+/** Every permission granted: the default where the page is given no hasPermission. */
+const ALLOW_ALL = () => true
+
 /** The icon for a kind with no section of its own — the raw kind, which `ENTITY_KIND` made legible. */
 const FALLBACK_SECTION_ICON = IconHistory
 
@@ -1104,9 +1107,11 @@ function RawSnapshots({ event }) {
 /**
  * Every filter and the open event are query parameters. A hand-over from another page is an
  * address with the entity's id in the search, which matches ids as well as names, and its kind
- * (routes.js `trailUrl`), so every control still works and Clear filters clears it.
+ * (routes.js `trailUrl`), so every control still works and Clear filters clears it. `hasPermission` is
+ * the rail's, for a page a record opens on that a permission gates (Approvals); without it, every
+ * permission counts as held.
  */
-export function AuditTrailTab({ userRole, showToast }) {
+export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }) {
   // The kinds this role may ask for. The database policy decides what comes back; this decides
   // what is offered, so the two agree on which lanes exist for a Shopfloor_Manager.
   const entityTypes = useMemo(() => auditTrailEntityTypesFor(userRole), [userRole])
@@ -1991,7 +1996,7 @@ export function AuditTrailTab({ userRole, showToast }) {
     gone: (table, id) => deletedRecords.has(`${table}:${id}`),
     mayOpen: (label) => {
       const page = TABS.find(t => t.label === label)
-      return Boolean(page) && tabIsVisible(page, () => true, userRole)
+      return Boolean(page) && tabIsVisible(page, hasPermission, userRole)
     },
   })
 

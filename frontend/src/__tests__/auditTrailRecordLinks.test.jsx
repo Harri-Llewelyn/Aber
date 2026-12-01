@@ -12,8 +12,9 @@ import { trailRecordLink } from '../utils/entityPages'
 import { TABS, tabIsVisible } from '../navigation'
 import {
   appUrl, automationUrl, backupUrl, captureJobUrl, captureSubjectUrl, deviceUrl, findEntityUrl, identityUrl,
-  metricUrl, notificationsUrl, personUrl, settingUrl, siteVocabularyUrl, areaUrl, cellUrl, gatewayUrl, schemaUrl, tabUrl,
+  metricUrl, notificationsUrl, personUrl, proposalUrl, settingUrl, siteVocabularyUrl, areaUrl, cellUrl, gatewayUrl, schemaUrl, tabUrl,
 } from '../routes'
+import { PERMISSION_UUIDS } from '../constants'
 import { api } from '../api'
 
 vi.mock('../api', async () => {
@@ -41,9 +42,11 @@ const DIRECTORY = new Map([
 /** Records an event the page holds deleted. */
 const GONE = new Set(['site_vocabularies:v-gone'])
 
+/** The permissions each role holds that gate a page here: proposal:create, which Approvals needs (0002). */
+const PROPOSES = new Set(['Administrator', 'Shopfloor_Manager', 'Operator'])
 const mayOpenFor = (role) => (label) => {
   const page = TABS.find(t => t.label === label)
-  return Boolean(page) && tabIsVisible(page, () => true, role)
+  return Boolean(page) && tabIsVisible(page, (p) => p !== PERMISSION_UUIDS.PROPOSAL_CREATE || PROPOSES.has(role), role)
 }
 const ctxFor = (role) => ({
   live: (table, id) => LIVE.get(`${table}:${id}`) || null,
@@ -83,6 +86,9 @@ const KINDS = [
   ['oauth_clients', 'app-1', null, appUrl('app-1'), null],
   ['system_settings', 'set-1', { key: 'site.name' }, settingUrl('site.name'), settingUrl('site.name')],
   ['notification_channels', 'ch-1', null, notificationsUrl(), notificationsUrl()],
+  ['change_proposals', 'pr-1', { status: 'open' }, proposalUrl('pr-1'), proposalUrl('pr-1')],
+  ['change_proposals', 'pr-2', { status: 'applied' }, proposalUrl('pr-2', true), proposalUrl('pr-2', true)],
+  ['change_proposals', 'pr-3', null, proposalUrl('pr-3'), proposalUrl('pr-3')],
   ['service_logs', 'log-1', null, null, null],
   ['platform_alerts', 'al-1', null, null, null],
   ['telemetry', 'ex-1', null, null, null],
@@ -98,6 +104,14 @@ describe('trailRecordLink', () => {
     expect(trailRecordLink(event('captures', 'cap-1'), ctxFor('Administrator')).page).toBe('Capture')
     expect(trailRecordLink(event('backups', 'bk-1'), ctxFor('Shopfloor_Manager')).page).toBe('Entities')
     expect(trailRecordLink(event('notification_channels', 'ch-1'), ctxFor('Administrator')).page).toBe('Settings')
+    expect(trailRecordLink(event('change_proposals', 'pr-1'), ctxFor('Shopfloor_Manager')).page).toBe('Approvals')
+  })
+
+  // An expiry says the proposal is decided by its action alone. An Auditor reads the trail but may not open
+  // Approvals, and the Entities page lists no proposal, so it is text there.
+  it('opens an expired proposal on Decided, and leaves a proposal as text for a viewer who may not open Approvals', () => {
+    expect(trailRecordLink({ ...event('change_proposals', 'pr-4'), event_type: 'PROPOSAL_EXPIRED' }, ctxFor('Administrator'))?.to).toBe(proposalUrl('pr-4', true))
+    expect(trailRecordLink(event('change_proposals', 'pr-1', { status: 'open' }), ctxFor('Auditor'))).toBeNull()
   })
 
   it('leaves a gone record the directory does not list as text', () => {
