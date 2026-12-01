@@ -2339,7 +2339,9 @@ jobs:
             -v /tmp/sparkplug-tck/sparkplug-tck:/opt/hivemq/extensions/sparkplug-tck:ro "$(pin HIVEMQ_IMAGE)"
 
           # The suites' forwards, the historian's relayed: under TLS a plain forward dies at the first
-          # session's end, and the driver starts the instance once a test.
+          # session's end, and the driver starts the instance once a test. Opened BEFORE the stack's
+          # ingestion is scaled down: `forward` opens ingestion-metrics too, and stops when no pod
+          # backs a Service. That one forward then ends with the pod; the instance does not use it.
           node scripts/dev-cluster.mjs forward >/tmp/pf-tck.log 2>&1 &
           PF=$!
           restore() {
@@ -2351,19 +2353,25 @@ jobs:
               || echo "::warning::the stack's ingestion did not come back after the TCK"
           }
           trap restore EXIT
-          kubectl -n $NS scale deployment/ingestion --replicas=0
-          kubectl -n $NS wait --for=delete pod -l app.kubernetes.io/component=ingestion --timeout=120s || true
-
+          # The list is printed once every forward is open; a forward that fails ends the process.
           for _ in $(seq 1 60); do
-            docker logs sparkplug-tck 2>&1 | grep -q 'Started HiveMQ' \
-              && grep -q -- '-> timescaledb:5432' /tmp/pf-tck.log && break
-            sleep 2
+            grep -q -- '-> timescaledb:5432' /tmp/pf-tck.log && break
+            kill -0 $PF 2>/dev/null || break
+            sleep 1
           done
           grep -q -- '-> supabase-envoy:8000' /tmp/pf-tck.log || {
             cat /tmp/pf-tck.log
             echo "::error::the dev loop's port-forwards did not open"
             exit 1
           }
+
+          kubectl -n $NS scale deployment/ingestion --replicas=0
+          kubectl -n $NS wait --for=delete pod -l app.kubernetes.io/component=ingestion --timeout=120s || true
+
+          for _ in $(seq 1 60); do
+            docker logs sparkplug-tck 2>&1 | grep -q 'Started HiveMQ' && break
+            sleep 2
+          done
           docker logs sparkplug-tck 2>&1 | grep -q 'TCK" version 3.0.0 started successfully' || {
             docker logs sparkplug-tck 2>&1 | tail -40
             echo "::error::HiveMQ did not start the Sparkplug TCK extension"
