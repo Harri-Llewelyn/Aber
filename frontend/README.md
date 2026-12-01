@@ -1926,6 +1926,13 @@ apart within its kind, and what each kind's further ids are called.
     Permanent Delete close it, since the row leaves the tab. Its auto-purge is a row, or a warning where it
     is due within a week or a playback holds it (`purgeWarning()`). `/api/v1/archives` gives each row its
     own of `entity_directory` (`directory`), for the description, the further ids and the place.
+  - **A schema version a newer one replaced is archived too** (`0356`), under *Schema Versions*. The publish
+    archived it, not Archive, so its drawer has none of those acts and no auto-purge: it says why
+    (`isReplacedVersion()`, `REPLACED_VERSION_WORDS`) and offers its page first, which widens the Schemas
+    page's status filter to show it. `/api/v1/archives` takes such versions from `entity_directory`'s
+    archived rows, the read it makes already, so without that read none is listed. Neither it nor a
+    disabled automation is badged (`variantBadge()`): the tab says the one, and the Automations page the
+    other.
   - **A retired row's is read-only.** It has no page, so it has no actions: the links of *What Survives* are a
     section. Its ids are read from the tombstone the page holds already, as the view's own arm for them
     reads them (`retiredRow()`, mirror check `168`).

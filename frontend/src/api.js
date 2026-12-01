@@ -3454,7 +3454,18 @@ const apiMethods = {
         auto_delete_at: d.auto_delete_at
       }));
 
-      const combined = [...areas, ...cells, ...gateways, ...devices]
+      // A schema version a newer one replaced is archived in the directory alone (0356): the publish
+      // archived it, so it has no archived_at, no timer and none of the lifecycle's acts. It goes with
+      // the directory's read, so without that read it is not listed.
+      const versions = (directoryRes.data || []).filter(row => row.kind === 'schemas').map(row => ({
+        entity_id: row.id,
+        name: row.name,
+        entity_type: 'schema',
+        archived_at: null,
+        auto_delete_at: null
+      }));
+
+      const combined = [...areas, ...cells, ...gateways, ...devices, ...versions]
         .map(row => ({ ...row, directory: directory.get(`${row.entity_type}s:${row.entity_id}`) || null }));
       combined.sort((a, b) => new Date(b.archived_at || 0) - new Date(a.archived_at || 0));
       return combined;

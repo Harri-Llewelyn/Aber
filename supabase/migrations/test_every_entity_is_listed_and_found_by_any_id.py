@@ -234,15 +234,15 @@ class EachKindIsListed(Base):
         row = self.row(held)
         self.assertEqual((row["state"], row["variant"]), ("active", "quarantined"))
 
-    def test_a_schema_version_is_active_whatever_its_status_which_is_its_variant(self):
+    def test_a_schema_version_s_status_is_its_variant_and_a_replaced_one_is_archived(self):
         row = self.row(self.schema)
         self.assertEqual((row["kind"], row["state"], row["variant"]), ("schemas", "active", "draft"))
         self.assertEqual(row["second_ids"], [f"urn:test:schema:{self.tag}"])
-        # Published, then superseded: an archived version is still not a thing the archive holds.
-        for status in ("active", "archived"):
+        # Published, then superseded: a version a newer one replaced is archived (0356).
+        for status, state in (("active", "active"), ("archived", "archived")):
             self.cur.execute("UPDATE public.schemas SET status = %s WHERE id = %s;", (status, self.schema))
             row = self.row(self.schema)
-            self.assertEqual((row["state"], row["variant"]), ("active", status))
+            self.assertEqual((row["state"], row["variant"]), (state, status))
 
     def test_a_metric_has_every_semantic_id_its_own_first(self):
         row = self.row(self.metric)
