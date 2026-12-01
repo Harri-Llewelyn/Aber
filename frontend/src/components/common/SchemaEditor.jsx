@@ -251,7 +251,7 @@ export function SchemaEditor({
                 <option key={t.id} value={t.id}>{`${t.title}${templateNote(t) ? ` (${templateNote(t)})` : ''}`}</option>
               ))}
             </select>
-            {template.note && <p className="form-hint schema-template-move" id={id('template-note')} role="status">{template.note}</p>}
+            {template.note && <p className="form-hint" id={id('template-note')} role="status">{template.note}</p>}
             <FieldError id={id('template-error')} error={errors.template} />
           </div>
         ) : (

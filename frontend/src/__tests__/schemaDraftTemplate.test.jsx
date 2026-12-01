@@ -55,7 +55,7 @@ const detail = (schema, props = {}) => {
 }
 const field = (dialog) => within(dialog).getByLabelText(/^Template/)
 const choose = (dialog, id) => fireEvent.change(field(dialog), { target: { value: id } })
-const note = (dialog) => dialog.querySelector('.schema-template-move')?.textContent ?? null
+const note = (dialog) => dialog.querySelector('#schema-detail-template-note')?.textContent ?? null
 const semanticInput = (dialog) => within(dialog).queryByLabelText(/^Semantic ID/)
 const saveDraft = (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Save Draft' }))
 
