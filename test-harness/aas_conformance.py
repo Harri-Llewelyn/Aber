@@ -36,42 +36,46 @@ PROFILES = {
     "submodel-repository": "https://admin-shell.io/aas/API/3/0/SubmodelRepositoryServiceSpecification/SSP-002",
 }
 
-# What passed, measured with 1.0.3 on 2026-11-26 against a database of 4,950 devices. Four of these
-# pass whatever aas-api answers: GetThumbnail and GetFileByPath (the first submodel holds no File)
-# check no status, and GetSubmodelElementByPath's -Metadata and -Path accept its 404.
+# What passed, measured with 1.0.3 on 2026-11-30 against a private database of 305 devices. Four of
+# these pass whatever aas-api answers: GetThumbnail and GetFileByPath (the first submodel holds no
+# File) check no status, and GetSubmodelElementByPath's -Metadata and -Path accept its 404.
 PASSING = {
     "aas-repository": [
-        "GetAssetAdministrationShellById", "GetAssetInformation", "GetThumbnail",
-        "GetSubmodelElementByPath-Metadata", "GetSubmodelElementByPath-Path", "GetFileByPath", "GetDescription",
+        "GetAssetAdministrationShellById", "GetAssetAdministrationShellById-Reference", "GetAssetInformation",
+        "GetThumbnail", "GetSubmodelById-Metadata", "GetSubmodelById-Reference", "GetSubmodelById-Path",
+        "GetSubmodelElementByPath-Metadata", "GetSubmodelElementByPath-Reference", "GetSubmodelElementByPath-Path",
+        "GetFileByPath", "GenerateSerializationByIds", "GetDescription",
     ],
     "submodel-repository": [
-        "GetSubmodelElementByPath-Metadata", "GetSubmodelElementByPath-Path", "GetFileByPath", "GetDescription",
+        "GetSubmodelById-Metadata", "GetSubmodelById-Reference", "GetSubmodelById-Path",
+        "GetSubmodelElementByPath-Metadata", "GetSubmodelElementByPath-Reference", "GetSubmodelElementByPath-Path",
+        "GetFileByPath", "GenerateSerializationByIds", "GetDescription",
     ],
 }
 
 # Why each other operation fails, by what the engine met.
-MODIFIER = "the $metadata, $reference and $path modifiers are not served (404, or 400 on a list)"
 LEVEL = "an invalid level or extent is accepted (200), where the specification refuses it (400)"
 PAGED = "limit is not applied: one page holds every one"
+BY_DEVICE = "on /submodels limit counts devices, so a page of 1 holds every submodel of one device"
+FILTERS = "/shells reads no idShort filter, and an assetIds that is not base64url is accepted"
 KNOWN_FAILURES = {
-    "GetAllAssetAdministrationShells": "/shells reads no idShort filter, and an assetIds that is not base64url is accepted",
-    "GetAllSubmodels": "on /submodels limit counts devices, so a page of 1 holds every submodel of one device",
-    "GetAllSubmodels-ValueOnly": "on /submodels limit counts devices, so a page of 1 holds every submodel of one device",
+    "GetAllAssetAdministrationShells": FILTERS,
+    "GetAllAssetAdministrationShells-Reference": FILTERS,
+    "GetAllSubmodels": BY_DEVICE,
+    "GetAllSubmodels-ValueOnly": BY_DEVICE,
+    "GetAllSubmodels-Metadata": BY_DEVICE,
+    "GetAllSubmodels-Reference": BY_DEVICE,
+    "GetAllSubmodels-Path": "/submodels/$path is not served: an idShortPath names an element inside one submodel",
     "GetAllSubmodelReferences": PAGED,
     "GetSubmodelById": LEVEL,
     "GetSubmodelById-ValueOnly": LEVEL,
     "GetAllSubmodelElements": f"{LEVEL}; {PAGED}",
     "GetAllSubmodelElements-ValueOnly": f"{LEVEL}; {PAGED}",
+    "GetAllSubmodelElements-Metadata": PAGED,
+    "GetAllSubmodelElements-Reference": PAGED,
+    "GetAllSubmodelElements-Path": PAGED,
     "GetSubmodelElementByPath": LEVEL,
     "GetSubmodelElementByPath-ValueOnly": f"{LEVEL}; one element's ValueOnly form is its bare value, not an object",
-    "GenerateSerializationByIds": "/serialization is not served; aas-export writes the files",
-    **{op: MODIFIER for op in (
-        "GetAllAssetAdministrationShells-Reference", "GetAssetAdministrationShellById-Reference",
-        "GetSubmodelById-Metadata", "GetSubmodelById-Reference", "GetSubmodelById-Path",
-        "GetAllSubmodels-Metadata", "GetAllSubmodels-Reference", "GetAllSubmodels-Path",
-        "GetAllSubmodelElements-Metadata", "GetAllSubmodelElements-Reference", "GetAllSubmodelElements-Path",
-        "GetSubmodelElementByPath-Reference",
-    )},
 }
 
 # The engine's levels (aas_test_engines/result.py): INFO, WARNING, ERROR, CRITICAL.

@@ -25,8 +25,10 @@ import { logFailure, REQUEST_ID_HEADER, requestIdOf, SERVER_FAILURE } from "../_
 import { conceptDescriptionRoute } from "./conceptDescriptions.ts";
 import { discoveryRoute } from "./discovery.ts";
 import { ClientMistake, identifierIn, json, paged, pageSize, problem } from "./http.ts";
-import { elementAt } from "./idShortPath.ts";
+import { stepsTo } from "./idShortPath.ts";
+import { elementAs, elementsAs, type Modifier, modifierOf, refuseModifier, shellReference, submodelAs } from "./modifiers.ts";
 import { registryRoute } from "./registry.ts";
+import { serializationRoute } from "./serialization.ts";
 import { assetOf, devicePage, shellById, shellFor } from "./shells.ts";
 import { submodelValueOnly, valueOnly } from "./valueOnly.ts";
 
@@ -113,22 +115,27 @@ export default async function handler(req: Request): Promise<Response> {
     if (limitOrError instanceof Response) return limitOrError;
     const limit = limitOrError;
     const cursor = url.searchParams.get("cursor");
-    const wantsValue = path.endsWith("/$value");
-    const bare = wantsValue ? path.slice(0, -"/$value".length) : path;
+    const modifier = modifierOf(path);
+    const wantsValue = modifier === "$value";
+    const bare = modifier ? path.slice(0, -(modifier.length + 1)) : path;
 
     // GET /shells: every shell this deployment publishes.
     if (bare === "/shells") {
+      const refused = refuseModifier(modifier, ["$value", "$reference"], "a list of shells");
+      if (refused) return refused;
       const { page, nextCursor } = await devicePage(supabase, limit, cursor);
       const shells = [];
       for (const row of page) {
         const built = await shellFor(supabase, String(row.sparkplug_id));
         if (built) shells.push(built.shell);
       }
-      return json(paged(shells, nextCursor));
+      return json(paged(modifier === "$reference" ? shells.map(shellReference) : shells, nextCursor));
     }
 
     // GET /submodels: every submodel, across every shell.
     if (bare === "/submodels") {
+      const refused = refuseModifier(modifier, ["$value", "$metadata", "$reference"], "a list of submodels");
+      if (refused) return refused;
       const { page, nextCursor } = await devicePage(supabase, limit, cursor);
       const submodels = [];
       for (const row of page) {
@@ -136,7 +143,7 @@ export default async function handler(req: Request): Promise<Response> {
         if (built) submodels.push(...built.submodels);
       }
       return json(paged(
-        wantsValue ? submodels.map(submodelValueOnly) : submodels,
+        wantsValue ? submodels.map(submodelValueOnly) : modifier ? submodels.map((s) => submodelAs(modifier, s, url)) : submodels,
         nextCursor,
       ));
     }
@@ -154,15 +161,22 @@ export default async function handler(req: Request): Promise<Response> {
       const built = await shellById(supabase, identifier);
       if (!built) return problem(404, `No shell with identifier '${identifier}'`, "404");
 
-      if (tail.length === 0) return json(built.shell);
+      if (tail.length === 0) {
+        const refused = refuseModifier(modifier, ["$value", "$reference"], "a shell");
+        return refused ?? json(modifier === "$reference" ? shellReference(built.shell) : built.shell);
+      }
 
       if (tail[0] === "asset-information" && tail.length === 1) {
+        const refused = refuseModifier(modifier, ["$value"], "asset information");
+        if (refused) return refused;
         return json(built.shell.assetInformation);
       }
 
       // Paginated by specification even though one asset's list is always short -- a client that
       // reads `paging_metadata` on every list must find it here too.
       if (tail[0] === "submodel-refs" && tail.length === 1) {
+        const refused = refuseModifier(modifier, ["$value"], "a list of submodel references");
+        if (refused) return refused;
         return json(paged(built.shell.submodels as unknown[], null));
       }
 
@@ -178,7 +192,7 @@ export default async function handler(req: Request): Promise<Response> {
         if (!submodel) {
           return problem(404, `Shell '${identifier}' has no submodel '${subIdentifier}'`, "404");
         }
-        return submodelResponse(submodel, tail.slice(2), wantsValue);
+        return submodelResponse(submodel, tail.slice(2), modifier, url);
       }
 
       return problem(404, `Not found: ${path}`, "404");
@@ -201,7 +215,7 @@ export default async function handler(req: Request): Promise<Response> {
       const submodel = built ? submodelIn(built, identifier) : null;
       if (!submodel) return problem(404, `No submodel with identifier '${identifier}'`, "404");
 
-      return submodelResponse(submodel, tail, wantsValue);
+      return submodelResponse(submodel, tail, modifier, url);
     }
 
     // GET /shell-descriptors[/...]: the Registry, a descriptor of each shell /shells serves.
@@ -211,6 +225,10 @@ export default async function handler(req: Request): Promise<Response> {
     // GET /lookup/shells[/{aasIdentifier}]: Discovery, from asset links to shell ids and back.
     const discovered = await discoveryRoute(supabase, path, url, limit, cursor);
     if (discovered) return discovered;
+
+    // GET /serialization: one Environment of the shells and submodels named.
+    const serialized = await serializationRoute(supabase, path, url);
+    if (serialized) return serialized;
 
     // GET /concept-descriptions[/{cdIdentifier}]: the ConceptDescriptions the shells reference.
     const described = await conceptDescriptionRoute(supabase, path, limit, cursor, devicePage);
@@ -245,8 +263,9 @@ export default async function handler(req: Request): Promise<Response> {
           "/shell-descriptors/{aasIdentifier}/submodel-descriptors/{submodelIdentifier}",
           "/lookup/shells",
           "/lookup/shells/{aasIdentifier}",
+          "/serialization",
         ],
-        note: "Identifiers are base64url-encoded. Append /$value for the ValueOnly serialisation.",
+        note: "Identifiers are base64url-encoded. Append /$value, /$metadata, /$reference or /$path for those forms.",
       }, 404);
     }
 
@@ -267,15 +286,17 @@ export default async function handler(req: Request): Promise<Response> {
 /**
  * The submodel routes below `/submodels/{id}`, shared by both ways of reaching them. `tail` is
  * whatever followed the identifier: nothing, `submodel-elements`, or
- * `submodel-elements/{idShortPath}`.
+ * `submodel-elements/{idShortPath}`. `modifier` is the form asked for, read from `url`'s `level` for `$path`.
  */
 function submodelResponse(
   submodel: Record<string, unknown>,
   tail: string[],
-  wantsValue: boolean,
+  modifier: Modifier | null,
+  url: URL,
 ): Response {
+  const wantsValue = modifier === "$value";
   if (tail.length === 0) {
-    return json(wantsValue ? submodelValueOnly(submodel) : submodel);
+    return json(wantsValue ? submodelValueOnly(submodel) : modifier ? submodelAs(modifier, submodel, url) : submodel);
   }
 
   if (tail[0] !== "submodel-elements") {
@@ -287,7 +308,7 @@ function submodelResponse(
   if (tail.length === 1) {
     return json(paged(
       // deno-lint-ignore no-explicit-any
-      wantsValue ? elements.map((e: any) => ({ [e.idShort]: valueOnly(e) })) : elements,
+      wantsValue ? elements.map((e: any) => ({ [e.idShort]: valueOnly(e) })) : modifier ? elementsAs(modifier, submodel, url) : elements,
       null,
     ));
   }
@@ -295,12 +316,13 @@ function submodelResponse(
   // The remainder is an idShortPath. Rejoined with "." so a client may send the dotted form or a
   // slash-separated path.
   const idShortPath = tail.slice(1).map(decodeURIComponent).join(".");
-  const element = elementAt(submodel, idShortPath);
-  if (!element) {
+  const steps = stepsTo(submodel, idShortPath);
+  if (!steps) {
     return problem(404, `Submodel has no element at '${idShortPath}'`, "404");
   }
+  const element = steps[steps.length - 1].element;
 
-  return json(wantsValue ? valueOnly(element) : element);
+  return json(wantsValue ? valueOnly(element) : modifier ? elementAs(modifier, submodel, steps, url) : element);
 }
 
 Deno.serve(handler);

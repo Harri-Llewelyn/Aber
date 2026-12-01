@@ -11734,18 +11734,21 @@ and get from an asset id, such as the serial number on a machine, to its shell t
 **What is verified, and by what.** Three results, each covering only what it tests:
 
 - **IDTA's own test engine, `aas-test-engines` 1.0.3: not compliant.** It tests the read profiles
-  `aas-api` declares for the AAS Repository and the Submodel Repository. 7 of the first's 25
-  operations pass, and 4 of the second's 23. That was measured on 2026-11-26 on a private database of
-  4,950 devices, and CI holds each pass (`test-harness/aas_conformance.py`). Four of the passes hold
+  `aas-api` declares for the AAS Repository and the Submodel Repository. 13 of the first's 25
+  operations pass, and 9 of the second's 23. That was measured on 2026-11-30 on a private database
+  of 305 devices, and CI holds each pass (`test-harness/aas_conformance.py`). Four of the passes hold
   whatever `aas-api` answers: `GetThumbnail`, `GetFileByPath` (the first submodel holds no File),
   and `GetSubmodelElementByPath`'s `-Metadata` and `-Path`. So what is shown to work is reading a
-  shell by its id, its asset information and `/description`.
-- **The rest fail for six reasons, none of them deliberate.** The `$metadata`, `$reference` and
-  `$path` modifiers and `/serialization` are not served. An invalid `level` or `extent` is accepted
-  rather than refused. `limit` is not applied to a shell's submodel references or a submodel's
-  elements, and on `/submodels` it counts devices. `/shells` reads no `idShort`, and accepts an
-  `assetIds` that is not base64url. One element's ValueOnly form is its bare value, not an object. So
-  not *Compatible* either: that would claim that what `aas-api` serves passes.
+  shell by its id, its asset information and `/description`. So is a reference to a shell, a
+  submodel or an element, a submodel's metadata and idShortPaths, and `/serialization`.
+- **The rest fail for six reasons, one of them deliberate.** An invalid `level` or `extent` is
+  accepted rather than refused. `limit` is not applied to a shell's submodel references or a
+  submodel's elements, and on `/submodels` it counts devices. `/shells` reads no `idShort`, and
+  accepts an `assetIds` that is not base64url. One element's ValueOnly form is its bare value, not an
+  object. The lists' `$metadata`, `$reference` and `$path` forms fail for those reasons alone.
+  `/submodels/$path` is not served, deliberately: an idShortPath names an element inside one
+  submodel, so a list of them across submodels names nothing. So not *Compatible* either: that
+  would claim that what `aas-api` serves passes.
 - **The Registry and Discovery are read by our own suites.** IDTA's suites for the AAS Registry,
   the Submodel Registry, Discovery and the ConceptDescription Repository are for its members only.
   `aas-api/registry_test.ts` and `discovery_test.ts` hold the projection and the matching.
@@ -11757,8 +11760,8 @@ both. So each profile `/description` declares is a read-only SSP-002 one.
 
 **The base URL** is `https://api.<domain>/functions/v1/aas-api` on a site, and
 `http://api.localhost/functions/v1/aas-api` on the development stack. A client adds `/shells`,
-`/submodels`, `/concept-descriptions`, `/shell-descriptors`, `/lookup/shells` and `/description`
-after it.
+`/submodels`, `/concept-descriptions`, `/shell-descriptors`, `/lookup/shells`, `/serialization` and
+`/description` after it.
 
 **What a request sends** is a bearer token in `Authorization`, and nothing else:
 
@@ -11899,12 +11902,33 @@ base64url-encoded, such as `{"name":"partInstanceId","value":"SN-0001"}`.
 - **A serial number took 80 to 100 ms** on the same database. A product URI that 707 devices share
   took 0.6 to 1.0 s for a page of 20, since each candidate's shell is built.
 
+**A path's last segment may ask for another form,** as IDTA-01002 defines them. Each is served where
+the specification defines it, and any other answers `404`.
+
+- **`/$reference`** is a ModelReference to the shell, submodel or element. An element's keys are its
+  submodel's id, then one key for each step of its path, a list's item keyed by its index.
+- **`/$metadata`** is a submodel without its elements, or an element without its value.
+- **`/$path`** lists the idShortPaths below a submodel, or below a collection, a list or an entity,
+  each before those under it. `level=core` keeps one level. Any other element has none, so it
+  answers `400`. `/submodels/$path` is not served, as above.
+- **`/$value`** is the ValueOnly form, as before.
+
+**`/serialization` is one Environment of the shells and submodels a client names.** `aasIds` and
+`submodelIds` each take a base64url-encoded id, and may repeat, up to 100 ids in all.
+
+- **A named shell comes with its whole Environment,** as `aas-export` builds it: the shell, its
+  submodels and their ConceptDescriptions.
+- **A named submodel comes alone,** with its shell's ConceptDescriptions.
+- **`includeConceptDescriptions=false` leaves the ConceptDescriptions out.**
+- **An id nobody publishes answers `404`,** and naming none answers an empty Environment, not every
+  shell.
+- **It is JSON only.** `aas-export` writes the `.aasx` package.
+
 **What is not served:**
 
 - the Submodel Registry (`/submodel-descriptors`): each shell's descriptor carries its submodels';
 - writes, as above;
-- the `$metadata`, `$reference` and `$path` modifiers, which answer `404`, or `400` straight
-  after `/shells` or `/submodels`, where they are read as an identifier. Only `/$value` is handled;
+- `/submodels/$path`, and the forms IDTA-01002 does not define, such as a shell's `$metadata`;
 - a search. `GET /shells` reads only `limit` and `cursor`, so a client that asks by
   `assetIds` or `idShort` gets every shell; Discovery answers the first. `GET
   /concept-descriptions` likewise ignores `idShort`, `isCaseOf` and `dataSpecificationRef`;
