@@ -4,19 +4,38 @@ import { fail, pass, read } from './lib.mjs';
 // 685. CI runs Eclipse's Sparkplug TCK as test-harness/sparkplug_tck.py pins it, and the READMEs state
 // what it found. The step downloads the release from the driver's TCK_URL and unpacks it through the
 // driver, which checks both sums, takes the HiveMQ image from the driver rather than naming one, and
-// runs every test: a `--tests` there would leave the others unrun while the step passed. Each assertion the driver records as a failure of
-// ingestion's (FINDINGS) is named by its tck-id in ingestion/README.md and test-harness/README.md,
-// and test-harness/README.md states the TCK and HiveMQ versions the driver pins.
+// runs every test: a `--tests` there would leave the others unrun while the step passed.
+// test-harness/README.md's results table has a row for each of the driver's TESTS, which says
+// "Fails" for a test with FINDINGS, the assertions the driver records as ingestion's failures, and
+// "Passes" for the others. Each finding is named by its tck-id in that row and in
+// ingestion/README.md, and the README states the TCK and HiveMQ versions the driver pins.
 // -------------------------------------------------------------------------------------------------
 const DRIVER = 'test-harness/sparkplug_tck.py';
 
-/** The quoted strings of the Python literal assigned to `name` at column 0, up to its closing line. */
-function literal(source, name) {
-  const at = source.indexOf(`\n${name} = `);
+/** The quoted strings of the parenthesised tuple assigned to `name` at column 0. */
+function tuple(source, name) {
+  const at = source.indexOf(`\n${name} = (`);
   if (at < 0) return null;
-  const end = source.indexOf('\n}', at);
-  const body = source.slice(at, end < 0 ? undefined : end);
-  return [...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  return [...source.slice(at, source.indexOf(')', at)).matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+}
+
+/** FINDINGS as { test: [assertion, ...] }, or null when the driver has none. */
+function findingsOf(source) {
+  const at = source.indexOf('\nFINDINGS = {');
+  if (at < 0) return null;
+  const line = source.slice(at + 1, source.indexOf('\n', at + 1));
+  if (/= \{\}$/.test(line.trim())) return {};
+  const body = source.slice(at, source.indexOf('\n}', at));
+  return Object.fromEntries([...body.matchAll(/"(\w+Test)":\s*\(([^)]*)\)/g)]
+    .map((m) => [m[1], [...m[2].matchAll(/"([^"]+)"/g)].map((n) => n[1])]));
+}
+
+/** The rows of test-harness/README.md's "What it found" table, as { test name: result text }. */
+function resultRows(readme) {
+  const at = readme.indexOf('### What it found');
+  if (at < 0) return {};
+  const section = readme.slice(at, readme.indexOf('\n### ', at + 1));
+  return Object.fromEntries([...section.matchAll(/^\| (\w+) \| (.+) \|$/gm)].map((m) => [m[1], m[2]]));
 }
 
 export default function check() {
@@ -48,20 +67,34 @@ export default function check() {
   }
   if (/hivemq\/hivemq-ce:/.test(ci)) wrong.push('ci.yml names a HiveMQ image itself, which can drift from the driver\'s');
 
-  const findings = literal(driver, 'FINDINGS');
+  const tests = tuple(driver, 'TESTS') ?? [];
+  const findings = findingsOf(driver);
+  if (tests.length !== 6) wrong.push(`${DRIVER}'s TESTS names ${tests.length} tests, and the profile has six`);
   if (!findings) wrong.push(`${DRIVER} has no FINDINGS`);
-  for (const assertion of (findings ?? []).filter((s) => !s.endsWith('Test'))) {
-    for (const [file, text] of [['ingestion/README.md', ingestionReadme], ['test-harness/README.md', harnessReadme]]) {
-      if (!text.includes(`tck-id-${assertion}`)) wrong.push(`${file} does not name tck-id-${assertion}, which the driver records as failing`);
+  const rows = resultRows(harnessReadme);
+  for (const test of tests) {
+    const row = rows[test.replace(/Test$/, '')];
+    const found = findings?.[test] ?? [];
+    if (!row) {
+      wrong.push(`test-harness/README.md's results table has no row for ${test}`);
+    } else if (found.length && !/^\*\*Fails /.test(row)) {
+      wrong.push(`test-harness/README.md says ${test} ${row.split(/[,.:]/)[0]}, and the driver records ${found.length} failure(s)`);
+    } else if (!found.length && !row.startsWith('Passes')) {
+      wrong.push(`test-harness/README.md says ${test} ${row.split(/[,.:]/)[0]}, and the driver records no failure`);
+    }
+    for (const assertion of found) {
+      if (row && !row.includes(`tck-id-${assertion}`)) wrong.push(`test-harness/README.md's ${test} row does not name tck-id-${assertion}`);
+      if (!ingestionReadme.includes(`tck-id-${assertion}`)) wrong.push(`ingestion/README.md does not name tck-id-${assertion}, which the driver records as failing`);
     }
   }
   if (version && image && !harnessReadme.includes(`TCK ${version} on HiveMQ CE ${image}`)) {
     wrong.push(`test-harness/README.md does not state "TCK ${version} on HiveMQ CE ${image}", which the driver pins`);
   }
 
+  const failing = Object.values(findings ?? {}).flat().length;
   if (wrong.length) {
     fail('CI\'s Sparkplug TCK step, the driver\'s pins and the READMEs disagree:\n' + wrong.map((w) => `        ${w}`).join('\n'));
   } else {
-    pass(`CI unpacks the Sparkplug TCK ${version} through ${DRIVER}'s sums, runs it on the HiveMQ CE ${image} the driver pins, runs all six host tests, and both READMEs name the ${findings.filter((s) => !s.endsWith('Test')).length} assertions it records as failing`);
+    pass(`CI unpacks the Sparkplug TCK ${version} through ${DRIVER}'s sums, runs it on the HiveMQ CE ${image} the driver pins, runs all six host tests, and test-harness/README.md's table says what the driver records of each (${failing} assertion(s) failing)`);
   }
 }

@@ -2137,13 +2137,28 @@ an empty client id, and no Will Delay Interval, so the broker publishes the will
 connection closes. Nothing is queued for it while it is away; edge nodes hold what it would have
 missed ([Loss model](#loss-model)).
 
-**What Eclipse's TCK finds here.** CI runs the TCK's Host Application profile against this daemon
-([*Eclipse's Sparkplug TCK*](#eclipses-sparkplug-tck-ci)). The will, the death certificate and the
-shutdown pass. The subscription does not: the daemon subscribes to `spBv1.0/#`, and Sparkplug 3.0.0
-asks a host to subscribe to its own STATE topic as well (`tck-id-host-topic-phid-birth-sub-required`,
-`tck-id-payloads-state-subscribe`, `tck-id-message-flow-phid-sparkplug-subscription`). The daemon
-also ignores a STATE message on its own topic. So it does not publish its birth again when one says
-it is offline (`tck-id-message-flow-hid-sparkplug-state-message-delivered`).
+**It subscribes to its own STATE topic by name.** One SUBSCRIBE names `spBv1.0/#` and
+`spBv1.0/STATE/<PRIMARY_HOST_ID>`, before the birth is published. The wildcard already matches the
+STATE topic, and Sparkplug 3.0.0 asks for it by name as well
+(`tck-id-host-topic-phid-birth-sub-required`, `tck-id-payloads-state-subscribe`,
+`tck-id-message-flow-phid-sparkplug-subscription`).
+
+**A death on that topic is answered with the birth.** When a message there says `online: false`,
+the daemon publishes its birth again, retained, with the will's timestamp
+(`tck-id-message-flow-hid-sparkplug-state-message-delivered`). This matters after a reconnect. The
+broker gives each connection a new client id, so it cannot take the old session over. It publishes
+the old connection's will when it notices that connection is gone, which can be after the new one is
+born. The answer puts `online: true` back. Four messages on the topic change nothing, so no answer
+loops:
+
+- its own birth, which comes back to it;
+- the retained death the broker delivers on subscribing, which is from before this session and which
+  the birth on connect replaces;
+- its own death certificate, and anything else that arrives while it shuts down;
+- a payload that is not a STATE object, which is logged.
+
+CI runs Eclipse's Sparkplug TCK against all of this ([*Eclipse's Sparkplug
+TCK*](#eclipses-sparkplug-tck-ci)).
 
 ### This daemon is the single primary host
 

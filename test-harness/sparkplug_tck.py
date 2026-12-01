@@ -78,11 +78,6 @@ TESTS = ("SessionEstablishmentTest", "SessionTerminationTest", "MultipleBrokerTe
          "EdgeSessionTerminationTest", "MessageOrderingTest", "SendCommandTest")
 NEEDS_STACK = ("EdgeSessionTerminationTest", "SendCommandTest")
 
-STATE_FILTER = ("ingestion subscribes to spBv1.0/# alone, and these ask for a subscription to its own "
-                "STATE topic as well")
-NOT_REACHED = "not reached: the test ends at the STATE subscription the three above fail"
-STATE_REPEATED = ("not reached either; and ingestion does not republish its birth when its own STATE "
-                  "topic says it is offline")
 MQTT5 = "ingestion connects with MQTT 5, so -clean-session-50 is tested and this 3.1.1 one is not"
 NO_DISCONNECT = ("ingestion publishes its death and exits with no DISCONNECT (ingestion/README.md), so "
                  "the statement for a host that sends one is not exercised")
@@ -90,29 +85,14 @@ ONE_BROKER = "ingestion connects to one broker; MultipleBrokerTest's second is N
 NO_DCMD = ("ingestion sends no DCMD: its one command is the rebirth NCMD, and a write path to the "
            "edge is #311 (decided 2026-10-20)")
 
-# What ingestion fails, by test. ingestion/README.md and test-harness/README.md name each by its tck-id.
-FINDINGS = {
-    "SessionEstablishmentTest": (
-        "host-topic-phid-birth-sub-required", "message-flow-phid-sparkplug-subscription",
-        "payloads-state-subscribe",
-    ),
-}
+# What ingestion fails, {test: (assertion, ...)}, each recorded in EXPECTED as a FAIL with its reason.
+# ingestion/README.md and test-harness/README.md name each by its tck-id, and the harness README's
+# table says "Fails" for a test listed here and "Passes" for the others (drift check 685).
+FINDINGS = {}
 
 # {test: {assertion: (result, why)}}: what each test reports that is not PASS, as measured.
 EXPECTED = {
     "SessionEstablishmentTest": {
-        **{name: (FAIL, STATE_FILTER) for name in FINDINGS["SessionEstablishmentTest"]},
-        **{name: (NOT_EXECUTED, NOT_REACHED) for name in (
-            "components-ph-state", "conformance-primary-host", "intro-sparkplug-host-state",
-            "principles-birth-certificates-order", "payloads-state-birth", "payloads-state-birth-payload",
-            *(f"host-topic-phid-birth-{part}" for part in (
-                "message", "payload", "payload-timestamp", "qos", "required", "retain", "topic")),
-            *(f"message-flow-phid-sparkplug-state-publish{part}" for part in (
-                "", "-payload", "-payload-timestamp")),
-            *(f"operational-behavior-host-application-connect-birth{part}" for part in (
-                "", "-payload", "-qos", "-retained", "-topic")),
-        )},
-        "message-flow-hid-sparkplug-state-message-delivered": (NOT_EXECUTED, STATE_REPEATED),
         "message-flow-phid-sparkplug-clean-session-311": (NOT_EXECUTED, MQTT5),
     },
     "SessionTerminationTest": {

@@ -586,7 +586,7 @@ stack are measured by CI's run.
 
 | Test | Result |
 | :--- | :--- |
-| SessionEstablishment | **Fails three assertions.** Ingestion subscribes to `spBv1.0/#` and not to its own STATE topic as well, which `tck-id-host-topic-phid-birth-sub-required`, `tck-id-payloads-state-subscribe` and `tck-id-message-flow-phid-sparkplug-subscription` ask for. The test ends there, and the birth's 22 assertions are not reached |
+| SessionEstablishment | Passes, but for `tck-id-message-flow-phid-sparkplug-clean-session-311`: it is the MQTT 3.1.1 statement, and ingestion connects with MQTT 5, which `-clean-session-50` tests |
 | SessionTermination | Passes, but for `tck-id-host-topic-phid-death-payload-timestamp-disconnect-clean`: it is for a host that sends a DISCONNECT, and ingestion sends none |
 | MultipleBroker | Passes, but for `tck-id-operational-behavior-host-application-multi-server-timestamp`: ingestion connects to one broker |
 | MessageOrdering | Passes |
@@ -594,13 +594,8 @@ stack are measured by CI's run.
 | SendCommand | Passes, but for the eleven DCMD assertions: ingestion sends no DCMD, and a write path to the edge is [#311](https://github.com/Harri-Llewelyn/Aber/issues/311) |
 
 `EXPECTED` in the script records each, with its reason. A fix that makes one pass fails the run
-until `EXPECTED` moves with it, so the record cannot go stale.
-
-**With the subscription added, a second gap shows.** Measured with a local change that subscribes
-to the STATE topic too: every birth assertion then passes, and
-`tck-id-message-flow-hid-sparkplug-state-message-delivered` is not. Ingestion ignores a STATE
-message on its own topic, so it does not publish its birth again when that message says it is
-offline.
+until `EXPECTED` moves with it, so the record cannot go stale. A test that fails one of
+ingestion's own statements is listed in `FINDINGS` too, and its row here says **Fails**.
 
 **MessageOrdering passes on the rebirth throttle.** Ingestion has no Reorder Timeout
 (`tck-id-operational-behavior-host-reordering-param`, a SHOULD): it asks for a rebirth on the first

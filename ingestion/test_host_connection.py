@@ -188,7 +188,7 @@ class SubscriptionTest(unittest.TestCase):
         client = mock.MagicMock()
         with mock.patch.object(ingestion, "_primary_host_timestamp_ms", None):
             ingestion.on_connect(client, None, {"session present": 0}, 0)
-        client.subscribe.assert_called_once_with("spBv1.0/#", qos=1)
+        client.subscribe.assert_called_once_with([("spBv1.0/#", 1)])
 
 
 class ShutdownTest(unittest.TestCase):
