@@ -343,5 +343,7 @@ Deno.test("a sum a schema names is worded with its inputs and signs", () => {
 Deno.test("a definition is worded as the Metrics page words it", () => {
   assert.equal(describeDerivation({ kind: "sum", inputs: [{ metric: "A/X", sign: -1 }, { metric: "A/Y", sign: 1 }] }), "−A/X + A/Y");
   assert.equal(describeDerivation({ kind: "time_in_state", input: "A/S", states: ["ON"] }), "share of time A/S is ON");
-  assert.equal(describeDerivation({ kind: "unknown" }), "");
+  assert.equal(describeDerivation({ kind: "ratio" }), "unknown kind ratio");
+  assert.equal(describeDerivation({}), "unknown kind undefined");
+  assert.equal(describeDerivation(null), "");
 });
