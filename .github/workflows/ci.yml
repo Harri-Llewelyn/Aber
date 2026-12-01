@@ -2327,8 +2327,10 @@ jobs:
       # stack's databases through the dev loop's forwards, drives the six tests and holds what was
       # measured. The stack's own ingestion is scaled to zero meanwhile, and back after: a Request
       # Rebirth is sent by whichever daemon claims it first, and SendCommandTest needs it on HiveMQ.
+      # A run that passes takes two to three minutes. The driver starts no test after five (its
+      # RUN_BUDGET_S), and one test at its longest takes about four more.
       - name: Sparkplug Conformance — Eclipse TCK, Host Application Profile
-        timeout-minutes: 15
+        timeout-minutes: 12
         run: |
           set -eu
           TCK=test-harness/sparkplug_tck.py
@@ -2341,12 +2343,18 @@ jobs:
           # The suites' forwards, the historian's relayed: under TLS a plain forward dies at the first
           # session's end, and the driver starts the instance once a test. Opened BEFORE the stack's
           # ingestion is scaled down: `forward` opens ingestion-metrics too, and stops when no pod
-          # backs a Service. That one forward then ends with the pod; the instance does not use it.
+          # backs a Service. That one forward then ends with the pod; the relays keep `forward` up,
+          # and the rest stay open until this step stops it.
           node scripts/dev-cluster.mjs forward >/tmp/pf-tck.log 2>&1 &
           PF=$!
           restore() {
+            status=$?
             kill $PF 2>/dev/null || true
             docker logs sparkplug-tck >/tmp/sparkplug-tck-broker.log 2>&1 || true
+            if [ "$status" -ne 0 ]; then
+              echo "--- the TCK's broker, last lines"
+              grep -v '^\s*at ' /tmp/sparkplug-tck-broker.log | tail -60 || true
+            fi
             docker rm -f sparkplug-tck >/dev/null 2>&1 || true
             kubectl -n $NS scale deployment/ingestion --replicas=1 || true
             kubectl -n $NS rollout status deployment/ingestion --timeout=180s \
