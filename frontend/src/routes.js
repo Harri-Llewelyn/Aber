@@ -54,6 +54,9 @@ export const unassignedDevicesUrl = () => pageUrl('devices', { cell: '__unassign
 /** The devices in service in one area: in its cells, Area-Wide in it, or following an Area-Wide gateway there. */
 export const devicesInAreaUrl = (id) => pageUrl('devices', { area: id })
 
+/** The devices whose schemas model one metric group: the Devices page's Metric groups filter set to it alone. */
+export const devicesInGroupUrl = (group) => pageUrl('devices', { group: [group] })
+
 /**
  * Every device on one gateway, archived ones included, as its row on the Gateways page lists them. `lanes`
  * shows replay lanes, which are what the Playback gateway serves.
