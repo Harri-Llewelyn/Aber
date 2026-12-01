@@ -24,13 +24,14 @@ import { gatewayKey } from "../_shared/gatewayKey.ts";
 import { logFailure, REQUEST_ID_HEADER, requestIdOf, SERVER_FAILURE } from "../_shared/failure.ts";
 import { conceptDescriptionRoute } from "./conceptDescriptions.ts";
 import { discoveryRoute } from "./discovery.ts";
-import { ClientMistake, identifierIn, json, paged, pageSize, problem } from "./http.ts";
+import { ClientMistake, identifierIn, json, paged, pageAfter, pageSize, problem, refuseUnknownModifiers } from "./http.ts";
 import { stepsTo } from "./idShortPath.ts";
 import { elementAs, elementsAs, type Modifier, modifierOf, refuseModifier, shellReference, submodelAs } from "./modifiers.ts";
 import { registryRoute } from "./registry.ts";
 import { serializationRoute } from "./serialization.ts";
-import { assetOf, devicePage, shellById, shellFor } from "./shells.ts";
-import { submodelValueOnly, valueOnly } from "./valueOnly.ts";
+import { shellPage } from "./shellSearch.ts";
+import { assetOf, devicePage, shellById, shellFor, submodelPage } from "./shells.ts";
+import { elementValueOnly, submodelValueOnly } from "./valueOnly.ts";
 
 const SERVICE_NAME = "aas-api";
 
@@ -119,31 +120,22 @@ export default async function handler(req: Request): Promise<Response> {
     const wantsValue = modifier === "$value";
     const bare = modifier ? path.slice(0, -(modifier.length + 1)) : path;
 
-    // GET /shells: every shell this deployment publishes.
+    // GET /shells: every shell this deployment publishes, or those its idShort and assetIds name.
     if (bare === "/shells") {
       const refused = refuseModifier(modifier, ["$value", "$reference"], "a list of shells");
       if (refused) return refused;
-      const { page, nextCursor } = await devicePage(supabase, limit, cursor);
-      const shells = [];
-      for (const row of page) {
-        const built = await shellFor(supabase, String(row.sparkplug_id));
-        if (built) shells.push(built.shell);
-      }
-      return json(paged(modifier === "$reference" ? shells.map(shellReference) : shells, nextCursor));
+      const { shells, nextCursor } = await shellPage(supabase, url, limit, cursor);
+      return json(paged(shells.map((built) => modifier === "$reference" ? shellReference(built.shell) : built.shell), nextCursor));
     }
 
-    // GET /submodels: every submodel, across every shell.
+    // GET /submodels: every submodel, across every shell, `limit` of them a page.
     if (bare === "/submodels") {
       const refused = refuseModifier(modifier, ["$value", "$metadata", "$reference"], "a list of submodels");
       if (refused) return refused;
-      const { page, nextCursor } = await devicePage(supabase, limit, cursor);
-      const submodels = [];
-      for (const row of page) {
-        const built = await shellFor(supabase, String(row.sparkplug_id));
-        if (built) submodels.push(...built.submodels);
-      }
+      refuseUnknownModifiers(url);
+      const { page, nextCursor } = await submodelPage(supabase, limit, cursor);
       return json(paged(
-        wantsValue ? submodels.map(submodelValueOnly) : modifier ? submodels.map((s) => submodelAs(modifier, s, url)) : submodels,
+        wantsValue ? page.map(submodelValueOnly) : modifier ? page.map((s) => submodelAs(modifier, s, url)) : page,
         nextCursor,
       ));
     }
@@ -172,12 +164,14 @@ export default async function handler(req: Request): Promise<Response> {
         return json(built.shell.assetInformation);
       }
 
-      // Paginated by specification even though one asset's list is always short -- a client that
-      // reads `paging_metadata` on every list must find it here too.
+      // Paged by the submodels' ids, as the Registry pages a shell's submodel descriptors.
       if (tail[0] === "submodel-refs" && tail.length === 1) {
         const refused = refuseModifier(modifier, ["$value"], "a list of submodel references");
         if (refused) return refused;
-        return json(paged(built.shell.submodels as unknown[], null));
+        // deno-lint-ignore no-explicit-any
+        const found = pageAfter(built.shell.submodels as any[], limit, cursor, (ref) => String(ref.keys?.[0]?.value));
+        if (!found) throw new ClientMistake("cursor must be one a previous page of submodel references returned");
+        return json(paged(found.page, found.nextCursor));
       }
 
       // GET /shells/{aasId}/submodels/{submodelId}[/...]: the same submodel routes reached through
@@ -192,7 +186,7 @@ export default async function handler(req: Request): Promise<Response> {
         if (!submodel) {
           return problem(404, `Shell '${identifier}' has no submodel '${subIdentifier}'`, "404");
         }
-        return submodelResponse(submodel, tail.slice(2), modifier, url);
+        return submodelResponse(submodel, tail.slice(2), modifier, url, limit, cursor);
       }
 
       return problem(404, `Not found: ${path}`, "404");
@@ -215,7 +209,7 @@ export default async function handler(req: Request): Promise<Response> {
       const submodel = built ? submodelIn(built, identifier) : null;
       if (!submodel) return problem(404, `No submodel with identifier '${identifier}'`, "404");
 
-      return submodelResponse(submodel, tail, modifier, url);
+      return submodelResponse(submodel, tail, modifier, url, limit, cursor);
     }
 
     // GET /shell-descriptors[/...]: the Registry, a descriptor of each shell /shells serves.
@@ -286,15 +280,19 @@ export default async function handler(req: Request): Promise<Response> {
 /**
  * The submodel routes below `/submodels/{id}`, shared by both ways of reaching them. `tail` is
  * whatever followed the identifier: nothing, `submodel-elements`, or
- * `submodel-elements/{idShortPath}`. `modifier` is the form asked for, read from `url`'s `level` for `$path`.
+ * `submodel-elements/{idShortPath}`. `modifier` is the form asked for, read from `url`'s `level` for
+ * `$path`. `limit` and `cursor` page the elements.
  */
 function submodelResponse(
   submodel: Record<string, unknown>,
   tail: string[],
   modifier: Modifier | null,
   url: URL,
+  limit: number,
+  cursor: string | null,
 ): Response {
   const wantsValue = modifier === "$value";
+  refuseUnknownModifiers(url);
   if (tail.length === 0) {
     return json(wantsValue ? submodelValueOnly(submodel) : modifier ? submodelAs(modifier, submodel, url) : submodel);
   }
@@ -305,12 +303,20 @@ function submodelResponse(
 
   const elements = (submodel.submodelElements as unknown[]) ?? [];
 
+  // Paged by idShort, which no two of a submodel's elements share.
   if (tail.length === 1) {
-    return json(paged(
-      // deno-lint-ignore no-explicit-any
-      wantsValue ? elements.map((e: any) => ({ [e.idShort]: valueOnly(e) })) : modifier ? elementsAs(modifier, submodel, url) : elements,
-      null,
-    ));
+    if (modifier === "$path") {
+      const paths = pageAfter(elementsAs(modifier, submodel, url) as string[], limit, cursor, (path) => path);
+      if (!paths) throw new ClientMistake("cursor must be one a previous page of paths returned");
+      return json(paged(paths.page, paths.nextCursor));
+    }
+    // deno-lint-ignore no-explicit-any
+    const found = pageAfter(elements as any[], limit, cursor, (element) => String(element.idShort));
+    if (!found) throw new ClientMistake("cursor must be one a previous page of submodel elements returned");
+    const page = wantsValue
+      ? found.page.map(elementValueOnly)
+      : modifier ? elementsAs(modifier, { ...submodel, submodelElements: found.page }, url) : found.page;
+    return json(paged(page, found.nextCursor));
   }
 
   // The remainder is an idShortPath. Rejoined with "." so a client may send the dotted form or a
@@ -322,7 +328,7 @@ function submodelResponse(
   }
   const element = steps[steps.length - 1].element;
 
-  return json(wantsValue ? valueOnly(element) : modifier ? elementAs(modifier, submodel, steps, url) : element);
+  return json(wantsValue ? elementValueOnly(element) : modifier ? elementAs(modifier, submodel, steps, url) : element);
 }
 
 Deno.serve(handler);

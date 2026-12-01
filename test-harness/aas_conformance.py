@@ -41,41 +41,29 @@ PROFILES = {
 # File) check no status, and GetSubmodelElementByPath's -Metadata and -Path accept its 404.
 PASSING = {
     "aas-repository": [
+        "GetAllAssetAdministrationShells", "GetAllAssetAdministrationShells-Reference",
         "GetAssetAdministrationShellById", "GetAssetAdministrationShellById-Reference", "GetAssetInformation",
-        "GetThumbnail", "GetSubmodelById-Metadata", "GetSubmodelById-Reference", "GetSubmodelById-Path",
-        "GetSubmodelElementByPath-Metadata", "GetSubmodelElementByPath-Reference", "GetSubmodelElementByPath-Path",
+        "GetThumbnail", "GetAllSubmodelReferences", "GetSubmodelById", "GetSubmodelById-Metadata",
+        "GetSubmodelById-ValueOnly", "GetSubmodelById-Reference", "GetSubmodelById-Path", "GetAllSubmodelElements",
+        "GetAllSubmodelElements-Metadata", "GetAllSubmodelElements-ValueOnly", "GetAllSubmodelElements-Reference",
+        "GetAllSubmodelElements-Path", "GetSubmodelElementByPath", "GetSubmodelElementByPath-Metadata",
+        "GetSubmodelElementByPath-ValueOnly", "GetSubmodelElementByPath-Reference", "GetSubmodelElementByPath-Path",
         "GetFileByPath", "GenerateSerializationByIds", "GetDescription",
     ],
     "submodel-repository": [
-        "GetSubmodelById-Metadata", "GetSubmodelById-Reference", "GetSubmodelById-Path",
-        "GetSubmodelElementByPath-Metadata", "GetSubmodelElementByPath-Reference", "GetSubmodelElementByPath-Path",
-        "GetFileByPath", "GenerateSerializationByIds", "GetDescription",
+        "GetAllSubmodels", "GetAllSubmodels-Metadata", "GetAllSubmodels-ValueOnly", "GetAllSubmodels-Reference",
+        "GetSubmodelById", "GetSubmodelById-Metadata", "GetSubmodelById-ValueOnly", "GetSubmodelById-Reference",
+        "GetSubmodelById-Path", "GetAllSubmodelElements", "GetAllSubmodelElements-Metadata",
+        "GetAllSubmodelElements-ValueOnly", "GetAllSubmodelElements-Reference", "GetAllSubmodelElements-Path",
+        "GetSubmodelElementByPath", "GetSubmodelElementByPath-Metadata", "GetSubmodelElementByPath-ValueOnly",
+        "GetSubmodelElementByPath-Reference", "GetSubmodelElementByPath-Path", "GetFileByPath",
+        "GenerateSerializationByIds", "GetDescription",
     ],
 }
 
 # Why each other operation fails, by what the engine met.
-LEVEL = "an invalid level or extent is accepted (200), where the specification refuses it (400)"
-PAGED = "limit is not applied: one page holds every one"
-BY_DEVICE = "on /submodels limit counts devices, so a page of 1 holds every submodel of one device"
-FILTERS = "/shells reads no idShort filter, and an assetIds that is not base64url is accepted"
 KNOWN_FAILURES = {
-    "GetAllAssetAdministrationShells": FILTERS,
-    "GetAllAssetAdministrationShells-Reference": FILTERS,
-    "GetAllSubmodels": BY_DEVICE,
-    "GetAllSubmodels-ValueOnly": BY_DEVICE,
-    "GetAllSubmodels-Metadata": BY_DEVICE,
-    "GetAllSubmodels-Reference": BY_DEVICE,
     "GetAllSubmodels-Path": "/submodels/$path is not served: an idShortPath names an element inside one submodel",
-    "GetAllSubmodelReferences": PAGED,
-    "GetSubmodelById": LEVEL,
-    "GetSubmodelById-ValueOnly": LEVEL,
-    "GetAllSubmodelElements": f"{LEVEL}; {PAGED}",
-    "GetAllSubmodelElements-ValueOnly": f"{LEVEL}; {PAGED}",
-    "GetAllSubmodelElements-Metadata": PAGED,
-    "GetAllSubmodelElements-Reference": PAGED,
-    "GetAllSubmodelElements-Path": PAGED,
-    "GetSubmodelElementByPath": LEVEL,
-    "GetSubmodelElementByPath-ValueOnly": f"{LEVEL}; one element's ValueOnly form is its bare value, not an object",
 }
 
 # The engine's levels (aas_test_engines/result.py): INFO, WARNING, ERROR, CRITICAL.

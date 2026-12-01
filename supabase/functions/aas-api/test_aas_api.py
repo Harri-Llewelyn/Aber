@@ -656,7 +656,8 @@ class TestSubmodelRoutes(unittest.TestCase):
         _, value = get(
             f"/submodels/{b64url(self.nameplate)}/submodel-elements/SerialNumber/$value", TOKEN
         )
-        self.assertEqual(value, full["value"])
+        # An object under the element's idShort, as IDTA-01002 writes one element's form.
+        self.assertEqual(value, {"SerialNumber": full["value"]})
 
     def test_value_only_writes_a_list_as_its_items_values(self):
         # The Asset Interfaces Description's security lists hold ReferenceElements: a list is the
@@ -669,9 +670,10 @@ class TestSubmodelRoutes(unittest.TestCase):
         first = submodel["submodelElements"][0]["idShort"]
         path = f"{first}.EndpointMetadata.security"
         _, full = get(f"/submodels/{encoded}/submodel-elements/{path}", TOKEN)
-        status, value = get(f"/submodels/{encoded}/submodel-elements/{path}/$value", TOKEN)
-        self.assertEqual(status, 200, value)
+        status, form = get(f"/submodels/{encoded}/submodel-elements/{path}/$value", TOKEN)
+        self.assertEqual(status, 200, form)
         self.assertEqual(full["modelType"], "SubmodelElementList")
+        value = form["security"]
         self.assertEqual(value, [item["value"] for item in full["value"]])
         self.assertEqual(value[0]["type"], "ModelReference")
         _, whole = get(f"/submodels/{encoded}/$value", TOKEN)

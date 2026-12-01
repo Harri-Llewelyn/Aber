@@ -79,9 +79,9 @@ export function deviceCursor(cursor: string | null): string | null {
 
 /**
  * One page of devices, keyset-paginated by `id` rather than `created_at`, so the cursor is stable
- * under insertion. A cursor of /shells, /submodels and /shell-descriptors names the next device, and a
- * page is every item of the devices it covers, which stays stable while the data changes. It decides
- * which shells are published, so the ConceptDescription routes list devices through it too.
+ * under insertion. The cursor is the page's last device, and a page of /shells or /shell-descriptors is
+ * every item of the devices it covers, which stays stable while the data changes. It decides which
+ * shells are published, so /submodels and the ConceptDescription routes list devices through it too.
  */
 export async function devicePage(
   client: Client,
@@ -133,4 +133,54 @@ export async function buildShells(client: Client, deviceIds: string[]): Promise<
   };
   await Promise.all(Array.from({ length: Math.min(BUILDS_AT_ONCE, deviceIds.length) }, worker));
   return built;
+}
+
+/**
+ * A /submodels cursor, `<device id>:<n>`: the device of the next submodel, lower-case, and that
+ * submodel's place among the device's own, from 0. Anything else is the client's mistake.
+ */
+export function submodelCursor(cursor: string | null): { device: string; at: number } | null {
+  if (cursor === null) return null;
+  const split = cursor.lastIndexOf(":");
+  const [device, at] = [cursor.slice(0, split), cursor.slice(split + 1)];
+  if (split < 0 || !UUID_RE.test(device) || !/^\d{1,6}$/.test(at)) {
+    throw new ClientMistake("cursor must be one a previous page returned");
+  }
+  return { device: device.toLowerCase(), at: Number(at) };
+}
+
+/**
+ * One page of submodels across every shell, `limit` of them, in device order and each device's own
+ * order. The cursor names the next submodel, so a page may end part way through a device. Devices are
+ * built a few at a time, only as many as the page needs and one submodel past it.
+ */
+export async function submodelPage(
+  client: Client,
+  limit: number,
+  rawCursor: string | null,
+): Promise<{ page: Record<string, unknown>[]; nextCursor: string | null }> {
+  const cursor = submodelCursor(rawCursor);
+  const found: { device: string; at: number; submodel: Record<string, unknown> }[] = [];
+  const take = (device: string, built: BuiltShell | null, from = 0) =>
+    built?.submodels.forEach((submodel, at) => {
+      if (at >= from) found.push({ device, at, submodel });
+    });
+
+  let after: string | null = null;
+  if (cursor) {
+    // The cursor's own device, from its submodel on, unless it has been archived since.
+    const { data, error } = await client.from("devices").select("id").eq("id", cursor.device).eq("is_archived", false);
+    if (error) throw new Error(error.message);
+    if (data?.length) take(cursor.device, (await buildShells(client, [cursor.device]))[0], cursor.at);
+    after = cursor.device;
+  }
+  while (found.length <= limit) {
+    const { page, nextCursor } = await devicePage(client, Math.min(BUILDS_AT_ONCE, limit + 1 - found.length), after);
+    const ids = page.map((row: { id: unknown }) => String(row.id));
+    (await buildShells(client, ids)).forEach((built, i) => take(ids[i], built));
+    if (!nextCursor) break;
+    after = nextCursor;
+  }
+  const next = found[limit];
+  return { page: found.slice(0, limit).map((f) => f.submodel), nextCursor: next ? `${next.device}:${next.at}` : null };
 }
