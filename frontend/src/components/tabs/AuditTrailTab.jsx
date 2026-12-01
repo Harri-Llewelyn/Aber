@@ -49,7 +49,8 @@ import { AxisNowRow } from '../common/AxisNowRow'
 import CopyableId from '../common/CopyableId'
 import { RecordChip } from '../common/RecordChip'
 import { RouteLink } from '../common/RouteLink'
-import { entityUrl, identityUrl, personUrl } from '../../routes'
+import { identityUrl, personUrl } from '../../routes'
+import { trailRecordLink } from '../../utils/entityPages'
 import { TABS, tabIsVisible } from '../../navigation'
 
 /**
@@ -544,14 +545,8 @@ function StepButton({ label, glyph, glyphAfter = false, keyName, tip, atEnd, onS
   )
 }
 
-/** The kinds with a page of their own, as `entityUrl` names them, and that page's name. */
-const ENTITY_PAGES = {
-  AREA:    { type: 'area',    page: 'Areas' },
-  CELL:    { type: 'cell',    page: 'Cells' },
-  GATEWAY: { type: 'gateway', page: 'Gateways' },
-  DEVICE:  { type: 'device',  page: 'Devices' },
-  SCHEMA:  { type: 'schema',  page: 'Schemas' },
-}
+/** Every permission granted: the default where the page is given no hasPermission. */
+const ALLOW_ALL = () => true
 
 /** The icon for a kind with no section of its own — the raw kind, which `ENTITY_KIND` made legible. */
 const FALLBACK_SECTION_ICON = IconHistory
@@ -1112,9 +1107,11 @@ function RawSnapshots({ event }) {
 /**
  * Every filter and the open event are query parameters. A hand-over from another page is an
  * address with the entity's id in the search, which matches ids as well as names, and its kind
- * (routes.js `trailUrl`), so every control still works and Clear filters clears it.
+ * (routes.js `trailUrl`), so every control still works and Clear filters clears it. `hasPermission` is
+ * the rail's, for a page a record opens on that a permission gates (Approvals); without it, every
+ * permission counts as held.
  */
-export function AuditTrailTab({ userRole, showToast }) {
+export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }) {
   // The kinds this role may ask for. The database policy decides what comes back; this decides
   // what is offered, so the two agree on which lanes exist for a Shopfloor_Manager.
   const entityTypes = useMemo(() => auditTrailEntityTypesFor(userRole), [userRole])
@@ -1156,6 +1153,8 @@ export function AuditTrailTab({ userRole, showToast }) {
   const [userAccounts, setUserAccounts] = useState([])
   // Principal id -> `machine_principals` row, for the same roles as the accounts above.
   const [machinePrincipals, setMachinePrincipals] = useState(() => new Map())
+  // entity_directory's rows a record is opened by (api.trailDirectory()), by `${kind}:${id}`.
+  const [directory, setDirectory] = useState(() => new Map())
   // The event whose drawer is open, in the address as `?event=`.
   const [selectedEventId, setSelectedEventId] = useUrlState('event')
   // Timeline or List, in the address as `?view=list`; the timeline is the default. Both draw one read.
@@ -1199,8 +1198,12 @@ export function AuditTrailTab({ userRole, showToast }) {
       // page. Same readers as the accounts above, same fallback.
       tolerated(() => api.listMachinePrincipalNames()),
       tolerated(() => api.get('/api/v1/metric-catalog')),
+      // What a record is opened by where its page finds it by another id, and the retired, which only
+      // the Entities page lists. Without it those records stay text.
+      tolerated(() => api.trailDirectory()),
     ])
-      .then(([d, g, c, sc, ar, us, mp, mc]) => {
+      .then(([d, g, c, sc, ar, us, mp, mc, dir]) => {
+        setDirectory(new Map((dir || []).map(row => [`${row.kind}:${row.id}`, row])))
         setDevices(d); setGateways(g); setCells(c); setSchemas(sc || []); setAreas(ar || [])
         setMetrics(Array.isArray(mc) ? mc : [])
         setUserAccounts(us || [])
@@ -1957,6 +1960,47 @@ export function AuditTrailTab({ userRole, showToast }) {
   }, [userRole])
 
   /**
+   * The records the lookups hold, by `${table}:${id}`, with what their page opens them by: an archived
+   * area, cell, gateway or device on its lifecycle's view, a metric on its tab, a withdrawn identity.
+   */
+  const liveRecords = useMemo(() => {
+    const m = new Map()
+    const put = (table, id, held = {}) => { if (id) m.set(`${table}:${id}`, held) }
+    const lifecycle = (row) => ({ state: row.is_archived ? 'archived' : null })
+    for (const ar of areas) put('areas', ar.area_id, lifecycle(ar))
+    for (const c of cells) put('cells', c.cell_id, lifecycle(c))
+    for (const g of gateways) put('gateways', g.gateway_id, lifecycle(g))
+    for (const d of devices) put('devices', d.asset_id, lifecycle(d))
+    for (const sc of schemas) put('schemas', sc.id || sc.schema_uuid)
+    for (const mc of metrics) put('metric_catalog', mc?.metric_uuid, { variant: mc?.deprecated ? 'deprecated' : mc?.derivation ? 'derived' : null })
+    for (const u of userAccounts) put('user_roles', u?.user_id)
+    for (const id of [...Object.keys(KNOWN_PRINCIPALS), ...machinePrincipals.keys()]) {
+      put('service_principals', id, { variant: directory.get(`service_principals:${id}`)?.variant ?? null })
+    }
+    return m
+  }, [areas, cells, gateways, devices, schemas, metrics, userAccounts, machinePrincipals, directory])
+
+  /** The records an event the page holds deleted, by `${table}:${id}`: for the kinds nothing looks up. */
+  const deletedRecords = useMemo(
+    () => new Set(events.filter(e => e.event_type === 'DELETE').map(e => `${String(e.entity_type).toLowerCase()}:${e.entity_id}`)),
+    [events]
+  )
+
+  /**
+   * Where an event's record opens, `{ to, page }`, or null: its own page, else its row on the Entities
+   * page (trailRecordLink()). The List view's Entity chip and the drawer's action share it.
+   */
+  const recordLink = (e) => trailRecordLink(e, {
+    live: (table, id) => liveRecords.get(`${table}:${id}`) || null,
+    directory,
+    gone: (table, id) => deletedRecords.has(`${table}:${id}`),
+    mayOpen: (label) => {
+      const page = TABS.find(t => t.label === label)
+      return Boolean(page) && tabIsVisible(page, hasPermission, userRole)
+    },
+  })
+
+  /**
    * The drawer's User ID or Machine identity field: who it is, by name, and the id, which copies.
    * For a viewer who may open Access Control the name links to their row there, a removed person's
    * included; for anyone else it is text. A link and a copy cannot share one click, so the id is a
@@ -1990,15 +2034,15 @@ export function AuditTrailTab({ userRole, showToast }) {
   }
 
   /**
-   * The drawer's one action: the entity on its own page, named for the page ("View in Devices").
-   * Only while the live lookup holds it, so a deleted entity, which has no page, gets none.
+   * The drawer's one action: the record on its own page, named for the page ("View in Devices"), else
+   * View in Entities, as the List view's chip opens it (recordLink()). None for a record gone from both.
    */
-  const entityPage = selected ? ENTITY_PAGES[entityKind(selected.entity_type)] : null
-  const drawerActions = entityPage && entityNames.has(selected.entity_id) ? [{
-    label: `View in ${entityPage.page}`,
+  const selectedLink = selected ? recordLink(selected) : null
+  const drawerActions = selectedLink ? [{
+    label: `View in ${selectedLink.page}`,
     icon: SelectedIcon && <SelectedIcon size={13} />,
-    to: entityUrl(entityPage.type, selected.entity_id),
-    title: `Open ${drawerName} on the ${entityPage.page} page`,
+    to: selectedLink.to,
+    title: `Open ${drawerName} on the ${selectedLink.page} page`,
   }] : []
 
   /**
@@ -2271,24 +2315,22 @@ export function AuditTrailTab({ userRole, showToast }) {
 
   /**
    * A List view cell naming the entity, as its lane is named: a chip that opens it where the drawer
-   * would offer View in its page (a live area, cell, gateway, device or schema), else its name as
-   * text, with the lane's qualifier, email and deleted flag. Its kind follows, as the drawer's Same
-   * transaction list says it.
+   * offers View in its page or in Entities (recordLink()), else its name as text, with the lane's
+   * qualifier, email and deleted flag. Its kind follows, as the drawer's Same transaction list says it.
    */
   const listEntity = (e) => {
     const lane = laneOf.get(laneKeyOf(e))
     const kind = entityKind(laneTableOf(e))
-    const page = ENTITY_PAGES[kind]
+    const link = recordLink(e)
     const name = lane?.name || snapshotIdentity(e)?.label || null
-    const to = page && entityNames.has(e.entity_id) ? entityUrl(page.type, e.entity_id) : null
     return (
       <div className="trail-list-entity">
-        {to ? (
+        {link ? (
           <RecordChip
             kind={laneTableOf(e)}
-            to={to}
+            to={link.to}
             name={name || shortId(e.entity_id)}
-            page={page.page}
+            page={link.page}
             flag={lane?.qualifier && { text: lane.qualifier, tone: 'muted' }}
           />
         ) : (

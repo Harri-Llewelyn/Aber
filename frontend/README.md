@@ -1019,8 +1019,18 @@ draws that order, so no page chooses its own.
   principal id), for a viewer the rail shows Access Control to (`tabIsVisible`). For anyone else
   the name is text. The id's `CopyableId` chip sits beside the name, since a link and a copy cannot
   share one click.
-- **An entity's own page is one action away** (`entityUrl`). The Audit Trail offers it for a device, gateway, cell, area or schema its lookups still hold, so a
-  deleted entity gets none.
+- **An entity's own page is one action away** (`entityUrl`). The Audit Trail's drawer and its List
+  view's Entity chip ask one rule, `trailRecordLink()` in `utils/entityPages.js`, so the two always
+  agree. A record opens on its own page (`ENTITY_PAGES`, every kind with one) while it still exists and
+  the viewer may open that page (`tabIsVisible`), by the id that page finds it by: a capture's subject,
+  a backup's run and an automation's key from `entity_directory`'s `page_id` (one read,
+  `api.trailDirectory()`), a setting's key from the row, a nameplate's and a device schema's device, a
+  further semantic id's metric on its tab, a change proposal on Approvals' Decided queue once its row says
+  it is no longer open. A kind nothing looks up (a recording, a playback, an imported vocabulary, an app,
+  a setting, a proposal) counts as there unless an event the page holds deleted it. Approvals is gated by
+  a permission, so the page is given the rail's `hasPermission`. Otherwise View in Entities (`findEntityUrl`), where `entity_directory` lists
+  the record, retired ones included; otherwise nothing, so no link opens an empty page. People and apps
+  are not in the directory, so they are text for anyone who cannot open Access Control.
 - **A drawer section's buttons use the Actions grid.** Each is a `context-action` in a
   `context-buttons` grid, the rule the Actions section uses. A section's only button spans the
   drawer, as the primary and a danger action do, and the rest are two to a row where they fit.
@@ -1225,7 +1235,7 @@ the events `load()` holds, under the same search, filters, classes and window, 2
   (`TrailMarker`, `MARKERS`); Action, in the Action filter's words; Who (`actorLabel()`); and
   Changed fields, from the diff the drawer and the CSV read. An empty cell is the muted `NO_VALUE`.
 - **A cell that names a record is a `RecordChip` where the drawer links one.** The Entity is a chip to
-  its page for a live area, cell, gateway, device or schema, the five the drawer's View in offers.
+  wherever the drawer's View in opens it, its own page or the Entities page (`trailRecordLink()`).
   Who is a chip to Access Control for a viewer who may open it, as the drawer's User ID is, and the
   name or the kind of actor as text for anyone else. Names are cut and slide (`OverflowText`).
 - **Time sorts both ways on the server**, as a paged table does. It is the one `SortHeader`; the

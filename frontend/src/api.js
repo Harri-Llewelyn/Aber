@@ -5085,6 +5085,21 @@ const apiMethods = {
     return withHeldAgain(data);
   },
 
+  /**
+   * The entity_directory rows (0321) the Audit Trail opens a record by, in one read: the kinds whose page
+   * finds them by another id (a capture's subject, a backup's run, an automation's key), the machine
+   * identities, and the retired, which only the Entities page lists. As its reader, so the policies of
+   * the tables beneath decide the rows.
+   */
+  trailDirectory: async () => {
+    const { data, error } = await supabase
+      .from('entity_directory')
+      .select('kind,id,state,variant,page_id')
+      .or('kind.in.(captures,backups,automations,service_principals),state.eq.retired');
+    if (error) throw error;
+    return data || [];
+  },
+
   delete: async (path, _options = {}) => {
     if (path.startsWith('/api/v1/links/')) {
       const id = path.split('/')[4];

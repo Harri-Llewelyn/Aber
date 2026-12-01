@@ -157,7 +157,7 @@ describe('where a notification links to', () => {
     expect(entityUrl('identity', 'p-1')).toBe(identityUrl('p-1'))
     expect(entityUrl('identity', 'p-1', 'withdrawn')).toBe(identityUrl('p-1', true))
     expect(entityUrl('person', 'u-1', 'removed')).toBe(personUrl('u-1', true))
-    expect(entityUrl('vocabulary', 'x')).toBeNull()
+    expect(entityUrl('telemetry', 'x')).toBeNull()
     expect(entityUrl('cell', undefined)).toBeNull()
     expect(entityUrl('backup', null)).toBeNull()
   })

@@ -781,6 +781,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
               <AuditTrailTab
                 userRole={userRole}
                 showToast={showToast}
+                hasPermission={hasPermission}
               />
             )}
             {tab === 'schemas'        && <SchemasTab showToast={showToast} hasPermission={hasPermission} onSelectSchema={showDevicesForSchema} onSelectDevice={showDevice} />}

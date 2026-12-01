@@ -119,14 +119,23 @@ const metricEntityUrl = (id, variant) => metricUrl(id, variant === 'deprecated',
 const captureEntityUrl = (id, variant) => captureSubjectUrl(variant, id)
 const identityEntityUrl = (id, variant) => identityUrl(id, variant === 'withdrawn')
 const personEntityUrl = (id, variant) => personUrl(id, variant === 'removed')
+const recordingEntityUrl = (id) => captureJobUrl('capture', id)
+const playbackEntityUrl = (id) => captureJobUrl('playback', id)
+// The broker's accounts are one tab, read live, with no search of their own.
+const brokerAccountEntityUrl = () => tabUrl('access-control', 'accounts')
+const proposalEntityUrl = (id, variant) => proposalUrl(id, variant === 'decided')
 
 /**
  * One record by its kind, or null for a kind with no page or a record with no id to open it by. The id is
- * the one its own page finds it by: a capture's subject, a backup's run and an automation's key.
+ * the one its own page finds it by: a capture's subject, a backup's run, an automation's key, a setting's
+ * key; a proposal is on the queue its state puts it in; the broker's accounts and the notification
+ * channels are one tab each.
  */
 export const entityUrl = (type, id, variant = null, state = null) => {
   const url = { device: deviceEntityUrl, gateway: gatewayEntityUrl, cell: cellEntityUrl, area: areaEntityUrl, schema: schemaUrl, metric: metricEntityUrl,
-    capture: captureEntityUrl, backup: backupUrl, automation: automationUrl, identity: identityEntityUrl, person: personEntityUrl }[type]
+    capture: captureEntityUrl, backup: backupUrl, automation: automationUrl, identity: identityEntityUrl, person: personEntityUrl,
+    recording: recordingEntityUrl, playback: playbackEntityUrl, vocabulary: siteVocabularyUrl, app: appUrl, broker: brokerAccountEntityUrl,
+    setting: settingUrl, notifications: notificationsUrl, proposal: proposalEntityUrl }[type]
   return url && id ? url(id, variant, state) : null
 }
 
