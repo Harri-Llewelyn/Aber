@@ -8733,6 +8733,590 @@ The self-check reads structure, and what the renderer says of three literals. It
 | `test_a_schema_is_built_from_a_template.py`, `TheDocument` | The key there and back, a file without it, a file that adds it, and the three refusals at their paths |
 | `test_the_device_schemas_json_schema_and_the_function_agree.py` | The fixtures `valid/a-template.json` and `invalid/template-*.json` through the JSON Schema and the function |
 
+### An uploaded capture names its devices (0344)
+
+`register_uploaded_capture()` kept whatever manifest it was given, after the 50-name cap and the 64 KiB
+limit. The two writers Aber ships always set `device_ids`: the capture worker, and the dashboard's upload
+(`captureManifest()` in `frontend/src/api.js`). A caller who uploaded through the API could leave it out, and
+the capture was stored. It could not then be played back from the dashboard. `ensure_shadow_devices()` makes
+the replay lanes from `device_ids`, and the playback dialog maps the devices from it, never from the file. So
+the mistake was found at playback, possibly long after the upload. Since 1.8 the dialog warns about such a
+capture and disables **Play back**.
+
+#### What is refused
+
+`register_uploaded_capture()` refuses a manifest whose `device_ids` is missing, or is not an array of strings.
+It is `invalid_parameter_value`, like the function's refusal of a manifest over 64 KiB, and the message names
+the field and says what it lists. It comes before the row is repointed, so the stored capture stays as it was.
+
+- **An empty array is valid.** A recording with no device messages has no devices to list.
+- **The uploaded object goes as after any other refused register.** `uploadCapture()` in `api.js` deletes it,
+  and the ingestion daemon's hourly sweep deletes any it misses once the upload is two hours old.
+- **Captures already stored without the list are left as they are.** They come from before the manifest
+  carried the list, or from an API upload made before 0344. The dialog's warning still covers them. Every
+  reader of the list allows for its absence. `ensure_shadow_devices()` reads it with `coalesce(..., '[]')`,
+  the playback dialog reads it only if it is an array, and the Capture page lists the devices only if there
+  are some.
+- **A recording is not affected.** `ingest_finalise_capture()` stores the worker's manifest, which always
+  carries the list.
+
+The self-check asserts that the function is `SECURITY DEFINER` with its `search_path` pinned, that it reads
+`device_ids` before it repoints the row and still calls `may_manage_captures()`, and that
+`authenticated` may execute it and `anon` may not. `test_an_uploaded_capture_names_its_devices.py` (db lane)
+holds the refusal for a missing list, a list that is not an array and a list with an entry that is not a
+string, and that each leaves the stored capture and the open upload as they were. It also holds that an
+empty list is stored.
+
+### A stale System figure reads not observed (0345)
+
+The System page read `directory_figures` as the table held it. `refresh_directory_figures()` rewrites
+every row each minute, from Prometheus's answer or as NULL, so a Prometheus that stops answering
+already read *not observed* within two minutes. A run that never happens writes nothing, though. When
+the job was unscheduled, pg_cron stopped, or a run failed before it committed, the page kept
+showing the last figures, with nothing to say they were old. `0303` solved this for the gateway
+figures with a view, and this file reads the System page's figures the same way.
+
+**Fresh means evaluated within the last 3 minutes, as in `gateway_arrivals`.** `directory_figures_fresh`
+is the table as the System page reads it: one row per figure, with the table's columns. A figure whose
+`observed_at` is older than 3 minutes, or NULL because it was never written, reads NULL in `value`,
+`observed_at` and `detail`, so a stopped job reads *not observed* and never the last value. The answer
+collected is a minute old and the next one comes a minute later, so one missed run still reads. The
+row stays, so the page always has a row to say *not observed* for. The table still holds the last
+answer, for whoever needs to see what the collector wrote.
+
+**Who reads it is the table's rule.** The view runs `security_invoker`, so `directory_figures`'s
+`USING (true)` policy for `authenticated` decides what a reader sees. `authenticated` holds `SELECT`
+on the view and nothing else. No role writes it, `service_role` included, and anon is revoked by
+name.
+
+**The 3 minutes are written in three more places.** The dashboard reads the view
+(`api.systemFigures()`), and the figures' tooltip says how old an answer may be
+(`FIGURE_FRESH_MINUTES` in `frontend/src/utils/systemFigures.js`). The API reference and the System
+help page say it too. Mirror check 185 holds the four equal, as check 122 holds the gateway figures'.
+
+The file's self-check asserts that the view runs as the reader, that `authenticated` reads it and
+anon does not, and that no role may write it. The suite is
+`test_a_stale_system_figure_reads_not_observed.py`: a figure by its age, one never written, each
+figure on its own time, the rows and columns the view keeps, who reads it under the table's policy,
+that nobody writes it, and a replay.
+
+### A device names its Sparkplug topic (0346)
+
+The Asset Interfaces Description that `aas-api` serves named the i3X server and the UNS bridge, but not
+Sparkplug B, which every device publishes on. Naming a device's Sparkplug topic means applying
+ingestion's identity rules, because the id in the topic is not always the device's `sparkplug_id`. `0346`
+puts that rule in one view, as `device_uns_paths` (`0214`) holds the UNS path.
+
+**`device_sparkplug_topics` has one row for each device.** `ddata_topic` is
+`spBv1.0/<group_id>/DDATA/<edge_node_id>/<topic_device_id>`, the topic the device's DDATA arrives on. Its
+parts are columns too:
+
+- **`topic_device_id`** is the id the device publishes under, as ingestion resolves it
+  ([Asset Identity on the Wire](../ingestion/README.md#asset-identity-on-the-wire)). It follows
+  `identity_source`, the way ingestion last resolved the device:
+  - `sparkplug_id`: its issued `sparkplug_id`;
+  - `instance_uuid`: its `id`, the Factory+ Instance_UUID;
+  - anything else: its `reported_identity`, the id of its own that a device admitted from Quarantine
+    keeps publishing. A device not born since the column was recorded has no `identity_source`, so
+    this arm covers it. A device with no `reported_identity` either takes its `sparkplug_id`.
+
+  The dashboard's `deviceIds()` (`frontend/src/utils/sparkplugId.js`) reads the same rule for a device's
+  Published ID. Mirror check 186 holds the two to the same arms.
+- **`edge_node_id`** is the gateway's `sparkplug_id`. Ingestion finds an edge node by that id.
+- **`group_id`** is the group the gateway last published under (`observed_sparkplug_group`), else its
+  configured `sparkplug_group`. Ingestion accepts a node under any group, so the observed one is where
+  the messages are. `device_uns_paths` takes its enterprise the same way.
+- **A device with no gateway has no topic.** It has no edge node to name, so `ddata_topic`, `group_id`
+  and `edge_node_id` are NULL.
+
+A device addressed by its Instance_UUID is named by its `id` in lower case. Ingestion matches a UUID in
+any letter case, and a device that publishes one in capitals publishes on a topic in capitals.
+
+**Who reads it is the tables' rule.** The view runs `security_invoker`, so the caller's own policies on
+`devices` and `gateways` decide what a row says. `authenticated` holds `SELECT` and nothing else, and
+anon is revoked by name, as for `device_uns_paths`.
+
+**`aas-api` reads it for the Asset Interfaces Description.** The `SparkplugB` interface has a property for
+each modelled metric, and every property's form is the device's `ddata_topic`. See
+[Connecting an AAS client](README.md#connecting-an-aas-client).
+
+The file's self-check asserts that the view runs as its caller, that `authenticated` reads it and writes
+nothing, that anon holds nothing, and that its columns are the five the API reference names, in order.
+The suite is `test_a_device_names_its_sparkplug_topic.py`: each identity case, the group and the edge
+node, a device with no gateway, the columns, who reads it, and that nobody writes through it.
+
+### A paged table sorts on the server (0347)
+
+The Backups list and the Capture page's Captures and Playbacks tabs load a page at a time, so their
+columns could not be sorted: a sort in the browser would sort only the rows on screen, and put the
+wrong run first. Every other table sorts by its columns. These three now sort too, and the
+database does it. Each reads a view that gives every row the value each sortable column shows, and
+the query orders by that column.
+
+#### The three views
+
+- **`backup_run_list`** is `backup_jobs`, one row per run. The run's backup is one object,
+  `backup`, with the columns of `backups`. It is NULL for a run that took none, or one the
+  retention window pruned. PostgREST cannot order a run by a column of its `backups` embed, which is
+  one-to-many through `backups.job_id`, so the view joins the one backup `backup_finalise()` recorded
+  on both rows. A run is never listed twice.
+- **`capture_job_list`** is `capture_jobs` with its `gateways` and `devices` objects (`name`,
+  `sparkplug_id`). **`playback_job_list`** is `playback_jobs` with its target `gateways` and its
+  `captures` (`note`, `subject_sparkplug_id`). These are the objects the tabs embedded before, so a
+  row reads as it did.
+
+Each sort key comes first and the table's own columns last (`j.*`). A column added to the table later
+joins the view at its end on the next replay of this file, which `CREATE OR REPLACE VIEW` allows, so
+the view never has to be redeclared narrower. A column dropped from the table needs the view dropped
+first.
+
+#### What each column sorts on
+
+Each key is what the cell shows, and NULL where the cell is empty, so an empty cell sorts last in
+either direction (`nullslast`).
+
+| View | Column | Key | What it holds |
+| :--- | :--- | :--- | :--- |
+| `backup_run_list` | When | `sort_when` | A completed run's backup's `taken_at`, or its start once the backup is pruned; any other run's end (`runWhen()`) |
+| | Status | `sort_status` | The badge's severity, as `severityRank()` orders it: Failed 0, Cancelled 1, Completed 2 |
+| | Origin | `origin` | `requested` before `scheduled`, as On request comes before Scheduled |
+| | Note | `sort_note` | The run's note, NULL when blank |
+| | Size | `sort_size` | The backup's size, NULL with none |
+| | Off site | `sort_offsite` | Failed, retrying 0, Waiting 1, Copied 2, NULL for a dash (`OffsiteCell()`) |
+| `capture_job_list` | Started | `created_at` | |
+| | Subject | `sort_subject` | The device's name, else the gateway's, else the subject's Sparkplug ID |
+| | Status | `sort_status` | Failed 0, Cancelled 1, Stored 2 |
+| | Length | `elapsed_seconds` | |
+| `playback_job_list` | Started, Length | as above | |
+| | Status | `sort_status` | Failed 0, Stopped 1, Completed 2: the tab calls a cancelled playback Stopped |
+| | Subject | `sort_subject` | The capture's subject, named as the tab names it: see below |
+
+**Off site depends on the destination.** A copy counts as Copied only when it is at the current
+destination, as the cell says. With no destination set, a copy made before still reads Copied and
+every other backup a dash. `backup_offsite_base()` decides the destination, but it reads the vault
+and runs for no API role. So the view reads the six settings itself, and the secret key's presence
+through `backup_offsite_credential_is_set()`. It reads them once a query, in a `MATERIALIZED`
+CTE. Inlined, the credential check ran once a row, and a sort by Off site over 3,000 runs took
+0.6 s rather than 15 ms. Mirror check 190 holds the six settings to `backup_offsite_base()`'s.
+
+**A playback's subject is named as the tab names it.** The tab names it from the gateways and
+devices the Capture page lists: not archived, not a replay lane, and a device bound to a gateway. It
+looks them up by the Sparkplug ID the capture recorded, or, for a deleted capture, by the first
+segment of its file's path. A device's name wins over a gateway's. Where none has the ID, the cell
+shows the ID, and the key is the ID.
+
+**Text sorts in natural order.** `natural_sort` is an ICU collation (`en-US-u-kn`): numbers inside
+text compare as numbers, so "Line 9" comes before "Line 10", as the browser compares a text column
+(`Intl.Collator`, `numeric: true`). Case and accents only break a tie. The browser
+(`sensitivity: 'base'`) takes two names that differ only in them as equal.
+`sort_note` and both `sort_subject` keys use it. Under the database's own collation,
+"Line 10" sorts before "Line 9".
+
+#### The order
+
+The dashboard asks for the chosen column with its empty cells last, then the table's default order:
+`finished_at` for a run and `created_at` for a job, newest first, then `id`, descending. Rows that
+compare equal keep the default order, as they do in a table the browser sorts, and the `id` makes
+the order total. A page boundary never repeats or skips a row. Each list pages with a growing
+`limit` that re-reads from the top, so any order pages correctly. With no sort chosen, the list reads
+as it did, newest first. The Capture tabs paged on a `(created_at, id)` cursor before; a cursor
+would need a cursor for every column.
+
+**The plans need no index.** On 3,000 runs with 2,518 backups, every sort reads both tables once
+through a hash join and takes the top rows by a heap sort: 14 ms to 21 ms for a page of 30, and the
+default order 15 ms. The count joins nothing, since the backup is joined by its primary key, and
+takes about 1 ms. An index on the size or the note would not be used, because the key is worked out
+after the join.
+
+#### Who reads them
+
+Each view runs `security_invoker`, so the tables' own policies decide who reads a row. Backups stay
+Administrator only, and the Capture views keep the Administrator, Shopfloor Manager and Auditor
+policies of their tables. `authenticated` and `service_role` hold `SELECT` on each view and nothing
+else, and anon is revoked by name.
+
+The file's self-check asserts the collation, that each view runs as the reader, the grants, the sort
+keys, embedded objects and default-order columns the dashboard names, and that the text keys compare
+in natural order. The suite
+is `test_a_paged_table_sorts_on_the_server.py`. It holds each key, the order with its tie-break and
+empty cells last in both directions, pages that neither repeat nor skip, natural order, the
+Off site rule with and without a destination, the playback subject's naming, who reads each view,
+that nobody writes them, and a replay.
+
+### The Audit Trail reads a page oldest first too (0348)
+
+The Audit Trail's List view sorts by Time both ways. It loads 200 events at a time, so a sort in the
+browser would sort only the events on screen. The database orders it instead.
+
+#### A function of its own
+
+`audit_trail_page_ordered()` takes `audit_trail_page()`'s arguments, with the cursor's two renamed, and
+one more, `p_oldest_first`, last. With it, the page is the oldest events after the cursor, not the newest
+before it.
+
+- **The cursor goes on in the order asked for.** It is `p_cursor_recorded_at` and `p_cursor_id`, both
+  halves or neither, where `audit_trail_page()` has `p_before_recorded_at` and `p_before_id`. `next_cursor` is the last event on the page in its order: the oldest newest
+  first, the newest oldest first. A null `next_cursor` is still the only end-of-data signal.
+- **The figures do not depend on the order.** `total_matching`, `matching_entities`, `purged_assets`
+  and the counts are counted without the cursor, so they are the same in either order and on every
+  page.
+- **Each class is read from its index, from either end.** The class indexes are on
+  `(recorded_at DESC, id DESC)`. Oldest first reads each one backward, and the order not asked for is
+  a branch the planner drops, as a class not asked for is (`force_custom_plan`).
+- **Every other argument, arm and figure is `0339`'s**: the search, the four list filters, the
+  window, the purged rule, each event's `class` and `transaction_rows`, and the policies the caller
+  reads under (`SECURITY INVOKER`).
+
+#### Why not an argument on `audit_trail_page()`
+
+A new argument is a new signature, and `0001` and `0168` declare the thirteen-argument form on every
+boot. A fourteenth argument would put a second form beside it on the second boot, and `0222`, `0227`
+and `0228` assert that the function has one form. Those are released files, so the form they declare
+stays.
+
+**`audit_trail_page()` keeps its signature, grants and pins, and calls `audit_trail_page_ordered()`
+newest first.** Its answer is the same, event for event. `0001`, `0168` and `0339` declare its own
+body on each boot before this file, so it answers as before between them and here. A new argument
+goes on `audit_trail_page_ordered()`. The dashboard reads newest first through `audit_trail_page()`,
+which every release has, and oldest first through `audit_trail_page_ordered()`.
+
+#### Measured
+
+`audit_trail_page_ordered()` on the million-row seed of
+`test_a_million_row_trail_answers_in_under_a_second.py`, as an Administrator with the policies on,
+on a laptop shared with other work. The median of five calls after a warm-up:
+
+| The call | Newest first | Oldest first |
+| :--- | ---: | ---: |
+| All time, Lifecycle, with the counts | 562 ms | 555 ms |
+| All time, nothing chosen, with the counts | 696 ms | 635 ms |
+| All time, Lifecycle, the next page | 79 ms | 76 ms |
+
+Each answered 200 events and the same total, 66,000 for Lifecycle.
+
+#### Held by
+
+`test_the_audit_trail_reads_a_page_oldest_first_too.py` walks a trail either way a page of two at a
+time, across a transaction of five rows that share one `recorded_at`, and checks that every row comes
+once and the figures stay put. `test_audit_trail_paging.py` reads the page's body from
+`audit_trail_page_ordered()`. The class, list and actor suites count `0348` among the files that declare
+`audit_trail_page()`'s form.
+
+### The exports of a derived metric ask its definition for its keys (0349)
+
+A spike added a fourth kind of derived metric on a throwaway branch, and two readers in the database
+broke without a word. Each named the keys of the three kinds itself:
+
+- **The export of values.** `export_telemetry()` (`0296`) listed a derived metric's inputs with a `CASE`
+  of its own: a sum's `inputs`, and every other kind's `input`. A kind with other keys had the input
+  `null`, so no device had every input of it, and the export wrote no rows for it.
+- **The export of the file.** `derived_metric_document_of()` (`0297`) wrote `input`, `states` and
+  `inputs` by name. A kind's other keys were left out, so the file the Derived tab exports would be
+  refused when it was uploaded again.
+
+`0349` declares both again, so that each asks the definition.
+
+- **`export_telemetry()` takes a derived metric's inputs from `derivation_input_names()`** (`0336`), the
+  one function that names a kind's inputs, and the schema checks read it too. It is declared again from
+  `0296`'s body for that alone. Every check, every read, the chunks, the document and the Audit Trail
+  row are as they were.
+- **`derived_metric_document_of()` writes the definition as it is held:** every key of it, with the name
+  and the description beside it. The description is trimmed and left out where empty, as before. A
+  definition holds no name or description, because the catalogue's CHECK admits only its kind's keys.
+  A document of the three kinds is the one `0297` wrote, key for key, so an upload of an earlier export
+  is still `unchanged`.
+
+So a new kind is named in one function less in each. [The derived metrics
+reference](../docs/derived-metrics.md#adding-a-kind) lists the places that still name a kind.
+
+**The AAS exporter's words.** The third silent reader was not in the database. `describeDerivation()` in
+`supabase/functions/_shared/aas/shell.ts` gave an empty string for a kind it did not know. It now says
+`unknown kind <kind>`, as the dashboard and `derivation_words()` do. Mirror check 199 reads the function
+out of `shell.ts`, runs it, and holds its words to the dashboard's for every kind of `DERIVATION_KINDS`.
+Mirror checks 94 and 109 take the kinds from `DERIVATION_KINDS` as well: 94 fails for a kind with no
+window in `derived_window_minutes()`, and 109 for a kind it has no example of. Drift check 671 holds both functions to asking the definition, however often they are
+declared again.
+
+**Replays.** Both functions are `CREATE OR REPLACE`, with the arguments, return type, owner and grants
+they had. `0296` and `0297` declare their own bodies first on each boot, and this file replaces them, so
+each file's self-check runs against the body it declared. This file's self-check asserts that the export
+is still `SECURITY DEFINER` with its path pinned and calls `derivation_input_names()`, that `anon` may
+call neither function, and that a document of each kind, and of a kind nothing names, is written whole.
+
+`test_the_exports_of_a_derived_metric_ask_its_definition_for_its_keys.py` holds this. It reads `0297`'s
+body out of its file and compares the two, byte for byte, for every kind with and without a
+description, and for the stored metrics `derived_metrics_document()` renders. A kind nothing names has
+its own keys in the document. Inside the test, `derivation_input_names()` is declared again to name one
+more input, which no device reports, and the export then has no row of that metric. A replay leaves one
+form of each function, answering the same. The suites for `0279`, `0296` and `0297` run against these
+bodies.
+
+### A cell's comments say where the Site Map shows it (0350)
+
+Two column comments said the Site Map shows a cell in ways it no longer does. The Site Map has no
+cell panel now. A pin opens its area's panel, whose tree names the cell.
+
+- **`cells.description`.** `0200` wrote that the Cells page shows it under the name and in the drawer,
+  the Site Map as a field in the cell's panel, and i3X serves it. The tree shows nothing of it, so the
+  comment now names the Cells page and i3X alone.
+- **`cells.plan_x`.** `0001` wrote that an unplaced cell is listed beside the plan. The area's tree
+  marks it **NOT PLACED**, and the area's card says how many cells it has with no place.
+
+`0001` and `0200` are released, and each states its comment on every boot. So this file states both
+again, after them.
+
+`COMMENT ON` only: no row, privilege or object changes, and a replay states the same text. `0200`'s
+self-check reads its own comment back before this file runs, so it passes on every boot. This file's
+self-check reads the two new comments back. `docs/openapi.yaml` says the same of the description.
+
+### The evaluator reads a metric watched on many devices whole (0351)
+
+At 1,000 devices the evaluator spent a third of every minute reading the historian
+([#1767](https://github.com/Harri-Llewelyn/Aber/issues/1767)). `machine_condition_readings()` (`0270`,
+`0283`) asked for each measured metric with one remote query carrying the id of every device the
+metric is watched on. On the historian that list is an index condition on each chunk, and its cost
+grows faster than the list: 10,000 pairs, ten metrics on 1,000 devices, took 18 s a run. A run holds
+the evaluator's lock while it reads, so a read longer than a minute makes pg_cron's next run find
+nothing to do.
+
+**A measured metric watched on 150 devices or more is read whole.** One remote query names the metric
+alone. The historian returns its newest value on each device that publishes it, one row a device, and
+the function joins those rows to the pairs that watch them. The same 10,000 pairs took 1.3 s at the
+shallow load below, and 2.3 to 4.0 s at the deep one.
+
+- **A metric watched on fewer devices is read as it was**, with their ids, because that is quicker
+  there: 13 ms at 10 devices, against about 105 ms for the whole metric.
+- **A derived metric is read as it was**, through `derived_current()`. Its cost is not the filter's.
+- **The whole read is one remote query.** It is a `MATERIALIZED` CTE, so the planner cannot turn the
+  join into a parameterised foreign scan that asks once for each device. Only the metric's name and
+  the numeric tests are sent. The tests apply above the historian's `DISTINCT ON`, as in the filtered
+  read, so a newest value that is `NULL` or `NaN` is no reading, never an older one.
+- **The verdicts are the same.** At every count measured below, at both loads, each pair had the same
+  value, time and breach from both reads. At the deep load, `0351`'s function gave the same.
+
+#### Where 150 comes from
+
+Measured 2026-11-30 on #322's harness, as #1634 left it: a private historian
+(`timescale/timescaledb:2.31.0-pg17` in 2 GiB, built as `lint-historian.mjs` builds it) holding
+1,000 devices of ten metrics over 15 chunks, 13 of them compressed, read through `postgres_fdw` from a
+private `supabase/postgres:17.6.1.175` with the whole chain. Warm medians, in ms, of one metric
+watched on the given number of devices, the two reads interleaved round by round. Six helpers shared
+the laptop.
+
+| Watched devices | Shallow load, by ids | Shallow, whole | Deep load, by ids | Deep, whole |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 13 | 105 | 14 | 157 |
+| 30 | 26 | 129 | 27 | 164 |
+| 100 | 65 | 102 | 132 | 216 |
+| 150 | 135 | 110 | 130 | 155 |
+| 200 | 148 | 110 | 192 | 135 |
+| 300 | 276 | 120 | 334 | 158 |
+| 1,000 | 1,828 | 115 | 2,301 | 151 |
+| 10,000 pairs, ten metrics | 17,634 | 1,280 | 23,120 to 24,079 | 2,314 to 3,974 |
+
+The shallow load is a reading every 6 hours for 14 days (570,000 rows), the deep one a reading every
+30 minutes (7.01 million rows); each series also has one a minute old. Where a cell gives a range, two
+runs differed. The two reads cross between 100 and 200 devices at both loads, and are level at 150.
+A whole run of `evaluate_automations()` over the 10,000 pairs took 3.4 s at the deep load with this
+read, where `0283`'s read alone took 24 s.
+
+- **The filter grows faster than the ids.** On the historian alone, at the shallow load, 100 ids took
+  50 ms, 300 took 460 to 540 ms and 1,000 took 6.7 to 7.0 s: about the square of the ids.
+- **The whole read costs what the site's devices of that metric cost**, whoever watches them: one
+  index probe a device a chunk. At 1,000 devices it is about 110 to 160 ms, at either load.
+- **So the crossing moves with the site.** A site with more devices publishing a metric reads it whole
+  more slowly, and 150 watched devices would then be quicker by ids. If the filter grows as the square
+  of the ids, ten times the devices moves the crossing about three times higher. That is extrapolated,
+  not measured. Between 100 and 200 devices the two reads differed by less than 100 ms either way,
+  so at 1,000 devices, the scale Aber documents, exactly where the line sits matters little.
+- **Chunks multiply both.** Each read probes each chunk ([#322](https://github.com/Harri-Llewelyn/Aber/issues/322)),
+  so a longer raw window (`telemetry.retain_after`) should slow both alike and leave the crossing where
+  it is. That is reasoned, not measured.
+
+#### What else holds
+
+The columns are `0270`'s, because a replay runs `0270` again first, and `CREATE OR REPLACE` cannot
+change them. `0270`'s and `0283`'s self-checks each read the body their own file declared a moment
+before, so a replay still passes them.
+
+The file's self-check asserts that no API role may execute the read, that it is `SECURITY DEFINER`
+with its path pinned, and that it still keeps the ids below `c_whole`, reads the metric whole in a
+`MATERIALIZED` query from it, and reads a derived metric through `derived_current()`. Drift check 678
+holds the 150 in `docs/automations.md` and this section to `c_whole`.
+
+The evaluator's suite (`test_a_threshold_automation_raises_its_alert_from_the_database.py`) holds the
+rest, against a local table for the historian: a metric on `c_whole` devices gives each pair its value
+and verdict, with NaN, a flag and silence as no reading, and a device nobody watches and a metric
+nobody watches left out. One device fewer gives the same verdicts by ids. An archived device and a
+disabled automation are not read, and an alert fires and resolves. With `ABER_TEST_HISTORIAN`, one more
+case reads `c_whole` devices whole from a real historian, compares each pair with `0283`'s filtered
+read of the same rows, and one asserts the whole read is one remote query naming the metric alone.
+
+### A site adds its own submodel templates (0353)
+
+A site could build a schema only from the templates Aber seeds. A template IDTA publishes after a
+release, or one of the site's own, had nowhere to go: `idta_template_elements` is generated, and no role
+writes it. It stays so. What a site adds lives in two tables of its own, as an imported vocabulary lives
+beside the seeded ones ([0306](README.md#a-site-can-import-a-vocabulary-from-aas-conceptdescriptions-0306)).
+
+#### The tables
+
+- **`site_templates`: one row for each template a site added.** It is found by the template's id, the
+  submodel's semantic id, which is an IRI and unique. Its primary key is a uuid, `id`, which
+  `remove_site_template()` takes. It holds the name, the IDTA number where there is one, the
+  version, the file's format and SHA-256, and who added it and when.
+- **`site_template_elements`: its elements,** in `idta_template_elements`' columns after the template's own
+  four, keyed by the template and the element's path. Its CHECKs are the seeded table's, with lengths
+  bounded, since a site's file is not reviewed as a seeded one is. Removing the template removes them.
+- **Every signed-in role reads both, and no role writes either.** The two functions below run as the owner.
+  Anon is revoked by name.
+
+#### Every template Aber holds
+
+`template_elements` is a view of both: the seeded elements, then the site's, with `site_template_id` the
+`site_templates` row of an added one and NULL for a seeded one. It runs as its reader.
+
+- **A seeded template is the template.** A site cannot add an id the seed holds. If a later release
+  seeds an id the site added, the view leaves the site's elements out, and the site's row stays listed so
+  an Administrator can remove it.
+- **Build Schema from Template reads it.** `schema_template_elements()`, `template_required_paths()` and
+  `schema_template_problems()` read the view where they read the seeded table, and so does
+  `device_schemas_parse()`'s check of `template`. So a site's template builds a schema, fills its elements
+  and refuses a save as a seeded one does. Nothing else in the four changes, except that
+  `device_schemas_parse()`'s refusal names a submodel template where it said an IDTA one.
+- **The AAS export reads neither table for a schema.** A version holds the element each metric fills
+  (`schemas.template_elements`), so a schema built from a site's template exports as one built from a
+  seeded template. The Nameplate and Asset Interfaces Description readers still read the seeded table, by id.
+
+#### Adding and removing
+
+`add_site_template(p_template, p_elements)` and `remove_site_template(p_id)` are an Administrator's,
+behind the second factor, as importing a vocabulary is.
+
+- **The dashboard reads the file, and the database checks it again.** The Templates tab's Add Template
+  reads an `.aasx`, AAS JSON or AAS XML file with the AAS reader, and its one submodel of kind `Template`
+  with `frontend/src/utils/submodelTemplate.js`. That is the reader `generate-idta-template.mjs` seeds IDTA's
+  templates with, so an added template is read by the same rules. IEC CDD and ECLASS texts are left out,
+  as the seed leaves them out. The function checks every element again: its keys, its path and model type,
+  its ordinal (its place in the template), its ids' shapes, and its parent before it. A rule of the table it
+  breaks is named. At most 5,000 elements.
+- **A template the seed holds, or the site holds, is refused,** with the release that holds it. So a
+  later release of a template the site added, under the same id, is added only once the old one is
+  removed, and that is refused while a schema version is built from the old one.
+- **A template a schema version is built from is not removed.** The refusal names each version, whatever
+  its status: a published version is frozen, and a draft is somebody's work. A site's copy the seed has
+  set aside is no version's template, so it is removed.
+- **Each act is one Audit Trail row** in the asset lane, naming the person: `SITE_TEMPLATE_ADDED`
+  (created) and `SITE_TEMPLATE_REMOVED` (lifecycle). `audit_domain_for()`, `audit_event_class()` and
+  `audit_trail_action_kinds()` are redeclared from `0306`'s bodies with the two acts. The class indexes are
+  rebuilt only where a row of the two exists.
+
+#### Checks
+
+The self-check asserts row security, the read policies, the grants, the view running as its reader, the
+cascade, the two functions' role check, second factor and pin, that the four readers read the view and no
+longer the seeded table, and the classifiers' new and carried arms. It plants nothing and reads no site's
+rows, so a second boot passes.
+
+`test_a_site_adds_its_own_submodel_templates.py` (db lane) holds who may add and remove, the checks of
+every element, the refusals, the view and the set-aside copy, a schema built from a site's template, the
+removal refused for a version, the Audit Trail rows and a replay that changes nothing.
+
+### A seeded template takes a later release (0354)
+
+A template a released migration seeds could not take IDTA's later fix of it. db-init replays every file
+on every boot. A later block that seeded the fix would be undone by the released block's upsert, and made
+again by its own: each row written twice on every boot, and a dropped element brought back each time. So
+the generator refused two entries for one template. [A seeded row takes a later release](README.md#a-seeded-row-takes-a-later-release)
+is the rule this file settles.
+
+#### What it adds
+
+- **`idta_template_release(p_version)`** puts two releases in order, as integer arrays: `1.0.10` after
+  `1.0.9`, `2` after `1.9.9`, and `1.0` before `1.0.0`. A version that is not numbers joined by dots is
+  NULL, so a comparison with it decides nothing. `releaseOrder()` in `scripts/lib/idta-template.mjs` is
+  the same rule.
+- **`idta_template_element_as_released()`**, a `BEFORE INSERT OR UPDATE` trigger on
+  `idta_template_elements`, skips a row of a release older than the one the table holds of its template.
+  The held release is any one of the template's rows: they share one, except inside the statement that
+  brings a later release in, whose own rows are the later.
+- **No release is taken here.** It is the rule, ready for the first fix that needs it. Every row a boot
+  holds today is of its template's one release, so nothing is written.
+
+#### How a later release is seeded
+
+1. Vendor the new file with `generate-idta-template.mjs --vendor`, as for any template.
+2. Add an entry to `TEMPLATES` in the block of the migration that brings it, with `revises` set to the
+   version of the entry before it. That entry stays as it is, because its block is released.
+3. Run the generator. The new block's statement upserts the release's rows, then deletes the template's
+   rows of every earlier release: the elements the fix dropped.
+
+On a fresh boot the released block seeds the earlier release, and the new block replaces it. On every
+later boot the released block's rows are skipped by the trigger, the new block finds nothing to change,
+and its DELETE finds nothing older. A fix of a fix works the same: the first fix's DELETE takes only rows
+older than its own release, so it leaves the second fix's alone.
+
+The generator refuses two entries for one template unless the later names the earlier in `revises`, sits
+in a later block and is a later release. `check-idta-seed-sync.mjs` refuses a statement that deletes
+without revising, or revises without deleting. A release whose `template_id` changes, such as a new minor
+version, is a new template beside the old one, as before: schemas built from the old one keep it.
+
+#### Checks
+
+The self-check asserts the trigger (`BEFORE INSERT OR UPDATE`, for each row, enabled), the two functions'
+pins and that no API role may execute them, the order `idta_template_release()` gives three pairs of
+releases, and its NULL for `1.0-rc1`.
+It reads no row, so a second boot passes.
+
+`test_a_seeded_template_takes_a_later_release.py` (db lane) runs the generator's own statements for a
+made-up template's three releases, kept in `test-harness/fixtures/idta-template-revision.sql`, as a fresh
+boot and as a second one. `scripts/lib/idta-template-revision.test.mjs` holds the fixture to the generator,
+and the generator to the rule.
+
+### An archived schema version is listed as archived (0356)
+
+`entity_directory` (`0321`) gave every schema version the state `active`, and its status as its `variant`.
+So the Entities page listed a version that a newer one replaced under **Active**, badged *Archived
+version*. A person reads Active as in service and Archived as archived, so the version belongs on the
+Archived tab.
+
+`0356` declares the view again from `0321`'s body. One arm changes:
+
+- **A schema version's `state` follows its status.** A version whose status is `archived` is `archived`;
+  a draft and an active version are `active`. Its `variant` is still its status, and every other arm,
+  column and order is `0321`'s.
+- **It has none of the archive lifecycle's acts.** The publish of the next version archived it, not
+  Archive. So nothing restores it, deletes it from the archive or purges it: it has no timer and no row
+  in `retired_entities`. The view's comment says so.
+- **The search follows.** `find_entities()` reads the view, so it finds such a version as `archived`. On
+  the Entities page it is on the Archived tab, and a whole id opens it there. Among a kind's rows that
+  match as well, it comes after what is in service, as every archived row does.
+
+`0321` states the view inline and replays first on every boot, so the column list stays its twelve
+columns, in their order ("`0001` builds `gateway_status` by calling the function, not inline" says why).
+`find_entities()` returns the view's row type, which does not change.
+
+#### The dashboard
+
+The Archived tab lists the replaced versions under **Schema Versions**, beside the archived areas, cells,
+gateways and devices. `/api/v1/archives` takes them from `entity_directory`'s archived rows, the read it
+already makes. A version's drawer says why it is archived and offers **View in Schemas** first. It has no
+Restore, no Permanent Delete and no auto-purge. Neither a replaced version nor a disabled automation is
+badged any more: the tab says the one, and the Automations page says whether an automation is on. The view
+keeps `disabled` as an automation's `variant`. Mirror check 206 holds the kinds the view archives to the
+kinds the Archived tab reads, so a search never finds an archived row the tab cannot open.
+
+**Replays.** The view is `CREATE OR REPLACE` with the same columns, and its grants are stated again in
+one transaction, as `0321` states them. `0321`'s self-check runs against its own body before this file
+replaces it. This file's self-check asserts that the view still runs as its caller, has the twelve columns,
+is for signed-in readers alone, and that its schemas arm takes the state from the status.
+
+`test_an_archived_schema_version_is_listed_as_archived.py` holds this: a draft and an active version are
+active and an archived one archived, each with its status as its variant; `find_entities()` answers the
+archived one by its whole id, its semantic id and its name, as archived; every other kind's rows are the
+same as `0321`'s body answers; and a replay leaves the view answering the same.
+`test_every_entity_is_listed_and_found_by_any_id.py` now expects the archived version as archived.
+
 > Notes for migrations not yet released are files in [`unreleased/migrations/`](../unreleased/migrations/README.md). The release folds each into a section above this one, in number order.
 
 ### Migrations that must run once, and the ledger that decides (archived migrations 0040 and 0053)
