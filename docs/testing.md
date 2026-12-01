@@ -39,7 +39,9 @@ node scripts/run-python-suites.mjs --list
 # (kubectl's exit and stderr, or no "Forwarding from" in time), against stand-ins for kubectl, and
 # the second attempt the rehearsals' Traefik forward makes only on a port another socket took. And
 # the ESLint rule that fails on a `title` on an HTML element in the dashboard, the browser's
-# tooltip, against a fixture and its allow-list. And
+# tooltip, against a fixture and its allow-list, and the pinned ESLint those tests load installing
+# once, though `node --test` loads them in parallel processes, a lock whose process has gone taken
+# over and one still held named. And
 # `scripts/mint-api-token.mjs` against a stand-in for its recording call: it records before it
 # prints, its `--json` block parses, and a refused recording prints no token.
 # And the credential service as it ships, over HTTP, against a stand-in `mosquitto_rr`: a read-only
