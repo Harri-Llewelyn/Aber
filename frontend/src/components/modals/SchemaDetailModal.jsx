@@ -7,7 +7,8 @@ import { useFormCheck } from '../../hooks/useFormCheck'
 import { usePendingKey } from '../../hooks/usePendingAction'
 import { datatypeToJsonSchemaType } from '../../utils/sparkplugDatatype'
 import { modelledMetrics } from '../../utils/deviceTags'
-import { storedSemanticIdPair } from '../../utils/standards'
+import { inferSemanticIdType, storedSemanticIdPair } from '../../utils/standards'
+import { templateList } from '../../utils/idtaTemplates'
 import {
   schemaVersion, schemaStatus, statusLabel, statusBadgeClass, schemaVersionLabel,
   isSchemaEditable, canForkSchema, nextVersion, lineageOf, SCHEMA_STATUS
@@ -80,12 +81,30 @@ function VersionHistory({ lineage, schema }) {
 }
 
 /**
+ * What moving a draft from the template it was saved with (`from`) to the one chosen (`to`) does, before it
+ * is saved: `from` and `to` are `{ id, title }` or null for none, `filling` how many ticked metrics fill an
+ * element of `to`, and `semanticId` the draft's as it would be saved. Null while the template is the one saved.
+ */
+export function templateMoveNote({ from, to, filling, semanticId }) {
+  if ((from?.id ?? '') === (to?.id ?? '')) return null
+  const name = (t) => t.title ?? t.id
+  const fills = `${filling === 0 ? 'No ticked metric fills' : filling === 1 ? 'One ticked metric fills' : `${filling} ticked metrics fill`} an element of ${name(to ?? {})}.`
+  if (!to) {
+    return `Builds this draft from no template, in place of ${name(from)}. No metric fills an element of it, so each exports with its own semantic id. `
+      + (semanticId ? `The semantic id stays ${semanticId}, which claims that template's submodel: change or clear it below.` : 'It has no semantic id.')
+  }
+  return `Builds this draft from ${name(to)}${from ? `, in place of ${name(from)}` : ''}. ${fills} The semantic id becomes ${to.id}.`
+}
+
+/**
  * One version of a schema, in the editor's body (common/SchemaEditor): a draft to edit, or any other
  * version as text. Read-only is the default and is the same read-only the database enforces:
  * `prevent_active_schema_mutation()` rejects the write. `isSchemaEditable()` is the single predicate and
  * fails closed; a role that may not manage schemas reads a draft too. Create Version is the one act on
  * the version in force. A version built from a submodel template shows it, and the element each metric fills,
- * from `templates` (the rows of idta_template_elements); a draft keeps its template.
+ * from `templates` (the rows of template_elements). A draft saved with a template offers every template and No
+ * Template, and says under the field what moving does to the element each metric fills and to the semantic id
+ * before it is saved.
  */
 export function SchemaDetailModal({
   schema, schemas = [], catalog = [], templates = [], deviceCount = 0, canManage = false,
@@ -209,15 +228,35 @@ export function SchemaDetailModal({
   const derivedRemoved = namedNow.filter(n => !form.derived.has(n))
   const derivedEdited = derivedAdded.length > 0 || derivedRemoved.length > 0
 
-  // What the version holds stands while its metrics are as stored, as the database keeps it; an edit of them
-  // is worked out again, as the save will be.
-  const template = schemaTemplate({ form, elements: templates, catalog, stored: metricsEdited ? null : schema?.template_elements || {} })
+  // What the version holds stands while its metrics and its template are as stored, as the database keeps it;
+  // an edit of either is worked out again, as the save will be.
+  const storedTemplate = schema?.template_id || ''
+  const templateEdited = form.templateId !== storedTemplate
+  const template = schemaTemplate({
+    form, elements: templates, catalog, stored: metricsEdited || templateEdited ? null : schema?.template_elements || {}
+  })
+  // A draft saved with a template may move to another or to none; one built without keeps the form it had.
+  const offersTemplate = editing && !!storedTemplate
+  const templateOptions = useMemo(() => (offersTemplate ? templateList(templates) : null), [offersTemplate, templates])
+  // A draft that moves from no template goes back to the id it was saved with; one that moves from a template
+  // keeps the id it has, which the note says.
+  const chooseTemplate = (id) => change(id
+    ? { templateId: id, semanticId: id, semanticIdType: inferSemanticIdType(id) }
+    : { templateId: '', ...(storedTemplate ? {} : storedSemanticIdPair(schema?.semantic_id, schema?.semantic_id_type)) })
+  const titled = (id) => (id ? { id, title: templateOptions?.find(t => t.id === id)?.title ?? null } : null)
+  const moveNote = editing ? templateMoveNote({
+    from: titled(storedTemplate),
+    to: titled(form.templateId),
+    filling: template ? Object.keys(template.filled).length : 0,
+    semanticId: (form.semanticId || '').trim()
+  }) : null
 
   const semanticNow = storedSemanticIdPair(schema?.semantic_id, schema?.semantic_id_type)
   const semanticEdited = storedSemanticIdPair(form.semanticId, form.semanticIdType)
   const dirty =
     metricsEdited ||
     derivedEdited ||
+    templateEdited ||
     form.description !== (schema?.description || '') ||
     form.changeDescription !== (schema?.change_description || '') ||
     semanticEdited.semanticId !== semanticNow.semanticId ||
@@ -231,6 +270,8 @@ export function SchemaDetailModal({
   const draftPatch = () => ({
     ...(metricsEdited && { schema_definition: buildDefinition() }),
     ...(derivedEdited && { derived_metrics: [...form.derived].sort() }),
+    // The database works out the element each metric fills again from the template, or clears them with none.
+    ...(templateEdited && { template_id: form.templateId || null }),
     description: form.description,
     change_description: form.changeDescription,
     semantic_id: semanticEdited.semanticId,
@@ -391,7 +432,9 @@ export function SchemaDetailModal({
             </span>
           )
         }}
-        template={template && { chosen: template }}
+        template={offersTemplate
+          ? { options: templateOptions, chosen: template, onChoose: chooseTemplate, optional: true, note: moveNote }
+          : template && { chosen: template }}
         // Opening a draft can be enough to change it: a forked version takes the catalog as it is now,
         // which is how a new version comes to carry permitted values its parent lacked.
         above={fromCatalog.length > 0 && (

@@ -184,7 +184,8 @@ describe('a version built from a template', () => {
     const draft = { ...BUILT, schema_uuid: 'plate-v2', schema_name: 'Plate_v2', version: 2, status: 'draft', parent_schema_id: 'plate-v1' }
     const onSaveDraft = vi.fn().mockResolvedValue()
     const dialog = detail(draft, { onSaveDraft, schemas: [BUILT, draft] })
-    expect(within(dialog).queryByLabelText(/^Template/)).toBeNull()
+    // The draft offers another template, or none, with its own chosen (schemaDraftTemplate.test.jsx).
+    expect(within(dialog).getByLabelText(/^Template/).value).toBe(TEMPLATE)
     expect(within(dialog).queryByLabelText(/^Semantic ID/)).toBeNull()
     fireEvent.click(box(dialog, STREET))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save Draft' }))

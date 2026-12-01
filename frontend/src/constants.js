@@ -147,6 +147,10 @@ export const AUDIT_TRAIL_ACTIONS = {
   SITE_VOCABULARY_IMPORTED:        'Vocabulary imported',
   SITE_VOCABULARY_REMOVED:         'Vocabulary removed',
   SITE_VOCABULARY_SHARING_CHANGED: 'Vocabulary sharing changed',
+  // A submodel template the site added from an AAS file, or removed, by an Administrator (0353), in the
+  // template's own lane.
+  SITE_TEMPLATE_ADDED:             'Template added',
+  SITE_TEMPLATE_REMOVED:           'Template removed',
 };
 
 /**
@@ -201,6 +205,9 @@ export const AUDIT_TRAIL_ENTITY_TYPES = [
   // A vocabulary a site imported from an AAS file (0306), one lane per file, in the asset lane: an
   // Administrator imports it and every role reads it.
   { kind: 'IMPORTED VOCABULARY', table: 'site_vocabularies', label: 'Imported vocabularies', domain: 'asset', group: 'model' },
+  // A submodel template a site added from an AAS file (0353), one lane per template, in the asset lane:
+  // an Administrator adds it and every role reads it.
+  { kind: 'SITE TEMPLATE',    table: 'site_templates',     label: 'Site templates',     domain: 'asset', group: 'model' },
   { kind: 'SETTING',          table: 'system_settings',    label: 'Settings',           domain: 'security', group: 'security' },
   // Without these two a proposal row lands with no kind, unlabelled and unfilterable.
   { kind: 'NAMEPLATE',        table: 'device_nameplate',   label: 'Device nameplates',  domain: 'asset', group: 'model' },
@@ -255,6 +262,7 @@ export const AUDIT_TRAIL_ACTION_GROUPS = [
     label: 'Imported vocabularies',
     actions: ['SITE_VOCABULARY_IMPORTED', 'SITE_VOCABULARY_REMOVED', 'SITE_VOCABULARY_SHARING_CHANGED'],
   },
+  { label: 'Site templates', actions: ['SITE_TEMPLATE_ADDED', 'SITE_TEMPLATE_REMOVED'] },
   {
     label: 'Capture and playback',
     actions: ['CAPTURE_STARTED', 'CAPTURE_STOPPED', 'CAPTURE_RECORDED', 'CAPTURE_UPLOADED',
@@ -377,6 +385,9 @@ export const AUDIT_TRAIL_ACTION_KINDS = [
   ['SITE_VOCABULARY_IMPORTED', ['site_vocabularies'], ['created']],
   ['SITE_VOCABULARY_REMOVED', ['site_vocabularies'], ['lifecycle']],
   ['SITE_VOCABULARY_SHARING_CHANGED', ['site_vocabularies'], ['configuration']],
+  // A template the site added, in its own lane.
+  ['SITE_TEMPLATE_ADDED', ['site_templates'], ['created']],
+  ['SITE_TEMPLATE_REMOVED', ['site_templates'], ['lifecycle']],
 ];
 
 /**

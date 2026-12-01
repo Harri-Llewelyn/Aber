@@ -24,8 +24,9 @@ import { VocabularySections } from './VocabularySections'
  * An entry is clickable when its tab has an `onUse` and the viewer can add a metric.
  *
  * A tab whose entries are nested gives `parentOf`, the entry one is inside, and a search keeps what a
- * match is inside. `renderItems` draws a section's entries where chips do not suit them, and `subtitle`
- * replaces the card's where it is not true of the tab: the Templates tab has all three.
+ * match is inside. `renderItems` draws a section's entries where chips do not suit them, `subtitle`
+ * replaces the card's where it is not true of the tab, and `actions` end the toolbar row, as Import
+ * Vocabulary ends the Imported tab's: the Templates tab has all four.
  *
  * A tab whose rows the page does not hold, such as the vocabularies a site imported, carries a
  * `panel` instead: an element that loads its own data and draws everything under the tab bar, with
@@ -115,6 +116,7 @@ export function VocabularyPanel({ title = 'Vocabulary', subtitle, tabs, canAddMe
           placeholder={active.searchPlaceholder || 'Search the vocabulary…'}
           ariaLabel={`Search the ${active.label} vocabulary`}
         />
+        {active.actions && <div className="filter-bar-actions">{active.actions}</div>}
       </div>
 
       {/* The control that acts on the sections sits at the start of the row over them, not in the

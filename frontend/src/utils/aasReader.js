@@ -1,15 +1,16 @@
 import { AasFileRefusal, PACKAGE_LIMITS, readAasxPackage } from './aasPackage'
 import { SITE_VOCABULARY_LIMITS as LIMITS, SOURCE_FORMATS } from './siteVocabulary'
 import { inferSemanticIdType } from './standards'
+import { siteTemplateOf } from './submodelTemplate'
 
 export { AasFileRefusal }
 
 /*
  * The one reader for AAS files that come from outside: an `.aasx` package, a JSON environment or an
  * XML environment (IDTA 01001 and 01005, the V3 metamodel). It returns the parsed environment, and
- * extractors read what they need from it. Only the ConceptDescription extractor exists today; a
- * supplier's shells and submodels, and a submodel template, are read the same way by an extractor of
- * their own, over the environment this returns.
+ * extractors read what they need from it: the ConceptDescriptions here, and a submodel template by
+ * utils/submodelTemplate.js. A supplier's shells and submodels would be read the same way, by an
+ * extractor of their own, over the environment this returns.
  *
  * The file is hostile. It is refused over 25 MB. A package's limits are counted while it is
  * inflated (aasPackage.js). An XML document with a `<!DOCTYPE` is refused before it is parsed, so no
@@ -351,4 +352,18 @@ export async function readAasFile(file) {
 export async function readConceptDescriptionsFile(file) {
   const { environments, ...read } = await readAasFile(file)
   return { ...read, ...conceptDescriptionsOf(environments) }
+}
+
+/**
+ * Reads a file for Add Template: the file, then its one submodel template, read by the rules the seeded
+ * templates are (utils/submodelTemplate.js). Everything the preview shows and `add_site_template()` is
+ * handed. A file that holds no template, or one the reader stops in, is refused with its reason.
+ */
+export async function readSubmodelTemplateFile(file) {
+  const { environments, ...read } = await readAasFile(file)
+  try {
+    return { ...read, ...siteTemplateOf(environments, { fileName: read.fileName }) }
+  } catch (error) {
+    throw new AasFileRefusal(error.message)
+  }
 }
