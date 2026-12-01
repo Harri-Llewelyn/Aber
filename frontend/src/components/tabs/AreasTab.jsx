@@ -644,6 +644,7 @@ export function AreasTab({ showToast, onSelectCell, onSelectDevice, onSelectGate
         onCopy={showToast}
         title={selectedArea?.area_name || ''}
         icon={selectedArea && <AreaIcon area={selectedArea} size={16} />}
+        subtitle={selectedArea?.is_archived && <ArchivedBadge size="sm" />}
         warnings={areaWarnings(selectedArea, selectedCells)}
         recordId={selectedArea && { label: 'Area UUID', value: selectedArea.area_id }}
         description={selectedArea && { value: selectedArea.description }}
