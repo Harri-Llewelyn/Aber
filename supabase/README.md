@@ -455,6 +455,36 @@ guard on the catalog ahead of every constraint. Every policy and trigger is a `r
 The glob does **not** recurse, so `archive/` is never applied: the db-init image copies only the
 top-level `*.sql`, and `npm run test:db` applies only those.
 
+### A seeded row takes a later release
+
+A generated block seeds reference rows: a vocabulary's entries, or a template's elements. Its migration is
+released with it and never edited, so a correction of a released row goes in a later migration's block. Both
+blocks replay on every boot, oldest first. Without a rule, the released block puts its answer back and the
+later one puts the correction back: each row is written twice on every boot, and a row the correction
+dropped comes back each time. This is the rule, settled for the IDTA templates by
+`0354`, whose section says how a release is seeded.
+
+1. **Each row carries the release it was read from.** A template's rows carry `template_version`, the
+   bug-fix release of the file. A release is ordered by its numbers: `1.0.10` after `1.0.9`.
+2. **A `BEFORE INSERT OR UPDATE` trigger on the seeded table skips a row of an older release** than the one
+   the table holds for that key. So the released block's replay writes nothing over the later release,
+   and brings back no row it dropped. The trigger is the table's own, so it holds whatever runs the
+   statement, as `0323`'s does for `idta_submodel_templates`.
+3. **The later block seeds every row of its release, then deletes the rows of older releases.** The DELETE
+   takes only what is older than its own release, so an earlier fix's replay leaves a later fix's rows
+   alone.
+4. **The generator names the earlier release.** A later release is an entry of its own in the later
+   block, saying which release it revises (`revises` in `scripts/lib/idta-template.mjs`). Two entries for
+   one key that do not say so stop the build.
+
+A self-check stays structural: the trigger and the order of literal releases, never the rows a boot holds.
+The proof is a db-lane suite that runs the generator's own statements for made-up releases as a fresh boot
+and a second one.
+
+**The vocabularies have not taken it yet.** Their rows carry no release, and `opcua_vocabulary` and its
+siblings are keyed by name. The same four steps need a release column on each table, written by its
+generator's blocks, before a released vocabulary row can be corrected.
+
 ### Saying "not found" (`0165`)
 
 To say that a row does not exist, call `raise_not_found()` with the message:
@@ -7671,8 +7701,9 @@ The released rows were typed from version 2.0, which marks `YearOfConstruction` 
   template. It is not a definition of the concept the element cites, so no export reads it.
 - **12 elements of Asset Interfaces Description have no cardinality,** because the template gives them none.
   It is NULL rather than a default Aber chose.
-- **A later release of a template already seeded is not handled.** Two entries for one template would
-  each rewrite the other's rows on every boot, so the generator refuses them.
+- **A later release of a template already seeded was not handled.** Two entries for one template would
+  each rewrite the other's rows on every boot, so the generator refused them. Since `0354` a later release is
+  an entry that names the one it revises: [A seeded row takes a later release](#a-seeded-row-takes-a-later-release).
 
 #### Access
 

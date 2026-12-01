@@ -7,7 +7,8 @@
  * What a digest cannot say is checked here: the rows are the form the generator writes, each element
  * follows its parent, the ordinals run from 1, an id has its type's shape, and no row holds a filler
  * where a definition would be. Every row is in a block: an INSERT outside one, in any migration, would
- * be typed by hand.
+ * be typed by hand. A later release of a template (`revises`) ends its statement with the DELETE of the
+ * earlier releases' rows, and no other statement has one.
  *
  * Usage: node scripts/check-idta-seed-sync.mjs
  */
@@ -54,9 +55,13 @@ for (const block of BLOCKS) {
   statements.forEach((statement, at) => {
     const made = rowsOf(statement);
     if (made === null) fail(`statement ${at + 1} of the ${block.since} block is not in the form the generator writes`, `saw: ${statement.slice(0, 160)}`);
-    const { name, number, version } = own[at];
+    const { name, number, version, revises } = own[at];
     if (made.template.join(' / ') !== [made.template[0], name, number, version].join(' / ')) {
       fail(`statement ${at + 1} of the ${block.since} block seeds ${made.template.join(', ')}`, `TEMPLATES says ${name}, ${number}, ${version}`);
+    }
+    if (Boolean(revises) !== /^DELETE FROM public\.idta_template_elements\b/m.test(statement)) {
+      fail(`statement ${at + 1} of the ${block.since} block ${revises ? 'revises' : 'does not revise'} ${made.template[0]}, and ${revises ? 'deletes' : 'still deletes'} ${revises ? 'no earlier release\'s rows' : 'rows'}`,
+        'A later release deletes the rows of the ones before it, and only a later release does.');
     }
     count += made.rows.length;
     seeded.push({ templateId: made.template[0], name, rows: made.rows });
