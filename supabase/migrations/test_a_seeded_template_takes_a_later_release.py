@@ -74,11 +74,13 @@ class Base(unittest.TestCase):
         """Runs the blocks of these releases in order, as db-init runs their migrations; how many rows each wrote."""
         written = []
         for version in versions:
-            insert, _, delete = BLOCKS[version].partition("\nDELETE FROM ")
-            self.cur.execute(insert)
+            # The two statements apart, so each one's row count is read: the fixture's text, cut where the DELETE starts.
+            block = BLOCKS[version]
+            at = block.find("\nDELETE FROM ")
+            self.cur.execute(block if at < 0 else block[:at])
             count = self.cur.rowcount
-            if delete:
-                self.cur.execute("DELETE FROM " + delete)
+            if at >= 0:
+                self.cur.execute(block[at + 1:])
                 count += self.cur.rowcount
             written.append(count)
         return written
