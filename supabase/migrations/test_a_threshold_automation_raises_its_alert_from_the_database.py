@@ -8,7 +8,8 @@
 #     silence (a pair with no value is left as it was); the lifecycle (a disabled automation, an
 #     archived trigger, a changed device or metric); a historian outage (one platform alert and
 #     nothing else written, resolved at the first run that reads); the state table by role; and the
-#     job, scheduled once. Reads a real historian too when ABER_TEST_HISTORIAN names one.
+#     job, scheduled once. 0351 -- a metric watched on many devices is read whole, with the
+#     verdicts the filtered read gives. Reads a real historian too when ABER_TEST_HISTORIAN names one.
 
 """
 A threshold automation raises its alert from the database (0270, 0271).
@@ -31,6 +32,8 @@ What is held here:
     shape platform_health_rows() answers; machine_condition_readings() every pair with a latest value.
     A pair with no value is not a breach, NaN and a flag are no value, a disabled automation, an
     archived trigger and an archived device are not read, and no API role may execute either.
+  * Many devices (0351). A metric watched on c_whole devices or more is read whole and joined to its
+    pairs here: each pair has the value and the verdict it has on one device fewer, read by ids.
   * The hold. A breach that has held for `for` fires, not before; a hold shorter than the interval
     fires at the next run; a breach that stops first never fires and its next breach starts the hold
     again; a changed threshold starts it again.
@@ -354,6 +357,92 @@ class TheRead(Standing):
                                  (f"public.{signature}",) * 3)
                 self.assertEqual(self.cur.fetchone(), (False, False, False))
         self.assertRefused("42501", self.as_person, MANAGER_ID, "SELECT public.evaluate_automations();")
+
+
+def many_devices(cur, sparkplug, more=0):
+    """
+    The count the read takes a metric whole at (0351's c_whole), and that many devices in all and
+    `more`: DEV_A, DEV_B and new ones in their cell, each id differing in its first block. Returns the
+    count and the devices' ids in order, and adds each one's sparkplug_id to `sparkplug`.
+    """
+    cur.execute("SELECT substring(p.prosrc FROM 'c_whole CONSTANT integer := (\\d+)')::int FROM pg_proc p"
+                " WHERE p.oid = 'public.machine_condition_readings()'::regprocedure;")
+    whole = cur.fetchone()[0]
+    cur.execute("SELECT cell_id FROM public.devices WHERE id = %s;", (DEV_A,))
+    cell = cur.fetchone()[0]
+    devices = [DEV_A, DEV_B]
+    for n in range(1, whole + more - 1):
+        device = f"c351{n:04x}-1000-4000-8000-000000000351"
+        cur.execute("INSERT INTO public.devices (id, name, cell_id, location_scope)"
+                    " VALUES (%s, %s, %s, 'cell') RETURNING sparkplug_id;", (device, f"Test_0351_{n:04d}", cell))
+        sparkplug[device] = cur.fetchone()[0]
+        devices.append(device)
+    return whole, devices
+
+
+class ManyDevices(Standing):
+    """0351: a measured metric watched on as many devices as c_whole or more is read whole, by its name
+    alone, and joined to its pairs here. Each pair has the value and verdict the filtered read gives."""
+
+    def setUp(self):
+        super().setUp()
+        self.owner()
+        # c_whole devices, and one more for a test that archives one of them.
+        self.whole, self.every = many_devices(self.cur, self.sparkplug, more=1)
+        self.devices = self.every[:self.whole]
+
+    def plant(self):
+        """Device i reads i, above 100 breaches; 5 reads NaN, 6 a flag, 7 nothing. Returns what is read."""
+        expected = []
+        for i, device in enumerate(self.every):
+            if i == 5:
+                self.reading(float("nan"), device)
+            elif i == 6:
+                self.reading(None, device, flag=True)
+            elif i != 7:
+                self.reading(float(i), device)
+                expected.append((device, float(i), i > 100))
+        return sorted(expected)
+
+    def test_each_pair_has_its_value_and_its_verdict(self):
+        self.assertGreater(len(self.devices), 100, "some devices breach and some do not")
+        self.apply(automation(triggers=[trigger(self.devices, above=100, **{"for": None})]))
+        expected = [row for row in self.plant() if row[0] in self.devices]
+        # A device nobody watches publishes the metric too, and a watched one publishes another.
+        self.cur.execute("INSERT INTO timescale.telemetry_latest (\"time\", asset_id, metric_name, val_double)"
+                         " VALUES (%s, 'Test_0351_unwatched', %s, 999), (%s, %s, %s, 999);",
+                         (self.t0, METRIC, self.t0, self.sparkplug[DEV_A], METRIC_2))
+        self.cur.execute("SELECT entity_id::text, value, breached FROM public.machine_condition_readings();")
+        self.assertEqual(sorted(self.cur.fetchall()), expected)
+        self.cur.execute("SELECT count(*) FROM public.machine_condition_rows();")
+        self.assertEqual(self.cur.fetchone()[0], sum(1 for _, _, b in expected if b))
+
+    def test_one_device_fewer_is_read_by_their_ids_with_the_same_verdicts(self):
+        self.apply(automation(triggers=[trigger(self.devices[:-1], above=100, **{"for": None})]))
+        expected = [row for row in self.plant() if row[0] in self.devices[:-1]]
+        self.cur.execute("SELECT entity_id::text, value, breached FROM public.machine_condition_readings();")
+        self.assertEqual(sorted(self.cur.fetchall()), expected)
+
+    def test_an_archived_device_and_a_disabled_automation_are_not_read(self):
+        # c_whole devices are left once one is archived, so the metric is still read whole.
+        self.apply(automation(triggers=[trigger(self.every, above=100, **{"for": None})]),
+                   automation("b-off", triggers=[trigger(self.every, METRIC_2, above=100, **{"for": None})], enabled=False))
+        expected = [row for row in self.plant() if row[0] != DEV_B]
+        self.reading(500, DEV_A, METRIC_2)
+        self.as_person(MANAGER_ID, "UPDATE public.devices SET is_archived = true, archived_at = now() WHERE id = %s;", (DEV_B,))
+        self.cur.execute("SELECT entity_id::text, value, breached FROM public.machine_condition_readings();")
+        self.assertEqual(sorted(self.cur.fetchall()), expected)
+
+    def test_it_fires_and_resolves_as_a_pair_on_a_few_devices_does(self):
+        self.apply(automation(triggers=[trigger(self.devices, above=100, **{"for": None})]))
+        t = self.trigger_id()
+        self.plant()
+        self.reading(150, DEV_A)
+        self.evaluate(0)
+        self.assertEqual([a[0] for a in self.alerts(t)], ["firing"])
+        self.reading(50, DEV_A)
+        self.evaluate(60)
+        self.assertEqual([a[0] for a in self.alerts(t)], ["resolved"])
 
 
 class TheHold(Standing):
@@ -1174,6 +1263,52 @@ class ARealHistorian(EvaluatorBase):
         self.assertEqual(self.cur.fetchall(), [(f"{rate} is 600 over the last hour, below 1000",)])
         self.evaluate(0)
         self.assertEqual([a[0] for a in self.alerts(t, metric=rate)], ["firing"])
+
+    def test_a_metric_watched_on_many_devices_is_read_whole_with_the_filters_verdicts(self):
+        self.owner()
+        _, devices = many_devices(self.cur, self.sparkplug)
+        for device in devices[2:]:
+            self.cur.execute("INSERT INTO timescale.test_assets (asset_id, asset_name) VALUES (%s, 'Test_0351');",
+                             (self.sparkplug[device],))
+        self.apply(automation(triggers=[trigger(devices, above=100, **{"for": None})]))
+        # Device i's newest reading is i, above 100 breaches. 3's older 999 is not its newest, 5's newest
+        # is NaN over an older number (no reading), and 7 has none.
+        expected = []
+        for i, device in enumerate(devices):
+            if i == 3:
+                self.publish(device, METRIC, 999, "1 hour")
+            if i == 5:
+                self.publish(device, METRIC, 999, "1 hour")
+                self.publish(device, METRIC, float("nan"))
+            elif i != 7:
+                self.publish(device, METRIC, float(i))
+                expected.append((device, float(i), i > 100))
+        self.publish(DEV_A, METRIC_2, 999)                # a metric nobody watches
+        self.cur.execute("SELECT entity_id::text, value, breached FROM public.machine_condition_readings();")
+        self.assertEqual(sorted(self.cur.fetchall()), sorted(expected))
+        # 0283's read, each device's id in the filter, asked of the same historian: the same verdicts.
+        self.cur.execute(
+            "SELECT d.id::text, l.val_double, l.val_double > t.threshold FROM public.automation_triggers t"
+            " JOIN public.devices d ON d.id = t.entity_id"
+            " JOIN timescale.telemetry_latest l ON l.asset_id = d.sparkplug_id AND l.metric_name = t.metric_name"
+            " WHERE t.metric_name = %s AND l.asset_id = ANY (%s) AND l.metric_name = %s"
+            " AND l.val_double IS NOT NULL AND l.val_double <> 'NaN'::double precision;",
+            (METRIC, [self.sparkplug[d] for d in devices], METRIC))
+        self.assertEqual(sorted(self.cur.fetchall()), sorted(expected))
+
+    def test_a_metric_read_whole_reaches_the_historian_as_one_query_naming_it_alone(self):
+        self.owner()
+        # The whole read's own shape, with the metric the function holds in a variable.
+        self.cur.execute(
+            "EXPLAIN (VERBOSE, COSTS OFF) WITH l AS MATERIALIZED ("
+            " SELECT x.asset_id, x.val_double, x.\"time\" FROM timescale.telemetry_latest x"
+            " WHERE x.metric_name = 'm' AND x.val_double IS NOT NULL AND x.val_double <> 'NaN'::double precision)"
+            " SELECT t.id FROM public.automation_triggers t JOIN public.devices d ON d.id = t.entity_id"
+            " JOIN l ON l.asset_id = d.sparkplug_id WHERE t.metric_name = 'm';")
+        remote = [line for (line,) in self.cur.fetchall() if "Remote SQL" in line]
+        self.assertEqual(len(remote), 1, "one remote query")
+        self.assertIn("metric_name = ", remote[0])
+        self.assertNotIn("asset_id =", remote[0], "no device is named")
 
     def test_the_filter_reaches_the_historian_once_for_each_metric(self):
         self.apply(automation(triggers=[trigger(DEV_A, METRIC), trigger(DEV_B, METRIC), trigger(DEV_A, METRIC_2, above=50)]))
