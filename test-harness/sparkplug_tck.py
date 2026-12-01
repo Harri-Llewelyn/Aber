@@ -74,6 +74,11 @@ REORDER_TIMEOUT_MS = 5000
 # device give them.
 DEFAULT_IDS = {"group": "AberTCK", "edge": "TckEdgeNode", "device": "TckDevice"}
 
+# Seconds after which no further test starts. The six take under a minute against a broker alone
+# and about two against the stack; CI's step timeout allows this, one more test at its longest
+# (about four minutes), the setup and the teardown.
+RUN_BUDGET_S = 300
+
 TESTS = ("SessionEstablishmentTest", "SessionTerminationTest", "MultipleBrokerTest",
          "EdgeSessionTerminationTest", "MessageOrderingTest", "SendCommandTest")
 NEEDS_STACK = ("EdgeSessionTerminationTest", "SendCommandTest")
@@ -259,16 +264,88 @@ def state_of(payload):
         return None
 
 
+# HiveMQ runs a client's extension tasks on one of its executors, one for each CPU it sees, chosen by
+# BucketUtils.getBucket(): |XXH64 of the client id's UTF-16LE chars % count|, in Java's signed
+# arithmetic. EdgeSessionTerminationTest's constructor connects the TCK's own edge node, client id
+# EDGE_CLIENT_ID, from the task that handles the driver's NEW_TEST, and that connect waits for tasks
+# of the edge node's. Sharing an executor, the two deadlock the broker, which then answers no client
+# whose tasks fall there. So the driver takes an id whose executor differs for every count to 64.
+EDGE_CLIENT_ID = "Sparkplug TCK {group} {edge}"
+_M64 = (1 << 64) - 1
+_P1, _P2, _P3, _P4, _P5 = (0x9E3779B185EBCA87, 0xC2B2AE3D27D4EB4F, 0x165667B19E3779F9,
+                           0x85EBCA77C2B2AE63, 0x27D4EB2F165667C5)
+
+
+def _rotl(x, r):
+    return ((x << r) | (x >> (64 - r))) & _M64
+
+
+def _round(acc, lane):
+    return (_rotl((acc + lane * _P2) & _M64, 31) * _P1) & _M64
+
+
+def xxh64(data, seed=0):
+    """XXH64 of `data`, as zero-allocation-hashing's LongHashFunction.xx() computes it."""
+    n, p = len(data), 0
+
+    def lane(at, width=8):
+        return int.from_bytes(data[at:at + width], "little")
+    if n >= 32:
+        acc = [(seed + _P1 + _P2) & _M64, (seed + _P2) & _M64, seed, (seed - _P1) & _M64]
+        while p + 32 <= n:
+            acc = [_round(acc[i], lane(p + 8 * i)) for i in range(4)]
+            p += 32
+        h = (_rotl(acc[0], 1) + _rotl(acc[1], 7) + _rotl(acc[2], 12) + _rotl(acc[3], 18)) & _M64
+        for value in acc:
+            h = (((h ^ _round(0, value)) * _P1) + _P4) & _M64
+    else:
+        h = (seed + _P5) & _M64
+    h = (h + n) & _M64
+    while p + 8 <= n:
+        h = ((_rotl(h ^ _round(0, lane(p)), 27) * _P1) + _P4) & _M64
+        p += 8
+    if p + 4 <= n:
+        h = ((_rotl(h ^ ((lane(p, 4) * _P1) & _M64), 23) * _P2) + _P3) & _M64
+        p += 4
+    while p < n:
+        h = (_rotl(h ^ ((data[p] * _P5) & _M64), 11) * _P1) & _M64
+        p += 1
+    h ^= h >> 33
+    h = (h * _P2) & _M64
+    h ^= h >> 29
+    h = (h * _P3) & _M64
+    return h ^ (h >> 32)
+
+
+def hivemq_executor(client_id, count):
+    """The extension task executor HiveMQ gives `client_id` when it has `count` of them."""
+    signed = xxh64(client_id.encode("utf-16-le"))
+    signed -= (1 << 64) if signed >= 1 << 63 else 0
+    return abs(signed) % count
+
+
+def driver_client_id(edge_client_id, counts=range(2, 65)):
+    """The first `aber-tck-driver-<n>` on another executor than `edge_client_id`, for every count."""
+    n = 0
+    while any(hivemq_executor(f"aber-tck-driver-{n}", c) == hivemq_executor(edge_client_id, c) for c in counts):
+        n += 1
+    return f"aber-tck-driver-{n}"
+
+
+class TckSilent(RuntimeError):
+    """The TCK sent no result even after END_TEST: it answers nothing more, so no later test can run."""
+
+
 class Broker:
     """The driver's own session with the TCK's broker."""
 
-    def __init__(self, host, port, host_id):
+    def __init__(self, host, port, host_id, client_id):
         import paho.mqtt.client as mqtt
 
         self.host_id = host_id
         self.state_topic = f"spBv1.0/STATE/{host_id}"
         self.inbox = Inbox()
-        self.client = mqtt.Client(client_id="aber-tck-driver", clean_session=True)
+        self.client = mqtt.Client(client_id=client_id, clean_session=True)
         self.client.on_message = lambda _c, _u, msg: self.inbox.add(msg.topic, msg.payload, msg.retain)
         self.client.connect(host, port, 30)
         self.client.loop_start()
@@ -279,8 +356,12 @@ class Broker:
         self.client.publish(topic, text.encode(), qos=1).wait_for_publish(timeout=10)
 
     def close(self):
-        self.client.loop_stop()
+        """
+        DISCONNECT first: paho's loop does not stop while a QoS 1 publish awaits its PUBACK, and a
+        broker that stopped answering never sends it.
+        """
         self.client.disconnect()
+        self.client.loop_stop()
 
 
 # -------------------------------------------------------------------------------------------------
@@ -497,6 +578,8 @@ def evidence(stack, subject, since, prompted_at, timeout=10):
 class Run:
     """One run: the broker session, the instance, the stack if any, and the ids the tests take."""
 
+    END_WAIT_S = 20  # for the summary after END_TEST
+
     def __init__(self, broker, ingestion, stack, ids):
         self.broker = broker
         self.ingestion = ingestion
@@ -572,9 +655,9 @@ class Run:
         if index is None:
             self.notes.append(f"did not end itself within {timeout} s; END_TEST sent")
             self.end_test()
-            index, item = self.broker.inbox.wait(summary, self.mark, 20)
+            index, item = self.broker.inbox.wait(summary, self.mark, self.END_WAIT_S)
         if index is None:
-            raise RuntimeError("the TCK sent no result")
+            raise TckSilent("the TCK sent no result, even after END_TEST")
         return item[2].decode("utf-8", "replace")
 
     def tck_log(self):
@@ -606,7 +689,7 @@ class Run:
         ids = self.ids
         self.new_test("EdgeSessionTerminationTest", self.broker.host_id, ids["group"], ids["edge"], ids["device"])
         for death, words, subject in EDGE_SESSION_PROMPTS:
-            at, text = self.prompt(60)
+            at, text = self.prompt(30)
             if text is None:
                 self.notes.append("no further prompt arrived")
                 break
@@ -648,14 +731,25 @@ class Run:
         return self.result(30)
 
 
-def run_tests(run, tests):
-    """(problems, lines) over the tests named, each judged as it reports."""
+def run_tests(run, tests, budget=None):
+    """
+    (problems, lines) over the tests named, each judged as it reports. No test starts once `budget`
+    seconds have passed, nor after the TCK has stopped answering.
+    """
     problems, lines = [], []
-    for test in tests:
+    started = time.monotonic()
+    for at, test in enumerate(tests):
+        if budget is not None and time.monotonic() - started > budget:
+            problems.append(f"not run, the run's {budget} s spent: {', '.join(tests[at:])}")
+            break
         print(f"--- {test}", flush=True)
         run.notes = []
         try:
             text = getattr(run, test)()
+        except TckSilent as err:
+            problems.append(f"{test}: {err}; not run after it: {', '.join(tests[at + 1:]) or 'none'}")
+            problems.extend(f"{test}: TCK log: {line}" for line in run.tck_log()[-5:])
+            break
         except Exception as err:  # noqa: BLE001 -- one test's fault is reported, and the rest still run
             problems.append(f"{test}: the driver could not run it: {err}")
             run.end_test()
@@ -695,6 +789,8 @@ def main(argv=None):
     go.add_argument("--token", default="", help="an Administrator's access token, for --api")
     go.add_argument("--tests", default=",".join(TESTS), help="which tests, comma-separated")
     go.add_argument("--log", help="a file to append the instance's output to")
+    go.add_argument("--budget", type=int, default=RUN_BUDGET_S,
+                    help="seconds after which no further test starts")
     args = parser.parse_args(argv)
 
     if args.action == "unpack":
@@ -717,18 +813,21 @@ def main(argv=None):
     env.setdefault("MQTT_PASSWORD", "not-a-real-password")
 
     stack = Stack(args.api, args.apikey, args.token) if args.api else None
-    broker = Broker(host, int(port), args.host_id)
     ingestion = Ingestion(command, env, args.log)
+    broker = None
     try:
         ids = stack.provision() if stack else dict(DEFAULT_IDS)
+        client_id = driver_client_id(EDGE_CLIENT_ID.format(**ids))
         print(f"TCK {TCK_VERSION} on {args.broker}; host '{args.host_id}'; edge node "
-              f"{ids['group']}/{ids['edge']}, device {ids['device']}")
-        problems, _ = run_tests(Run(broker, ingestion, stack, ids), tests)
+              f"{ids['group']}/{ids['edge']}, device {ids['device']}; the driver is '{client_id}'")
+        broker = Broker(host, int(port), args.host_id, client_id)
+        problems, _ = run_tests(Run(broker, ingestion, stack, ids), tests, args.budget)
     finally:
         ingestion.stop()
-        broker.close()
         if stack:
             stack.teardown()
+        if broker:
+            broker.close()
 
     if problems:
         print("\nFAILED:")

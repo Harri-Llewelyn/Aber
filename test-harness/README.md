@@ -579,6 +579,16 @@ databases. CI's step, *Sparkplug Conformance — Eclipse TCK, Host Application P
 [`ci.yml`](../.github/workflows/ci.yml), is the recipe. It scales the stack's own ingestion to zero
 while it runs, so on the dev cluster nothing is ingested meanwhile.
 
+**The driver picks its own MQTT client id.** HiveMQ runs each client's extension work on one of a
+few executors, one for each CPU it sees, chosen by a hash of the client id. EdgeSessionTerminationTest
+connects the TCK's simulated edge node from the work it does for the driver's `NEW_TEST`. If the
+driver and that edge node share an executor, the broker deadlocks and answers nothing more. On CI's
+four-CPU runner they did. So `driver_client_id()` takes an id on another executor than the edge
+node's, for every count from 2 to 64.
+
+**A run stops early rather than wait.** No test starts after `RUN_BUDGET_S` (five minutes), or once
+the TCK has sent no result even after `END_TEST`. A run that passes takes about two minutes.
+
 ### What it found
 
 Measured on 2026-11-30 with TCK 3.0.0 on HiveMQ CE 2026.5, on a laptop. The two tests that need a

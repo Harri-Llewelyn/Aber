@@ -299,6 +299,65 @@ class TestThePrompts(unittest.TestCase):
         self.assertNotIn(tck.CONSOLE_REPLY, [topic for topic, _ in broker.sent])
 
 
+class TestTheBrokersExecutors(unittest.TestCase):
+    """HiveMQ's extension task executor for a client id, and the driver's id chosen to avoid the edge node's."""
+
+    def test_xxh64_is_the_reference_function(self):
+        self.assertEqual(tck.xxh64(b""), 0xEF46DB3751D8E999)
+        self.assertEqual(tck.xxh64(b"abc"), 0x44BC2CF5AD770999)
+        self.assertEqual(tck.xxh64(b"Nobody inspects the spammish repetition"), 0xFBCEA83C8A378BF1)
+
+    def test_the_executors_measured_are_the_ones_it_gives(self):
+        # CI's broker, four executors: the old driver id and CI's edge node both on executor 1, the one
+        # a thread dump of the deadlock showed. A laptop's sixteen: 9 and 13, which never deadlocked.
+        edge = tck.EDGE_CLIENT_ID.format(group="Aber", edge="gwy5f0000000000400080000")
+        self.assertEqual((tck.hivemq_executor("aber-tck-driver", 4), tck.hivemq_executor(edge, 4)), (1, 1))
+        self.assertEqual(tck.hivemq_executor("aber-tck-driver", 16), 9)
+        self.assertEqual(tck.hivemq_executor(tck.EDGE_CLIENT_ID.format(**tck.DEFAULT_IDS), 16), 13)
+
+    def test_the_driver_never_shares_the_edge_nodes_executor(self):
+        for ids in (tck.DEFAULT_IDS, {"group": "Aber", "edge": "gwy5f0000000000400080000"},
+                    {"group": "Site-B", "edge": "gwy123"}):
+            edge = tck.EDGE_CLIENT_ID.format(**ids)
+            driver = tck.driver_client_id(edge)
+            self.assertTrue(driver.startswith("aber-tck-driver-"))
+            for count in range(2, 65):
+                self.assertNotEqual(tck.hivemq_executor(driver, count), tck.hivemq_executor(edge, count),
+                                    (driver, edge, count))
+
+
+class TestTheRunStopsEarly(unittest.TestCase):
+
+    def run_tests(self, script, tests, budget=None):
+        broker = FakeBroker(script)
+        run = tck.Run(broker, FakeIngestion(broker), FakeStack(), {"group": "G", "edge": "E", "device": "D"})
+        run.END_WAIT_S = 0
+        wait = tck.Run.result
+        with mock.patch.object(tck.Run, "result", lambda self, timeout: wait(self, 0)):
+            return tck.run_tests(run, tests, budget)[0], broker
+
+    def test_a_tck_that_answers_nothing_more_stops_the_run(self):
+        problems, broker = self.run_tests({}, ["MultipleBrokerTest", "SessionEstablishmentTest"])
+        self.assertIn("MultipleBrokerTest: the TCK sent no result, even after END_TEST; "
+                      "not run after it: SessionEstablishmentTest", problems)
+        self.assertEqual([t for _, t in broker.sent if t.startswith("NEW_TEST")],
+                         ["NEW_TEST host MultipleBrokerTest AberTCK tcp://127.0.0.1:1"])
+
+    def test_no_test_starts_once_the_budget_is_spent(self):
+        problems, broker = self.run_tests({}, ["SessionEstablishmentTest", "MultipleBrokerTest"], budget=-1)
+        self.assertEqual(problems, ["not run, the run's -1 s spent: SessionEstablishmentTest, MultipleBrokerTest"])
+        self.assertEqual(broker.sent, [])
+
+
+class TestTheBrokerSession(unittest.TestCase):
+
+    def test_it_disconnects_before_it_stops_the_loop(self):
+        broker = tck.Broker.__new__(tck.Broker)
+        broker.client = mock.MagicMock()
+        broker.close()
+        self.assertEqual([c[0] for c in broker.client.method_calls], ["disconnect", "loop_stop"])
+
+
 class TestTheCommandLine(unittest.TestCase):
 
     def test_the_tests_that_read_the_stack_refuse_to_run_without_it(self):
