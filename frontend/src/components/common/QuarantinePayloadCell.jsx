@@ -1,19 +1,15 @@
-import React, { useState } from 'react'
-import { IconChevronDown, IconChevronUp } from './Icons'
+import React from 'react'
 import { OverflowText } from './OverflowText'
+import { TagList } from './TagList'
 import { Tooltip } from './Tooltip'
 
-/** Names shown before the cell collapses the rest behind a count. */
-const COLLAPSED_LIMIT = 3
-
 /**
- * The birth payload of a quarantined device, as a width-constrained cell showing metric names
- * rather than raw JSON, so a device announcing many metrics cannot push Approve & Onboard off the
- * right-hand edge. `className` is the cell's, such as the table's fit step.
+ * The birth payload of a quarantined device: its metric names as one line of chips, then "and N more",
+ * which opens the row's drawer, where every one is listed (`more`, TagList's). One line, so every row
+ * of the queue is one height, and a device announcing many metrics cannot push Approve & Onboard off
+ * the right-hand edge. `className` is the cell's, such as the table's fit step.
  */
-export function QuarantinePayloadCell({ metrics, fallbackJson, className }) {
-  const [expanded, setExpanded] = useState(false)
-
+export function QuarantinePayloadCell({ metrics, fallbackJson, className, more = null }) {
   // reported_metrics is the array; birth_payload is the same data stringified. Prefer the array,
   // but stay renderable if only the string reaches us.
   let names = Array.isArray(metrics) ? metrics : []
@@ -22,63 +18,29 @@ export function QuarantinePayloadCell({ metrics, fallbackJson, className }) {
       const parsed = JSON.parse(fallbackJson)
       if (Array.isArray(parsed)) names = parsed
     } catch {
-      // Not the array we expect -- show the raw string rather than nothing.
+      // Not the array we expect -- show the raw string rather than nothing, cut to one line.
       return (
-        <td className={className} style={{ maxWidth: '320px' }}>
-          <Tooltip text={fallbackJson} describe={false}>
-            <code style={{ fontSize: '11px', display: 'block' }}>
-              <OverflowText>{fallbackJson}</OverflowText>
-            </code>
-          </Tooltip>
+        <td className={className}>
+          <div className="cut-line">
+            <Tooltip text={fallbackJson} describe={false}>
+              <code className="quarantine-payload-raw"><OverflowText>{fallbackJson}</OverflowText></code>
+            </Tooltip>
+          </div>
         </td>
       )
     }
   }
 
-  if (names.length === 0) {
-    return <td className={className} style={{ maxWidth: '320px', color: 'var(--text-dim)' }}>No metrics reported</td>
-  }
+  if (names.length === 0) return <td className={`${className || ''} cell-meta`}>No metrics reported</td>
 
-  const hidden = names.length - COLLAPSED_LIMIT
-  const shown = expanded ? names : names.slice(0, COLLAPSED_LIMIT)
-
+  // A name is not a record here, so a plain chip, as the drawer draws a name the catalog lacks.
   return (
-    <td className={className} style={{ maxWidth: '320px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
-        {/* A long name is cut and slides, and the tooltip carries it whole. */}
-        {shown.map(name => (
-          <Tooltip key={name} text={name} describe={false}>
-            <span
-              className="mono"
-              style={{
-                fontSize: '11px', padding: '2px 6px', borderRadius: 'var(--radius)',
-                border: '1px solid var(--border)', background: 'var(--bg-glass)',
-                color: 'var(--text-muted)', maxWidth: '100%'
-              }}
-            >
-              <OverflowText>{name}</OverflowText>
-            </span>
-          </Tooltip>
-        ))}
-
-        {hidden > 0 && (
-          <button
-            type="button"
-            onClick={() => setExpanded(v => !v)}
-            aria-expanded={expanded}
-            className="btn btn-ghost btn-sm"
-            style={{ fontSize: '11px', padding: '2px 6px' }}
-          >
-            {expanded
-              ? <>Show less <IconChevronUp size={10} /></>
-              : <>+{hidden} more <IconChevronDown size={10} /></>}
-          </button>
-        )}
-      </div>
-
-      <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '3px' }}>
-        {names.length} metric{names.length === 1 ? '' : 's'} declared at birth
-      </div>
+    <td className={className}>
+      <TagList
+        line
+        tags={names.map(name => ({ key: name, label: name, className: 'chip', content: <OverflowText className="chip-name">{name}</OverflowText> }))}
+        more={more}
+      />
     </td>
   )
 }

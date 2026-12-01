@@ -49,7 +49,7 @@ const show = async (gateways, url = '/gateways') => {
   await waitFor(() => expect(document.querySelectorAll('.table-wrap tbody tr').length).toBeGreaterThan(0))
 }
 const headers = () => [...document.querySelectorAll('.table-wrap thead th')].map(th => th.textContent.trim())
-const rowOf = (name) => screen.getByText(name, { selector: 'td strong' }).closest('tr')
+const rowOf = (name) => screen.getByText(name, { selector: 'td strong .overflow-text-inner' }).closest('tr')
 const statusOf = (name) => rowOf(name).children[headers().indexOf('Status')]
 const names = () => [...document.querySelectorAll('.table-wrap tbody tr strong')].map(el => el.textContent)
 
@@ -103,7 +103,7 @@ describe('the Status column', () => {
 
   it('shows an archived gateway as a dash, with no age', async () => {
     await show([at('gw-1', 'Archived_Gateway', { is_archived: true, last_heartbeat: ago(2 * 86_400 * SECOND) })], '/gateways?lifecycle=active,archived')
-    expect(statusOf('Archived_Gateway').textContent).toBe('—')
+    expect(statusOf('Archived_Gateway').textContent.trim()).toBe('—')
   })
 
   it('sorts by status, then by the heartbeat\'s age, the newest first and none last', async () => {

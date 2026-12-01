@@ -881,23 +881,25 @@ function RunRow({ run, inFloor, offsiteBase: base, retentionDays, releasing, onR
       // Enter on the row itself only: Enter on the Release button inside it is that button's.
       onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onSelect() } }}
     >
+      {/* Every row is one height: When and Status are two lines in every row, the second kept empty in
+          a run with no backup's stamp or no outcome, and the note is one line, cut and sliding. */}
       <td className="backup-run-short">
         {formatDateTime(runWhen(run))}
-        {b && <div className="mono cell-meta">{b.stamp}</div>}
+        <div className="mono cell-meta">{b ? b.stamp : '\u00a0'}</div>
       </td>
       <td className="backup-run-status">
         <Badge tone={badge.tone} size="sm">{badge.label}</Badge>
         {/* Cut to one line; the tooltip, and the run's panel, give the whole of it. */}
-        {outcome && (
+        {outcome ? (
           <Tooltip text={outcome} describe={false}>
             <div className={`cell-meta backup-run-outcome${run.status === 'FAILED' ? ' backup-run-failed' : ''}`}>
               <OverflowText>{outcome}</OverflowText>
             </div>
           </Tooltip>
-        )}
+        ) : <div className="cell-meta">{'\u00a0'}</div>}
       </td>
       <td className="backup-run-short fit-1100">{run.origin === 'requested' ? 'On request' : 'Scheduled'}</td>
-      <td className={run.note ? 'fit-880' : 'cell-meta fit-880'}>{run.note || NO_VALUE}</td>
+      <td className={run.note ? 'fit-880' : 'cell-meta fit-880'}>{run.note ? <div className="cut-line"><OverflowText>{run.note}</OverflowText></div> : NO_VALUE}</td>
       {b ? (
         <>
           <td className="backup-run-short fit-520">{formatBytes(b.size_bytes)}</td>

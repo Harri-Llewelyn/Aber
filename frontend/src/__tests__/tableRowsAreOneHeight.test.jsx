@@ -1,0 +1,162 @@
+import React from 'react'
+import fs from 'node:fs'
+import path from 'node:path'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HistoryTab } from '../components/tabs/HistoryTab'
+import { LED_BY_A_TIME, NAMED_BY, PAGES, primeListReads, readmeRows, tableOf } from '../test/listTables'
+
+/**
+ * Every row of a table is one height, at every card width (frontend/README.md, Table and Row
+ * Conventions). jsdom measures no row, so what is held here is what the height is built from: each list
+ * table's name column is `fit-name`, its share of the card, and every row's name is one line, cut and
+ * sliding (OverflowText), with what follows it whole on that line; a table led by a time gives every
+ * row's time the same lines. The heights themselves are measured in a browser.
+ */
+
+vi.mock('../api', async () => {
+  const actual = await vi.importActual('../api')
+  return {
+    ...actual,
+    api: {
+      get: vi.fn(), post: vi.fn(), put: vi.fn(),
+      readAutomations: vi.fn(), automationsForEntity: vi.fn(), findEntities: vi.fn(),
+      listCaptures: vi.fn(), activeCaptureJob: vi.fn(), recentCaptureJobs: vi.fn(),
+      activePlaybackJob: vi.fn(), recentPlaybackJobs: vi.fn(), displayNamesFor: vi.fn(),
+      jobHistory: vi.fn(), listBackupRuns: vi.fn(), backupRunSummary: vi.fn(), activeBackupJob: vi.fn(), newestBackupIds: vi.fn(),
+      backupOffsiteDestination: vi.fn(), historianBackupState: vi.fn(), platformBackupState: vi.fn(),
+      listColdStorage: vi.fn(), coldArchiveBacklog: vi.fn(), rawTelemetryWindow: vi.fn(), archiveCredentialIsSet: vi.fn(),
+      enrolmentReadiness: vi.fn(), gatewayHoldsBrokerCredential: vi.fn(),
+    },
+  }
+})
+vi.mock('../lib/supabaseClient', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
+// The History page's charts draw nothing here: its pickers are tables.
+vi.mock('uplot', () => {
+  class FakePlot { setSize() {} destroy() {} }
+  FakePlot.paths = { stepped: () => () => null }
+  return { default: FakePlot }
+})
+
+import { api } from '../api'
+
+const APP_CSS = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf8')
+const README = fs.readFileSync(path.resolve(__dirname, '../../README.md'), 'utf8')
+
+beforeEach(primeListReads)
+afterEach(cleanup)
+
+const labelOf = (th) => th.textContent.trim()
+/** The body rows, a group row (which spans every column) left out. */
+const bodyRows = (table) => [...table.querySelectorAll('tbody tr')].filter(tr => ![...tr.children].some(td => td.colSpan > 1))
+
+/** A name cell as the rule draws it: `fit-name`, its first line the name, cut and sliding. */
+function expectCutName(cell, what) {
+  expect(cell, what).toHaveClass('fit-name')
+  const line = cell.querySelector(':scope > .fit-name-line')
+  expect(line, `${what}: the name is not on a .fit-name-line`).toBeTruthy()
+  const name = line.firstElementChild
+  const cut = name.classList.contains('overflow-text') ? name : name.querySelector('.overflow-text')
+  expect(cut, `${what}: "${name.textContent}" is not cut to one line`).toBeTruthy()
+  expect(cut.textContent.trim().length).toBeGreaterThan(0)
+}
+
+const NAMED = readmeRows(README).filter(r => !LED_BY_A_TIME.includes(r.key))
+
+describe('the README names a rule for every row', () => {
+  it('in Table and Row Conventions', () => {
+    const section = README.slice(README.indexOf('\n## Table and Row Conventions\n'))
+    expect(section).toContain('**Every row of a table is one height, at every card width**')
+    // Every list table is held here or led by a time.
+    expect([...NAMED.map(r => r.key), ...LED_BY_A_TIME].sort()).toEqual(Object.keys(PAGES).sort())
+  })
+})
+
+describe.each(NAMED.map(r => [r.key, r]))('%s', (key, row) => {
+  it('names each row in one line, cut and sliding', async () => {
+    const table = await tableOf(key)
+    const heads = [...table.querySelector('thead tr').children]
+    // The README names the column first among those that stay.
+    const nameHead = heads.find(th => labelOf(th) === (NAMED_BY[key] || row.stays[0]))
+    const rows = bodyRows(table)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const tr of rows) {
+      const cell = tr.children[heads.indexOf(nameHead)]
+      if (NAMED_BY[key]) {
+        // The Audit Trail's entity, a chip or a lane's label, cut to its own share.
+        expect(cell.querySelector('.overflow-text'), `${key}: "${cell.textContent}" is not cut to one line`).toBeTruthy()
+      } else {
+        expect(nameHead, `${key}: the name's header`).toHaveClass('fit-name')
+        expectCutName(cell, key)
+      }
+    }
+  })
+})
+
+describe.each(LED_BY_A_TIME.map(key => [key]))('%s', (key) => {
+  it('gives every row\'s time the same lines', async () => {
+    const table = await tableOf(key)
+    const shapes = bodyRows(table).map(tr => [...tr.children[0].children].map(el => el.tagName).join(' '))
+    expect(shapes.length).toBeGreaterThan(0)
+    expect(new Set(shapes).size).toBe(1)
+  })
+})
+
+describe('History\'s pickers', () => {
+  const at = (url) => window.history.replaceState(null, '', url)
+  const device = { asset_id: 'd1', asset_name: 'Lathe_With_A_Name_Longer_Than_Its_Column', sparkplug_id: 'dev1', status: 'ONLINE', submodel_schema_ids: ['s1'], cell_id: 'c1', cell_name: 'Bay 1', area_id: 'a1', area_name: 'Hall', effective_cell_id: 'c1' }
+  const schema = { schema_uuid: 's1', schema_name: 'Lathe_Schema', status: 'active', schema_definition: { properties: { 'Controller/PARTS_PER_HOUR': { type: 'number' }, 'Spindle/LOAD': { type: 'number' } } } }
+  const catalog = [{ metric_uuid: 'd1', name: 'Controller/PARTS_PER_HOUR', units: 'COUNT/HOUR', derivation: { kind: 'counter_rate', input: 'Controller/PART_COUNT' } }]
+  beforeEach(() => {
+    api.get.mockImplementation((p) => Promise.resolve(
+      p.startsWith('/api/v1/devices') ? [device]
+        : p.startsWith('/api/v1/schemas') ? [schema]
+          : p.startsWith('/api/v1/metric-catalog') ? catalog
+            : p.startsWith('/api/v1/cells') ? [{ cell_id: 'c1', cell_name: 'Bay 1', area_id: 'a1' }]
+              : p.startsWith('/api/v1/areas') ? [{ area_id: 'a1', area_name: 'Hall' }]
+                : []
+    ))
+  })
+
+  /* Decided for #1770: a metric's name is cut and slides like every other name, rather than breaking
+     after its separators, and its Derived tag stays whole beside it. */
+  it('cuts a metric\'s name to one line, its Derived tag whole beside it', async () => {
+    at('/history/metric')
+    render(<HistoryTab showToast={vi.fn()} userRole="Shopfloor_Manager" />)
+    const link = await screen.findByRole('link', { name: 'Controller/PARTS_PER_HOUR' })
+    expect(link.querySelector('wbr')).toBeNull()
+    const cell = link.closest('td')
+    expectCutName(cell, 'Metric')
+    expect(cell.querySelector('.fit-name-line > .badge')).toHaveTextContent('Derived')
+    expect(cell.querySelector('.fit-name-line > .badge')).toHaveClass('derived-tag')
+    expect(cell.closest('table').querySelector('thead th')).toHaveClass('fit-name')
+    // Its unit, % of the time, is one line too, cut and sliding.
+    expect(cell.closest('tr').children[1].querySelector('.cut-line .overflow-text')).toBeTruthy()
+  })
+
+  it.each([['/history/device', 'Lathe_With_A_Name_Longer_Than_Its_Column'], ['/history/cell', 'Bay 1'], ['/history/area', 'Hall']])('cuts each name on %s to one line', async (address, name) => {
+    at(address)
+    render(<HistoryTab showToast={vi.fn()} userRole="Shopfloor_Manager" />)
+    const link = await screen.findByRole('link', { name })
+    expectCutName(link.closest('td'), address)
+  })
+})
+
+describe('App.css', () => {
+  it('gives the name a quarter of the card and cuts it there, a line high whatever badge follows it', () => {
+    expect(APP_CSS).toContain('table .fit-name { width: 25%; }')
+    expect(APP_CSS).toContain('table td.fit-name { max-width: 0; }')
+    expect(APP_CSS).toMatch(/\.fit-name-line \{[^}]*height: 1lh;/)
+  })
+
+  it('keeps four letters of a name, and under 520px makes a tag beside it its icon or its letter', () => {
+    expect(APP_CSS).toMatch(/\.fit-name-line > :first-child \{[^}]*min-width: 4ch;/)
+    const narrow = APP_CSS.slice(APP_CSS.indexOf('@container table (width < 520px) {'))
+    expect(narrow).toContain('.fit-name-line > .badge:has(> svg) { font-size: 0;')
+    expect(narrow).toContain(".fit-name-line > .derived-tag::before { content: 'D' / '';")
+  })
+
+  it('cuts any other text to the room its column is given, and never widens the table for it', () => {
+    expect(APP_CSS).toContain('.cut-line { display: grid; grid-template-columns: minmax(0, max-content); min-width: 0; }')
+  })
+})

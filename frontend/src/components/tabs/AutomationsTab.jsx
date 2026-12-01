@@ -25,7 +25,7 @@ import { BuiltInAlerts } from './BuiltInAlerts'
 import { AUTOMATIONS_TABS, tabHref } from '../../navigation'
 import { renderAutomationsYaml } from '../../utils/automationYaml'
 import { downloadBlob } from '../../utils/downloadBlob'
-import { breakAfterSeparators, formatDateTime, formatRelative, plural } from '../../utils/format'
+import { formatDateTime, formatRelative, plural } from '../../utils/format'
 import { isUuid } from '../../utils/isUuid'
 import { severityOf } from '../../utils/alertHistory'
 import {
@@ -223,7 +223,7 @@ function AutomationList({ showToast, canWrite, onExport, onUpload, version }) {
                     onChange={toggleAll}
                   />
                 </th>
-                <SortHeader sort={sort} column="alias" title="The name each automation is given, with its id under it">Automation</SortHeader>
+                <SortHeader sort={sort} column="alias" className="fit-name" title="The name each automation is given, with its id under it">Automation</SortHeader>
                 <ColumnHeader className="automation-summary fit-520" title="What its triggers watch, in words. Open the automation to read them in full.">Watches</ColumnHeader>
                 {entity && <ColumnHeader className="fit-880" title="Why the automation applies to this entity">Applies because</ColumnHeader>}
                 <SortHeader sort={sort} column="enabled" title="Whether it is evaluated. Turning one off resolves its open alerts.">Enabled</SortHeader>
@@ -244,11 +244,14 @@ function AutomationList({ showToast, canWrite, onExport, onUpload, version }) {
                         onChange={() => toggle(e)}
                       />
                     </td>
-                    <td>
-                      <RouteLink to={automationUrl(e.key)} className="count-link" title={`Open ${e.alias}`}>
-                        <strong>{breakAfterSeparators(e.alias)}</strong>
-                      </RouteLink>
-                      <div className="cell-meta mono">{breakAfterSeparators(e.key)}</div>
+                    {/* The name and its id a line each, cut and sliding, so every row is one height. */}
+                    <td className="fit-name">
+                      <div className="fit-name-line">
+                        <RouteLink to={automationUrl(e.key)} className="count-link" title={`Open ${e.alias}`}>
+                          <strong><OverflowText>{e.alias}</OverflowText></strong>
+                        </RouteLink>
+                      </div>
+                      <OverflowText className="cell-meta mono">{e.key}</OverflowText>
                     </td>
                     <td className="automation-summary fit-520">
                       <Tooltip text={e.summary} describe={false}>
@@ -257,11 +260,14 @@ function AutomationList({ showToast, canWrite, onExport, onUpload, version }) {
                     </td>
                     {entity && (
                       <td className="fit-880">
-                        {(entity.reasons.get(e.key) || []).map(reason => (
-                          <Tooltip key={reason} text={APPLIES_BECAUSE[reason]?.title}>
-                            <span className="badge badge-sm badge-neutral automation-reason" tabIndex={0}>{APPLIES_BECAUSE[reason]?.label ?? reason}</span>
-                          </Tooltip>
-                        ))}
+                        {/* One line of badges, so a row is no taller for a second reason. */}
+                        <div className="badge-line">
+                          {(entity.reasons.get(e.key) || []).map(reason => (
+                            <Tooltip key={reason} text={APPLIES_BECAUSE[reason]?.title}>
+                              <span className="badge badge-sm badge-neutral" tabIndex={0}>{APPLIES_BECAUSE[reason]?.label ?? reason}</span>
+                            </Tooltip>
+                          ))}
+                        </div>
                       </td>
                     )}
                     <td>

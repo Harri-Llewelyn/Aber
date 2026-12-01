@@ -172,12 +172,14 @@ describe('Uncatalogued tab: the rows', () => {
     expect(window.location.pathname + window.location.search).toBe('/devices?search=press-1')
   })
 
-  it('breaks a long name after its slashes, not inside a segment', async () => {
+  // Every row one height: a long name is cut to one line and slides, rather than breaking.
+  it('cuts a long name to one line, reading as written', async () => {
     renderTab()
     await openTab()
 
     const name = within(rowOf('Spindle/2/LOAD')).getByText('Spindle/2/LOAD')
-    expect(name.querySelectorAll('wbr')).toHaveLength(2)
+    expect(name.closest('.overflow-text')).toBeTruthy()
+    expect(name.querySelectorAll('wbr')).toHaveLength(0)
   })
 
   it('keeps its search in the address', async () => {
@@ -190,15 +192,19 @@ describe('Uncatalogued tab: the rows', () => {
     expect(within(document.querySelector('.card table')).queryByText('vibration')).toBeNull()
   })
 
-  it('shows three devices of a long list and the rest on request', async () => {
+  // One line, so the row is no taller than the others: the rest open in the row's drawer.
+  it('shows one line of the devices, and "and N more" opens the row\'s drawer, which lists them all', async () => {
     renderTab()
     await openTab()
 
     const row = () => within(rowOf('Spindle/2/LOAD'))
     expect(row().getAllByRole('link', { name: /Lathe_/ })).toHaveLength(3)
-    fireEvent.click(row().getByRole('button', { name: '3 more' }))
-    expect(row().getAllByRole('link', { name: /Lathe_/ })).toHaveLength(6)
-    expect(row().queryByRole('button', { name: /more$/ })).toBeNull()
+    const more = row().getByRole('link', { name: 'and 3 more devices' })
+    expect(more.getAttribute('href')).toMatch(/^\/metrics\/uncatalogued\?declared=/)
+    fireEvent.click(more)
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('declared')).toBe('Spindle/2/LOAD'))
+    const drawer = document.querySelector('.context-panel-open')
+    expect(within(drawer).getAllByRole('link', { name: /Lathe_/ })).toHaveLength(6)
   })
 
   it('narrows by name with its search box, and says when nothing matches', async () => {

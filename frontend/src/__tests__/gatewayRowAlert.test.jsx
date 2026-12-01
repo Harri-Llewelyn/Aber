@@ -57,7 +57,7 @@ const open = async (rows, { activeAlerts = [], address = '/gateways' } = {}) => 
   return view
 }
 
-const rowOf = (name) => screen.getByText(name, { selector: 'td strong' }).closest('tr')
+const rowOf = (name) => screen.getByText(name, { selector: 'td strong .overflow-text-inner' }).closest('tr')
 /** The row's status cell: the fourth, with the drawer closed. */
 const statusOf = (name) => rowOf(name).querySelectorAll('td')[3]
 const alertBadgeIn = (cell) => [...cell.querySelectorAll('.badge')].find(b => /^(ALARM|WARNING|ACKNOWLEDGED)$/.test(b.textContent)) || null
@@ -126,7 +126,7 @@ describe('a gateway row', () => {
       api.get.mockImplementation((path) => Promise.resolve(path.startsWith('/api/v1/devices') ? [device] : []))
       window.history.replaceState(null, '', '/devices')
       const devices = render(<DevicesTab showToast={vi.fn()} hasPermission={() => true} activeAlerts={[{ ...on(gw), entity_type: 'device', sparkplug_id: device.sparkplug_id }]} />)
-      const deviceRow = (await screen.findByText('Press_04', { selector: 'td strong' })).closest('tr')
+      const deviceRow = (await screen.findByText('Press_04', { selector: 'td strong .overflow-text-inner' })).closest('tr')
       const deviceMark = alertBadgeIn(deviceRow)
 
       marks.push([gatewayMark.className, gatewayMark.textContent, deviceMark.className, deviceMark.textContent])

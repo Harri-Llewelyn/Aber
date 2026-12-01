@@ -3,14 +3,14 @@ import { AlertBadge } from '../common/AlertBadge'
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { RouteLink } from '../common/RouteLink'
 import { RecordChip } from '../common/RecordChip'
-import { approvalsForUrl, areaUrl, automationsForEntityUrl, cellUrl, deviceHistoryUrl, deviceUrl, gatewayUrl, metricUrl, schemaRejectionsUrl, schemaUrl, trailUrl } from '../../routes'
+import { approvalsForUrl, areaUrl, automationsForEntityUrl, cellUrl, deviceHistoryUrl, deviceUrl, gatewayUrl, heldDeviceUrl, metricUrl, schemaRejectionsUrl, schemaUrl, trailUrl } from '../../routes'
 import { supabase } from '../../lib/supabaseClient'
 import { api } from '../../api'
 import { trackRequest } from '../../lib/apiActivity'
 import { PERMISSION_UUIDS, REALTIME_ENABLED, refreshInterval } from '../../constants'
 import { usePolling } from '../../hooks/usePolling'
 import { requiresRolesTitle } from '../../hooks/usePermissions'
-import { NO_VALUE, breakAfterSeparators, formatDateTime, formatRelative, plural } from '../../utils/format'
+import { NO_VALUE, formatDateTime, formatRelative, plural } from '../../utils/format'
 import { namesListed } from '../../utils/drawerWarnings'
 import { useRealtimeTable } from '../../hooks/useRealtimeTable'
 import { edgeFunctionErrorMessage } from '../../utils/edgeFunctionError'
@@ -1075,7 +1075,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
             <table className="table-fit">
               <thead>
                 <tr>
-                  <SortHeader sort={quarantineSort} column="name">Reported Name</SortHeader>
+                  <SortHeader sort={quarantineSort} column="name" className="fit-name">Reported Name</SortHeader>
                   <SortHeader sort={quarantineSort} column="published_id" className="fit-id fit-520" title="Sparkplug B id the device published under">Published ID</SortHeader>
                   <SortHeader sort={quarantineSort} column="gateway" className="fit-700">Gateway</SortHeader>
                   <SortHeader sort={quarantineSort} column="discovered_at" className="fit-1280" title="When the platform first heard from it">Discovered At</SortHeader>
@@ -1099,37 +1099,57 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                       setSelectedId(id => id === q.asset_id ? null : q.asset_id)
                     }}
                   >
-                    {/* Constrained like the payload cell: a MALFORMED_IDENTITY reason is a full
-                        sentence and would push the actions off the edge. It wraps rather than
-                        truncates. */}
-                    <td style={{ maxWidth: '280px' }}>
-                      <strong>{breakAfterSeparators(q.asset_name)}</strong>
-                      {q.quarantine_reason && (
-                        <div className="cell-flag cell-flag-danger">
-                          <IconAlertTriangle size={10} />
-                          <span>{q.quarantine_reason}</span>
-                        </div>
-                      )}
-                      {suggestion && (
-                        <Tooltip text={suggestion.evidence}>
-                          <div className="cell-flag cell-flag-warning">
+                    {/* The name, then one line of flags, each cut and sliding, so every row is one
+                        height: a MALFORMED_IDENTITY reason is a full sentence. The drawer has each
+                        in full, and the line is kept empty in a row with none. */}
+                    <td className="fit-name">
+                      <div className="fit-name-line">
+                        <strong><OverflowText>{q.asset_name}</OverflowText></strong>
+                      </div>
+                      <div className="cell-flag-line">
+                        {q.quarantine_reason && (
+                          <div className="cell-flag cell-flag-danger">
                             <IconAlertTriangle size={10} />
-                            <span>Possible match: {suggestion.candidateName}</span>
+                            <OverflowText>{q.quarantine_reason}</OverflowText>
                           </div>
-                        </Tooltip>
-                      )}
-                      {/* Where Reject would be, why it is not: Approve & Onboard is its way out. */}
-                      {isHeldAgain(q) && (
-                        <div className="cell-flag">
-                          <IconCheck size={10} />
-                          <span>{HELD_AGAIN_ROW}</span>
-                        </div>
-                      )}
+                        )}
+                        {suggestion && (
+                          <Tooltip text={suggestion.evidence}>
+                            <div className="cell-flag cell-flag-warning">
+                              <IconAlertTriangle size={10} />
+                              <OverflowText>Possible match: {suggestion.candidateName}</OverflowText>
+                            </div>
+                          </Tooltip>
+                        )}
+                        {/* Where Reject would be, why it is not: Approve & Onboard is its way out. */}
+                        {isHeldAgain(q) && (
+                          <div className="cell-flag">
+                            <IconCheck size={10} />
+                            <OverflowText>{HELD_AGAIN_ROW}</OverflowText>
+                          </div>
+                        )}
+                      </div>
                     </td>
                     <td className="fit-id fit-520"><CopyableId value={q.reported_identity} label="published device id" onNotify={showToast} /></td>
-                    <td className="fit-700">{q.gateway_name ? breakAfterSeparators(q.gateway_name) : '—'}</td>
+                    {/* The gateway its birth came through, as the roster's Gateway column draws it. */}
+                    <td className="fit-700 device-record-cell">
+                      {q.gateway_id
+                        ? gatewayChip({ active_gateway_id: q.gateway_id, gateway_name: q.gateway_name })
+                        : <span className="cell-meta">{NO_VALUE}</span>}
+                    </td>
                     <Tooltip text={formatDateTime(q.discovered_at)}><td className="cell-meta fit-1280">{formatRelative(q.discovered_at)}</td></Tooltip>
-                    <QuarantinePayloadCell className="fit-1100" metrics={q.reported_metrics} fallbackJson={q.birth_payload} />
+                    {/* One line of the names; the rest open in the row's drawer, which lists them all. */}
+                    <QuarantinePayloadCell
+                      className="fit-1100"
+                      metrics={q.reported_metrics}
+                      fallbackJson={q.birth_payload}
+                      more={{
+                        to: heldDeviceUrl(q.asset_id),
+                        title: `Open ${q.asset_name}'s details, which list every metric its birth declared`,
+                        noun: 'metrics',
+                        onNavigate: () => setSelectedId(q.asset_id)
+                      }}
+                    />
                     {/* The row's one act; Reject and Archive Device are the drawer's. */}
                     <td className="row-actions fit-520">
                       <ActionButton
@@ -1297,7 +1317,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
             <table className="table-fit">
               <thead>
                 <tr>
-                  <SortHeader sort={rosterSort} column="name">Name</SortHeader>
+                  <SortHeader sort={rosterSort} column="name" className="fit-name">Name</SortHeader>
                   <SortHeader sort={rosterSort} column="cell" className="fit-520" title="The device's own cell if it has one, otherwise its gateway's. A cell set on the device stays if the gateway moves.">Cell</SortHeader>
                   <SortHeader sort={rosterSort} column="gateway" className="fit-880" title="The gateway serving it, its dot the gateway's live status.">Gateway</SortHeader>
                   <SortHeader sort={rosterSort} column="status" title="Its lifecycle state, any alert, and any finding. Sorts by the alert, then the lifecycle state.">Status</SortHeader>
@@ -1322,20 +1342,22 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                           setSelectedId(id => id === a.asset_id ? null : a.asset_id)
                         }}
                       >
-                        <td>
-                          <strong>{breakAfterSeparators(a.asset_name)}</strong>
-                          {/* Marked whenever shown, because the toggle that revealed it is a filter
-                              and filters are forgotten. The badge answers whether a reading
-                              happened, wherever the row is seen. */}
-                          {a.shadow_of && (
-                            <Badge size="sm" className="cell-tag" icon={<IconPlay size={11} />}
-                                   title="A replay lane, not a machine. Its readings are a capture's, republished: they happened on the real device, on the day of the capture.">
-                              Replay lane
-                            </Badge>
-                          )}
-                          {a.is_archived && (
-                            <ArchivedBadge size="sm" className="cell-tag" />
-                          )}
+                        <td className="fit-name">
+                          {/* One line, cut and sliding, so every row is one height. A replay lane is
+                              marked whenever shown, because the toggle that revealed it is a filter
+                              and filters are forgotten: the badge answers whether a reading happened. */}
+                          <div className="fit-name-line">
+                            <strong><OverflowText>{a.asset_name}</OverflowText></strong>
+                            {a.shadow_of && (
+                              <Badge size="sm" className="cell-tag" icon={<IconPlay size={11} />}
+                                     title="A replay lane, not a machine. Its readings are a capture's, republished: they happened on the real device, on the day of the capture.">
+                                Replay lane
+                              </Badge>
+                            )}
+                            {a.is_archived && (
+                              <ArchivedBadge size="sm" className="cell-tag" />
+                            )}
+                          </div>
                         </td>
                         <td className="fit-520 device-record-cell">
                           {(() => {
@@ -1401,8 +1423,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                           {a.active_gateway_id ? gatewayChip(a) : <span className="cell-meta">{NO_VALUE}</span>}
                         </td>
                         <td>
+                          {/* One line of badges, so a row is no taller for an alert or a finding. */}
                           {a.is_archived ? (
-                            <div className="badge-col">
+                            <div className="badge-line">
                               <ArchivedBadge size="sm" />
                               {findingBadges}
                             </div>
@@ -1413,7 +1436,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                               const badge = deviceStatusBadge(a)
                               const alert = alertFor(a)
                               return (
-                                <div className="badge-col">
+                                <div className="badge-line">
                                   {/* The triangle replaces the dot only once the wait is overdue:
                                       a device registered a minute ago is not a fault. */}
                                   <Badge

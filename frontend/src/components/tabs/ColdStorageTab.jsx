@@ -13,9 +13,10 @@ import { SortHeader } from '../common/SortHeader'
 import { useSortableRows } from '../../hooks/useTableSort'
 import { useUrlState } from '../../hooks/useUrlState'
 import { rankIn } from '../../utils/tableSort'
-import { breakAfterSeparators, formatBytes, formatDate, NO_VALUE, plural } from '../../utils/format'
+import { formatBytes, formatDate, NO_VALUE, plural } from '../../utils/format'
 import { ColdStorageDestinationModal } from '../modals/ColdStorageDestinationModal'
 import { Tooltip } from '../common/Tooltip'
+import { OverflowText } from '../common/OverflowText'
 import {
   ARCHIVE_BACKLOG_TOLERANCE_DAYS,
   COLD_STATES,
@@ -59,6 +60,9 @@ const COLD_STORAGE_ROLES = ['Administrator', 'Shopfloor_Manager', 'Auditor']
 export function ColdStorageTab({ showToast, userRole }) {
   const [rows, setRows] = useState([])
   const [sortedRows, sort] = useSortableRows(rows, OBJECT_SORT)
+  // A failed export with its reason, which its row shows under the state.
+  const failing = (r) => r.state === COLD_STATES.FAILED && !!r.last_error
+  const anyFailing = rows.some(failing)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -262,7 +266,7 @@ export function ColdStorageTab({ showToast, userRole }) {
                   <table className="table-fit">
                     <thead>
                       <tr>
-                        <SortHeader sort={sort} column="chunk" title="The TimescaleDB chunk this object holds">Chunk</SortHeader>
+                        <SortHeader sort={sort} column="chunk" className="fit-name" title="The TimescaleDB chunk this object holds">Chunk</SortHeader>
                         <SortHeader sort={sort} column="range" className="fit-520" title="The span of time the chunk covers">Range</SortHeader>
                         <SortHeader sort={sort} column="rows" className="fit-700" title="Rows counted before export and re-checked against the written object">Rows</SortHeader>
                         <SortHeader sort={sort} column="size" className="fit-700" title="Size of the Parquet object on storage">Size</SortHeader>
@@ -286,23 +290,27 @@ export function ColdStorageTab({ showToast, userRole }) {
                               toggle()
                             }}
                           >
-                            <td className="mono">{breakAfterSeparators(r.chunk_name)}</td>
-                            <td className="cell-meta fit-520">{rangeOf(r)}</td>
+                            {/* Every text a line, cut and sliding, so every row is one height. */}
+                            <td className="fit-name">
+                              <div className="fit-name-line"><span className="mono"><OverflowText>{r.chunk_name}</OverflowText></span></div>
+                            </td>
+                            <td className="cell-meta fit-520"><div className="cut-line"><OverflowText>{rangeOf(r)}</OverflowText></div></td>
                             <td className="cold-row-figure fit-700">{Number(r.row_count || 0).toLocaleString()}</td>
                             <td className="cold-row-figure fit-700">{formatBytes(r.object_bytes)}</td>
                             <td>
                               <StateBadge state={r.state} />
                               {/* Shown, not hidden behind the badge: a chunk failing for a week is
-                                  the one row here that needs a person. */}
-                              {r.state === COLD_STATES.FAILED && r.last_error && (
-                                <div className="cold-row-error">{r.last_error}</div>
-                              )}
+                                  the one row here that needs a person. One line, cut and sliding;
+                                  while any row has one, every row keeps the line. */}
+                              {failing(r)
+                                ? <div className="cold-row-error cut-line"><OverflowText>{r.last_error}</OverflowText></div>
+                                : anyFailing && <div className="cold-row-error">{'\u00a0'}</div>}
                             </td>
                             <td className="fit-880">
                               {/* Every key shares its site and dataset prefix, so the end, which
                                   names the span, is the part kept when it is cut. */}
                               {r.object_key
-                                ? <CopyableId value={r.object_key} label="object key" onNotify={showToast} truncate="start" className="cold-object-key" />
+                                ? <div className="cut-line"><CopyableId value={r.object_key} label="object key" onNotify={showToast} truncate="start" className="cold-object-key" /></div>
                                 : <span className="cell-meta">—</span>}
                             </td>
                           </tr>

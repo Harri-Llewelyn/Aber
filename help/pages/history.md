@@ -184,7 +184,7 @@ A chart with nothing to draw says **No readings in this window, and none before 
 
 ## Derived metrics
 
-A derived metric is one Aber computes from others, such as parts per hour. Its chart, and its name wherever you choose a metric, carry a **Derived** tag. No machine sent its values, so Aber computes them, in the charts and in an export.
+A derived metric is one Aber computes from others, such as parts per hour. Its chart, and its name wherever you choose a metric, carry a **Derived** tag. In a narrow window the tag beside a name in a list is its letter, **D**: point at it for what it means. No machine sent its values, so Aber computes them, in the charts and in an export.
 
 - **Which devices.** The Device, Cell, Metric and Area tabs offer a derived metric on every device whose [schema](schemas.md) names it. The Metric tab's list counts those devices. A device with several schemas has every one they name, and a replay lane has those of the device it replays.
 - **A schema that starts naming one shows its whole past.** Nothing is stored, so the values are there from the first reading of the inputs. One a schema stops naming is no longer drawn for its devices, and nothing is lost.
@@ -284,7 +284,7 @@ If a second factor is required to change the platform, exporting asks for it too
 
 The Metric tab shows one metric across every device that reports it, wherever the devices sit. Use it for a question such as "how do the bearing temperatures of all our lathes compare?", when the lathes are in several areas.
 
-1. Select the **Metric** tab under the page's name. It lists the metrics that some device in service reports, with their units as symbols and the devices that report each, a chip each. The chips that fit sit on one line, and **and N more** compares the metric across all of them.
+1. Select the **Metric** tab under the page's name. It lists the metrics that some device in service reports, with their units as symbols and the devices that report each, a chip each. The chips that fit sit on one line, and **and N more** compares the metric across all of them. A long metric name is cut to one line. Point at it, or move to it, and it slides to show the rest.
 2. Select a metric's name. Or select **Chart** after you pick several devices on Overview: the tab opens on the metric most of them report.
 3. Choose the period in the **time window**. **Zoom in**, **Zoom out** and a drag across a chart work as on the Device tab.
 4. To narrow the devices, select **Filters** and tick areas, cells or devices. Each list offers only what reports the metric. A device in no cell and no area is left out as soon as you choose any area or cell.

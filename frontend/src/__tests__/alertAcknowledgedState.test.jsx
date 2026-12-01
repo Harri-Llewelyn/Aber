@@ -57,7 +57,7 @@ const routeGet = (path) => {
 const statusCell = async (activeAlerts) => {
   api.get.mockImplementation(routeGet)
   render(<DevicesTab showToast={vi.fn()} hasPermission={() => true} activeAlerts={activeAlerts} />)
-  const name = await screen.findByText('Press_04', { selector: 'td strong' })
+  const name = await screen.findByText('Press_04', { selector: 'td strong .overflow-text-inner' })
   return name.closest('tr')
 }
 

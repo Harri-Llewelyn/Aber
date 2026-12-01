@@ -216,11 +216,11 @@ describe('GatewaysTab reflects heartbeats and device assignment', () => {
 
     render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} initialSearchFilter="" onClearFilter={vi.fn()} />)
 
-    await waitFor(() => expect(screen.getByText('Quiet_Gateway', { selector: 'tbody strong' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Quiet_Gateway', { selector: 'tbody strong .overflow-text-inner' })).toBeInTheDocument())
 
     expect(screen.getByText('STALE', { selector: '.badge' })).toBeInTheDocument()
     // No devices: the column's one quiet dash.
-    expect(screen.getByText('Quiet_Gateway', { selector: 'tbody strong' }).closest('tr').lastElementChild).toHaveTextContent(/^—$/)
+    expect(screen.getByText('Quiet_Gateway', { selector: 'tbody strong .overflow-text-inner' }).closest('tr').lastElementChild).toHaveTextContent(/^—$/)
   })
 })
 

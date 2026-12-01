@@ -12,8 +12,8 @@ import { DateThenTime } from '../components/tabs/AuditTrailTab'
  * What the Captures, Playbacks, Cold Storage and History tables need besides their fit steps
  * (tablesFitTheirCards.test.jsx): a Capture history row opens no drawer, so its Failure stays, cut to
  * its share and readable by hover or focus; a Cold Storage row opens its object's drawer, which has
- * every column the table may hide; and History's Metric picker breaks a metric's name after its
- * separators rather than widen its card.
+ * every column the table may hide; and History's Metric picker cuts a metric's name to one line rather
+ * than widen its card.
  */
 vi.mock('../api', async () => {
   const actual = await vi.importActual('../api')
@@ -127,14 +127,14 @@ describe('a Cold Storage row', () => {
 })
 
 describe('History\'s Metric picker', () => {
-  it('breaks a metric\'s name after its separators, reading and copying as written', async () => {
+  it('cuts a metric\'s name to one line, reading and copying as written', async () => {
     const device = { asset_id: 'd1', asset_name: 'Lathe', sparkplug_id: 'dev1', status: 'ONLINE', submodel_schema_ids: ['s1'], cell_id: null, area_id: null }
     const schema = { schema_uuid: 's1', schema_name: 'Lathe_Schema', status: 'active', schema_definition: { properties: { 'Controller/PARTS_PER_HOUR': { type: 'number' } } } }
     api.get.mockImplementation((path) => Promise.resolve(path.startsWith('/api/v1/devices') ? [device] : path.startsWith('/api/v1/schemas') ? [schema] : []))
     at('/history/metric')
     render(<HistoryTab showToast={vi.fn()} userRole="Shopfloor_Manager" />)
     const link = await screen.findByRole('link', { name: 'Controller/PARTS_PER_HOUR' })
-    expect(link.querySelectorAll('wbr').length).toBeGreaterThan(0)
+    expect(link.querySelector('.overflow-text')).toHaveTextContent('Controller/PARTS_PER_HOUR')
     expect(link.textContent).toBe('Controller/PARTS_PER_HOUR')
     // A metric with no unit shows the muted dash every empty list cell is.
     expect(link.closest('tr').children[1]).toHaveTextContent(/^—$/)

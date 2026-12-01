@@ -101,7 +101,7 @@ describe('every row one height', () => {
     expect(name.querySelector(':scope > .overflow-text.cell-meta')).toHaveTextContent('The main hall')
     expect(document.querySelector('thead th.fit-name')).toHaveTextContent('Area')
     const css = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf8')
-    expect(css).toContain('.table-fit td.fit-name { max-width: 0; }')
+    expect(css).toContain('table td.fit-name { max-width: 0; }')
   })
 
   it('keeps the description\'s line on the Cells page for a cell that has none', async () => {

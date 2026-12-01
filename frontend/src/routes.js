@@ -12,6 +12,8 @@ import { ENTITY_KIND_BY_TABLE, isAutomationAlert } from './constants'
  * page's lifecycle filter too, which opens on what is in service.
  */
 export const deviceUrl = (id, archived = false) => pageUrl('devices', { search: id, lifecycle: archived && 'archived' })
+/** A device held in Quarantine: the Devices page's Quarantine tab, with its drawer open. */
+export const heldDeviceUrl = (id) => pageUrl('devices', { device: id }, 'quarantine')
 export const gatewayUrl = (id, archived = false) => pageUrl('gateways', { search: id, lifecycle: archived && 'archived' })
 /** The gateways that should be reporting and are not, by the Gateways page's Status filter: Stale and Offline. */
 export const offlineGatewaysUrl = () => pageUrl('gateways', { status: ['STALE', 'OFFLINE'] })
@@ -148,6 +150,8 @@ export const proposalUrl = (id, decided = false) => pageUrl('approvals', { propo
 /** One metric with its drawer open, in the catalog or on the Deprecated Metrics tab. */
 export const metricUrl = (uuid, deprecated = false, derived = false) =>
   pageUrl('metrics', { metric: uuid }, deprecated ? 'deprecated' : derived ? 'derived' : '')
+/** A name devices declare that the catalog lacks: the Metrics page's Uncatalogued tab, its drawer open. */
+export const uncataloguedMetricUrl = (name) => pageUrl('metrics', { declared: name }, 'uncatalogued')
 
 /** One imported vocabulary on the Vocabulary page's Imported tab, its concepts open; the tab with no id. */
 export const siteVocabularyUrl = (id = '') => pageUrl('vocabulary', { file: id }, 'imported')

@@ -15,7 +15,7 @@ import {
   metricNameError,
   composeMetricName, METRIC_GROUP_SEPARATOR
 } from '../../utils/metricGroup'
-import { breakAfterSeparators, formatDateTime, plural } from '../../utils/format'
+import { formatDateTime, plural } from '../../utils/format'
 import { DERIVED_METRICS_FILE_NAME } from '../../utils/derivedMetricsFile'
 import { modelledMetrics } from '../../utils/deviceTags'
 import { SCHEMA_STATUS, lineageVersionLabel, schemaStatus, schemaVersion, statusLabel } from '../../utils/schemaVersion'
@@ -56,7 +56,9 @@ import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
 import { RouteLink } from '../common/RouteLink'
 import { RecordChip } from '../common/RecordChip'
-import { deviceUrl, metricHistoryUrl, metricUrl, schemaUrl, schemasUsingMetricUrl, tabUrl, trailUrl } from '../../routes'
+import { OverflowText } from '../common/OverflowText'
+import { TagList } from '../common/TagList'
+import { deviceUrl, metricHistoryUrl, metricUrl, schemaUrl, schemasUsingMetricUrl, tabUrl, trailUrl, uncataloguedMetricUrl } from '../../routes'
 import { ClearFilters } from '../common/ClearFilters'
 import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
@@ -170,10 +172,6 @@ const keepTypedSemanticId = (own) => (own && own.semanticId.trim() !== '' ? own 
  * the rest. Uncatalogued's label gains its count once the list loads.
  */
 export const VIEWS = METRICS_TABS
-
-// Device chips an Uncatalogued row shows before "more": a name a whole fleet declares would
-// otherwise fill the row with one chip per device.
-const UNCATALOGUED_DEVICES_SHOWN = 3
 
 /** The catalog's sortable columns, each on what its cell shows. A "—" cell goes last. */
 const CATALOG_SORT = {
@@ -400,8 +398,6 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
   // The Uncatalogued row whose drawer is open, by its name, which is all it has: `?declared=`. A name
   // catalogued since leaves the list, and the address with it.
   const [declaredName, setDeclaredName] = useUrlState('declared', '', { allowed: uncatalogued ? uncatalogued.map(u => u.metric_name) : null })
-  // Rows showing every device chip, keyed by metric name.
-  const [allDevicesShown, setAllDevicesShown] = useState({})
   // The Uncatalogued row Add Metric was opened from by Catalogue; null for any other opening.
   const [cataloguing, setCataloguing] = useState(null)
   const [editTarget, setEditTarget] = useState(null)
@@ -1107,32 +1103,38 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
    */
   const metricCells = (m, superseded = false) => (
     <>
-      {/* The catalog lists measured metrics only; Deprecated lists both, so a derived one says so. */}
-      <td>
-        <span className="mono">{breakAfterSeparators(m.name)}</span>
-        {isDerived(m) && <> <DerivedTag /></>}
+      {/* Every text a line, cut to its column and sliding, so every row is one height. The catalog lists
+          measured metrics only; Deprecated lists both, so a derived one says so. */}
+      <td className="fit-name">
+        <div className="fit-name-line">
+          <span className="mono"><OverflowText>{m.name}</OverflowText></span>
+          {isDerived(m) && <> <DerivedTag className="badge-follow" /></>}
+        </div>
       </td>
-      {/* Plain text in the row's one meta style: a pill would wrap a long standard name onto two lines. */}
-      <td className="cell-meta fit-1280">{m.standard_label || m.standard || LOCAL_EXTENSION_LABEL}</td>
+      <td className="cell-meta fit-1280"><OverflowText>{m.standard_label || m.standard || LOCAL_EXTENSION_LABEL}</OverflowText></td>
       <td className="cell-meta fit-1400">{m.category || '—'}</td>
-      <td className={`cell-meta${superseded ? ' fit-520' : ''}`}>{unitAndCode(unitOf(m)) || '—'}</td>
+      <td className={`cell-meta${superseded ? ' fit-520' : ''}`}><OverflowText>{unitAndCode(unitOf(m)) || '—'}</OverflowText></td>
       <td className="cell-meta fit-700">{datatypeLabel(m.datatype)}</td>
-      {/* Cut in the middle: the ids share a long prefix, and the end tells two apart. */}
+      {/* Cut in the middle: the ids share a long prefix, and the end tells two apart. The ids beside it
+          are in the drawer; the row says only that there are some, after the id on its line. */}
       <td className="fit-880">
         {m.semantic_id
-          ? <CopyableId
-              value={m.semantic_id}
-              label={`semantic id${m.semantic_id_type ? ` (${m.semantic_id_type})` : ''}`}
-              onNotify={showToast}
-              truncate="start"
-            />
+          ? (
+            <div className="fit-name-line">
+              <CopyableId
+                value={m.semantic_id}
+                label={`semantic id${m.semantic_id_type ? ` (${m.semantic_id_type})` : ''}`}
+                onNotify={showToast}
+                truncate="start"
+              />
+              {(m.further_semantic_ids || []).length > 0 && (
+                <span className="cell-meta badge-follow">+{m.further_semantic_ids.length} further</span>
+              )}
+            </div>
+          )
           : <span className="cell-meta">—</span>}
-        {/* The ids beside it are in the drawer; the row says only that there are some. */}
-        {m.semantic_id && (m.further_semantic_ids || []).length > 0 && (
-          <div className="cell-meta">+{m.further_semantic_ids.length} further</div>
-        )}
       </td>
-      <td className="cell-meta fit-1100">{m.description || '—'}</td>
+      <td className="cell-meta fit-1100">{m.description ? <OverflowText>{m.description}</OverflowText> : '—'}</td>
     </>
   )
 
@@ -1173,7 +1175,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
 
   const catalogHeaders = (sort, superseded = false) => (
     <>
-      <SortHeader sort={sort} column="name">Name</SortHeader>
+      <SortHeader sort={sort} column="name" className="fit-name">Name</SortHeader>
       <SortHeader sort={sort} column="standard" className="fit-1280" title="Which standard vocabulary this metric was named from">Standard</SortHeader>
       <SortHeader sort={sort} column="category" className="fit-1400" title="MTConnect observation category">Category</SortHeader>
       <SortHeader sort={sort} column="units" className={superseded ? 'fit-520' : undefined}>Units</SortHeader>
@@ -1398,7 +1400,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
                             onChange={yaml.toggleAllShown}
                           />
                         </th>
-                        <SortHeader sort={derivedSort} column="name">Name</SortHeader>
+                        <SortHeader sort={derivedSort} column="name" className="fit-name">Name</SortHeader>
                         <SortHeader sort={derivedSort} column="kind" className="fit-880" title="How the value is computed">Kind</SortHeader>
                         <SortHeader sort={derivedSort} column="definition" title="The metrics it is computed from, and how. A definition cannot change once saved.">Definition</SortHeader>
                         <SortHeader sort={derivedSort} column="units" className="fit-700" title="Follows the inputs: a rate is the counter's unit per hour, a share of time has none">Units</SortHeader>
@@ -1416,11 +1418,14 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
                               onChange={() => yaml.toggle(m.metric_uuid)}
                             />
                           </td>
-                          <td><span className="mono">{breakAfterSeparators(m.name)}</span></td>
-                          <td className="cell-meta fit-880">{kindLabel(m.derivation.kind)}</td>
-                          <td><Definition derivation={m.derivation} /></td>
-                          <td className="cell-meta fit-700">{unitAndCode(unitOf(m)) || '—'}</td>
-                          <td className="cell-meta fit-1100">{m.description || '—'}</td>
+                          {/* Every text a line, cut to its column and sliding, so every row is one height. */}
+                          <td className="fit-name">
+                            <div className="fit-name-line"><span className="mono"><OverflowText>{m.name}</OverflowText></span></div>
+                          </td>
+                          <td className="cell-meta fit-880"><OverflowText>{kindLabel(m.derivation.kind)}</OverflowText></td>
+                          <td><OverflowText><Definition derivation={m.derivation} /></OverflowText></td>
+                          <td className="cell-meta fit-700"><OverflowText>{unitAndCode(unitOf(m)) || '—'}</OverflowText></td>
+                          <td className="cell-meta fit-1100">{m.description ? <OverflowText>{m.description}</OverflowText> : '—'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1502,7 +1507,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
                     </colgroup>
                     <thead>
                       <tr>
-                        <SortHeader sort={uncataloguedSort} column="name">Name</SortHeader>
+                        <SortHeader sort={uncataloguedSort} column="name" className="fit-name">Name</SortHeader>
                         <SortHeader sort={uncataloguedSort} column="devices" className="fit-1100" title="How many devices declare this name">Devices</SortHeader>
                         <ColumnHeader title="The devices that declare it. Each opens on the Devices page.">Declared By</ColumnHeader>
                         <SortHeader sort={uncataloguedSort} column="datatype" className="fit-700" title="The datatype the devices' births gave it. A dash means none gave it a value; several mean they disagree.">Datatype</SortHeader>
@@ -1512,8 +1517,6 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
                     <tbody>
                       {uncataloguedRows.map(u => {
                         const devices = u.devices || []
-                        const showAll = allDevicesShown[u.metric_name] || devices.length <= UNCATALOGUED_DEVICES_SHOWN + 1
-                        const hidden = devices.length - UNCATALOGUED_DEVICES_SHOWN
                         const datatypes = u.datatypes || []
                         // A row opens its drawer, which holds Catalogue, from anywhere on it but a chip.
                         return (
@@ -1528,32 +1531,39 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
                               selectDeclared(u)
                             }}
                           >
-                            <td><span className="mono">{breakAfterSeparators(u.metric_name)}</span></td>
+                            {/* Every text a line, cut to its column and sliding, so every row is one height. */}
+                            <td className="fit-name">
+                              <div className="fit-name-line"><span className="mono"><OverflowText>{u.metric_name}</OverflowText></span></div>
+                            </td>
                             <td className="cell-meta fit-1100">{u.device_count}</td>
                             <td>
-                              <div className="context-device-list">
-                                {(showAll ? devices : devices.slice(0, UNCATALOGUED_DEVICES_SHOWN)).map(d => (
-                                  <RecordChip
-                                    key={d.id}
-                                    kind="devices"
-                                    to={deviceUrl(d.id)}
-                                    name={d.name}
-                                    note={d.quarantined && 'It is in quarantine, awaiting approval.'}
-                                  >
-                                    {d.quarantined && <span className="cell-meta">quarantined</span>}
-                                  </RecordChip>
-                                ))}
-                                {!showAll && (
-                                  <RecordChip
-                                    icon={null}
-                                    name={`${hidden} more`}
-                                    onClick={() => setAllDevicesShown(prev => ({ ...prev, [u.metric_name]: true }))}
-                                  />
-                                )}
-                              </div>
+                              {/* One line of the devices; the rest open in the row's drawer, which lists them all. */}
+                              <TagList
+                                line
+                                tags={devices.map(d => ({
+                                  key: d.id,
+                                  label: d.name,
+                                  chip: (
+                                    <RecordChip
+                                      kind="devices"
+                                      to={deviceUrl(d.id)}
+                                      name={d.name}
+                                      note={d.quarantined && 'It is in quarantine, awaiting approval.'}
+                                    >
+                                      {d.quarantined && <span className="cell-meta">quarantined</span>}
+                                    </RecordChip>
+                                  )
+                                }))}
+                                more={{
+                                  to: uncataloguedMetricUrl(u.metric_name),
+                                  title: `Open ${u.metric_name}'s details, which list every device that declares it`,
+                                  noun: 'devices',
+                                  onNavigate: () => setDeclaredName(u.metric_name)
+                                }}
+                              />
                             </td>
                             <td className="cell-meta fit-700">
-                              {datatypes.length ? datatypes.map(datatypeLabel).join(', ') : '—'}
+                              <OverflowText>{datatypes.length ? datatypes.map(datatypeLabel).join(', ') : '—'}</OverflowText>
                             </td>
                             <td className="cell-meta fit-880">{formatDateTime(u.last_declared_at)}</td>
                           </tr>

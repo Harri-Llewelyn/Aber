@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
 import { QuarantinePayloadCell } from '../components/common/QuarantinePayloadCell'
 
@@ -14,52 +14,37 @@ const EIGHT = [
   'max_temp_threshold', 'safety_interlock'
 ]
 
-describe('QuarantinePayloadCell', () => {
-  it('collapses a long payload behind a count instead of rendering it whole', () => {
-    // The regression this guards: an unconstrained cell widened the table until
-    // "Approve & Onboard" was off-screen, so the queue's whole purpose needed a scroll first.
-    renderCell({ metrics: EIGHT })
+const MORE = { to: '/devices/quarantine?device=q1', title: 'Open the device\'s details', noun: 'metrics' }
 
+describe('QuarantinePayloadCell', () => {
+  /* The regression this guards: an unconstrained cell widened the table until "Approve & Onboard" was
+     off-screen. One line of names, the rest in the row's drawer, so every row of the queue is one height. */
+  it('shows one line of the names and links the rest to the row\'s drawer', () => {
+    renderCell({ metrics: EIGHT, more: MORE })
     expect(screen.getByText('Axes/DISPLACEMENT')).toBeTruthy()
     expect(screen.queryByText('safety_interlock')).toBeNull()
-    expect(screen.getByRole('button', { name: /\+5 more/ })).toBeTruthy()
-  })
-
-  it('always states the full count, even while collapsed', () => {
-    renderCell({ metrics: EIGHT })
-    expect(screen.getByText('8 metrics declared at birth')).toBeTruthy()
-  })
-
-  it('expands to every metric and collapses again', () => {
-    renderCell({ metrics: EIGHT })
-
-    fireEvent.click(screen.getByRole('button', { name: /\+5 more/ }))
-    for (const name of EIGHT) expect(screen.getByText(name)).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: /Show less/ }))
-    expect(screen.queryByText('safety_interlock')).toBeNull()
-  })
-
-  it('shows no toggle when everything already fits', () => {
-    renderCell({ metrics: ['Systems/TEMPERATURE', 'Controller/EXECUTION'] })
+    expect(screen.getByRole('link', { name: 'and 5 more metrics' })).toHaveAttribute('href', MORE.to)
     expect(screen.queryByRole('button')).toBeNull()
-    expect(screen.getByText('2 metrics declared at birth')).toBeTruthy()
   })
 
-  it('uses the singular for one metric', () => {
-    renderCell({ metrics: ['Systems/TEMPERATURE'] })
-    expect(screen.getByText('1 metric declared at birth')).toBeTruthy()
+  it('draws each name as a chip, cut and sliding', () => {
+    renderCell({ metrics: ['Systems/TEMPERATURE', 'Controller/EXECUTION'], more: MORE })
+    const name = screen.getByText('Systems/TEMPERATURE')
+    expect(name.closest('.overflow-text')).toBeTruthy()
+    expect(name.closest('.chip')).toBeTruthy()
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('falls back to parsing the stringified payload when the array is absent', () => {
-    renderCell({ metrics: undefined, fallbackJson: JSON.stringify(EIGHT) })
-    expect(screen.getByText('8 metrics declared at birth')).toBeTruthy()
+    renderCell({ metrics: undefined, fallbackJson: JSON.stringify(EIGHT), more: MORE })
+    expect(screen.getByText('Axes/DISPLACEMENT')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'and 5 more metrics' })).toBeTruthy()
   })
 
-  it('renders unparseable payloads rather than swallowing them', () => {
+  it('renders unparseable payloads rather than swallowing them, cut to one line', () => {
     // Better to show an operator something odd than an empty cell.
     const { container } = renderCell({ metrics: undefined, fallbackJson: '{not json' })
-    expect(within(container).getByText('{not json')).toBeTruthy()
+    expect(within(container).getByText('{not json').closest('.overflow-text')).toBeTruthy()
   })
 
   it('says so plainly when a device declared nothing', () => {
