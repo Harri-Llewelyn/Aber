@@ -18,6 +18,8 @@
  * How a template is read is scripts/lib/idta-template.mjs. Each block is in the migration that seeds it
  * (0320 for the first two, 0324 for the third, never 0002, which is released). It is written only while
  * that migration is unreleased; once released, a block that would now read differently stops the run.
+ * A later release of a seeded template is an entry of its own in a later block, naming the one it
+ * revises (`revises`), and its statement deletes the earlier releases' rows (0354).
  * scripts/check-idta-seed-sync.mjs recomputes the digests the blocks carry.
  */
 

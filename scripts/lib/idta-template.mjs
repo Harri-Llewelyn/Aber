@@ -331,9 +331,32 @@ const sqlValue = (column, value) => {
 };
 
 /**
+ * A release as numbers, so two are put in order: 1.0.10 after 1.0.9, and 1.0 before 1.0.0. Null for a
+ * version that is not numbers joined by dots. idta_template_release() (0354) is the same rule in the
+ * database, which compares the arrays as this does.
+ */
+export const releaseOrder = (version) =>
+  (/^\d{1,9}(\.\d{1,9})*$/.test(String(version)) ? String(version).split('.').map(Number) : null);
+
+/** Whether release `a` comes before release `b`. Null when either is not a release releaseOrder() reads. */
+export function releaseBefore(a, b) {
+  const [x, y] = [releaseOrder(a), releaseOrder(b)];
+  if (!x || !y) return null;
+  for (let at = 0; at < Math.min(x.length, y.length); at += 1) {
+    if (x[at] !== y[at]) return x[at] < y[at];
+  }
+  return x.length < y.length;
+}
+
+/**
  * The statement that seeds one template, a row to a line so a regeneration is a clean diff. A row is
  * rewritten only where something differs: db-init replays the file on every boot, and a settled
  * database should write nothing. The columns are cast, since one that is NULL in every row has no type.
+ *
+ * A later release of a template a released block seeds (`revises`) is the same statement, then a DELETE
+ * of the rows of an earlier release: the elements it had and this one has not. An earlier block's replay
+ * writes none of its rows again, because idta_template_element_as_released() (0354) skips a row of a
+ * release older than the one the table holds.
  */
 export function templateStatement(template, { templateId, rows }) {
   const own = [templateId, template.name, template.number, template.version].map(sqlString).join(', ');
@@ -349,25 +372,50 @@ export function templateStatement(template, { templateId, rows }) {
     `ON CONFLICT (template_id, path) DO UPDATE SET\n` +
     updated.map((column) => `  ${column} = EXCLUDED.${column}`).join(',\n') + '\n' +
     ` WHERE (${updated.map((column) => `${table}.${column}`).join(', ')})\n` +
-    `       IS DISTINCT FROM (${updated.map((column) => `EXCLUDED.${column}`).join(', ')});`;
+    `       IS DISTINCT FROM (${updated.map((column) => `EXCLUDED.${column}`).join(', ')});` +
+    (template.revises
+      ? `\nDELETE FROM public.${table}\n` +
+        ` WHERE template_id = ${sqlString(templateId)}\n` +
+        `   AND public.idta_template_release(template_version) < public.idta_template_release(${sqlString(template.version)});`
+      : '');
 }
 
 /**
  * What each block holds, in BLOCKS order: `{ block, header, body, rows }`. `read(template)` answers a
  * template's `{ templateId, rows }`.
+ *
+ * A LATER RELEASE OF A SEEDED TEMPLATE is a file plus one line too: an entry of its own, in the block of the
+ * migration that brings it, with `revises` the version of the entry before it, which stays as it is. Its
+ * version must be a later release (releaseOrder()), and its block a later one. Two entries for one template
+ * that do not say so would each rewrite the other's rows on every boot, so they stop the build.
+ * supabase/README.md, "A seeded row takes a later release", is the rule.
  */
 export function planBlocks({ read, templates = TEMPLATES, blocks = BLOCKS }) {
   for (const { since, file } of templates) {
     if (!blocks.some((block) => block.since === since)) throw new Error(`${file} is seeded by block ${since}, which BLOCKS does not list`);
   }
-  // Two entries for one template would each rewrite the other's rows on every boot. A later release of a
-  // seeded template is a decision this does not make yet.
+  // The latest release of each template so far, by its id, and the block that seeds it.
   const seededBy = new Map();
-  return blocks.map((block) => {
+  return blocks.map((block, at) => {
     const own = templates.filter(({ since }) => since === block.since).map((template) => ({ template, read: read(template) }));
     for (const { template, read: { templateId } } of own) {
-      if (seededBy.has(templateId)) throw new Error(`${template.file} and ${seededBy.get(templateId)} are the same template, ${templateId}`);
-      seededBy.set(templateId, template.file);
+      const earlier = seededBy.get(templateId);
+      if (earlier && !template.revises) {
+        throw new Error(`${template.file} and ${earlier.template.file} are the same template, ${templateId}. A later release names the one it revises: revises: '${earlier.template.version}'`);
+      }
+      if (!earlier && template.revises) {
+        throw new Error(`${template.file} revises ${template.revises} of ${templateId}, which no earlier block seeds`);
+      }
+      if (earlier) {
+        if (earlier.at === at) throw new Error(`${template.file} and ${earlier.template.file} are two releases of ${templateId} in one block`);
+        if (template.revises !== earlier.template.version) {
+          throw new Error(`${template.file} revises ${template.revises}, but the release before it is ${earlier.template.version}`);
+        }
+        if (releaseBefore(earlier.template.version, template.version) !== true) {
+          throw new Error(`${template.file} is ${template.version}, which is not a later release than ${earlier.template.version}`);
+        }
+      }
+      seededBy.set(templateId, { template, at });
     }
     const body = own.map(({ template, read: made }) => templateStatement(template, made)).join('\n');
     const count = own.reduce((sum, { read: made }) => sum + made.rows.length, 0);
