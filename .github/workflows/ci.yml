@@ -2430,6 +2430,63 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+      # The TCK's MQTT Broker profile against the broker Aber ships: CompliantBrokerTest, which asserts
+      # QoS 0 and 1, the retain flag and Will Messages. Its clients carry no credentials, so
+      # test-harness/sparkplug_tck_broker.py prepares the repository's mosquitto.conf with one listener
+      # appended that admits anonymous clients, and the repository's roles with a group for them, on the
+      # image the chart pins. test-harness/README.md, "The MQTT Broker profile", says why that judges the
+      # shipped broker. It runs in containers of its own, not in the stack's broker pod, whose conf and
+      # document the later steps rely on. A run that passes takes under a minute.
+      - name: Sparkplug Conformance — Eclipse TCK, MQTT Broker Profile
+        timeout-minutes: 8
+        run: |
+          set -eu
+          TCK=test-harness/sparkplug_tck.py
+          PROFILE=test-harness/sparkplug_tck_broker.py
+          pin() { python3 -c 'import sys; sys.path.insert(0, "test-harness"); import sparkplug_tck; print(getattr(sparkplug_tck, sys.argv[1]))' "$1"; }
+          if [ ! -d /tmp/sparkplug-tck/sparkplug-tck ]; then
+            curl -fsSL --retry 3 -o /tmp/sparkplug-tck.zip "$(pin TCK_URL)"
+            python3 "$TCK" unpack /tmp/sparkplug-tck.zip /tmp/sparkplug-tck
+          fi
+          MOSQUITTO=$(python3 "$PROFILE" prepare /tmp/sparkplug-tck-mosquitto)
+          docker network create sparkplug-tck-broker-profile >/dev/null
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "--- the broker judged, last lines"
+              docker logs sparkplug-tck-mosquitto 2>&1 | tail -30 || true
+              echo "--- the TCK's broker, last lines"
+              docker logs sparkplug-tck-broker-profile 2>&1 | grep -v '^\s*at ' | tail -40 || true
+            fi
+            docker rm -f sparkplug-tck-mosquitto sparkplug-tck-broker-profile >/dev/null 2>&1 || true
+            docker network rm sparkplug-tck-broker-profile >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          # The document is copied in and left as the chart leaves it: the broker's uid, mode 0600.
+          docker run -d --name sparkplug-tck-mosquitto --network sparkplug-tck-broker-profile \
+            -p 127.0.0.1:1886:1883 -p 127.0.0.1:1887:1885 -v /tmp/sparkplug-tck-mosquitto:/cfgsrc:ro "$MOSQUITTO" \
+            sh -c 'cp /cfgsrc/mosquitto.conf /mosquitto/config/mosquitto.conf && mkdir -p /mosquitto/data &&
+              cp /cfgsrc/dynamic-security.json /mosquitto/data/dynamic-security.json &&
+              chown 1883:1883 /mosquitto/data /mosquitto/data/dynamic-security.json &&
+              chmod 0600 /mosquitto/data/dynamic-security.json &&
+              exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf'
+          docker run -d --name sparkplug-tck-broker-profile --network sparkplug-tck-broker-profile \
+            -p 127.0.0.1:1885:1883 \
+            -v /tmp/sparkplug-tck/sparkplug-tck:/opt/hivemq/extensions/sparkplug-tck:ro "$(pin HIVEMQ_IMAGE)"
+          for _ in $(seq 1 60); do
+            docker logs sparkplug-tck-broker-profile 2>&1 | grep -q 'Started HiveMQ' \
+              && docker logs sparkplug-tck-mosquitto 2>&1 | grep -q 'mosquitto version .* running' && break
+            sleep 2
+          done
+          docker logs sparkplug-tck-broker-profile 2>&1 | grep -q 'TCK" version 3.0.0 started successfully' || {
+            echo "::error::HiveMQ did not start the Sparkplug TCK extension"
+            exit 1
+          }
+
+          python3 "$PROFILE" run --tck 127.0.0.1:1885 --target sparkplug-tck-mosquitto:1885 \
+            --shipped 127.0.0.1:1886 --anonymous 127.0.0.1:1887
+
       # Through the ingress, not a port-forward: the request crosses Traefik and carries the Realtime
       # tenant hostname. A healthy container behind a misconfigured route would otherwise pass and
       # fail in the browser.

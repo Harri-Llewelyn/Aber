@@ -14,6 +14,8 @@ Fixtures and suites that need the assembled stack rather than a module.
 | [`test_load_generator_payloads.py`](test_load_generator_payloads.py) | Its Sparkplug payloads, read back with the real protobuf module: bdSeq, NDEATH without `seq`, a timestamp on every metric, `is_historical` |
 | [`sparkplug_tck.py`](sparkplug_tck.py) | Eclipse's Sparkplug TCK against an ingestion instance: the Host Application profile's six tests, and what each reports that is not a pass ([*The Sparkplug TCK*](#the-sparkplug-tck)) |
 | [`test_sparkplug_tck.py`](test_sparkplug_tck.py) | That driver with no broker: its verdict on a summary, the prompts answered from the stack's record, the release unpacked only when both sums match |
+| [`sparkplug_tck_broker.py`](sparkplug_tck_broker.py) | The same TCK against the broker Aber ships: the MQTT Broker profile's CompliantBrokerTest ([*The MQTT Broker profile*](#the-mqtt-broker-profile)) |
+| [`test_sparkplug_tck_broker.py`](test_sparkplug_tck_broker.py) | That profile with no broker: the conf and document it judges, the listener check, its verdict on a summary |
 | [`test_log_pipeline.py`](test_log_pipeline.py) | A drop is countable in Prometheus *and* readable in Loki, for the same device |
 | [`aas_fixture.py`](aas_fixture.py) | The device both AAS suites provision and assert against |
 | [`stack_exec.py`](stack_exec.py) | Reaching into the stack's own processes — `kubectl exec`, a Service taken off the network |
@@ -663,6 +665,67 @@ device rebirth. Ingestion sends neither, so the driver ends the test there.
 The driver's gateway and device are removed at the end, by their pinned ids (`5f000000-…` and
 `6f000000-…`). The historian keeps the readings MessageOrdering's simulated device publishes, and
 the audit trail keeps every status change.
+
+### The MQTT Broker profile
+
+**In short:** the same TCK judges Aber's Mosquitto as a Sparkplug compliant MQTT Server. CI runs it
+in the step *Sparkplug Conformance — Eclipse TCK, MQTT Broker Profile*, after the host tests.
+
+[`sparkplug_tck_broker.py`](sparkplug_tck_broker.py) runs the profile's CompliantBrokerTest. The
+test connects its own MQTT clients to the broker it is given, and checks four statements:
+
+- publish and subscribe at QoS 0 (`tck-id-conformance-mqtt-qos0`) and at QoS 1 (`-qos1`);
+- a retained message reaches a later subscriber (`-retained`);
+- a CONNECT with a retained QoS 1 will is accepted (`-will-messages`).
+
+**Its clients carry no username or password**, and the test has no parameter for one. Aber's broker
+refuses an anonymous client. So `prepare` writes a broker with one change:
+
+- the repository's `mosquitto/mosquitto.conf`, unchanged, with one listener appended (1885). Its
+  `listener_allow_anonymous true`, new in Mosquitto 2.1, admits anonymous clients on that listener
+  alone;
+- the repository's roles, with a group for anonymous clients. Its one role reaches single-level
+  topics (`+`), which the test's topics are and no platform topic is;
+- the image the chart pins, read from `deploy/helm/aber/values.yaml`.
+
+**This still judges the broker Aber ships:**
+
+- `allow_anonymous false` stays in the global section, and the Dynamic Security plugin still
+  authorises every client on every listener. With no group for the test's clients, the plugin
+  denies them, and three of the four fail. So the test's messages go through the shipped plugin.
+- The plugin decides by topic, client id and username, never by QoS or the retain flag, and 2.1
+  checks no ACL on a will at CONNECT. So who the client is cannot change how QoS, retain or a will
+  behave.
+- No line of the conf touches those four features.
+
+It does not judge who may connect or what each role may reach. `scripts/check-broker-config.mjs`
+asserts that by delivery.
+
+Before the test, `run` checks that the shipped listener (1883) refuses an anonymous client and the
+appended one admits it. A shipped listener that admits one fails the run. The verdict is the
+driver's: every assertion must PASS and all four must be reported. AwareBrokerTest is recorded as
+not applicable ([`mosquitto/README.md`, *Judged by Eclipse's Sparkplug TCK*](../mosquitto/README.md#judged-by-eclipses-sparkplug-tck)).
+
+To run it by hand, start HiveMQ as in step 1 of [*Running it by hand*](#running-it-by-hand), then:
+
+```bash
+docker network create sparkplug-tck-broker-profile
+docker network connect sparkplug-tck-broker-profile sparkplug-tck
+MOSQUITTO=$(python test-harness/sparkplug_tck_broker.py prepare /tmp/sparkplug-tck-mosquitto)
+docker run -d --name sparkplug-tck-mosquitto --network sparkplug-tck-broker-profile \
+  -p 127.0.0.1:1886:1883 -p 127.0.0.1:1887:1885 -v /tmp/sparkplug-tck-mosquitto:/cfgsrc:ro "$MOSQUITTO" \
+  sh -c 'cp /cfgsrc/mosquitto.conf /mosquitto/config/mosquitto.conf && mkdir -p /mosquitto/data &&
+    cp /cfgsrc/dynamic-security.json /mosquitto/data/dynamic-security.json &&
+    chown 1883:1883 /mosquitto/data /mosquitto/data/dynamic-security.json &&
+    chmod 0600 /mosquitto/data/dynamic-security.json &&
+    exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf'
+python test-harness/sparkplug_tck_broker.py run --tck 127.0.0.1:1884 --target sparkplug-tck-mosquitto:1885 \
+  --shipped 127.0.0.1:1886 --anonymous 127.0.0.1:1887
+```
+
+Remove them with `docker rm -f sparkplug-tck sparkplug-tck-mosquitto` and
+`docker network rm sparkplug-tck-broker-profile`. Measured on 2026-12-02 with TCK 3.0.0 on
+eclipse-mosquitto 2.1.2-alpine: all four pass, and a run takes about 10 seconds.
 
 ---
 
