@@ -69,7 +69,9 @@ describe('a disabled .btn', () => {
       expect(at, selector).toBeGreaterThanOrEqual(0)
       return css.slice(at, css.indexOf('}', at))
     }
-    const value = (body, prop) => body.match(new RegExp(`(?:^|[\\s{;])${prop}:\\s*([^;]+);`))?.[1].trim()
+    // A declaration's value, by its property's whole name, so `color` is not `border-color`.
+    const value = (body, prop) => body.slice(body.indexOf('{') + 1).split(';')
+      .map(d => d.trim()).find(d => d.startsWith(`${prop}:`))?.slice(prop.length + 1).trim()
     const greyed = (variant) => rule(`${variant}:is(.btn-disabled, :disabled:not(.btn-loading)):hover`)
     for (const [variant, props] of [['.btn-ghost', ['color', 'border-color']], ['.btn-icon', ['color', 'background']], ['.btn-danger.btn-danger-reveal', ['color', 'background']]]) {
       const rest = rule(variant)
