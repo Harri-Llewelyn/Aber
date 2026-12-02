@@ -743,8 +743,9 @@ describe('approving a quarantined device', () => {
 
 /**
  * Replay lanes on the Devices page. `ensure_shadow_devices()` mints one per captured device when
- * a playback starts, so the first playback doubles the list; a replay lane's values did happen, on
- * the real device, on the day of the capture, which is worth a badge rather than a filter alone.
+ * a playback starts, so the lanes have a tab of their own, Replay, and the Registered tab lists the
+ * plant's devices alone: a replay lane's values did happen, on the real device, on the day of the
+ * capture, and nobody looking at the plant wants them in its list.
  */
 describe('replay lanes', () => {
   const shadow = (overrides = {}) => device({
@@ -757,44 +758,37 @@ describe('replay lanes', () => {
     ...overrides,
   })
 
-  it('hides them by default, so a playback does not double the device list', async () => {
+  it('leaves them off the Registered tab, so a playback does not double the device list', async () => {
     await show([device(), shadow()])
     await waitFor(() => expect(screen.getByText('CNC_01')).toBeInTheDocument())
     expect(screen.queryByText('CNC_01 (replay)')).toBeNull()
   })
 
-  it('offers a toggle counting what is hidden', async () => {
-    // COUNTED ACROSS EVERY DEVICE, not the filtered list -- counting the rows on screen would
-    // report zero exactly when the button is worth pressing.
+  it('offers no Show replay lanes check on the Registered tab', async () => {
     await show([device(), shadow()])
-    openFilters()
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Show replay lanes 1' })).toBeInTheDocument())
-  })
-
-  it('shows them when asked, marked as what they are', async () => {
-    await show([device(), shadow()])
-    openFilters()
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Show replay lanes 1' }))
-    await waitFor(() => expect(screen.getByText('CNC_01 (replay)')).toBeInTheDocument())
-    // The badge is on the ROW, not only implied by the filter: filters are forgotten, and the row
-    // may be read later from a link or a screenshot.
-    expect(within(screen.getByText('CNC_01 (replay)').closest('td')).getByText('Replay lane')).toBeInTheDocument()
-  })
-
-  it('does not offer the toggle on a stack that has never replayed', async () => {
-    // Most stacks. A permanent "Show replay lanes (0)" would be a control that does nothing.
-    await show([device()])
-    await waitFor(() => expect(screen.getByText('CNC_01')).toBeInTheDocument())
     openFilters()
     expect(screen.queryByText(/Show replay lanes/)).toBeNull()
   })
 
-  it('is orthogonal to the archived filter, which is why it is not a filterMode', async () => {
-    // A replay lane can be archived or not. Folding it into active/archived/all would make one of
-    // those combinations unreachable.
+  it('lists them on the Replay tab, each with the machine it plays back as a chip that opens it', async () => {
+    await show([device(), shadow()], { tab: 'Replay', expect: 'CNC_01 (replay)' })
+    const row = screen.getByText('CNC_01 (replay)').closest('tr')
+    const machine = within(row).getByRole('link', { name: /CNC_01/ })
+    expect(machine).toHaveAttribute('href', '/devices?search=aaaaaaaa-0000-4000-8000-000000000001')
+    // Every row is a lane, so none says so.
+    expect(within(row).queryByText('Replay lane')).toBeNull()
+  })
+
+  it('says none yet on the Replay tab of a stack that has never replayed', async () => {
+    await show([device()])
+    fireEvent.click(tabLink('Replay'))
+    await waitFor(() => expect(screen.getByText(/No replay lanes yet/)).toBeInTheDocument())
+  })
+
+  it('lists an archived lane on the Replay tab by its Lifecycle filter, as the roster does a device', async () => {
     await show([device(), shadow({ is_archived: true })])
-    openFilters()
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Show replay lanes 1' }))
+    fireEvent.click(tabLink('Replay'))
+    await waitFor(() => expect(screen.getByText(/No replay lanes match these filters/)).toBeInTheDocument())
     pick('Lifecycle', 'active', 'archived')
     await waitFor(() => expect(screen.getByText('CNC_01 (replay)')).toBeInTheDocument())
     expect(screen.getAllByText('ARCHIVED').length).toBeGreaterThan(0)
@@ -818,11 +812,8 @@ describe('the actions a shadow device does not offer', () => {
   })
 
   const openShadowPanel = async () => {
-    await show([device(), shadowDevice()])
-    openFilters()
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Show replay lanes 1' }))
-    fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(await screen.findByText('CNC_01 (replay)'))
+    await show([device(), shadowDevice()], { tab: 'Replay', expect: 'CNC_01 (replay)' })
+    fireEvent.click(screen.getByText('CNC_01 (replay)'))
     return within(document.querySelector('.context-panel'))
   }
 

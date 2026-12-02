@@ -207,19 +207,22 @@ function PageLink({ page, href, current, signal, onNavigate, expanded, ariaCurre
  *
  * While the list is on screen each of the page's signals moves to the tab it is about (`signalTabs`),
  * with the tab's words ("Quarantine, 3 waiting"), so no number shows twice. A page with two signals
- * carries one on each of two tabs, and its own entry shows only what no tab carries.
+ * carries one on each of two tabs, and its own entry shows only what no tab carries. A `tabOnly`
+ * part (utils/navSignal.js) shows on its tab or nowhere: never on the page's own entry.
  */
 function SidebarPage({ page, href, current, signal, onNavigate, currentTabId, open, onToggle, expanded }) {
   const listId = `sidebar-tabs-${page.id}`
   const shown = open && expanded
   const onTabs = new Map()
   const rest = {}
+  let moved = false
   for (const [key, part] of Object.entries(signal?.parts ?? {})) {
     const tabId = page.signalTabs?.[key]
-    if (shown && tabId && page.pageTabs.some(t => t.id === tabId)) onTabs.set(tabId, part)
+    if (shown && tabId && page.pageTabs.some(t => t.id === tabId)) { onTabs.set(tabId, part); moved = true }
+    else if (part.tabOnly) moved = true
     else rest[key] = part
   }
-  const rowSignal = onTabs.size > 0 ? signalFromParts(rest) : signal
+  const rowSignal = moved ? signalFromParts(rest) : signal
 
   return (
     <div>

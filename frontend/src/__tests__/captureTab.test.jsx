@@ -832,9 +832,9 @@ describe('playing a capture back', () => {
     ).toHaveValue('dev990000000000400080000'))
     expect(screen.getByRole('button', { name: 'Play Back' })).toBeEnabled()
     // A lane is a device row with an Audit Trail row of its own: the toast names what was recorded
-    // and opens the lanes on the Devices page, which hides them by default.
+    // and opens the lanes on the Devices page's Replay tab, which lists them.
     expect(props.showToast).toHaveBeenCalledWith('1 replay lane ready for Line 1 Gateway.', 'success',
-      { to: '/devices?gateway=gw-sim&replay=1' })
+      { to: '/devices/replay' })
     expect(props.showToast).toHaveBeenCalledTimes(1)
   })
 

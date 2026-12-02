@@ -9,9 +9,11 @@
  *   note      the words, carried on the item's title and label.
  *   tabNote   the words on the page's tab that carries this part, when they are shorter than `note`
  *             ("3 waiting"). Defaults to `note`.
+ *   tabOnly   shown on its tab alone, while the page's tabs are listed, and never on the page's own
+ *             row: Devices' replay lanes with a firing alert, which are not the plant's devices.
  *
  * The page's own row shows its most urgent part's tone and count, and names every part in its note,
- * so the colour and the number are never the only signal.
+ * so the colour and the number are never the only signal. A `tabOnly` part takes no part in either.
  */
 
 import { countedAlerts } from './alertSuppression';
@@ -27,24 +29,28 @@ export function orderedParts(parts = {}) {
     .map(({ key, part }) => ({ key, ...part }));
 }
 
+/** The parts the page's own row shows: all but the `tabOnly` ones, most urgent first. */
+const rowParts = (parts) => orderedParts(parts).filter((p) => !p.tabOnly);
+
 /**
  * A page's signal from its parts, or null with none: the most urgent part's tone and count, and a
  * note that names every part, most urgent first ("2 devices with a firing alert · 1 device awaiting
- * zero-touch onboarding approval").
+ * zero-touch onboarding approval"). With only `tabOnly` parts it carries them and shows nothing on
+ * the row: no tone, no count and no note.
  */
 export function signalFromParts(parts = {}) {
-  const list = orderedParts(parts);
-  if (list.length === 0) return null;
+  if (orderedParts(parts).length === 0) return null;
+  const list = rowParts(parts);
   return {
-    tone: list[0].tone,
-    count: list[0].count,
+    tone: list[0]?.tone ?? null,
+    count: list[0]?.count ?? 0,
     note: list.map((p) => p.note).join(' · '),
     parts,
   };
 }
 
-/** The key of the part the page's own row leads with, or null. */
-export const leadKey = (signal) => orderedParts(signal?.parts)[0]?.key ?? null;
+/** The key of the part the page's own row leads with, or null. A `tabOnly` part never leads. */
+export const leadKey = (signal) => rowParts(signal?.parts)[0]?.key ?? null;
 
 /**
  * How many devices (or gateways) have a firing alert nobody is on: unacknowledged, and with no
