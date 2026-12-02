@@ -132,6 +132,12 @@ SUPABASE_PUBLISHABLE_KEY=not-a-real-key SUPABASE_INGESTION_KEY=not-a-real-key IN
 python test-harness/sparkplug_tck.py run --broker 127.0.0.1:1884 --host-id AberTCK \
   --tests SessionEstablishmentTest,SessionTerminationTest,MultipleBrokerTest,MessageOrderingTest \
   -- python ingestion/ingestion.py
+# The same TCK judging the broker Aber ships as a Sparkplug compliant MQTT Server: its CompliantBrokerTest,
+# against the repository's mosquitto.conf with one anonymous listener appended, on the image the chart
+# pins. CI runs it in k8s-validation, in the step "Sparkplug Conformance — Eclipse TCK, MQTT Broker
+# Profile". test-harness/README.md -> "The MQTT Broker profile" starts that broker and says why.
+python test-harness/sparkplug_tck_broker.py run --tck 127.0.0.1:1884 --target sparkplug-tck-mosquitto:1885 \
+  --shipped 127.0.0.1:1886 --anonymous 127.0.0.1:1887
 # How the dashboard's server sends its files, through the ingress: the entry chunk and the help
 # corpus gzipped and kept a year, a missing chunk 404, the index page no-cache. CI runs it too.
 node test-harness/frontend-delivery.mjs --base=http://127.0.0.1 --host=app.localhost
@@ -418,7 +424,7 @@ CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs ten jobs:
 | **frontend-build** | Vitest, the mirrored-logic drift guards, production bundle |
 | **helm-chart** | `helm lint`, render, API-schema validation, chart guard rails |
 | **edge-function-auth-test** | Auth ladders and RLS against a real Postgres |
-| **k8s-validation** | k3d cluster through `dev-cluster up --e2e --network-policy`: `helm test`, `validate.py` in-cluster, the stack lane through port-forwards, the i3X conformance suite, IDTA's AAS test engine against `aas-api`, Eclipse's Sparkplug TCK against an ingestion instance (the Host Application profile), ingress assertions, the dashboard walked in Chrome under its Content-Security-Policy, all with NetworkPolicies on |
+| **k8s-validation** | k3d cluster through `dev-cluster up --e2e --network-policy`: `helm test`, `validate.py` in-cluster, the stack lane through port-forwards, the i3X conformance suite, IDTA's AAS test engine against `aas-api`, Eclipse's Sparkplug TCK against an ingestion instance (the Host Application profile) and against the broker the chart pins (the MQTT Broker profile), ingress assertions, the dashboard walked in Chrome under its Content-Security-Policy, all with NetworkPolicies on |
 | **site-install-rehearsal** | `site-rehearsal install` on k3d: the checkout installed as a new site, with values from `setup.mjs`, never `values-dev.yaml`, then the i3X conformance suite through Traefik over HTTPS (*The install and upgrade rehearsals*, below) |
 | **upgrade-rehearsal** | `site-rehearsal upgrade` on k3d, twice (`es256`, `hs256`): the last release installed as published, its values completed by the checkout's `setup.mjs`, then `helm upgrade` to the checkout |
 | **secret-scan** | gitleaks over the history of the commit under test and the working tree, on every push (*The secret scans*, below) |

@@ -255,7 +255,35 @@ tags, and `renovate.json` proposes the next one.
   subscribe at QoS 0 and 1, the retain flag, and Will Messages with retain and QoS 1
   (tck-id-conformance-mqtt-qos0, tck-id-conformance-mqtt-qos1, tck-id-conformance-mqtt-retained,
   tck-id-conformance-mqtt-will-messages). The will and retained-STATE assertions above pass on
-  2.1.2.
+  2.1.2, and Eclipse's TCK checks all four ([*Judged by Eclipse's Sparkplug TCK*](#judged-by-eclipses-sparkplug-tck)).
+
+## Judged by Eclipse's Sparkplug TCK
+
+**In short:** Eclipse's TCK checks four of the tck-ids this page cites. The others are this
+repository's own reading of the specification, which `check-broker-config.mjs` asserts by delivery.
+
+CI runs the TCK's MQTT Broker profile against this policy, in the step *Sparkplug Conformance —
+Eclipse TCK, MQTT Broker Profile*. The TCK's clients carry no credentials, so the step appends one
+listener that admits anonymous clients and changes nothing else.
+[`test-harness/README.md`, *The MQTT Broker profile*](../test-harness/README.md#the-mqtt-broker-profile)
+says why that still judges the broker Aber ships. TCK 3.0.0's CompliantBrokerTest passed all four
+on 2.1.2, measured on 2026-12-02.
+
+| tck-id | Checked by |
+| :--- | :--- |
+| tck-id-conformance-mqtt-qos0 | The TCK: publish and subscribe at QoS 0 |
+| tck-id-conformance-mqtt-qos1 | The TCK: publish and subscribe at QoS 1 |
+| tck-id-conformance-mqtt-retained | The TCK: a retained message reaches a later subscriber |
+| tck-id-conformance-mqtt-will-messages | The TCK: a CONNECT with a retained QoS 1 will is accepted |
+| tck-id-message-flow-edge-node-ncmd-subscribe | Our reading: the `gateway` role grants a gateway's exact QoS 1 NCMD subscription, and delivers to it |
+| tck-id-components-ph-state, tck-id-host-topic-phid-birth-required, tck-id-operational-behavior-host-application-connect-will | Our reading: what a Host Application needs from its role. The TCK's Host Application profile checks ingestion against them on the TCK's own broker, which admits every client, so not what this policy grants |
+
+**Sparkplug Aware is not checked.** The TCK's AwareBrokerTest is not applicable here:
+
+- Mosquitto keeps no `$sparkplug/certificates/` copy of NBIRTH and DBIRTH, and Sparkplug Aware is
+  optional for a conformant MQTT Server.
+- TCK 3.0.0's test reads its subscriber and the edge node's NDEATH from the HiveMQ it runs inside,
+  so it judges only that broker.
 
 ## The document, and who writes it
 
