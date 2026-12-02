@@ -685,6 +685,11 @@ pins, so an "upgrade" would move this stack *off* the tested combination. They
 are grouped into one pull request held for approval, as are all major bumps. Kong 3.0 is why:
 it silently switched off every per-service Prometheus metric while leaving the scrape target green.
 
+**cert-manager is pinned by hand**, outside Renovate: `CERT_MANAGER_VERSION` and `CERT_MANAGER_SHA256`
+in `deploy/install.sh` and `scripts/dev-cluster.mjs`. On a bump, download the new release's
+`cert-manager.yaml` and run `sha256sum` on it, then update both files and the help's manual steps.
+Drift check 39 holds them together.
+
 **Renovate is self-hosted**, so no third-party app holds write access to the repository, and it
 needs a `RENOVATE_TOKEN` secret (a PAT with `repo`, or fine-grained with Contents, Pull requests and
 Issues read/write and Dependabot alerts read). A token that cannot read Dependabot alerts leaves
