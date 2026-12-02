@@ -3797,8 +3797,7 @@ a.summary-card { text-decoration: none; }
 .toast-msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* A message that links to what it is about (MessageLink in Toast.jsx): the toast's text and a
-   history row's. Accent text, as every link is, underlined on hover and focus; a link to Grafana
-   adds the external-link icon in the same colour. */
+   history row's. Accent text, as every link is, underlined on hover and focus. */
 .toast-link,
 .notif-item-link {
   color: var(--accent-text);
@@ -3811,7 +3810,6 @@ a.summary-card { text-decoration: none; }
 .notif-item-link:focus-visible { text-decoration: underline; }
 .toast-link:focus-visible,
 .notif-item-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
-.message-link-external { margin-left: 4px; vertical-align: -1px; }
 
 /* 24px, the WCAG 2.2 minimum target. Muted until pointed at, so the message leads. */
 .toast-dismiss {

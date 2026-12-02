@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { IconInfo, IconAlertTriangle, IconShieldAlert, IconX, IconExternalLink } from './Icons'
+import { IconInfo, IconAlertTriangle, IconShieldAlert, IconX } from './Icons'
 import { RouteLink } from './RouteLink'
 import { Tooltip } from './Tooltip'
 import { groupOf, isSafeDestination } from '../../hooks/useToast'
@@ -55,15 +55,8 @@ export function spokenPrefix(group, type) {
   return group === 'warning' ? 'Warning: ' : 'Info: '
 }
 
-/** Whether a message's destination is Grafana's, outside this app, rather than one of its pages. */
-export const isExternalDestination = (to) => !to.startsWith('/')
-
-/**
- * What a message's link says it opens, as its tooltip: the page (and tab) of a path in this app, or
- * Grafana in a new tab.
- */
+/** What a message's link says it opens, as its tooltip: the page (and tab) of its path. */
 export function destinationTitle(to) {
-  if (isExternalDestination(to)) return 'Open in Grafana, in a new tab'
   const [page, tab] = pathSegments(to)
   const label = TABS.find(t => t.id === page)?.label
   if (!label) return `Go to ${to}`
@@ -72,25 +65,12 @@ export function destinationTitle(to) {
 }
 
 /**
- * A message as a link to what it is about: a toast's text and a history row's. A path in this app
- * is a RouteLink, so a plain click navigates in place and Ctrl-click or a middle click opens a new
- * tab; Grafana opens in a new tab, marked with the external-link icon as the alert pill's rows are.
- * `onFollow` runs on every click, with the event.
+ * A message as a link to what it is about: a toast's text and a history row's. `to` is a path in
+ * this app (isSafeDestination), drawn as a RouteLink, so a plain click navigates in place and
+ * Ctrl-click or a middle click opens a new tab. `onFollow` runs on every click, with the event.
  */
 export function MessageLink({ to, className, onFollow, children }) {
-  const title = destinationTitle(to)
-  if (isExternalDestination(to)) {
-    return (
-      <Tooltip text={title}>
-        <a className={className} href={to} target="_blank" rel="noopener noreferrer" onClick={onFollow}>
-          {children}
-          <span className="sr-only"> (opens Grafana in a new tab)</span>
-          <IconExternalLink size={11} className="message-link-external" aria-hidden="true" />
-        </a>
-      </Tooltip>
-    )
-  }
-  return <RouteLink className={className} to={to} title={title} onClick={onFollow}>{children}</RouteLink>
+  return <RouteLink className={className} to={to} title={destinationTitle(to)} onClick={onFollow}>{children}</RouteLink>
 }
 
 /**

@@ -1,5 +1,4 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { GRAFANA_URL } from '../constants'
 import { tabUrl } from '../routes'
 import { isMfaRequired } from '../utils/secondFactor'
 
@@ -35,16 +34,13 @@ export const groupOf = ({ type, group } = {}) =>
 const hasUnsafeChar = (to) => [...to].some(c => c <= ' ' || c === '\u007f' || c === '\\')
 
 /**
- * Whether `to` may be a message's link: a path in this app (one leading slash, so never a
- * protocol-relative `//host`) or an address under the configured Grafana. Checked as a message
- * comes in and again as the history is read back, so nothing stored can become a `javascript:` or
- * off-site link.
+ * Whether `to` may be a message's link: a path in this app, with one leading slash, so never a
+ * protocol-relative `//host`, an absolute address or a `javascript:` one. Checked as a message comes
+ * in and again as the history is read back, so no message, stored or new, leads outside the dashboard.
  */
 export function isSafeDestination(to) {
   if (typeof to !== 'string' || to.length > 2048 || hasUnsafeChar(to)) return false
-  if (/^\/(?!\/)/.test(to)) return true
-  if (!/^https?:\/\/[^/?#]+/.test(GRAFANA_URL)) return false
-  return to === GRAFANA_URL || ['/', '?', '#'].some(c => to.startsWith(GRAFANA_URL + c))
+  return to.startsWith('/') && !to.startsWith('//')
 }
 
 /** Toasts on screen at once. A fourth pushes the oldest off; it stays in the history. */
@@ -101,8 +97,8 @@ export function clearStoredHistory() {
  * history, unless `options.record` is false. A Grafana alert passes `{ group: 'alert', record:
  * false }`: its toast shows, and the alert counter, not the history, keeps it. `options.group` is
  * needed only where the type's group is wrong. `options.to` is where the message is about, as
- * text: a path from routes.js or a Grafana URL, which makes the toast's message and its row in the
- * history a link (see Toast). One that fails isSafeDestination is ignored. An error or warning
+ * text: a path from routes.js, which makes the toast's message and its row in the history a link
+ * (see Toast). One that fails isSafeDestination is ignored. An error or warning
  * that is the MFA switch's refusal and names nowhere links to Profile › MFA. Every callback is
  * stable, so passing them down re-renders nothing.
  */
