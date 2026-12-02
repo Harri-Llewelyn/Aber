@@ -41,7 +41,11 @@
           "description": "What starts the automation. Any one of them fires it. Each device a trigger names is evaluated on its own. At least one unless `enabled` is false.",
           "type": "array",
           "maxItems": 100,
-          "items": { "$ref": "#/$defs/thresholdTrigger" }
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/thresholdTrigger" }
+            ]
+          }
         },
         "conditions": {
           "description": "Checks made when a trigger fires. This release has no condition types, so leave this out or empty.",
@@ -53,7 +57,11 @@
           "type": "array",
           "minItems": 1,
           "maxItems": 1,
-          "items": { "$ref": "#/$defs/alertAction" }
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/alertAction" }
+            ]
+          }
         }
       },
       "if": {
@@ -78,7 +86,7 @@
       "required": ["trigger", "device", "metric"],
       "properties": {
         "trigger": {
-          "description": "The trigger's type. `threshold` is the one this release has.",
+          "description": "The trigger's type, which decides the other keys it takes.",
           "const": "threshold"
         },
         "device": {
@@ -127,7 +135,7 @@
       "required": ["action", "severity"],
       "properties": {
         "action": {
-          "description": "The action's type. `alert` is the one this release has.",
+          "description": "The action's type, which decides the other keys it takes.",
           "const": "alert"
         },
         "severity": {

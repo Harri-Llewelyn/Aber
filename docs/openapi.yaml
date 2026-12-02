@@ -5367,6 +5367,44 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/AutomationTrigger' } }
         '401': { description: 'Not authenticated; `anon` is revoked.' }
 
+  /rest/v1/automation_conditions:
+    get:
+      tags: [Registry]
+      summary: Read the conditions of the automations
+      description: |
+        One row per condition (`0360`): a check made when a trigger is due to fire. This release has
+        no condition type, so the table is empty. Every signed-in role reads them. Nobody writes the
+        table here.
+      parameters:
+        - { name: automation_id, in: query, schema: { type: string, format: uuid }, description: 'e.g. `eq.<uuid>`' }
+        - $ref: '#/components/parameters/Select'
+      responses:
+        '200':
+          description: Matching conditions.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AutomationCondition' } }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/automation_types:
+    get:
+      tags: [Registry]
+      summary: Read the trigger, condition and action types an automation may use
+      description: |
+        One row per type (`0360`), with its list, the keys a file may give it and the functions the
+        database calls it by. A release adds a type with a migration. Every signed-in role reads them.
+        Nobody writes the table here.
+      parameters:
+        - { name: list, in: query, schema: { type: string }, description: 'e.g. `eq.triggers`' }
+        - $ref: '#/components/parameters/Select'
+      responses:
+        '200':
+          description: Matching types.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AutomationType' } }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
   /rest/v1/automation_actions:
     get:
       tags: [Registry]
@@ -5390,9 +5428,10 @@ paths:
       tags: [Registry]
       summary: Read what the evaluator found for each trigger and device
       description: |
-        One row for each live threshold trigger, device and metric (`0270`): since when its latest
-        value has been breaching and not yet fired (`pending_since`), since when its alert has been
-        firing (`firing_since`), the value the last run read and when that value arrived. A row is
+        One row for each live trigger, device and metric (`0270`, `0360`): since when it has been
+        breaching and not yet fired (`pending_since`), since when its alert has been firing
+        (`firing_since`), the last run's verdict (`breached`), the value it read and when that value
+        arrived. A row is
         deleted once its trigger is no longer live. Every signed-in role reads them. Only the
         evaluator, which pg_cron runs every minute, writes the table. A device with no latest value
         in the historian has no row until it has one.
@@ -10734,6 +10773,7 @@ components:
         comparison: { type: string, nullable: true, enum: [above, below] }
         threshold: { type: number, nullable: true, description: 'In the metric''s catalogue unit.' }
         hold_seconds: { type: integer, minimum: 0, maximum: 3596400 }
+        settings: { type: object, description: 'The trigger type''s own keys, as the file writes them (0360). Empty for `threshold`, whose keys are the columns.' }
         is_archived: { type: boolean, description: 'True while the device is archived.' }
         archived_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -10741,8 +10781,8 @@ components:
     AutomationTriggerState:
       type: object
       description: |
-        What the evaluator found for one live threshold trigger on one device and metric (0270). At
-        most one of `pending_since` and `firing_since` is set.
+        What the evaluator found for one live trigger on one device and metric (0270, 0360). At most
+        one of `pending_since` and `firing_since` is set.
       properties:
         trigger_id: { type: string, format: uuid }
         entity_id: { type: string, format: uuid, description: 'The device.' }
@@ -10752,8 +10792,10 @@ components:
         last_evaluated_at: { type: string, format: date-time, description: 'The run that last read a value for it.' }
         last_value: { type: number, nullable: true, description: 'The latest value that run read, whenever it arrived.' }
         last_observed_at: { type: string, format: date-time, nullable: true, description: 'When that value arrived at the historian.' }
-        comparison: { type: string, enum: [above, below], description: 'As that run judged it.' }
-        threshold: { type: number, description: 'As that run judged it.' }
+        breached: { type: boolean, nullable: true, description: 'The verdict of the last read: whether the pair breached its trigger''s rule (0360).' }
+        judged: { type: object, nullable: true, description: 'What the last read judged against, as its type says it: a threshold''s comparison and threshold (0360). A change of it starts the hold again.' }
+        comparison: { type: string, nullable: true, enum: [above, below], description: 'As that run judged it. Null for a type with no comparison.' }
+        threshold: { type: number, nullable: true, description: 'As that run judged it. Null for a type with no threshold.' }
 
     AutomationAction:
       type: object
@@ -10764,7 +10806,35 @@ components:
         position: { type: integer }
         kind: { type: string, example: alert }
         severity: { type: string, nullable: true, enum: [critical, warning, info] }
+        settings: { type: object, description: 'The action type''s own keys, as the file writes them (0360). Empty for `alert`.' }
         created_at: { type: string, format: date-time }
+
+    AutomationCondition:
+      type: object
+      description: A check made when a trigger is due to fire (0360).
+      properties:
+        id: { type: string, format: uuid }
+        automation_id: { type: string, format: uuid }
+        position: { type: integer, description: 'Its place in the automation''s `conditions` list.' }
+        kind: { type: string }
+        settings: { type: object, description: 'The condition type''s own keys, as the file writes them.' }
+        created_at: { type: string, format: date-time }
+
+    AutomationType:
+      type: object
+      description: A trigger, condition or action type an automation may use, and the functions the database calls it by (0360).
+      properties:
+        name: { type: string, example: threshold }
+        list: { type: string, enum: [triggers, conditions, actions] }
+        keys: { type: array, items: { type: string }, description: 'Every key a file may give it, its type key first.' }
+        most: { type: integer, nullable: true, description: 'How many one automation may hold, or null for as many as its list takes.' }
+        fires_from: { type: string, nullable: true, enum: [read, queue], description: 'A trigger''s: judged at each run and held, or fired once from a queue of events.' }
+        parse_function: { type: string }
+        read_function: { type: string, nullable: true }
+        words_function: { type: string, nullable: true }
+        check_function: { type: string, nullable: true }
+        run_function: { type: string, nullable: true }
+        writers: { type: array, nullable: true, items: { type: string }, description: 'The roles that alone may write an automation that holds this type, or null.' }
 
     AutomationResult:
       type: object

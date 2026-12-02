@@ -1,9 +1,12 @@
-import { fail, pass, read } from './lib.mjs';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { REPO, fail, pass, read } from './lib.mjs';
 
 // -------------------------------------------------------------------------------------------------
-// 318. The API reference documents the evaluator's state table as 0270 declares it: each column is a
-// property of AutomationTriggerState and each property is a column. A column left out is one a client
-// never learns of; one documented after it is dropped is one it asks for and is refused.
+// 318. The API reference documents the evaluator's state table as 0270 declares it and later files add
+// to it: each column is a property of AutomationTriggerState and each property is a column. A column
+// left out is one a client never learns of; one documented after it is dropped is one it asks for and
+// is refused.
 // -------------------------------------------------------------------------------------------------
 export default function check() {
   const SPEC = 'docs/openapi.yaml';
@@ -16,7 +19,13 @@ export default function check() {
     const name = /^ {4}([a-z][a-z0-9_]*) [a-z]/.exec(line)?.[1];
     if (name) columns.add(name);
   }
-  if (columns.size < 8) problems318.push(`0270: found ${columns.size} columns of automation_trigger_states, so the table was not parsed`);
+  if (columns.size < 8) problems318.push(`0270: found ${columns.size} columns of automation_trigger_states, so the table was not parsed`)
+  // A column a later migration adds.
+  for (const f of readdirSync(join(REPO, 'supabase/migrations')).filter((n) => /^\d{4}_.*\.sql$/.test(n))) {
+    for (const m of read(`supabase/migrations/${f}`).matchAll(/ALTER TABLE public\.automation_trigger_states ADD COLUMN IF NOT EXISTS ([a-z][a-z0-9_]*) /g)) {
+      columns.add(m[1]);
+    }
+  };
   const schema = spec.match(/^ {4}AutomationTriggerState:\n([\s\S]*?)(?=^ {4}\S)/m)?.[1] ?? '';
   const properties = new Set([...schema.matchAll(/^ {8}(\w+):/gm)].map((m) => m[1]));
   for (const c of columns) {

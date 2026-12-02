@@ -36,27 +36,52 @@ const deref = (schema, node) => (node?.$ref ? schema.$defs?.[refName(node.$ref)]
 const spoken = (name) => name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
 
 /**
+ * A list's items: one kind of map, or a `oneOf` of several, each a type told apart by the key whose
+ * value it fixes with a `const` (`trigger: threshold`). `{ definition, variants, tell }`: `variants`
+ * holds each type's own definition by that value, and `definition` is the one type's, or for several
+ * every key any of them takes, the telling key's values their consts, required where all require it.
+ */
+function itemsOf(schema, node) {
+  if (!Array.isArray(node?.oneOf)) return { definition: deref(schema, node) }
+  const types = node.oneOf.map(b => deref(schema, b))
+  if (types.length === 0 || !types.every(t => t?.properties)) return { definition: undefined }
+  const tell = Object.keys(types[0].properties).find(k => types.every(t => 'const' in (t.properties[k] ?? {})))
+  if (!tell) return { definition: undefined }
+  const variants = Object.fromEntries(types.map(t => [String(t.properties[tell].const), t]))
+  if (types.length === 1) return { definition: types[0], variants, tell }
+  const properties = {}
+  for (const t of types) for (const [k, p] of Object.entries(t.properties)) if (!(k in properties)) properties[k] = p
+  const told = { ...types[0].properties[tell], enum: Object.keys(variants) }
+  delete told.const
+  properties[tell] = told
+  const required = types.map(t => t.required || []).reduce((all, r) => all.filter(k => r.includes(k)))
+  return { definition: { type: 'object', description: node.description, properties, required }, variants, tell }
+}
+
+/**
  * A JSON Schema read into what the editor needs of it, by walking it from the list a file is: the
  * kinds of map it holds, each with its definition (`kinds`: the file's own maps first, named for the
  * definition it points at, then each list's items, named for the key in the singular), and the kind
- * each list's items are (`itemKind`: `triggers` holds `trigger`s). `automations` is true for the
- * automations' model alone, which also has `snippets` (the item a list offers whole, by the key it sits
- * under) and the hold `examples`; every other schema's lists offer an item written from its required keys.
+ * each list's items are (`itemKind`: `triggers` holds `trigger`s). A list whose items are a `oneOf` of
+ * types gives its kind `variants` and the key that `tell`s them apart, so a map's keys, values and
+ * words are its own type's once its type key is written. `automations` is true for the automations'
+ * model alone, which also has `snippets` (the item a list offers whole: by the key it sits under, and
+ * by type for a list of types) and the hold `examples`; every other item is written from its required keys.
  */
 export function modelOf(schema, { automations = false, snippets = {} } = {}) {
   const kinds = {}
   const itemKind = {}
-  const add = (name, definition) => {
-    kinds[name] = { definition, label: spoken(name) }
+  const add = (name, definition, variants, tell) => {
+    kinds[name] = { definition, label: spoken(name), ...(variants ? { variants, tell } : {}) }
     return name
   }
   const walk = (name) => {
     for (const [key, p] of Object.entries(kinds[name].definition.properties || {})) {
-      const items = p.type === 'array' ? deref(schema, p.items) : null
+      const { definition: items, variants, tell } = p.type === 'array' ? itemsOf(schema, p.items) : {}
       if (items?.type !== 'object' && !items?.properties) continue
       const child = key.replace(/s$/, '')
       if (!kinds[child]) {
-        add(child, items)
+        add(child, items, variants, tell)
         walk(child)
       }
       itemKind[key] = child
@@ -68,20 +93,35 @@ export function modelOf(schema, { automations = false, snippets = {} } = {}) {
   return { schema, kinds, itemKind, rootKind, automations, snippets }
 }
 
+/** A map's definition: its type's, once the map names a type its kind has, or else its kind's. */
+function definitionOf(kind, object, model = AUTOMATIONS_MODEL) {
+  const k = model.kinds[kind]
+  if (!k) return undefined
+  const named = k.variants && typeof object?.[k.tell] === 'string' ? k.variants[object[k.tell]] : undefined
+  return named ?? k.definition
+}
+
 /** Common holds to offer after `for:`. The schema's pattern says what is accepted, not what is usual. */
 export const HOLD_EXAMPLES = ['0s', '30s', '5m', '1h']
 
-/** The automations' model: its three kinds, and the items of its two lists written whole. */
+/**
+ * The automations' model: its three kinds, and the items of its two lists written whole. A type with
+ * no snippet here is offered written from its required keys, so a new type needs none.
+ */
 export const AUTOMATIONS_MODEL = modelOf(SCHEMA, {
   automations: true,
   snippets: {
     triggers: {
-      label: '- trigger: threshold', detail: 'a new trigger', info: DEFS.thresholdTrigger.description,
-      apply: (pad) => `- trigger: threshold\n${pad}  device: \n${pad}  metric: \n${pad}  above: `, caret: 'device',
+      threshold: {
+        label: '- trigger: threshold', detail: 'a new trigger', info: DEFS.thresholdTrigger.description,
+        apply: (pad) => `- trigger: threshold\n${pad}  device: \n${pad}  metric: \n${pad}  above: `, caret: 'device',
+      },
     },
     actions: {
-      label: '- action: alert', detail: 'a new action', info: DEFS.alertAction.description,
-      apply: (pad) => `- action: alert\n${pad}  severity: warning`,
+      alert: {
+        label: '- action: alert', detail: 'a new action', info: DEFS.alertAction.description,
+        apply: (pad) => `- action: alert\n${pad}  severity: warning`,
+      },
     },
   },
 })
@@ -89,12 +129,13 @@ export const AUTOMATIONS_MODEL = modelOf(SCHEMA, {
 /** The three kinds of map an automation file holds, each with its schema's keys. */
 export const KINDS = AUTOMATIONS_MODEL.kinds
 
-/** A property's schema, or undefined. */
-const propertyOf = (kind, key, model = AUTOMATIONS_MODEL) => model.kinds[kind]?.definition.properties?.[key]
+/** A property's schema, or undefined: the map's own type's, where `object` names one. The type key is every type's. */
+const propertyOf = (kind, key, model = AUTOMATIONS_MODEL, object = undefined) =>
+  (key === model.kinds[kind]?.tell ? model.kinds[kind].definition : definitionOf(kind, object, model))?.properties?.[key]
 
 /** The values a key may be given, from its schema: a `const`, an `enum`, or true and false. */
-export function schemaValues(kind, key, model = AUTOMATIONS_MODEL) {
-  const p = propertyOf(kind, key, model)
+export function schemaValues(kind, key, model = AUTOMATIONS_MODEL, object = undefined) {
+  const p = propertyOf(kind, key, model, object)
   if (!p) return []
   if ('const' in p) return [String(p.const)]
   if (Array.isArray(p.enum)) return p.enum.map(String)
@@ -280,13 +321,17 @@ function siblingKeys(lines, D, skip) {
   return keys
 }
 
-/** The map that opens at `D` as an object, parsed on its own: what the trigger names, for the hover and the order of metrics. */
-function mapObject(lines, D) {
+/**
+ * The map that opens at `D` as an object, parsed on its own: what the trigger names, for its type's
+ * keys, the hover and the order of metrics. The line `skip` is being typed, so it is left out.
+ */
+function mapObject(lines, D, skip = -1) {
   const open = lines[D]
   const block = []
   for (let i = D; i < lines.length; i++) {
     const x = lines[i]
     if (i > D && !isSkipped(x) && (x.indent < open.keyCol || (x.dash && x.indent === open.indent))) break
+    if (i === skip) { block.push(''); continue }
     block.push(i === D ? x.raw.replace(/^( *)(- +|-$)/, (_, sp, d) => sp + ' '.repeat(d.length)) : x.raw)
   }
   try {
@@ -315,9 +360,9 @@ function cursorLine(text, pos) {
 // Completion
 // ------------------------------------------------------------------------------------------------
 
-const describe = (kind, key, model) => propertyOf(kind, key, model)?.description
+const describe = (kind, key, model, object) => propertyOf(kind, key, model, object)?.description
 
-const requiredOf = (kind, model) => new Set(model.kinds[kind].definition.required || [])
+const requiredOf = (kind, model, object) => new Set(definitionOf(kind, object, model)?.required || [])
 
 /** How well typed text matches a candidate: every word of it must be in the candidate. */
 const matches = (typed, haystack) => {
@@ -335,9 +380,9 @@ const byStart = (typed) => (a, b) => {
 /** The most options one list offers. A site has many devices and metrics, and the person is typing to narrow them. */
 export const MOST_OPTIONS = 50
 
-function keyOptions(kind, siblings, typed, model) {
-  const props = model.kinds[kind].definition.properties
-  const required = requiredOf(kind, model)
+function keyOptions(kind, siblings, typed, model, object) {
+  const props = definitionOf(kind, object, model).properties
+  const required = requiredOf(kind, model, object)
   const present = new Set(siblings)
   return Object.keys(props)
     .filter(key => !present.has(key))
@@ -348,11 +393,14 @@ function keyOptions(kind, siblings, typed, model) {
       label: key,
       type: 'property',
       detail: required.has(key) ? 'required' : key === 'above' || key === 'below' ? 'one of above, below' : undefined,
-      info: describe(kind, key, model),
+      info: describe(kind, key, model, object),
       apply: `${key}: `,
       boost: required.has(key) ? 10 - i * 0.01 : 0 - i * 0.01,
     }))
 }
+
+/** What a type of the kind does, by the value its type key is given: its definition's description. */
+const typeWords = (kind, value, model) => model.kinds[kind]?.variants?.[value]?.description
 
 function valueOptions(kind, key, typed, facts, object, model) {
   if (model.automations && kind === 'trigger' && key === 'device') {
@@ -372,38 +420,51 @@ function valueOptions(kind, key, typed, facts, object, model) {
   }
   // A property the schema marks as naming a catalogue metric: any the site holds but a derived one,
   // which nothing publishes.
-  if (propertyOf(kind, key, model)?.['x-completes'] === 'metric') {
+  if (propertyOf(kind, key, model, object)?.['x-completes'] === 'metric') {
     return [...facts.metrics.values()]
       .filter(m => !m.derived && matches(typed, m.name))
       .map(m => ({ label: m.name, type: 'constant', detail: m.unit ?? undefined }))
   }
-  const own = schemaValues(kind, key, model)
-  const info = model.automations && kind === 'trigger' && key === 'trigger' ? DEFS.thresholdTrigger.description
-    : model.automations && kind === 'action' && key === 'action' ? DEFS.alertAction.description : describe(kind, key, model)
+  const own = schemaValues(kind, key, model, object)
+  // A type says what it does; any other value, what its key is.
+  const told = key === model.kinds[kind]?.tell
   // In the schema's order: severities run from the most serious down, and true comes before false.
-  return own.map((v, i) => ({ label: v, type: 'enum', info, boost: -i })).filter(o => o.label.startsWith(typed))
+  return own
+    .map((v, i) => ({ label: v, type: 'enum', info: (told && typeWords(kind, v, model)) || describe(kind, key, model, object), boost: -i }))
+    .filter(o => o.label.startsWith(typed))
+}
+
+/** A new item written from a definition's required keys, the first with its `const` value, which a type's label says too. */
+function itemFromRequired(definition, kindName, pad, typed = false) {
+  const keys = (definition.required || []).filter(k => k in (definition.properties || {}))
+  if (keys.length === 0) return null
+  const first = definition.properties[keys[0]]
+  const value = 'const' in (first || {}) ? first.const : ''
+  const lines = keys.map((k, i) => `${i === 0 ? '- ' : `${pad}  `}${k}: ${i === 0 ? value : ''}`)
+  return {
+    label: `- ${keys[0]}:${typed ? ` ${value}` : ''}`, type: 'keyword', detail: `a new ${kindName}`, info: definition.description,
+    apply: lines.join('\n'), caret: keys.length > 1 ? keys[0] : undefined,
+  }
 }
 
 /**
  * A whole new list item, offered under a key that holds a list of maps, written at the item's indent:
- * the model's own snippet for the key, or the item's required keys, the first with its `const` value.
+ * for a list of types, one for each type, the model's own snippet for it or one written from its
+ * required keys; for any other list, the model's snippet for the key or the item's required keys.
  */
 function itemOptions(parentKey, indent, model) {
   const pad = ' '.repeat(indent)
-  const snippet = model.snippets[parentKey]
-  if (snippet) {
-    return [{ label: snippet.label, type: 'keyword', detail: snippet.detail, info: snippet.info, apply: snippet.apply(pad), caret: snippet.caret }]
+  const fromSnippet = (s) => ({ label: s.label, type: 'keyword', detail: s.detail, info: s.info, apply: s.apply(pad), caret: s.caret })
+  const kindName = model.itemKind[parentKey]
+  const kind = model.kinds[kindName]
+  if (kind?.variants) {
+    return Object.entries(kind.variants)
+      .map(([name, definition]) => (model.snippets[parentKey]?.[name] ? fromSnippet(model.snippets[parentKey][name]) : itemFromRequired(definition, kindName, pad, true)))
+      .filter(Boolean)
   }
-  const definition = model.kinds[model.itemKind[parentKey]]?.definition
-  if (!definition) return []
-  const keys = (definition.required || []).filter(k => k in (definition.properties || {}))
-  if (keys.length === 0) return []
-  const first = definition.properties[keys[0]]
-  const lines = keys.map((k, i) => `${i === 0 ? '- ' : `${pad}  `}${k}: ${i === 0 && 'const' in (first || {}) ? first.const : ''}`)
-  return [{
-    label: `- ${keys[0]}:`, type: 'keyword', detail: `a new ${model.itemKind[parentKey]}`, info: definition.description,
-    apply: lines.join('\n'), caret: keys.length > 1 ? keys[0] : undefined,
-  }]
+  if (model.snippets[parentKey]?.apply) return [fromSnippet(model.snippets[parentKey])]
+  const item = kind?.definition ? itemFromRequired(kind.definition, kindName, pad) : null
+  return item ? [item] : []
 }
 
 /**
@@ -457,7 +518,7 @@ export function completionsAt(text, pos, facts, model = AUTOMATIONS_MODEL) {
     if (!kind) return null
     const D = openingLine(lines, L)
     const siblings = siblingKeys(lines, D, L)
-    const options = keyOptions(kind, siblings, b.rest, model).map(o => (after.startsWith(':') ? { ...o, apply: o.label } : o))
+    const options = keyOptions(kind, siblings, b.rest, model, mapObject(lines, D, L)).map(o => (after.startsWith(':') ? { ...o, apply: o.label } : o))
     return options.length ? { from, to, options } : null
   }
   return null
@@ -522,16 +583,18 @@ export function hoverAt(text, pos, facts, model = AUTOMATIONS_MODEL) {
 
   const kind = mapKindAt(lines, L, model)
   if (!kind) return null
+  const D = openingLine(lines, L)
+  const object = mapObject(lines, D)
   const keyFrom = line.keyCol
   const keyTo = keyFrom + line.key.length
   if (col >= keyFrom && col <= keyTo) {
-    const p = propertyOf(kind, line.key, model)
+    const p = propertyOf(kind, line.key, model, object)
     if (!p) {
       const label = model.kinds[kind].label
       const article = /^[aeiou]/.test(label) ? 'an' : 'a'
       return { from: start + keyFrom, to: start + keyTo, title: line.key, lines: [`Not a key ${article} ${label} takes. The database refuses it.`] }
     }
-    const required = requiredOf(kind, model).has(line.key)
+    const required = requiredOf(kind, model, object).has(line.key)
     return { from: start + keyFrom, to: start + keyTo, title: `${line.key}${required ? ' (required)' : ''}`, lines: [p.description] }
   }
 
@@ -541,28 +604,31 @@ export function hoverAt(text, pos, facts, model = AUTOMATIONS_MODEL) {
   if (valueTo <= valueFrom || col < valueFrom || col > valueTo) return null
   const value = raw.slice(valueFrom, valueTo)
   const span = { from: start + valueFrom, to: start + valueTo }
-  const D = openingLine(lines, L)
-  const object = mapObject(lines, D)
+  const property = propertyOf(kind, line.key, model, object)
 
+  // A type: what it does, or that the release has no such type.
+  if (line.key === model.kinds[kind].tell) {
+    const types = Object.keys(model.kinds[kind].variants).map(t => `\`${t}\``)
+    const words = typeWords(kind, value, model) ?? `Not a ${model.kinds[kind].label} type. This release has ${types.join(', ')}.`
+    return { ...span, title: value, lines: [words] }
+  }
   if (model.automations && kind === 'trigger' && line.key === 'device') return deviceHover(value, facts, span.from, span.to)
   if (model.automations && kind === 'trigger' && line.key === 'metric') return { ...span, ...metricHover(value, facts, devicesOf(object)) }
-  if (propertyOf(kind, line.key, model)?.['x-completes'] === 'metric') return { ...span, ...catalogueMetricHover(value, facts, propertyOf(kind, line.key, model)) }
-  if (model.automations && kind === 'trigger' && (line.key === 'above' || line.key === 'below')) {
+  if (property?.['x-completes'] === 'metric') return { ...span, ...catalogueMetricHover(value, facts, property) }
+  if (model.automations && kind === 'trigger' && (line.key === 'above' || line.key === 'below') && property) {
     const ids = devicesOf(object)
     const metric = typeof object.metric === 'string' ? object.metric : null
     const info = metric ? facts.metrics.get(metric) : null
-    const out = [propertyOf('trigger', line.key).description]
+    const out = [property.description]
     if (info) out.push(`Compared in ${info.unit ?? 'the metric\'s catalogue unit'}.`)
     const range = metric && ids.length ? widestRange(facts, ids, metric) : null
     if (range?.bounded) out.push(`Valid range on ${range.where}: ${rangeWords(range, info?.unit)}.`)
     return { ...span, title: `${line.key} ${value}`, lines: out }
   }
-  if (model.automations && kind === 'trigger' && line.key === 'for') return { ...span, title: `for ${value}`, lines: [propertyOf('trigger', 'for').description] }
-  if (model.automations && kind === 'trigger' && line.key === 'trigger') return { ...span, title: value, lines: [DEFS.thresholdTrigger.description] }
-  if (model.automations && kind === 'action' && line.key === 'action') return { ...span, title: value, lines: [DEFS.alertAction.description] }
-  if (model.automations && kind === 'action' && line.key === 'severity') return { ...span, title: value, lines: [propertyOf('action', 'severity').description] }
+  if (model.automations && kind === 'trigger' && line.key === 'for' && property) return { ...span, title: `for ${value}`, lines: [property.description] }
+  if (model.automations && kind === 'action' && line.key === 'severity' && property) return { ...span, title: value, lines: [property.description] }
   // In another schema a value says what its key is, from the schema; the automations' have said all they have to.
-  const description = model.automations ? null : describe(kind, line.key, model)
+  const description = model.automations ? null : property?.description
   return description ? { ...span, title: `${line.key} ${value}`, lines: [description] } : null
 }
 

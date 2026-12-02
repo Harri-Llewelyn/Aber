@@ -361,12 +361,12 @@ class TheRead(Standing):
 
 def many_devices(cur, sparkplug, more=0):
     """
-    The count the read takes a metric whole at (0351's c_whole), and that many devices in all and
+    The count the read takes a metric whole at (c_whole, 0351's, in threshold_trigger_read()), and that many devices in all and
     `more`: DEV_A, DEV_B and new ones in their cell, each id differing in its first block. Returns the
     count and the devices' ids in order, and adds each one's sparkplug_id to `sparkplug`.
     """
     cur.execute("SELECT substring(p.prosrc FROM 'c_whole CONSTANT integer := (\\d+)')::int FROM pg_proc p"
-                " WHERE p.oid = 'public.machine_condition_readings()'::regprocedure;")
+                " WHERE p.oid = 'public.threshold_trigger_read(jsonb, timestamp with time zone)'::regprocedure;")
     whole = cur.fetchone()[0]
     cur.execute("SELECT cell_id FROM public.devices WHERE id = %s;", (DEV_A,))
     cell = cur.fetchone()[0]
@@ -885,13 +885,14 @@ class AnOutage(EvaluatorBase):
 
     def test_a_trigger_deleted_while_the_run_read_ends_the_run_quietly(self):
         self.owner()
-        # A read that names a trigger that is gone by the time the run writes what it found.
+        # A read that names a trigger that is gone by the time the run writes what it found: the one
+        # function the evaluator reads every type through (0360).
         self.cur.execute(
-            "CREATE OR REPLACE FUNCTION public.machine_condition_readings()"
-            " RETURNS TABLE (trigger_id uuid, entity_id uuid, metric_name text, comparison text, threshold double precision,"
-            "                value double precision, observed_at timestamp with time zone, breached boolean)"
-            " LANGUAGE sql AS $$ SELECT gen_random_uuid(), gen_random_uuid(), 'x'::text, 'above'::text, 1::double precision,"
-            "                           2::double precision, now(), true $$;")
+            "CREATE OR REPLACE FUNCTION public.automation_readings(p_at timestamp with time zone DEFAULT now())"
+            " RETURNS TABLE (trigger_id uuid, entity_id uuid, metric_name text, value double precision,"
+            "                observed_at timestamp with time zone, breached boolean, judged jsonb)"
+            " LANGUAGE sql AS $$ SELECT gen_random_uuid(), gen_random_uuid(), 'x'::text, 2::double precision, now(), true,"
+            "                           '{\"comparison\": \"above\", \"threshold\": 1}'::jsonb $$;")
         self.assertEqual(self.evaluate(0), 0)
         self.assertEqual(self.not_evaluated(), [], "a trigger deleted mid-run is no outage")
 

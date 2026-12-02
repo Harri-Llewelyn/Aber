@@ -67,21 +67,40 @@ export const triggerDevices = (trigger) => {
   return (Array.isArray(d) ? d : [d]).filter(id => typeof id === 'string' && id)
 }
 
+/** Where a trigger watches, in words: " on Lathe 3", " on 2 devices", or nothing for none named. */
+export function triggerDevicesWords(trigger, devices = {}) {
+  const ids = triggerDevices(trigger)
+  return ids.length === 1
+    ? ` on ${devices?.[ids[0]]?.name || '1 device'}`
+    : ids.length > 1 ? ` on ${plural(ids.length, 'device')}` : ''
+}
+
+/** A trigger's hold in words: " for 5 min", or nothing for none. */
+export function triggerHoldWords(trigger) {
+  const hold = holdSeconds(trigger.for)
+  return hold ? ` for ${spanWords(hold * 1000)}` : ''
+}
+
+/**
+ * Each trigger type in words, by its name: where a type attaches its words for the list and the
+ * search. A type with none here is shown by its name.
+ */
+export const TRIGGER_WORDS = {
+  threshold: (trigger, devices) => {
+    const direction = trigger.above != null ? `above ${trigger.above}` : trigger.below != null ? `below ${trigger.below}` : ''
+    return `${trigger.metric ?? ''} ${direction}${triggerHoldWords(trigger)}${triggerDevicesWords(trigger, devices)}`
+  },
+}
+
 /**
  * One trigger in words: "Spindle/BEARING_TEMPERATURE above 80 for 5 min on 2 devices". One device is
  * named when the document's device list knows its name.
  */
 export function triggerWords(trigger, devices = {}) {
   if (!trigger) return ''
-  if (trigger.trigger !== 'threshold') return String(trigger.trigger || 'trigger')
-  const direction = trigger.above != null ? `above ${trigger.above}` : trigger.below != null ? `below ${trigger.below}` : ''
-  const hold = holdSeconds(trigger.for)
-  const held = hold ? ` for ${spanWords(hold * 1000)}` : ''
-  const ids = triggerDevices(trigger)
-  const on = ids.length === 1
-    ? ` on ${devices?.[ids[0]]?.name || '1 device'}`
-    : ids.length > 1 ? ` on ${plural(ids.length, 'device')}` : ''
-  return `${trigger.metric ?? ''} ${direction}${held}${on}`.replace(/\s+/g, ' ').trim()
+  const words = Object.hasOwn(TRIGGER_WORDS, trigger.trigger) ? TRIGGER_WORDS[trigger.trigger] : null
+  if (!words) return String(trigger.trigger || 'trigger')
+  return words(trigger, devices).replace(/\s+/g, ' ').trim()
 }
 
 /** An automation's triggers in words: the first two, then how many more. */
