@@ -235,5 +235,6 @@ k3d or a cluster — is in [`help/site/install.md`](help/site/install.md).
 | [`docs/handover.md`](docs/handover.md) | Packaging a hand-off — what to purge before transferring a tree |
 | [`docs/releases.md`](docs/releases.md) | What a release promises — the supported window, the version policy and the deprecation path |
 | [`SECURITY.md`](SECURITY.md) | Reporting a vulnerability privately, and the supported version window |
+| [`ACCESSIBILITY.md`](ACCESSIBILITY.md) | How accessible the dashboard is: what is checked and by what, the known gaps, and reporting a barrier |
 | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Contributor Covenant 2.1 |
 | [`NOTICE.md`](NOTICE.md) | Third-party licences, and what the MIT grant here does and does not cover |
