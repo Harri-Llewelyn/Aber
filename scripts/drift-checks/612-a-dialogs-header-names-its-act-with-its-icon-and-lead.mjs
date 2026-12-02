@@ -25,6 +25,7 @@ const ACTS = [
   [/^(?:New|Add|Register)\b/, 'IconPlus'],
   [/^Upload\b/, 'IconUpload'],
   [/^Export\b/, 'IconDownload'],
+  [/^Delivery Log\b/, 'IconClipboardList'],
 ];
 
 /** A title that starts with an act's word and is not that act: the file, the title and why. */

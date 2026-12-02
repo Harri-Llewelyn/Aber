@@ -479,6 +479,7 @@ a lead under them. `dialogFooters.test.js` and drift check 612 read every dialog
 | New, Add, Register | `IconPlus` |
 | Upload | `IconUpload` |
 | Export | `IconDownload` |
+| Delivery Log, a viewer of a log | `IconClipboardList` |
 
 ### A dialog keeps its buttons in view
 
