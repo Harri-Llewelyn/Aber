@@ -118,8 +118,8 @@ describe.each(Object.keys(THEMES))('theme contrast: %s', (themeName) => {
   /** --accent-dim composited onto a ground: the fill .badge-info and .trail-badge-operational paint. */
   const accentDim = (ground) => on('var(--accent-dim)', ground)
 
-  /** The token the chosen segment's bar is drawn in: its inset box-shadow's colour. */
-  const segmentBar = paint('.segmented-option-checked', 'box-shadow').match(/var\((--[a-z0-9-]+)\)/)[1]
+  /** The token the chosen segment's bar is drawn in: its border's colour. */
+  const segmentBar = paint('.segmented-option-checked::after', 'border-bottom').match(/var\((--[a-z0-9-]+)\)/)[1]
 
   const cases = [
     // [label, foreground token, background, threshold]

@@ -87,9 +87,14 @@ describe('the stylesheet', () => {
   it('draws no border on a segment, chosen or not, and marks the chosen one with a fill and a 2px accent bar', () => {
     expect(rule('.segmented-option')).toMatch(/border:\s*none/)
     const chosen = rule('.segmented-option-checked')
-    expect(chosen).not.toMatch(/border/)
+    expect(chosen).not.toMatch(/border|box-shadow/)
     expect(chosen).toMatch(/background:\s*var\(--bg-base\)/)
-    expect(chosen).toMatch(/box-shadow:\s*inset 0 -2px 0 var\(--accent\)/)
+    // The bar is a border, which forced-colours mode keeps, along the segment's bottom edge.
+    const bar = rule('.segmented-option-checked::after')
+    expect(bar).toMatch(/border-bottom:\s*2px solid var\(--accent\)/)
+    expect(bar).toMatch(/inset:\s*0/)
+    expect(bar).toMatch(/border-radius:\s*inherit/)
+    expect(rule('.segmented-option')).toMatch(/position:\s*relative/)
     // Its icon keeps its option's tone.
     expect(rule('.segmented-option-checked .segmented-icon')).toMatch(/color:\s*var\(--signal-tone\)/)
   })

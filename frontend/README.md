@@ -3910,11 +3910,13 @@ passes `{ record: false }`, as an alert's toast does.
   the account menu's two switches and the notification filter set it, there is no outline and no
   padding round the section: the segments share the pop-up's width equally between the section's
   rules, each as tall as a menu item (`.user-popover-action`), and the focus ring is drawn inside.
-  In both the chosen segment has no border of its own: it takes a sunken fill (`--bg-base`; on
+  In both the chosen segment has no outline of its own: it takes a sunken fill (`--bg-base`; on
   History's group head, which is `--bg-base` itself, the card's) and a 2px `--accent` bar along its
-  bottom edge, so the choice is not shown by colour alone (WCAG 1.4.1). The bar clears 3:1 on the
+  bottom edge, so the choice is not shown by colour alone (WCAG 1.4.1). The bar is a border on
+  `::after`, which forced-colours mode keeps where it drops a fill or a shadow. It clears 3:1 on the
   fill and on every ground the control sits on, in both themes (WCAG 1.4.11; `themeContrast.test.js`).
-  Its icon takes the option's `tone`. Tooltips are the shared bubble (`common/Tooltip.jsx`): an option's `description`, tied by
+  Its icon takes the option's `tone`. Tooltips are the shared bubble (`common/Tooltip.jsx`): an
+  option's `description`, tied by
   `aria-describedby`, as the Sidebar layout switch's segments are; otherwise the name with its
   count, which the label does not show; and none where the label says it all, as on the theme
   switch.
