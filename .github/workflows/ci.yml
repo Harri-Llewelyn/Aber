@@ -2655,3 +2655,29 @@ jobs:
 
       - name: Run The Static Checks
         run: node scripts/lint-all.mjs --skip=secrets
+
+  # The one check for the main ruleset to require, in place of each job's name. It needs every other
+  # job (drift check 697) and runs whatever they ended, since a skipped required check counts as
+  # passed. Anything but success or skipped fails it, so a job its gate skipped passes, and the
+  # upgrade matrix counts once, whole. docs/testing.md, "CI Passed", says why.
+  ci-passed:
+    name: CI Passed
+    needs: [changes, frontend-build, helm-chart, edge-function-auth-test, k8s-validation, site-install-rehearsal, upgrade-rehearsal, secret-scan, static-analysis]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Every Job Passed Or Was Skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          results = {job: need["result"] for job, need in json.loads(os.environ["NEEDS"]).items()}
+          for job, result in sorted(results.items()):
+              print(f"{job}: {result}")
+          ended = [f"{job} ({result})" for job, result in sorted(results.items()) if result not in ("success", "skipped")]
+          if ended:
+              print(f"::error::not every job passed or was skipped: {', '.join(ended)}")
+              sys.exit(1)
+          PY
