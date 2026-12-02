@@ -1428,7 +1428,8 @@ def _resolve_gateway_row(wire_id: str, group_id: str = None):
         if group_id and row.get("sparkplug_group") != group_id:
             # A tolerance, not a refusal: sparkplug_id is unique across the site's gateways, so
             # the group identifies nothing more. The broker grants a gateway every group under its
-            # own node id, so a hand-built flow or an edited row reaches this.
+            # own node id, so a hand-built flow reaches this, as does an edge node still on the group
+            # its gateway was registered under before the site's group changed.
             if _throttled(_group_mismatch_warned, wire_id, GROUP_MISMATCH_WARN_INTERVAL_SECONDS):
                 logger.warning(
                     "SPARKPLUG GROUP MISMATCH: edge node '%s' published under Sparkplug group "
