@@ -644,6 +644,8 @@ stack's record:
   the test.
 - **The edge node offline:** its gateway reads OFFLINE, with its change recorded, and its
   `last_heartbeat`, the host's clock, at the time of the NDEATH.
+- **Every device of the edge node offline:** each device of the gateway is held to the rule for one
+  device. A device that was already OFFLINE before the test, with no change recorded, fails it.
 - **Metrics stale:** Aber keeps no staleness for each metric. A metric's value is held, and
   Uncertain, while its device or gateway is OFFLINE (`value_quality()` in
   [`i3x/address_space.py`](../i3x/address_space.py)). So each is answered as its device or gateway
