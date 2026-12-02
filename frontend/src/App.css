@@ -8971,8 +8971,6 @@ ol.gateway-steps {
 .metric-table .table-group-label,
 .metric-picker-group .table-group-label { text-transform: none; letter-spacing: 0; font-size: 13px; }
 
-.schema-change-cell { max-width: 280px; }
-
 /* A group heading in the schema dialogs' metric pickers: the opaque band the tables' group rows use,
    pinned to the top of the list while its own metrics are in view. The label is `.table-group-label`. */
 .metric-picker-group {
