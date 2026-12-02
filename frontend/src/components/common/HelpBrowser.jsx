@@ -6,6 +6,7 @@ import { IconBookOpen, IconChevronRight, IconRefreshCw } from './Icons'
 import { OverflowText } from './OverflowText'
 import { Callout } from './Callout'
 import { LoadingState } from './LoadingState'
+import { ActionButton } from './ActionButton'
 import { CONTENTS_FILE, HELP_FILES, helpCorpusState, helpTitle, loadHelp, pageHelpFile } from '../../help'
 import { useHelpCorpus } from '../../hooks/useHelpCorpus'
 import { helpTarget } from '../../help/openHelp'
@@ -174,10 +175,11 @@ export function HelpBrowser({ history, tabId }) {
       <div className="help-toolbar">
         <SearchInput value={query} onChange={onSearch} placeholder="Search help…" ariaLabel="Search help" />
         <div className="help-toolbar-nav context-buttons">
-          <button type="button" className="btn btn-ghost btn-sm context-action" onClick={back} disabled={!canGoBack}>
+          <ActionButton type="button" className="btn btn-ghost btn-sm context-action" onClick={back} disabled={!canGoBack}
+            title={canGoBack ? undefined : 'Nothing to go back to yet'}>
             <IconChevronRight size={13} className="help-back-icon" />
             Back
-          </button>
+          </ActionButton>
           <button type="button" className="btn btn-ghost btn-sm context-action" onClick={() => { if (view.kind !== 'home') leave(HOME_VIEW) }}>
             <IconBookOpen size={13} />
             Home
