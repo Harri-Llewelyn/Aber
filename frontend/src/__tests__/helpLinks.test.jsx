@@ -93,8 +93,8 @@ describe('a[data-help] anywhere in the app', () => {
     // The panel behind stays shut.
     expect(title()).toBe('')
     // Its own links stay inside it.
-    fireEvent.click(screen.getByRole('button', { name: /Contents/ }))
-    expect(dialogs[1].querySelector('.modal-title').textContent).toBe('Contents')
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }))
+    expect(dialogs[1].querySelector('.modal-title').textContent).toBe('Home')
   })
 })
 
