@@ -589,6 +589,25 @@ node's, for every count from 2 to 64.
 **A run stops early rather than wait.** No test starts after `RUN_BUDGET_S` (five minutes), or once
 the TCK has sent no result even after `END_TEST`. A run that passes takes about two minutes.
 
+**A test that asks nothing is started once more.** If a test's first prompt has not come within
+30 s, the driver ends it, says so, and starts it again from `NEW_TEST`. A second stall fails the
+run. A test that answered a prompt is never started again, so a real fault in ingestion still fails
+at once. EdgeSessionTerminationTest and SendCommandTest are the two that wait for a first prompt.
+No test starts again once the run's budget is spent.
+
+The stall is the TCK's, in EdgeSessionTerminationTest. Its constructor births the simulated edge
+node and device, and the TCK registers the test only when the constructor returns. If HiveMQ hands
+the extension that DBIRTH first, the test never sees it. Then it never kills the device, and asks
+nothing. CI's failing run of 2026-12-01
+([46680219758](https://github.com/Harri-Llewelyn/Aber/actions/runs/46680219758)) shows the timing.
+Its summary holds the three monitor results set late in checking a DBIRTH, and none of those set
+early. So the TCK reset its monitor, as it does on registering a test, midway through that DBIRTH.
+
+**CI keeps the evidence.** When a test fails or is started once more, the step uploads the
+`sparkplug-tck-evidence` artifact. It holds HiveMQ's whole log, the instance's output, and the
+driver's `--transcript`: each test's messages to and from the TCK, with times. In HiveMQ's log, a
+stall of this kind shows the monitor's `*** DBIRTH ***` and not the test's `DBIRTH received`.
+
 ### What it found
 
 Measured on 2026-11-30 with TCK 3.0.0 on HiveMQ CE 2026.5, on a laptop. The two tests that need a
