@@ -2153,8 +2153,9 @@ def _fill_from_historian(pg: PostgrestClient, space: dict, objects, device_ids) 
     the caller, once per device per process: Sparkplug reports by exception, so a restart would
     otherwise leave a slow metric empty until it next changes. A component the device's last DBIRTH
     declared is read from the stored birth too (`_stored_births()`), and the newer of the birth and
-    the historian's newest sample, by the device's clock, is served. A value already cached is never
-    replaced. Returns the devices whose read failed, for which what the cache lacks is Bad.
+    the historian's newest sample, by the device's clock, is served; the sample alone where the birth
+    cannot be read. A value already cached is never replaced. Returns the devices whose read failed,
+    for which what the cache lacks is Bad.
     """
     missing: Dict[str, set] = {}
     with _filled_lock:
@@ -2207,10 +2208,8 @@ def _fill_from_historian(pg: PostgrestClient, space: dict, objects, device_ids) 
                                       else ({}, (), ()))
         failed.update(unread)
         with _values_lock:
+            # Where the birth could not be read, `stated` holds nothing of it and the sample is served.
             for (sid, name), (at, entry) in samples.items():
-                if sid in unread and name in declared[sid]:
-                    # The birth may be the newer, so neither is taken until both can be read.
-                    continue
                 birth_at, birth = stated.get((sid, name), (None, None))
                 if birth_at is not None and at is not None and birth_at > at:
                     entry = birth
@@ -2251,7 +2250,10 @@ def _stored_births(pg: PostgrestClient, wanted: Dict[str, set], catalog: dict,
             "limit": str(FILL_MAX_ROWS),
         })
     except (SubscriptionError, requests.RequestException) as exc:
-        logger.warning("birth values for %d device(s) could not be read from asset_config: %s",
+        # The historian's samples are served without it: usually the newer, and a transient failure
+        # must not make a good value Bad. What only the birth holds is Bad until the next request.
+        logger.warning("birth values for %d device(s) could not be read from asset_config, so the "
+                       "historian's sample is served without choosing the newer of the two: %s",
                        len(devices), getattr(exc, "detail", exc))
         return {}, devices, devices
     if len(rows) >= FILL_MAX_ROWS:

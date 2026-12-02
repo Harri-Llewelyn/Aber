@@ -422,9 +422,13 @@ birth's, at that time. A sample since the birth, or at the same time, is the sam
 ingestion stored before it kept that time has no `stated_at` and is never the newer. A component
 only such a row holds is filled at the time it was stored (`updated_at`). A birth value is `Good`
 only while the birth is shown current (the table above), and `Uncertain` otherwise. Nothing is
-taken from a birth while the historian cannot be read, since a DDATA it holds may be the newer. If
-the birth read fails, nothing is taken for those components from either: what the cache lacks is
-`Bad`, as above, and the next request reads both again.
+taken from a birth while the historian cannot be read, since a DDATA it holds may be the newer.
+
+**If the birth read fails, the historian's sample is served**, `Good`, as if no birth were stored.
+The sample is usually the newer, and a failure that passes must not make a good value `Bad`. A
+warning in the log says the newer of the two was not chosen. Such a sample stays in the cache, so
+a later birth is not weighed against it until the device publishes the metric again. A component
+only the birth holds is `Bad`, as above, and the next request reads the birth again.
 
 **Staged updates carry the same quality.** The MQTT thread never reads PostgREST. It keeps a small
 liveness map from NBIRTH, NDATA, NDEATH, DBIRTH and DDEATH, and the device and gateway rows the

@@ -4,9 +4,10 @@
 #     newer of its newest DDATA sample and its stored birth value, by the device's clock: ingestion
 #     stores a birth with the time the device stated each value at, as it stores a sample. So a value
 #     a later birth restated is the birth's, and a sample since the birth is the sample. A birth stored
-#     before that time was kept is never the newer, as before. Neither is taken while the birth cannot
-#     be read, since it may be the newer, and a birth this process hears after the restart is served
-#     as it arrives. The suite also holds ingestion to sending the time i3X reads.
+#     before that time was kept is never the newer, as before. While the birth cannot be read, the
+#     sample is served Good, as before, and a warning says the newer of the two was not chosen: a
+#     transient failure must not make a good value Bad. A birth this process hears after the restart
+#     is served as it arrives. The suite also holds ingestion to sending the time i3X reads.
 
 """
 After a restart, a value a later birth restated is the birth's: the newer of the two is served.
@@ -27,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import i3x_service  # noqa: E402
 import test_i3x_service as shared  # noqa: E402
 from test_a_restart_keeps_what_a_device_stated_at_birth import (  # noqa: E402
-    DEVICE, SPEED, Postgrest, _Restarted, birth, rows_for,
+    DEVICE, SERIAL, SPEED, Postgrest, _Restarted, birth, rows_for,
 )
 
 INGESTION = Path(__file__).resolve().parents[1] / "ingestion" / "ingestion.py"
@@ -102,13 +103,23 @@ class TestTheNewerOfTheTwoIsServed(_Restarted):
 
 
 class TestWhatIsRead(_Restarted):
-    def test_while_the_birth_cannot_be_read_neither_is_taken_and_both_are_read_again(self):
-        rows = restated()
-        failing = Postgrest(rows, failing=["asset_config"])
-        self.assertEqual(self.metric(failing, SPEED)[:2], (None, "Bad"))
-        pg = Postgrest(rows)
-        self.assertEqual(self.metric(pg, SPEED)[:2], (900.0, "Good"))
-        self.assertEqual((len(pg.reads("telemetry_latest")), len(pg.reads("asset_config"))), (1, 1))
+    def test_while_the_birth_cannot_be_read_the_sample_is_served_and_a_warning_says_why(self):
+        # A transient failure must not make a good value Bad, and the sample is usually the newer.
+        failing = Postgrest(restated(), failing=["asset_config"])
+        with self.assertLogs(i3x_service.logger, "WARNING") as logged:
+            self.assertEqual(self.metric(failing, SPEED), (1200.0, "Good", "2026-11-27T08:00:00Z"))
+        self.assertTrue(any("could not be read from asset_config" in line and "newer of the two" in line
+                            for line in logged.output), logged.output)
+
+    def test_while_the_birth_cannot_be_read_what_only_the_birth_holds_is_bad_and_read_again(self):
+        rows = rows_for([SPEED, SERIAL], [stated(SPEED, 900.0, REBORN_AT),
+                                          stated(SERIAL, "SN-BIRTH", REBORN_AT, datatype=12)],
+                        telemetry=[(SPEED, 1200.0, SAMPLED_AT)])
+        with self.assertLogs(i3x_service.logger, "WARNING"):
+            device = self.read(Postgrest(rows, failing=["asset_config"]), DEVICE, maxDepth=0)[DEVICE]
+        self.assertEqual((device["value"], device["quality"]), ({SPEED: 1200.0}, "Uncertain"))
+        self.assertEqual(self.metric(Postgrest(rows, failing=["asset_config"]), SERIAL)[:2], (None, "Bad"))
+        self.assertEqual(self.metric(Postgrest(rows), SERIAL)[:2], ("SN-BIRTH", "Good"))
 
     def test_a_full_historian_read_takes_its_samples_and_weighs_no_birth(self):
         with mock.patch.object(i3x_service, "FILL_MAX_ROWS", 1):
