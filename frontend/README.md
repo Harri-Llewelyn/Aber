@@ -3073,6 +3073,11 @@ dependency but CodeMirror, Lezer and `yaml`.
 
 - **Context is read from the lines' indentation**, not from a parse: text being typed is not YAML.
   It reads the block YAML the page renders; flow style is left to the database.
+- **A list holds types.** `triggers` and `actions` are a `oneOf` of definitions, one for each type, told
+  apart by the key whose value each fixes with a `const` (`trigger: threshold`). A map has its own type's
+  keys, values, required keys and words once its type is written, and every type's before. A type needs no
+  code here: its snippet is written from its required keys unless the model has one for it, and its words
+  in the list are `TRIGGER_WORDS` in `utils/automations.js`.
 - **Completion** offers an automation's, a trigger's and an action's keys (those not yet written,
   required first, one of `above` and `below`), a new trigger or action under `triggers:` and `actions:`,
   the type and severity values, `true` and `false`, common holds, a device by its name (completing to its

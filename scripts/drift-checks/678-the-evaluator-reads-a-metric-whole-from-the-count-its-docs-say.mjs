@@ -4,21 +4,33 @@ import { REPO, fail, pass, read, sectionOf, supabaseReadme } from './lib.mjs';
 
 // -------------------------------------------------------------------------------------------------
 // 678. The evaluator reads a measured metric whole from the number of watched devices its documents
-// say. machine_condition_readings() keeps a metric's device ids in its remote query below c_whole
-// and reads the metric whole from it; docs/automations.md and the migrations' README say the count.
-// A count that moved in a migration and not in them is a reader sizing a site by the wrong rule.
+// say. The threshold trigger's read (machine_condition_readings() before 0360,
+// threshold_trigger_read() since) keeps a metric's device ids in its remote query below c_whole and
+// reads the metric whole from it; docs/automations.md and the migrations' README say the count. A
+// count that moved in a migration and not in them is a reader sizing a site by the wrong rule.
 // -------------------------------------------------------------------------------------------------
 export default function check() {
   const DOC = 'docs/automations.md';
+  const READS = ['CREATE OR REPLACE FUNCTION public.machine_condition_readings()', 'CREATE OR REPLACE FUNCTION public.threshold_trigger_read('];
+  // The latest declaration of either read that holds the constant: the one a replay leaves.
   const declaring = readdirSync(join(REPO, 'supabase/migrations'))
     .filter((f) => /^\d{4}_.*\.sql$/.test(f))
     .sort()
-    .filter((f) => read(`supabase/migrations/${f}`).includes('CREATE OR REPLACE FUNCTION public.machine_condition_readings()'));
-  const latest = declaring.at(-1);
-  const whole = latest && read(`supabase/migrations/${latest}`).match(/c_whole CONSTANT integer := (\d+);/)?.[1];
+    .flatMap((f) => {
+      const sql = read(`supabase/migrations/${f}`);
+      return READS.flatMap((head) => {
+        const at = sql.indexOf(head);
+        if (at < 0) return [];
+        const body = sql.slice(at, sql.indexOf('\n$$;', at));
+        const value = body.match(/c_whole CONSTANT integer := (\d+);/)?.[1];
+        return value ? [{ file: f, value }] : [];
+      });
+    });
+  const latest = declaring.at(-1)?.file;
+  const whole = declaring.at(-1)?.value;
   const problems678 = [];
   if (!whole) {
-    problems678.push(`${latest ?? 'no migration'}: the latest machine_condition_readings() names no c_whole`);
+    problems678.push('no migration declares a threshold read that names c_whole');
   } else {
     const words = `${Number(whole).toLocaleString('en-GB')} devices or more`;
     const evaluated = read(DOC).match(/\n## How an automation is evaluated\n([\s\S]*?)(?=\n## )/)?.[1] ?? '';

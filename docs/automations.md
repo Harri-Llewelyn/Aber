@@ -38,7 +38,8 @@ Aber takes a closed set of them. Anything else is refused, never ignored.
 The dashboard serves the schema at `/json-schema/automations.schema.json`. It is the file
 [`frontend/public/json-schema/automations.schema.json`](../frontend/public/json-schema/automations.schema.json).
 It describes exactly the keys on this page, with a description on each, so an editor can complete
-a key and explain it when it is hovered.
+a key and explain it when it is hovered. Each trigger, condition and action type is a definition of
+its own, titled with its name, and its list's items are a `oneOf` of them.
 
 To use it in VS Code's YAML extension, start the file with a comment:
 
@@ -178,7 +179,8 @@ alert is written, so acknowledging, suppressing and sending one work as they do 
   the alert, within the past five minutes.
 
 The state of each device is in `automation_trigger_states`: when its breach began, when it began to
-fire, its last value, and when that value arrived. Every signed-in role may read it at
+fire, its last value, when that value arrived, and the last run's verdict, `breached`, with what it
+judged against. Every signed-in role may read it at
 `/rest/v1/automation_trigger_states`. Nobody writes it but the evaluator.
 
 ### When the historian cannot be read
@@ -224,8 +226,9 @@ it twice: once with `p_dry_run` true for the preview, once with it false when th
 - **A file never deletes.** An automation the file leaves out is left alone. Deleting one is a
   separate act on the page. Home Assistant's `automations.yaml` is the whole set; an Aber file is a
   batch of changes.
-- **An automation is found by its `id`.** A changed one keeps the trigger rows that still name the
-  same device and metric, so an alert already firing for them keeps its fingerprint.
+- **An automation is found by its `id`.** A changed one keeps the trigger rows of the same type that
+  still name the same device and metric, or name none, so an alert already firing for them keeps its
+  fingerprint.
 - **An omitted key means its default.** A file without `enabled` turns a disabled automation back
   on. Render a file with `automations_document()` and edit that, rather than writing from memory.
 
@@ -262,72 +265,94 @@ The database design, and why it is shaped so, is in
 
 ## Adding a trigger, condition or action type
 
-A type is part of a release, not a setting. This section is for whoever adds one. It lists every
-place a type is named today, in the order to change them. It was measured on a throwaway branch by
-adding a second trigger type, `stopped_reporting` (#1634).
+A type is part of a release, not a setting. This section is for whoever adds one. A type attaches in
+one place: a definition in the JSON Schema, its own functions, and a row that names them. The core
+calls it by name, and nothing else is declared again (`0360`).
 
-Most of these places have a test or a check that fails when they disagree. The ones marked
-**silent** have none: they go on working, and do the wrong thing with the new type.
+### 1. The definition
 
-### The JSON Schema and the editor
+1. **Give the type a definition of its own** under `$defs` in
+   [`automations.schema.json`](../frontend/public/json-schema/automations.schema.json), titled with its
+   name, such as `stoppedReportingTrigger` titled `stopped_reporting`. Its type key (`trigger:`,
+   `condition:` or `action:`) has a `const` of the name. Give every key a description: the editor shows
+   it on hover. Close it with `"additionalProperties": false`.
+2. **List it in its list's `oneOf`**, one `$ref` a line. The editor reads the `oneOf`: completion,
+   hover and a new item's snippet come from the definition, with no code of their own. A list with no
+   type yet, as `conditions` is, also needs its `items` and a `maxItems` the core allows.
+3. **Keep a key's meaning.** `device`, `metric` and `for` mean the same in every type: one device id or
+   a list, a catalogue metric, and how long a trigger's breach must hold. A setting of the type's own is
+   a key of its own. Keep every value a literal. A type's name matches `^[a-z][a-z_]{0,31}$`.
 
-1. **Give the type a definition of its own** under `$defs`, titled with its name, with a `const` for
-   `trigger:`, `condition:` or `action:`.
-2. **List it in its list's items.** Today `triggers` holds one `$ref`. A second type makes it a
-   `oneOf` of them.
-3. **Teach the editor to read a `oneOf`.** `modelOf()` in `frontend/src/utils/automationEditorHelp.js`
-   reads one kind of map for each list. With a `oneOf` it finds none, and completion and hover stop
-   for every trigger. The editor also offers one snippet for each list, so it offers no snippet for a
-   second type.
+### 2. The functions
 
-### The database
+A migration of the type's own declares them, each `SET search_path TO 'public'`, and revokes them from
+`PUBLIC`, `anon`, `authenticated` and `service_role` by name: the core calls them as the owner, and the
+table refuses a function an API role may execute. Name them for the definition, as
+`threshold_trigger_parse()` is for `thresholdTrigger`.
 
-Each of these functions is in a released migration. So a new migration declares each one again, whole,
-from its latest body, with the new type's arm added (`supabase/README.md`, the rules for released
-files). For `stopped_reporting` that was 6 functions, about 870 lines, to change about 130 of them.
+| Function | For | Arguments | Answers |
+| :--- | :--- | :--- | :--- |
+| parse | every type | `(p_item jsonb, p_path text, p_context jsonb)` | `{reasons, rows}` |
+| read | a trigger judged at each run | `(p_triggers jsonb, p_at timestamptz)` | `TABLE (trigger_id uuid, entity_id uuid, metric_name text, value double precision, observed_at timestamptz, breached boolean, judged jsonb)` |
+| words | a trigger | `(p_pair jsonb)` | `{words, values}` |
+| check | a condition | `(p_pairs jsonb, p_at timestamptz)` | `TABLE (condition_id uuid, trigger_id uuid, entity_id uuid, metric_name text)` |
+| run | an action | `(p_fired jsonb, p_at timestamptz)` | `void` |
 
-4. **The tables.** A trigger row has fixed columns for its settings: `entity_id` and `metric_name`, both
-   optional, and `comparison`, `threshold` and `hold_seconds`. A setting that fits none of them needs a
-   new column. Add a CHECK for the type's shape, as `automation_triggers_threshold_shape` is for a
-   threshold. `automation_trigger_states` requires a `comparison` of `above` or `below` and a
-   `threshold` (`0270`), so a type without them needs both made optional.
-5. **A file of it.** `automations_parse()` admits the type, its keys and the values of each, and
-   writes its rows.
-6. **The file it renders.** `automation_document_of()` writes each column back as a key. A column the
-   type leaves empty is written as `null` unless it is left out.
-7. **A re-upload.** `apply_automations()` keeps a trigger row that names the same device and metric, and
-   compares them with `=`. **Silent:** a trigger with no device or no metric never matches. Every
-   upload gives it a new id, and its open alert resolves.
-8. **The read.** `machine_condition_readings()` reads each type's pairs from the historian. Its columns
-   are `0270`'s and cannot change, because `0270` declares it again on every boot. It reads at
-   `now()`, and takes no instant.
-9. **The evaluator.** `evaluate_automations()` judges a breach again from the state row's comparison and
-   threshold, in three places. It words the alert's summary and its `values` as a threshold's. It
-   keeps the state rows of `threshold` triggers only. **Silent:** the state of any other type is
-   deleted on every run. For a trigger with no device, the same happens even once the type is listed.
-10. **The breaching rows.** `machine_condition_rows()` names the condition and words its detail.
-11. **An action.** The evaluator raises an alert from the automation's first `alert` action, and does
-    nothing else. A second action type needs a step that runs each action.
-12. **A condition.** `automations_parse()` refuses every condition. Nothing in the evaluator checks one.
+- **Parse** checks the type's own keys and references. The core has already checked the type, that
+  every key is one the type takes, `for`, and each device in `device`. `p_context.devices` is the
+  devices it kept, each `{id, path, position}`, or null when `device` is left out. Each reason is
+  `{path, message}`, from `automation_reason()`, at the key's path. With no reason, `rows` is what to
+  store: a trigger's one per device, each `{device_position, entity_id, metric_name, settings}` (one with
+  no `entity_id` watches every device the read reads); a condition's or an action's one
+  `{settings}`. `settings` holds the type's own keys as the file writes them, and the renderer writes
+  them back beside the type key, so a file re-applies unchanged.
+- **Read** answers one row for each pair (a device and a metric) that has a reading, with its value,
+  when it arrived, whether it breaches, and what it judged against. It reads only the triggers it is
+  given: `p_triggers` is the live ones, each a trigger row as JSON (`id`, `automation_id`, `entity_id`,
+  `metric_name`, `comparison`, `threshold`, `hold_seconds` and `settings`). A pair with no reading has no row, which is no breach. It reads at the instant `p_at`, so
+  a backtest can replay it. It raises when the historian cannot be read, and the core says so.
+- **Words** says a breaching pair for an alert: `words` follows the device's name in the summary
+  (`Lathe 3: Spindle/LOAD is 82.5 %, above 80 %`), and `values` are the numbers the alert keeps.
+- **Check** answers the pairs that pass, of those due to fire. A pair a condition stops waits, pending,
+  and fires at the first run at which every condition passes.
+- **Run** does the action for each pair that fired, once, when it fires. Actions run in the order of
+  the automation's list. Each pair carries the summary, the alert's values, and the action's row.
 
-### The dashboard
+### 3. The row
 
-13. **The list's words.** `triggerWords()` in `frontend/src/utils/automations.js` says a trigger in the
-    list and the search. **Silent:** a type it does not know is shown as its name alone.
+After its functions, the migration registers the type:
+
+```sql
+SELECT public.register_automation_type('stopped_reporting', 'triggers',
+  p_keys => ARRAY['trigger', 'device', 'metric', 'for'],
+  p_parse => 'stopped_reporting_trigger_parse', p_read => 'stopped_reporting_trigger_read',
+  p_words => 'stopped_reporting_trigger_words', p_fires_from => 'read');
+```
+
+`p_keys` starts with the type key and is the definition's properties, which mirror check 71 holds.
+`p_most` bounds how many one automation may hold. `p_writers` names the roles that alone may write an
+automation that holds the type. A trigger that fires once for each event, from a queue, is
+`p_fires_from => 'queue'`; no such type exists yet, and the first brings the queue. The call runs on
+every boot and writes only a change.
+
+### 4. The words for people, and the checks
+
+- **This page:** a section for the type, titled `` ### The `<name>` trigger `` (or condition, or
+  action), with a table of its keys and whether each is required. Drift check 290 finds the type in its
+  list's `oneOf` and fails until the section is there.
+- **The help page,** [`help/pages/automations.md`](../help/pages/automations.md), and the list's words:
+  an entry in `TRIGGER_WORDS` in `frontend/src/utils/automations.js`. A type with none is shown by its
+  name.
+- **Fixtures** in [`supabase/automations-fixtures/`](../supabase/automations-fixtures/): a valid file
+  that uses the type, and one for each refusal. `test_an_automation_type_attaches_in_one_place.py`
+  fails for a registered type that no valid fixture uses or that the schema does not define.
+- **A db suite** for the type's rules and its read. The core's own suite plants a type of its own, as
+  this recipe does, and is the example to copy.
 
 ### What needs nothing
 
-A device's lifecycle (`0257`), `automations_for_entity()`, which already gives the reason
-`site-wide`, the alert's fingerprint, resolving alerts (`0287`), the automation's drawer, History's
-alerts, i3X, the AAS export and the backups need no change.
-
-### The words for people, and the checks
-
-14. **The references.** This page: a section for the type, with a table of its keys. **Silent:** drift
-    check 290 checks the sections of `thresholdTrigger` and `alertAction` by name, so it says nothing
-    about a new definition. The help page, `help/pages/automations.md`.
-15. **The checks.** Mirror check 71 reads the lists in `automations_parse()` by their order, so a type's
-    own list of keys makes it fail until it is rewritten.
-16. **The tests.** Fixtures in `supabase/automations-fixtures/` for a valid file and for each new
-    refusal. Three db tests plant a `stopped_reporting` row as a kind the evaluator does not read, and
-    need another name once it does. Six editor tests say the trigger list holds `threshold` alone.
+The parse of an automation and its lists, the re-upload, the renderer, the state, the hold, the
+firing and the resolving, the conditions and the actions' order, a device's lifecycle (`0257`),
+`automations_for_entity()`, which already gives the reason `site-wide`, the alert's fingerprint,
+resolving alerts (`0287`), the automation's drawer, History's alerts, i3X, the AAS export and the
+backups need no change.
