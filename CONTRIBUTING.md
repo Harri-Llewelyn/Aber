@@ -231,7 +231,7 @@ k3d or a cluster — is in [`help/site/install.md`](help/site/install.md).
 | Document | Covers |
 | :--- | :--- |
 | [`docs/testing.md`](docs/testing.md) | Every suite and what it needs, each CI job and the CI Passed gate, the release workflow |
-| [`docs/static-analysis.md`](docs/static-analysis.md) | The lints and scans, what each judges, and how a finding is accepted |
+| [`docs/static-analysis.md`](docs/static-analysis.md) | The lints and scans, what each judges, how a finding is accepted, and the repository's rules |
 | [`docs/handover.md`](docs/handover.md) | Packaging a hand-off — what to purge before transferring a tree |
 | [`docs/releases.md`](docs/releases.md) | What a release promises — the supported window, the version policy and the deprecation path |
 | [`SECURITY.md`](SECURITY.md) | Reporting a vulnerability privately, and the supported version window |

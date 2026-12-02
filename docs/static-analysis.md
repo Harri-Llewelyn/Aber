@@ -180,6 +180,74 @@ in [`test-harness/README.md`](../test-harness/README.md#what-the-databases-spend
 measured them against `pg_stat_statements` and `index_advisor`, and records which were acted on and
 why the rest stand. Repeat that run after a change to a hot path rather than trusting the INFO list.
 
+## The repository's rules
+
+GitHub refuses a change to `main`, to a maintenance branch or to a release tag that breaks these
+rules. Three rulesets hold them, under *Settings → Rules → Rulesets*, with a few settings beside
+them. Where a rule is a choice, its reason follows it.
+
+**The `main` ruleset** covers the default branch:
+
+- **`main` cannot be deleted or force-pushed.**
+- **A change arrives by pull request, with no approval required.** There is one maintainer, and
+  GitHub does not let a pull request's author approve it.
+- **A pull request merges as a merge commit, never squashed or rebased.** Every pull request on
+  `main` has merged that way, an advisory's merge from its fork included, so another method would
+  only be a slip.
+- **A branch need not be up to date with `main` before it merges.** GitHub offers no merge queue
+  to a repository a personal account owns, the end-to-end job takes over half an hour, and CI runs
+  again on every push to `main`.
+- **The *CI Passed* check must pass.** It is the last job of [`ci.yml`](../.github/workflows/ci.yml),
+  and fails when any other job there failed or was cancelled. A job skipped because its paths did
+  not change counts as passed. One check stands for every job, so a new or renamed job needs no
+  change to the ruleset.
+- **CodeQL's results gate the merge.** A pull request that adds an alert of severity *Error*, or a
+  security alert of *High* or above, waits until the alert is fixed, or dismissed with a reason.
+- **The Admin role may bypass these rules for a pull request, never for a push.** A security fix
+  arrives as a pull request from an advisory's private fork, where Actions does not run, and the
+  admin merges it past the rules. Every session pushes with the maintainer's credentials, so
+  keeping the bypass to pull requests is what refuses a direct push to `main` from any of them.
+
+**The `Maintenance branches` ruleset** covers every branch named `release-*`, such as `release-1.9`,
+which carries the 1.9 patch releases. A release pull request's branch is named as a sentence, so
+the ruleset does not reach it ([*Branch names*](../CONTRIBUTING.md#branch-names)).
+
+- **As on `main`:** no deletion, no force push, and a pull request that merges as a merge commit
+  with no approval required. The Admin role has the same bypass, for a pull request only.
+- **No required check.** `ci.yml` runs on pull requests to `main` only, so a required check would
+  never report, and every pull request against a maintenance branch would wait for ever. To require
+  one, first make `ci.yml` run on pull requests to `release-*`. Then tick *Do not require status
+  checks on creation*, so a maintenance branch can still be cut from a tag.
+
+**The `Release tags` ruleset** covers every tag named `v*`:
+
+- **A release tag cannot be moved or deleted, and nobody may bypass that.** Pushing a `v*` tag again
+  runs [`release.yml`](../.github/workflows/release.yml) again for the same version. An OCI push
+  does not refuse an overwrite, so the version's images and chart would be replaced. The new ones
+  carry the same signing identity, `release.yml@refs/tags/vX.Y.Z`, so a site checking the signature
+  could not tell the two builds apart.
+- **Creating a tag stays open.** Pushing the tag is how a release starts
+  ([`deploy/k8s/README.md`](../deploy/k8s/README.md#publishing-a-release)), and there is one
+  maintainer.
+- **Immutable releases is on as well.** The ruleset covers a tag from its push, and immutability
+  from its release's publication. The time between is long: the release workflow opens the release
+  as a draft, and it is published by hand once the release has been checked.
+- **A tag pushed at the wrong commit is fixed deliberately:** switch the ruleset off, fix the tag,
+  and switch the ruleset back on. The ruleset's history records that it happened.
+
+**Settings beside the rulesets:**
+
+- **Squash merging and rebase merging are off** (*Settings → General → Pull Requests*), as in the
+  `main` ruleset. **Automatically delete head branches is on**, so a pull request's branch goes
+  when it merges. A maintenance branch cannot be deleted, so it stays.
+- **Actions must be pinned to a full-length commit SHA** (*Settings → Actions → General*). A
+  workflow that names an action by tag, such as `owner/action@v1`, does not run. Every `uses:`
+  here already names a full SHA, and Renovate keeps them pinned (`helpers:pinGitHubActionDigests`
+  in [`renovate.json`](../renovate.json)).
+- **An outside contributor's pull request runs no workflow until the maintainer approves the run,
+  every time, not only the first** (*Require approval for all external contributors*, the same
+  page). The repository is public, and CI starts stack jobs that take half an hour.
+
 ## GitHub's own scans
 
 Three of GitHub's scans cover ground the checks above also cover, continuously. They are set under
@@ -187,7 +255,7 @@ Three of GitHub's scans cover ground the checks above also cover, continuously. 
 
 | Scan | Covers | Setting |
 | :--- | :--- | :--- |
-| CodeQL | `scan:source`, more deeply, for JavaScript, TypeScript, Python and the workflows | *Code scanning → CodeQL analysis*, default setup |
+| CodeQL | `scan:source`, more deeply, for JavaScript, TypeScript, Python and the workflows. It gates merges: the `main` ruleset waits for its results ([*The repository's rules*](#the-repositorys-rules)) | *Code scanning → CodeQL analysis*, default setup |
 | Dependabot alerts | `audit:deps`, continuously from GitHub's advisory database | *Dependabot alerts* on. *Dependabot security updates* and *version updates* are off: Renovate opens the upgrade pull requests, and a second bot would duplicate them |
 | Secret scanning | `scan:secrets`, on every push | *Secret Protection* and *Push protection* on |
 
