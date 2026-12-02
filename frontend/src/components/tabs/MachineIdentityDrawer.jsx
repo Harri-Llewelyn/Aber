@@ -3,11 +3,12 @@ import { api } from '../../api'
 import { ActionButton } from '../common/ActionButton'
 import { Badge } from '../common/Badge'
 import { ContextPanel } from '../common/ContextPanel'
-import { IconBot, IconCopy, IconHistory, IconLock, IconPencil, IconRefreshCw, IconShieldAlert } from '../common/Icons'
+import { IconArchive, IconBot, IconCopy, IconHistory, IconLock, IconPencil, IconRefreshCw, IconShieldAlert } from '../common/Icons'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { useLocalSortableRows } from '../../hooks/useTableSort'
+import { useUrlState } from '../../hooks/useUrlState'
 import { changesByUrl, identityUrl } from '../../routes'
 import { copyText } from '../../utils/copyText'
 import { NO_VALUE, formatDate, formatDateTime, formatRelative } from '../../utils/format'
@@ -59,15 +60,12 @@ export function IdentityHolds({ principal, children = null }) {
 }
 
 /**
- * One identity's tokens, newest expiry first, sortable while the drawer shows it. An active token has
- * Revoke; a revoked or expired one says so, and only those are labelled. `now` is the clock the
- * status was computed at, so the list and the row agree on what has expired.
+ * One identity's tokens, `rows`, newest expiry first, sortable while the drawer shows it. An active
+ * token has Revoke; a revoked or expired one says so, and only those are labelled. `now` is the clock
+ * the status was computed at, so the list and the row agree on what has expired.
  */
-function IdentityTokens({ status, now, justRevoked, onRevoke }) {
-  const newestFirst = useMemo(
-    () => [...(status?.rows || [])].sort((a, b) => b.expiresAtMs - a.expiresAtMs),
-    [status]
-  )
+function IdentityTokens({ rows: listed, now, justRevoked, onRevoke }) {
+  const newestFirst = useMemo(() => [...listed].sort((a, b) => b.expiresAtMs - a.expiresAtMs), [listed])
   // Expired is checked before revoked: the signature check refuses an expired token everywhere,
   // including the services a revocation never reaches.
   const stateOf = useCallback((t) => {
@@ -138,6 +136,9 @@ function IdentityTokens({ status, now, justRevoked, onRevoke }) {
  * `meta` is describePrincipal()'s, `status` tokenStatus()'s at `now`, and `revocation` its
  * withdrawal, or null.
  *
+ * The tokens list leaves the expired off until Show expired is on (`?expired=1`), drawn as the tab's
+ * Show withdrawn is, in the section's grid; the sentence above it is about every token.
+ *
  * Revoke asks first, over the page, naming the token, and stays open with a refusal. The row's
  * state changes at once, and `onChanged` reads the page again. `onIssue`, `onWithdraw`,
  * `onReinstate` and `onDescribe` open the page's dialogs. `canReadTrail` offers View in Audit Trail,
@@ -164,6 +165,13 @@ export function MachineIdentityDrawer({
     showToast?.(`A token for ${name} revoked — the API will refuse it from now on`, 'success', { to: identityUrl(name) })
     onChanged?.()
   }, [name, showToast, onChanged])
+
+  // Expired tokens are left off the list until Show expired is on, kept in the address as the tab's
+  // Show withdrawn is. The section's sentence is still about every token.
+  const [showExpired, setShowExpired] = useUrlState('expired', false)
+  const allTokens = status?.rows || []
+  const expiredCount = allTokens.filter(t => t.expiresAtMs <= now).length
+  const shownTokens = showExpired ? allTokens : allTokens.filter(t => t.expiresAtMs > now)
 
   const mintable = isMintableFromPage(meta)
   const command = identity && meta ? meta.mintCommand.replace('{id}', identity.principal_id) : ''
@@ -209,8 +217,25 @@ export function MachineIdentityDrawer({
           <section aria-label={`${name}'s tokens`}>
             <div className="context-panel-section-label">Tokens</div>
             <p className="identity-tokens-detail">{tokenStatusDetail(status, now)}</p>
-            {status?.rows?.length > 0 && (
-              <IdentityTokens key={principalId} status={status} now={now} justRevoked={justRevoked} onRevoke={setConfirming} />
+            {allTokens.length > 0 && shownTokens.length === 0 && (
+              <div className="context-field-empty">No token is active or revoked.</div>
+            )}
+            {expiredCount > 0 && (
+              <div className="context-buttons identity-tokens-toggle">
+                <Tooltip text="Expired tokens are left off the list. The signature check refuses them everywhere, so there is nothing to revoke.">
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${showExpired ? 'btn-primary' : 'btn-ghost'} context-action`}
+                    onClick={() => setShowExpired(v => !v)}
+                    aria-pressed={showExpired}
+                  >
+                    <IconArchive size={13} /> Show expired ({expiredCount})
+                  </button>
+                </Tooltip>
+              </div>
+            )}
+            {shownTokens.length > 0 && (
+              <IdentityTokens key={principalId} rows={shownTokens} now={now} justRevoked={justRevoked} onRevoke={setConfirming} />
             )}
           </section>
         )}

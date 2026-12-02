@@ -1353,7 +1353,9 @@ A click or Enter opens its drawer (`components/tabs/MachineIdentityDrawer.jsx`),
 read, filtered or not; a withdrawn one's link shows the withdrawn. The drawer gives the facts, then
 the tokens, then the actions: Issue Token or Reinstate, Copy Command, Edit Details for an identity
 created here, View in Audit Trail (`changesByUrl()`, what it changed, offered as People's is), and
-Withdraw. The tokens are each mint the Audit Trail recorded, newest expiry first
+Withdraw. The tokens are each mint the Audit Trail recorded, the expired left off until **Show expired
+(N)** is on, the tab's Show withdrawn drawn in the section's grid and kept in the address as
+`?expired=1`; the sentence above the list is about every token. They are newest expiry first
 and sortable while the drawer shows them: Issued, Expires, Last Used (how long ago, with the hour in
 its tooltip), and State, which is Revoke for an active token and REVOKED or EXPIRED otherwise. Revoke
 asks first and calls `revoke_service_token()`; a refusal stays in its dialog. The list runs edge to
@@ -1894,7 +1896,7 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | Capture | `device`, `captures`, `playbacks` | Gateways and Devices: `stored`, `search`, `gateway`, `sort`; `subject`. Captures and Playbacks: `search`, `sort`; `job` |
 | Entities | `archived`, `retired` | `find`, which the three tabs share; `kind`, the groups that start open; `sort`; `entity` |
 | System | the group, `logs` | `sort`. Logs: `service`, `level`, `search`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)) |
-| Access Control | `credentials`, `identities`, `accounts`, `roles` | Every tab: `sort`. People: `search`, `role`, `status`, `removed`. Broker credentials: `search`, `state`, `archived`. Machine identities: `search`, `withdrawn`; `identity`. Broker roles: `broker-role` |
+| Access Control | `credentials`, `identities`, `accounts`, `roles` | Every tab: `sort`. People: `search`, `role`, `status`, `removed`. Broker credentials: `search`, `state`, `archived`. Machine identities: `search`, `withdrawn`; `identity`, `expired`. Broker roles: `broker-role` |
 | Backups | | `status`, `sort`; `run` |
 | Cold Storage | | `sort`; `chunk`, the chunk whose object's drawer is open |
 | Settings | the category, as a slug (`cold-storage`) | `setting`, the search bar's highlight |

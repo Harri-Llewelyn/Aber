@@ -20,7 +20,11 @@ const mint = (jti, daysAhead) => ({
   expires_at: new Date(NOW + daysAhead * DAY).toISOString(),
 })
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  // Show expired is kept in the address, so each case starts with it off.
+  window.history.replaceState(null, '', '/access-control/identities')
+})
 
 describe('tokenStatus with a denylist', () => {
   /**
@@ -128,6 +132,7 @@ describe("a machine identity's tokens, in its drawer", () => {
    */
   it('offers no Revoke on an expired token', () => {
     openWith([mint('old-one', -1)], new Set(['old-one']))
+    fireEvent.click(screen.getByRole('button', { name: 'Show expired (1)' }))
     expect(revokeOn('old-one')).toBeNull()
     expect(within(rowFor('old-one')).getByText('EXPIRED')).toBeTruthy()
   })
@@ -234,6 +239,66 @@ describe("a machine identity's tokens, in its drawer", () => {
   })
 })
 
+/**
+ * Expired tokens are left off the list until Show expired is on, as the tab's Show withdrawn leaves
+ * withdrawn identities off: the same control, worded the same, with the count it would add, pressed
+ * while on, and kept in the address. The section's sentence is about every token, shown or not.
+ */
+describe("a machine identity's tokens: Show expired", () => {
+  const jtis = () => [...document.querySelectorAll('.identity-tokens-table tbody tr')].map(r => r.dataset.jti)
+  const toggle = () => screen.queryByRole('button', { name: /^Show expired/ })
+  const detail = () => document.querySelector('.identity-tokens-detail').textContent
+
+  it('hides the expired by default, and counts them on the toggle', () => {
+    const mints = [mint('live', 10), mint('pulled', 20), mint('lapsed', -1), mint('older', -30)]
+    openWith(mints, new Set(['pulled']))
+    expect(jtis()).toEqual(['pulled', 'live'])
+    expect(toggle()).toHaveAccessibleName('Show expired (2)')
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(toggle()).toHaveClass('btn', 'btn-sm', 'btn-ghost', 'context-action')
+    expect(toggle().closest('.context-buttons')).toBeTruthy()
+    // About every token, the hidden two among them.
+    expect(detail()).toBe(tokenStatusDetail(tokenStatus(mints, NOW, new Set(['pulled'])), NOW))
+  })
+
+  it('shows them when pressed, reads as pressed, and keeps the choice in the address', () => {
+    openWith([mint('live', 10), mint('lapsed', -1)])
+    fireEvent.click(toggle())
+    expect(jtis()).toEqual(['live', 'lapsed'])
+    expect(within(rowFor('lapsed')).getByText('EXPIRED')).toBeTruthy()
+    expect(toggle()).toHaveAccessibleName('Show expired (1)')
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true')
+    expect(toggle()).toHaveClass('btn-primary')
+    expect(new URLSearchParams(window.location.search).get('expired')).toBe('1')
+
+    fireEvent.click(toggle())
+    expect(jtis()).toEqual(['live'])
+    expect(window.location.search).toBe('')
+  })
+
+  it('offers no toggle when no token has expired', () => {
+    openWith([mint('live', 10), mint('pulled', 20)], new Set(['pulled']))
+    expect(toggle()).toBeNull()
+    expect(jtis()).toEqual(['pulled', 'live'])
+  })
+
+  /** Every token expired: no empty table, but a sentence that says so, with the toggle beside it. */
+  it('says no token is active or revoked when every one has expired, with the toggle', () => {
+    const mints = [mint('lapsed', -1), mint('pulled-then-lapsed', -2)]
+    openWith(mints, new Set(['pulled-then-lapsed']))
+    expect(document.querySelector('.identity-tokens-table')).toBeNull()
+    expect(screen.getByText('No token is active or revoked.')).toHaveClass('context-field-empty')
+    expect(toggle()).toHaveAccessibleName('Show expired (2)')
+    // The sentence still says what became of them: the last one lapsed.
+    expect(detail()).toBe(tokenStatusDetail(tokenStatus(mints, NOW, new Set(['pulled-then-lapsed'])), NOW))
+    expect(detail()).toMatch(/^The last token expired on /)
+
+    fireEvent.click(toggle())
+    expect(jtis()).toEqual(['lapsed', 'pulled-then-lapsed'])
+    expect(screen.queryByText('No token is active or revoked.')).toBeNull()
+  })
+})
+
 describe("a machine identity's tokens: sorting by a column (#801)", () => {
   /** Issued `issuedDaysAgo` days before NOW (null: no record of when), expiring `daysAhead` after. */
   const token = (jti, issuedDaysAgo, daysAhead) => ({
@@ -244,7 +309,11 @@ describe("a machine identity's tokens: sorting by a column (#801)", () => {
   // Newest expiry first by default: undated, pulled (revoked), live, lapsed (expired).
   const MINTS = [token('live', 2, 10), token('lapsed', 40, -1), token('pulled', 20, 30), token('undated', null, 60)]
 
-  const open = () => openWith(MINTS, new Set(['pulled']))
+  /** With the expired shown, as a link with `?expired=1` opens it, so every state is in the list. */
+  const open = (search = '?expired=1') => {
+    window.history.replaceState(null, '', `/access-control/identities${search}`)
+    return openWith(MINTS, new Set(['pulled']))
+  }
   const jtis = () => [...document.querySelectorAll('.identity-tokens-table tbody tr')].map(r => r.dataset.jti)
   const sortBy = (label) => fireEvent.click(screen.getByRole('button', { name: label }))
 
@@ -272,14 +341,13 @@ describe("a machine identity's tokens: sorting by a column (#801)", () => {
   })
 
   it('sorts by expiry, soonest first, and leaves the page address alone', () => {
-    window.history.replaceState(null, '', '/access-control/identities?sort=-tokens')
-    open()
+    open('?sort=-tokens&expired=1')
 
     sortBy('Expires')
     expect(jtis()).toEqual(['lapsed', 'live', 'pulled', 'undated'])
     sortBy('Expires')
     expect(jtis()).toEqual(['undated', 'pulled', 'live', 'lapsed'])
-    expect(window.location.pathname + window.location.search).toBe('/access-control/identities?sort=-tokens')
+    expect(window.location.pathname + window.location.search).toBe('/access-control/identities?sort=-tokens&expired=1')
   })
 
   /** Each identity's list starts in its own order: the drawer moving to another forgets the sort. */

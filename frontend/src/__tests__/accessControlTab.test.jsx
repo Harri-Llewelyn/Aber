@@ -906,7 +906,10 @@ describe('AccessControlTab', () => {
     expect(open.querySelector('.identity-tokens-table')).toBeNull()
   })
 
-  /** Every token expired or revoked: 0 active, and the drawer lists them with the date it lapsed. */
+  /**
+   * Every token expired: 0 active, and the drawer says when the last lapsed, with the expired one
+   * behind Show expired.
+   */
   it('reads 0 active when every recorded token has lapsed', async () => {
     api.listGatewayCredentials.mockResolvedValue([])
     api.listServiceTokens.mockResolvedValue(new Map([[
@@ -918,6 +921,8 @@ describe('AccessControlTab', () => {
     await screen.findByText('0 active')
     const open = await openIdentity('Read-only API client')
     expect(open.querySelector('.identity-tokens-detail')).toHaveTextContent(/The last token expired on/)
+    expect(within(open).getByText('No token is active or revoked.')).toBeTruthy()
+    fireEvent.click(within(open).getByRole('button', { name: 'Show expired (1)' }))
     expect(within(open).getByText('EXPIRED')).toBeTruthy()
   })
 

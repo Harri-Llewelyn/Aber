@@ -137,7 +137,8 @@ An app such as Grafana can sign a person in with their Aber account. The first t
 - **Edit Details** changes the name or purpose of an identity created on this page. What it holds is fixed when it is created, because a wider grant would apply to every token already issued for it.
 - **Issue Token** signs a long-lived token for the identity. It shows the token once, with its expiry and its token ID. Issuing another **adds** a credential; it does not replace the first.
 - **Copy Command** copies a command to run from a shell. Three identities keep their keys in the deployment's environment. They have no **Issue Token**, and their **Copy Command** copies the rotation command. For every other identity, it copies the mint command, which is the way in when nobody can sign in to this page.
-- **Tokens**, on the row, shows how many tokens are still valid, such as **2 active**. The drawer lists every recorded token, including expired and revoked ones, with when each was issued and expires.
+- **Tokens**, on the row, shows how many tokens are still valid, such as **2 active**. The drawer lists the active and revoked ones, with when each was issued and expires.
+- Expired tokens are hidden in the drawer. Select **Show expired** to list them too. The button shows how many there are, and appears only while there are some. If every token has expired, the drawer says no token is active or revoked.
 - Each live token in the drawer has a **Revoke** button. A dialog asks first, naming the token. Select **Revoke Token** to do it; it cannot be undone. A revoked one reads **REVOKED**, and a lapsed one **EXPIRED**.
 - A dash under **Tokens** means no token is on record. That is not the same as none existing: the drawer says why.
 - **Aber warns before a token expires.** A 30- or 90-day token warns 7 days before it expires. A 7-day token warns when a quarter of its life is left, about 42 hours before.

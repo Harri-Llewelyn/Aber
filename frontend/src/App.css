@@ -8235,6 +8235,8 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .identity-holds { display: flex; gap: 5px; flex-wrap: wrap; }
 .identity-tokens-count { white-space: nowrap; }
 .identity-tokens-detail { margin: 2px 0 6px; font-size: 12px; color: var(--text-muted); }
+/* Show expired, the section's one button, between what the list says and the list it adds to. */
+.identity-tokens-toggle { margin: 6px 0 8px; }
 /* As tall as Revoke, so a row with a badge or a dash in its place is no shorter. */
 .identity-tokens-table td { white-space: nowrap; height: 46px; }
 /* The last header's sort arrow stays inside its label, so it ends where Revoke does. */
