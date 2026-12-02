@@ -97,8 +97,10 @@ git clone --branch v1.11.0 https://github.com/Harri-Llewelyn/Aber.git && cd Aber
 # Is the version published? The repository's Releases page lists every one.
 helm show chart oci://ghcr.io/harri-llewelyn/aber/aber --version 1.11.0
 
-# Once per cluster: cert-manager and the internal CA (TLS, steps 0 and 1, below).
-kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.16.2/cert-manager.yaml
+# Once per cluster: cert-manager, checked before it is applied, and the internal CA (TLS, steps 0
+# and 1, below).
+curl -fsSLo cert-manager.yaml https://github.com/cert-manager/cert-manager/releases/download/v1.16.2/cert-manager.yaml
+echo "1d51cdecd442f1f5f89783e9e0169b95d372724da203cc75dd7a5c4e50a10ce6  cert-manager.yaml" | sha256sum -c - && kubectl apply -f cert-manager.yaml
 kubectl -n cert-manager wait --for=condition=Available deployment --all --timeout=300s
 kubectl apply -f deploy/k8s/internal-ca.yaml
 kubectl -n cert-manager wait --for=condition=Ready certificate/aber-ca --timeout=120s
@@ -542,9 +544,14 @@ does not create it, because the root's private key must outlive any release.
 #### 0. Install cert-manager — once per cluster
 
 ```bash
-kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.16.2/cert-manager.yaml
+curl -fsSLo cert-manager.yaml https://github.com/cert-manager/cert-manager/releases/download/v1.16.2/cert-manager.yaml
+echo "1d51cdecd442f1f5f89783e9e0169b95d372724da203cc75dd7a5c4e50a10ce6  cert-manager.yaml" | sha256sum -c - && kubectl apply -f cert-manager.yaml
 kubectl -n cert-manager wait --for=condition=Available deployment --all --timeout=300s
 ```
+
+**Check it before you apply it.** `sha256sum` checks that the download is the file cert-manager
+published, and only then is it applied. If it prints `FAILED`, or `curl` could not download the
+file, run the first two lines again.
 
 **Wait for it.** The webhook validates every `Certificate` and `ClusterIssuer`. If you apply the
 next step too early, it fails with `no endpoints available for service "cert-manager-webhook"`. That
