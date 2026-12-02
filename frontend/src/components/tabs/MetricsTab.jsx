@@ -871,12 +871,13 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
   const currentCatalog = catalog.filter(m => !m.deprecated && !isDerived(m))
   const derivedCatalog = catalog.filter(m => !m.deprecated && isDerived(m))
   const shownDerived = derivedCatalog.filter(m => matchesDerivedSearch(m, derivedSearch))
-  // Standard is any of its values. Its counts are over what the search and Unmapped let through, as
-  // every list filter's are; Unmapped's own count is over the whole active catalog.
+  // Standard is any of its values, and Unmapped a facet of one value, so every count is over what
+  // the search and the other filter let through: Unmapped's number is the rows pressing it shows.
   const { rows: activeCatalog, counts: facetCounts } = applyFacets(currentCatalog, [
     { key: 'standard', chosen: standardFilter, values: m => [standardFilterValue(m)] },
-  ], m => matchesCatalogSearch(m) && (!unmappedOnly || isUnmapped(m)))
-  const unmappedCount = currentCatalog.filter(isUnmapped).length
+    { key: 'unmapped', chosen: unmappedOnly ? [true] : [], values: m => (isUnmapped(m) ? [true] : []) },
+  ], matchesCatalogSearch)
+  const unmappedCount = facetCounts.unmapped.get(true) ?? 0
   // Its own tab, unfiltered: the search and the filters belong to the catalog tab.
   const deprecatedCatalog = catalog.filter(m => m.deprecated)
   // By name only, as the catalog's search: a match on a device name could be in a chip not shown.
@@ -1230,7 +1231,7 @@ export function MetricsTab({ showToast, hasPermission, pendingVocabularyEntry, o
                   counts={facetCounts.standard}
                   width="md"
                 />
-                <Tooltip text="Metrics with no semantic id. An AAS export writes them without one, so they cannot fill a Digital Nameplate field.">
+                <Tooltip text="Metrics with no semantic id. An AAS export writes them without one, so they cannot fill a Digital Nameplate field. Counted among those the other filters show.">
                   <button
                     type="button"
                     className={`btn btn-sm ${unmappedOnly ? 'btn-primary' : 'btn-ghost'}`}

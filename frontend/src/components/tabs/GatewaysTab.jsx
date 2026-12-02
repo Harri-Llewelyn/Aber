@@ -116,6 +116,9 @@ const STATUS_BAND_MS = 1e13
 /** The Release waiting toggle's one value: it is a facet, so it counts as the list filters do. */
 const WAITING = 'waiting'
 
+/** Has quarantined devices' one value, a facet as Release waiting is. */
+const QUARANTINED = 'quarantined'
+
 /**
  * The devices a gateway's counts count: all it serves but the archived ones. Replay lanes stay in,
  * because they are what the Playback gateway serves.
@@ -497,12 +500,14 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
   )
 
   // Each list filter is any of its values, and the filters combine with AND; each value's count is
-  // over what the other filters let through. The Playback gateway is counted whether or not it shows.
+  // over what the other filters let through, so a toggle's number is the rows pressing it shows.
+  // The Playback gateway is counted whether or not it shows; a device in quarantine shows it.
   const { rows: facetRows, counts: facetCounts } = applyFacets(gateways, [
     { key: 'lifecycle', chosen: lifecycle, values: lifecycleOf },
     { key: 'status', chosen: liveStatusFilter, values: g => [gatewayDisplayStatus(g)] },
     // The derived type, not `deployment`: Simulated and Host share a deployment.
     { key: 'type', chosen: kindFilter, values: g => [gatewayType(g)] },
+    { key: 'quarantine', chosen: quarantineOnly ? [QUARANTINED] : NONE, values: g => (gatewaysWithQuarantine.has(g.gateway_id) ? [QUARANTINED] : NONE) },
     { key: 'release', chosen: releaseOnly ? [WAITING] : NONE, values: g => (releaseWaits(g) ? [WAITING] : NONE) },
   ], (g) => {
     if (searchQuery) {
@@ -512,9 +517,9 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
         .filter(Boolean).join(' ').toLowerCase()
       if (!haystack.includes(q)) return false
     }
-    if (quarantineOnly && !gatewaysWithQuarantine.has(g.gateway_id)) return false
     return true
   })
+  const quarantinedCount = facetCounts.quarantine.get(QUARANTINED) || 0
   const releasesWaiting = facetCounts.release.get(WAITING) || 0
 
   // The Playback gateway is left off the list until its check is on. Something wrong with it, or a
@@ -720,19 +725,19 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
           tip="Stale is a gateway whose last heartbeat is older than 90 seconds."
         />
 
-        <Tooltip text="Gateways reporting devices held in quarantine. Several failing at once points at a misconfigured edge node.">
+        <Tooltip text="Gateways reporting devices held in quarantine. Several failing at once points at a misconfigured edge node. Counted among those the other filters show.">
           <button
             className={`btn btn-sm ${quarantineOnly ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => setQuarantineOnly(v => !v)}
             aria-pressed={quarantineOnly}
           >
-            <IconShieldAlert size={13} /> Has quarantined devices ({gatewaysWithQuarantine.size})
+            <IconShieldAlert size={13} /> Has quarantined devices ({quarantinedCount})
           </button>
         </Tooltip>
 
         {/* Offered only while a release waits, or while it is on; the count is what it would list. */}
         {(releasesWaiting > 0 || releaseOnly) && (
-          <Tooltip text="Gateways with a platform release waiting for approval, as a pull request in the gateway's repository.">
+          <Tooltip text="Gateways with a platform release waiting for approval, as a pull request in the gateway's repository. Counted among those the other filters show.">
             <button
               type="button"
               className={`btn btn-sm ${releaseOnly ? 'btn-primary' : 'btn-ghost'}`}
