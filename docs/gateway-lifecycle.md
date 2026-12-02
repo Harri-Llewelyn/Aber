@@ -117,7 +117,8 @@ ends anything: Remote to another type, or another type to Remote.
 ## Renaming, and the Sparkplug group
 
 A rename is not a lifecycle step in the database: it is one `UPDATE`, and nothing follows it. A gateway's
-Sparkplug group is the site's, and it keeps it: a change to any other group is refused, for every role.
+Sparkplug group is the site's: it is created under it and keeps it. A gateway created under any other
+group is refused, as is a change to one, for every role.
 The rows say so, so that a change which makes something follow either is a decision.
 
 | Step and type | Status | Setup token | Record | Broker | Forge | Drawer | Audit and toast |

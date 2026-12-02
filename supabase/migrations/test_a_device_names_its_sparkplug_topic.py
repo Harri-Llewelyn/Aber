@@ -78,14 +78,23 @@ class Base(unittest.TestCase):
     # -- fixtures, as the owner ----------------------------------------------------------------
 
     def make_gateway(self, group=GROUP):
-        """A gateway configured under `group`. Returns (id, sparkplug_id), its edge node id."""
+        """A gateway configured under `group`. Returns (id, sparkplug_id), its edge node id. Created while
+        the site's group is `group`, then set back, as a site that changes its group leaves a gateway
+        (0358 admits no other way)."""
         gateway_id = str(uuid.uuid4())
+        self.cur.execute("SELECT value #>> '{}' FROM public.system_settings WHERE key = 'sparkplug.group_id';")
+        site = self.cur.fetchone()[0]
+        self.cur.execute("UPDATE public.system_settings SET read_only = false WHERE key = 'sparkplug.group_id';")
+        self.cur.execute("UPDATE public.system_settings SET value = to_jsonb(%s::text) WHERE key = 'sparkplug.group_id';",
+                         (group,))
         self.cur.execute(
-            "INSERT INTO public.gateways (id, name, deployment, sparkplug_group) "
-            "VALUES (%s, %s, 'remote', %s) RETURNING sparkplug_id;",
-            (gateway_id, f"Test_0346_GW_{gateway_id[:8]}", group),
+            "INSERT INTO public.gateways (id, name, deployment) VALUES (%s, %s, 'remote') RETURNING sparkplug_id;",
+            (gateway_id, f"Test_0346_GW_{gateway_id[:8]}"),
         )
-        return gateway_id, self.cur.fetchone()[0]
+        edge_node = self.cur.fetchone()[0]
+        self.cur.execute("UPDATE public.system_settings SET value = to_jsonb(%s::text), read_only = true"
+                         " WHERE key = 'sparkplug.group_id';", (site,))
+        return gateway_id, edge_node
 
     def make_device(self, gateway_id, identity_source=None, reported_identity=None):
         """A registered device, as ingestion last resolved it. Returns (id, sparkplug_id)."""

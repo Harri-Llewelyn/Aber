@@ -802,14 +802,22 @@ class RenamingAndTheGroup(Lifecycle):
                 self.assertEqual(len(self.trail(gid)), rows)
 
     def test_a_token_redeemed_after_a_gateway_is_brought_back_carries_the_sites_group(self):
-        # A gateway moved to another group before 0358, which watches no INSERT. The site's group is the
-        # one change admitted.
+        # A gateway left under another group when the site changed its group: created while the site's
+        # group was that one, which is then set back. The site's group is the one change admitted (0358).
         gid = str(uuid.uuid4())
+        self.cur.execute("SELECT public.sparkplug_group_default() AS site;")
+        site = self.cur.fetchone()["site"]
+        self.cur.execute("UPDATE public.system_settings SET read_only = false WHERE key = 'sparkplug.group_id';")
+        self.cur.execute("UPDATE public.system_settings SET value = to_jsonb('Moved group'::text)"
+                         " WHERE key = 'sparkplug.group_id';")
         self.cur.execute(
-            "INSERT INTO public.gateways (id, name, description, deployment, status, sparkplug_group)"
-            " VALUES (%s, %s, 'gateway lifecycle suite', 'remote', 'OFFLINE', 'Moved group')"
-            " RETURNING sparkplug_id, public.sparkplug_group_default() AS site;", (gid, f"Test_Lifecycle_{gid[:8]}"))
-        planted = self.cur.fetchone()
+            "INSERT INTO public.gateways (id, name, description, deployment, status)"
+            " VALUES (%s, %s, 'gateway lifecycle suite', 'remote', 'OFFLINE') RETURNING sparkplug_id, sparkplug_group;",
+            (gid, f"Test_Lifecycle_{gid[:8]}"))
+        planted = dict(self.cur.fetchone(), site=site)
+        self.assertEqual(planted["sparkplug_group"], "Moved group")
+        self.cur.execute("UPDATE public.system_settings SET value = to_jsonb(%s::text), read_only = true"
+                         " WHERE key = 'sparkplug.group_id';", (site,))
         raw = self.issue_setup(gid)
         self.set_columns(gid, sparkplug_group=planted["site"])
         claimed = self.consume(raw)

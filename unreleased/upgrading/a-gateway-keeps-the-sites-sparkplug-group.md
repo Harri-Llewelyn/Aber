@@ -5,8 +5,8 @@ need do nothing.
 
 From 1.12.0, a gateway keeps the site's group, the one set at install as `ingestion.sparkplugGroup`
 ([#1229](https://github.com/Harri-Llewelyn/Aber/issues/1229)). Edit Details on the Gateways page has no
-**Sparkplug Group** field, and the database refuses a change to any other group, through the API too. A
-change back to the site's group is still accepted.
+**Sparkplug Group** field. The database refuses a gateway created under any other group, and a change to
+one, through the API too. A change back to the site's group is still accepted.
 
 #### What a gateway under another group does
 

@@ -1,10 +1,11 @@
 # suite:
 #   lanes: db
-#   why: 0358 -- a gateway keeps the site's Sparkplug group. A change to any other group is refused for
-#     every role that can write the row (an Administrator, a Shopfloor Manager, service_role and the owner),
-#     naming the gateway, the group asked for and the site's, and nothing moves; a write that sends the
-#     group the row has, or leaves it out, passes; a gateway under another group is brought back to the
-#     site's, once, with one audit row, and is moved nowhere else; and a replay changes nothing.
+#   why: 0358 -- a gateway keeps the site's Sparkplug group. A gateway created under any other group, and a
+#     change to one, are refused for every role that can write the row (an Administrator, a Shopfloor
+#     Manager, service_role and the owner), naming the gateway, the group asked for and the site's, and
+#     nothing is written; a new gateway that names the site's group or none lands under it; a write that
+#     sends the group the row has, or leaves it out, passes; a gateway under another group is brought back
+#     to the site's, once, with one audit row, and is moved nowhere else; and a replay changes nothing.
 
 """
 A gateway keeps the site's Sparkplug group (0358).
@@ -13,12 +14,13 @@ A gateway keeps the site's Sparkplug group (0358).
 
 Requires a migrated Supabase database (54322 by default; `npm run test:db` starts a throwaway one).
 
-What is held here: refuse_moving_a_gateway_to_another_group() refuses an UPDATE that changes
-gateways.sparkplug_group to anything but the site's group (sparkplug_group_default()), whoever runs it:
-the dashboard's PATCH as an Administrator or a Shopfloor Manager, service_role and the owner alike. The
-refusal is check_violation, as the table's other guards are, and says what was asked and what the site's
-group is. A gateway a site moved to another group before 0358 is planted by an INSERT, which the guard
-does not watch, and is set back to the site's group as a person would through the API.
+What is held here: refuse_a_gateway_outside_the_sites_group() refuses an INSERT that names, and an UPDATE
+that changes gateways.sparkplug_group to, anything but the site's group (sparkplug_group_default()),
+whoever runs it: the dashboard's POST and PATCH as an Administrator or a Shopfloor Manager, service_role
+and the owner alike. The refusal is check_violation, as the table's other guards are, and says what was
+asked and what the site's group is. A gateway under another group is planted as a site that changed its
+group leaves one: created while the site's group was that one, which is then set back. It is brought back
+to the site's group as a person would through the API.
 
 EVERY TEST ROLLS BACK.
 """
@@ -60,7 +62,7 @@ class Base(unittest.TestCase):
         self.addCleanup(self.conn.close)
         self.addCleanup(self.conn.rollback)
         self.cur = self.conn.cursor()
-        self.cur.execute("SELECT to_regprocedure('public.refuse_moving_a_gateway_to_another_group()') IS NOT NULL;")
+        self.cur.execute("SELECT to_regprocedure('public.refuse_a_gateway_outside_the_sites_group()') IS NOT NULL;")
         if not self.cur.fetchone()[0]:
             self.skipTest("0358 is not applied to this database")
         for role, user_id in ROLES.items():
@@ -74,13 +76,34 @@ class Base(unittest.TestCase):
         self.site = self.cur.fetchone()[0]
 
     def gateway(self, group=None):
-        """A Host gateway, under the site's group unless `group` names another, as INSERT allows; its id."""
+        """A Host gateway, under the site's group unless `group` names another; its id. One under another
+        group is created while the site's group is that one, which is then set back: the one way such a
+        row comes to be since 0358, left behind when a site changes its group."""
         gid = str(uuid.uuid4())
-        self.cur.execute(
-            "INSERT INTO public.gateways (id, name, deployment, sparkplug_group)"
-            " VALUES (%s, %s, 'host', coalesce(%s, public.sparkplug_group_default()));",
-            (gid, f"Test_0358_{gid[:8]}", group))
+        if group:
+            self.site_group(group)
+        self.cur.execute("INSERT INTO public.gateways (id, name, deployment) VALUES (%s, %s, 'host');",
+                         (gid, f"Test_0358_{gid[:8]}"))
+        if group:
+            self.site_group(self.site)
         return gid
+
+    def site_group(self, group):
+        """The site's group made `group`, past its read-only guard, as the owner."""
+        self.cur.execute("UPDATE public.system_settings SET read_only = false WHERE key = 'sparkplug.group_id';")
+        self.cur.execute("UPDATE public.system_settings SET value = to_jsonb(%s::text) WHERE key = 'sparkplug.group_id';",
+                         (group,))
+        self.cur.execute("UPDATE public.system_settings SET read_only = true WHERE key = 'sparkplug.group_id';")
+
+    def create(self, who, group):
+        """A gateway created by `who` naming `group`, or none; the rows it wrote, as run_as() answers."""
+        gid = str(uuid.uuid4())
+        if group is None:
+            sql, args = "INSERT INTO public.gateways (id, name) VALUES (%s, %s);", (gid, f"Test_0358_{gid[:8]}")
+        else:
+            sql, args = ("INSERT INTO public.gateways (id, name, sparkplug_group) VALUES (%s, %s, %s);",
+                         (gid, f"Test_0358_{gid[:8]}", group))
+        return gid, self.run_as(who, sql, args)
 
     def run_as(self, who, sql, args=()):
         """One statement as `who`: a role's name (service_role, the owner) or a person's id, as PostgREST
@@ -147,6 +170,34 @@ class AnotherGroup(Base):
         self.assertEqual(self.group_of(gid), self.site)
 
 
+class ANewGateway(Base):
+    def test_one_created_under_another_group_is_refused_for_every_role_and_nothing_is_written(self):
+        for who in (ROLES["Administrator"], ROLES["Shopfloor_Manager"], "service_role", "owner"):
+            with self.subTest(who=who):
+                with self.assertRaises(psycopg2.errors.CheckViolation):
+                    self.create(who, ELSEWHERE)
+                self.cur.execute("SELECT count(*) FROM public.gateways WHERE name LIKE 'Test_0358_%%'"
+                                 "   AND sparkplug_group = %s;", (ELSEWHERE,))
+                self.assertEqual(self.cur.fetchone(), (0,))
+
+    def test_the_refusal_names_the_gateway_the_group_asked_for_and_the_sites(self):
+        with self.assertRaises(psycopg2.errors.CheckViolation) as caught:
+            self.run_as(ROLES["Shopfloor_Manager"],
+                        "INSERT INTO public.gateways (name, sparkplug_group) VALUES ('Test_0358_new', %s);", (ELSEWHERE,))
+        self.assertEqual(caught.exception.diag.message_primary,
+                         f'gateway "Test_0358_new" cannot be created under the Sparkplug group "{ELSEWHERE}". '
+                         f'Every gateway on this site publishes under the site\'s group, "{self.site}".')
+        self.assertEqual(caught.exception.diag.message_hint,
+                         f'Leave sparkplug_group out of the new gateway: it takes "{self.site}".')
+
+    def test_one_that_names_the_sites_group_or_none_lands_under_it(self):
+        for group in (self.site, None):
+            with self.subTest(group=group):
+                gid, written = self.create(ROLES["Shopfloor_Manager"], group)
+                self.assertEqual(written, 1)
+                self.assertEqual(self.group_of(gid), self.site)
+
+
 class TheGroupItHas(Base):
     def test_a_write_that_sends_the_group_the_row_has_passes(self):
         gid = self.gateway()
@@ -191,7 +242,7 @@ class Replay(Base):
     def test_a_replay_leaves_one_trigger_and_the_same_refusal(self):
         query = ("SELECT t.tgname, pg_get_triggerdef(t.oid), p.prosrc FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid"
                  " WHERE t.tgrelid = 'public.gateways'::regclass AND t.tgfoid ="
-                 " 'public.refuse_moving_a_gateway_to_another_group()'::regprocedure;")
+                 " 'public.refuse_a_gateway_outside_the_sites_group()'::regprocedure;")
         self.cur.execute(query)
         before = self.cur.fetchall()
         self.assertEqual(len(before), 1)
@@ -201,6 +252,8 @@ class Replay(Base):
         self.cur.execute(query)
         self.assertEqual(self.cur.fetchall(), before)
         self.assertRefused(ROLES["Shopfloor_Manager"], self.gateway(), ELSEWHERE)
+        with self.assertRaises(psycopg2.errors.CheckViolation):
+            self.create(ROLES["Shopfloor_Manager"], ELSEWHERE)
 
 
 if __name__ == "__main__":

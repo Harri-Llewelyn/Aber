@@ -293,11 +293,15 @@ class TestWhoMayChangeAGatewaysGroup(unittest.TestCase):
                 self.assertEqual(self.group(), self.registered)
 
     def test_a_manager_sets_one_under_another_group_back_and_the_change_is_audited(self):
-        # Moved before 0358, which watches no INSERT.
-        self.cur.execute(
-            "INSERT INTO public.gateways (id, name, sparkplug_group) VALUES (%s, 'Group_Moved_Gateway', 'Plant-B')",
-            (self.MOVED,),
-        )
+        # Left under another group when the site changed its group: created while the site's group was
+        # Plant-B, which is then set back (0358 admits a new gateway under the site's group alone).
+        self.cur.execute("UPDATE public.system_settings SET read_only = false WHERE key = %s", (SETTING_KEY,))
+        self.cur.execute("UPDATE public.system_settings SET value = to_jsonb('Plant-B'::text) WHERE key = %s",
+                         (SETTING_KEY,))
+        self.cur.execute("INSERT INTO public.gateways (id, name) VALUES (%s, 'Group_Moved_Gateway')", (self.MOVED,))
+        self.cur.execute("UPDATE public.system_settings SET value = to_jsonb(%s::text), read_only = true WHERE key = %s",
+                         (self.registered, SETTING_KEY))
+        self.assertEqual(self.group(self.MOVED), "Plant-B")
         self.assertEqual(self.change_group_as("Shopfloor_Manager", self.registered, self.MOVED), 1)
         self.assertEqual(self.group(self.MOVED), self.registered)
         self.cur.execute(

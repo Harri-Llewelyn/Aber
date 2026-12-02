@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * the rule rather than the constraint's name.
  */
 
-// refuse_moving_a_gateway_to_another_group()'s words (0358), as PostgREST hands them on.
+// refuse_a_gateway_outside_the_sites_group()'s words (0358), as PostgREST hands them on.
 const MOVED = {
   code: '23514',
   message: 'the Sparkplug group of gateway "Line_A" cannot be changed to "Plant-B". Every gateway on this site publishes under the site\'s group, "Aber".',
