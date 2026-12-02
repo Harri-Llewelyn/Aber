@@ -9546,7 +9546,8 @@ components:
         val_string: { type: string, nullable: true }
         val_bool: { type: boolean, nullable: true }
         datatype: { type: integer, nullable: true, example: 12, description: 'Sparkplug B datatype code (9 Float, 10 Double, 11 Boolean, 12 String, …).' }
-        updated_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time, description: 'When the platform stored the value, by the database''s clock.' }
+        stated_at: { type: string, format: date-time, nullable: true, description: 'When the device stated the value, by its own clock: the metric''s timestamp in the DBIRTH, else the payload''s. Null on a row stored before 1.12.0, until the device births again.' }
 
     AuditTrailEntry:
       type: object

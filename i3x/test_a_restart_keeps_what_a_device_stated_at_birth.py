@@ -2,8 +2,8 @@
 #   lanes: unit
 #   why: After a restart, a metric a device states only at its DBIRTH keeps its value. Ingestion keeps
 #     a birth's values in asset_config, not the historian, so the fill reads asset_config as the caller
-#     for each component the device's last DBIRTH declared and telemetry_latest lacks, at the time the
-#     birth was stored. The metric and the device's Nameplate then match the AAS shell, which reads the
+#     for each component the device's last DBIRTH declared, at the time the device stated it, else the
+#     time it was stored. The metric and the device's Nameplate then match the AAS shell, which reads the
 #     same row. A birth value is Good only while the birth is shown current: the historian's raw
 #     samples begin before it, so a DDATA since would be there, and it is the device's newest stored
 #     birth. Otherwise it is Uncertain, until the device publishes the metric again. Nothing is taken
@@ -117,7 +117,8 @@ class TestABirthValueIsKept(_Restarted):
         pg = Postgrest(rows_for([SERIAL, SPEED], [birth(SERIAL, "SN-BIRTH"), birth(SPEED, 900.0)],
                                 telemetry=[(SPEED, 1200.0, "2026-11-28T08:00:00+00:00")]))
         self.assertEqual(self.metric(pg, SERIAL), ("SN-BIRTH", "Good", "2026-11-27T10:00:00Z"))
-        # A metric the historian holds is its newest sample, not its birth value.
+        # The historian's sample is the newer of the two: a birth stored with no time of the
+        # device's is never newer than a sample.
         self.assertEqual(self.metric(pg, SPEED), (1200.0, "Good", "2026-11-28T08:00:00Z"))
         device = self.read(pg, DEVICE, maxDepth=0)[DEVICE]
         self.assertEqual((device["value"], device["quality"]), ({SERIAL: "SN-BIRTH", SPEED: 1200.0}, "Good"))
@@ -190,11 +191,12 @@ class TestTheBirthsAreRead(_Restarted):
         self.read(pg, DEVICE)
         self.assertEqual(len(pg.reads("asset_config")), 1, "a filled device was read again")
 
-    def test_not_when_the_historian_holds_every_declared_component(self):
+    def test_even_when_the_historian_holds_every_declared_component(self):
+        # A later birth may have restated a sample's value, so the birth is weighed against it.
         pg = Postgrest(rows_for([SPEED], [birth(SPEED, 900.0)],
                                 telemetry=[(SPEED, 1200.0, "2026-11-28T08:00:00+00:00")]))
         self.read(pg, DEVICE)
-        self.assertEqual(pg.reads("asset_config"), [])
+        self.assertEqual(len(pg.reads("asset_config")), 1)
 
     def test_nothing_is_taken_from_a_birth_while_the_historian_cannot_be_read(self):
         pg = Postgrest(rows_for([SERIAL], [birth(SERIAL, "SN-BIRTH")]), failing=["telemetry_latest"])

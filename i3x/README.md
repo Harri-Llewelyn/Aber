@@ -254,7 +254,8 @@ The mappings that are decisions rather than mechanics:
     [`nameplate-fields.json`](../test-harness/fixtures/nameplate-fields.json) holds `shell.ts` and
     `address_space.py` to one answer, case by case, and mirror check 187 holds the ids they join on.
   - **A published value is the one its metric serves.** That is the metric component's current value,
-    filled after a restart from `telemetry_latest`, else from the birth the shell reads. For a field a
+    filled after a restart with the newer of its `telemetry_latest` sample and the birth the shell
+    reads. For a field a
     device states only at birth, the two are one value: ingestion keeps a DBIRTH's values in
     `asset_config`, not the historian, and the fill reads them there. Each is kept
     here until the device publishes it again, as its metric's value is. The metric that answers a
@@ -344,7 +345,7 @@ The mappings that are decisions rather than mechanics:
     was never published is `GoodNoData` on its own and absent from a map that is `Good`.
   - A value filled from the device's stored birth after a restart is shown current when both hold:
     - The historian's raw samples begin before the birth (`telemetry_horizons`). So a DDATA that
-      changed the metric since would be in `telemetry_latest`, which lacks it.
+      changed the metric since would be in `telemetry_latest`, and would be the newer.
     - It is from the device's newest stored birth. So no later birth declared the metric without
       a value.
 
@@ -406,17 +407,24 @@ is offline. If the read fails, what the cache lacks is `Bad` ("unavailable due t
 map holding the rest is `Uncertain`, and the next request tries again. The filled values are
 served only as cached values are, for an element the caller's own address space contains.
 
-**A value a device states only at its birth is read from the birth.** Ingestion writes a DBIRTH's
+**A value a device states at its birth is read from the birth.** Ingestion writes a DBIRTH's
 values to `asset_config` and only DDATA to the historian, so a serial number or a firmware version
 is in no stored series. After a complete `telemetry_latest` read, each component the device's last
-DBIRTH declared that the historian lacks is read from `asset_config`, as the caller, at the time
-the birth was stored (`updated_at`). That is one read for the devices still lacking one, capped at
-5000 rows. A read that comes back full takes nothing, since it may not hold a device's newest birth,
-and is tried again on the next request. Every caller i3X serves may read `asset_config`, as it may
-read `devices`: its row security admits any authenticated caller. A value it fills is `Good` only
-while the birth is shown current (the table above), and `Uncertain` otherwise. Nothing is taken
-from a birth while the historian cannot be read, since a DDATA it holds may have changed the value.
-If this read fails, what the cache lacks is `Bad`, as above.
+DBIRTH declared is read from `asset_config` too, as the caller. That is one read for those devices,
+capped at 5000 rows. A read that comes back full takes nothing from a birth, since it may not hold
+a device's newest birth, and is tried again on the next request. Every caller i3X serves may read
+`asset_config`, as it may read `devices`: its row security admits any authenticated caller.
+
+**The newer of the birth and the sample is served, by the device's clock.** Ingestion stores each
+birth value with the time the device stated it at (`stated_at`: the metric's timestamp, else the
+payload's), as it stores a DDATA sample at its own. So a value a later birth restated is the
+birth's, at that time. A sample since the birth, or at the same time, is the sample's. A row
+ingestion stored before it kept that time has no `stated_at` and is never the newer. A component
+only such a row holds is filled at the time it was stored (`updated_at`). A birth value is `Good`
+only while the birth is shown current (the table above), and `Uncertain` otherwise. Nothing is
+taken from a birth while the historian cannot be read, since a DDATA it holds may be the newer. If
+the birth read fails, nothing is taken for those components from either: what the cache lacks is
+`Bad`, as above, and the next request reads both again.
 
 **Staged updates carry the same quality.** The MQTT thread never reads PostgREST. It keeps a small
 liveness map from NBIRTH, NDATA, NDEATH, DBIRTH and DDEATH, and the device and gateway rows the
@@ -1139,7 +1147,7 @@ and discover it during their own integration.
 | Replicas | **Exactly one, always.** `replicas: 1` with `strategy: Recreate` is a correctness constraint, not tuning — see [`templates/apps/i3x-service.yaml`](../deploy/helm/aber/templates/apps/i3x-service.yaml) |
 | Endpoint reachability across a restart | **None.** `Recreate` stops the old pod before starting the new one, so there is a window with no i3X endpoint at all rather than a degraded one |
 | Subscription survival across a restart | **None.** Queues, sequence numbers and open SSE streams are process memory |
-| Current values immediately after a restart | **Filled on the first read.** The MQTT cache refills from `spBv1.0/#` as devices publish, and the first `/objects/value` naming a device fills what it lacks from `telemetry_latest`, with each sample's stored time ([Address space](#address-space)). A metric the device's last DBIRTH declared that the historian lacks is filled from the stored birth (`asset_config`), at the time it was stored: `Good` while the birth is shown current, `Uncertain` otherwise. A metric the historian holds is its newest sample, even where a later birth restated it ([Known limitations](#known-limitations)). Only a metric that neither holds is `GoodNoData` until it next changes. A subscription registration fills the devices it names the same way, so the first map staged for one is complete |
+| Current values immediately after a restart | **Filled on the first read.** The MQTT cache refills from `spBv1.0/#` as devices publish, and the first `/objects/value` naming a device fills what it lacks from `telemetry_latest`, with each sample's stored time ([Address space](#address-space)). A metric the device's last DBIRTH declared is read from the stored birth (`asset_config`) too, and the newer of the birth value and the sample is served, by the device's clock: a birth value is `Good` while the birth is shown current, `Uncertain` otherwise. A device clock that jumped back can misorder the two ([Known limitations](#known-limitations)). Only a metric that neither holds is `GoodNoData` until it next changes. A subscription registration fills the devices it names the same way, so the first map staged for one is complete |
 | Metadata and history across a restart | **Unaffected.** Neither is held here — metadata is PostgREST's and history is TimescaleDB's, so a restart cannot lose either |
 | Client contract | `/subscriptions/sync` and `/subscriptions/stream` answer **404** for a subscriptionId this process has never seen. Create a new subscription |
 | Subscription limits | **20 per principal, 500 in total, 50 open streams**, each set in the chart. Past one, `POST /subscriptions` or `/subscriptions/stream` answers **429** naming the limit. Each subscription queues **500 batches**, a principal's queues **32 MiB** and the server's **128 MiB**; past any of them the oldest drop and `/sync` answers **206** ([Memory](#memory)). A principal is the token's `sub`, so every token minted for one service principal shares its 20 |
@@ -1323,13 +1331,14 @@ than minutes, and why `0` disables the cache outright.
   the birth is older than the raw samples, since a DDATA older than them may have changed it. A
   device's history maps leave it out until it changes too, unless the read before the
   window reaches into a rollup and meets it there ([History](#history)).
-- **After a restart, a value a later birth restated reads as the older DDATA sample**, until the
-  device publishes it again. Say a device sent a metric in a DDATA, then rebirthed with a new
-  value. The fill serves the DDATA sample, `Good`, while the AAS shell shows the birth value. The
-  fill reads the stored birth only for a metric the historian lacks, because it cannot order the
-  two. A sample's time is the device's clock. A stored birth's `updated_at` is when the database
-  wrote it, since ingestion keeps no birth time with the values. A birth this process hears after
-  the restart is served as it arrives.
+- **After a restart, the fill orders a stored birth and a sample by the device's clock**, so a
+  clock that jumped back between the two misorders them, until the device publishes the metric
+  again. Say a device sent a metric in a DDATA, its clock was then set back an hour, and it
+  rebirthed with a new value. The birth's time is earlier than the sample's, so the fill serves
+  the older DDATA sample, `Good`, while the AAS shell shows the birth value. A steady clock, fast or
+  slow, orders them rightly. A birth stored before ingestion kept the device's time is never the
+  newer, so until that device births again the fill serves a sample over it. A birth this process
+  hears after the restart is served as it arrives.
 - **Writes are not implemented, and that is a decision rather than a gap.** `PUT /objects/value`
   answers 405 and `/info` declares `update.current: false`. A server that does not implement the
   verb cannot be talked into it.
