@@ -29,7 +29,6 @@ const TABLES = {
   },
   'components/common/SiteVocabularyPanel.jsx': { sortable: 1 },
   'components/modals/AssetConfigModal.jsx': { sortable: 2 },
-  'components/modals/ServiceTokenInventoryModal.jsx': { sortable: 1 },
   'components/modals/StartPlaybackModal.jsx': {
     sortable: 0,
     fixed: ['A form: each device in the capture, in the capture\'s order, mapped onto a target device.']
@@ -75,11 +74,12 @@ const TABLES = {
   'components/tabs/CaptureTab.jsx': { sortable: 1 },
   'components/tabs/CellsTab.jsx': { sortable: 1 },
   'components/tabs/ColdStorageTab.jsx': { sortable: 1 },
-  'components/tabs/DevicesTab.jsx': { sortable: 2 },
+  'components/tabs/DevicesTab.jsx': { sortable: 3 },
   'components/tabs/EntitiesTab.jsx': { sortable: 3 },
   'components/tabs/GatewaysTab.jsx': { sortable: 1 },
   'components/tabs/HistoryAlerts.jsx': { sortable: 1 },
   'components/tabs/HistoryTab.jsx': { sortable: 4 },
+  'components/tabs/MachineIdentityDrawer.jsx': { sortable: 1 },
   'components/tabs/MetricsTab.jsx': { sortable: 4 },
   'components/tabs/NotificationsPanel.jsx': {
     sortable: 0,

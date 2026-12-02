@@ -715,8 +715,8 @@ export function supplementalIdsByMetric(
 /**
  * The semantic ids a shell built from these rows can reference, besides the nameplate template's:
  * those of the catalog metrics the attached schemas model, their further ids, and the schemas' own.
- * The loader reads `concept_definitions` for exactly these, so it must cover what buildEnvironment()
- * references.
+ * The loader reads `concept_definitions`, and every catalog row carrying one, for exactly these, so it
+ * must cover what buildEnvironment() references.
  */
 export function conceptIdsFor(
   rows: Pick<DeviceRecord, "catalog" | "schemas"> & Partial<Pick<DeviceRecord, "supplemental">>,
@@ -748,6 +748,7 @@ export interface DeviceRecord {
   device: Record<string, unknown>;
   config: Record<string, unknown>[];
   links: { schema_id: string; submodel_key: string | null }[];
+  /** The catalog rows catalogNamesFor() names, and every row that carries an id conceptIdsFor() names. */
   catalog: Record<string, unknown>[];
   gateway: Record<string, unknown> | null;
   nameplate: Record<string, unknown> | null;
@@ -757,7 +758,7 @@ export interface DeviceRecord {
   schemas: Record<string, unknown>[];
   /** A replay lane's original's schemas, which its derived metrics come from. Absent, they come from `schemas`. */
   derivedSchemas?: Record<string, unknown>[];
-  /** The further semantic ids of the catalog's metrics, as `metric_semantic_ids` holds them. */
+  /** The further semantic ids of the catalog rows catalogNamesFor() names, as `metric_semantic_ids` holds them. */
   supplemental?: SupplementalSemanticId[];
   /** `concept_definitions` rows for the ids conceptIdsFor() names. */
   definitions: ConceptDefinition[];
@@ -765,7 +766,7 @@ export interface DeviceRecord {
   sources?: ConceptSource[];
   /** The imported site vocabularies' concepts for the same ids, each with the file it comes from. */
   siteConcepts?: SiteConcept[];
-  /** The files the catalog's metrics link to (`metric_catalog.site_vocabulary_id`), for the KPI split. */
+  /** The files the same rows link to (`metric_catalog.site_vocabulary_id`), for the KPI split. */
   siteVocabularies?: SiteVocabularyRef[];
   /** Where the device's live readings can be read. Only a worker given LIVE_ENDPOINTS loads it. */
   interfaces?: LiveInterfaces;
@@ -891,10 +892,72 @@ export async function loadLiveInterfaces(
   };
 }
 
+/** Values in one `in.()` filter, so a long list never makes a URL too long for the gateway. */
+export const VALUES_PER_READ = 100;
+
+/** `items` in runs of `size`, in order. */
+export function chunks<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
 /**
- * Read every row one device's shell is composed from, or null when there is no such device. The eight
- * independent reads run in parallel, since the REST API hits this per request; the schemas and then
- * the vocabulary definitions follow, because each needs the rows before it.
+ * Wider than `metric_catalog_name_format` (0001), never narrower: a name outside it cannot be in the
+ * catalog, and a birth's metric name may hold a quote or a comma that would break an `in.()` filter.
+ */
+const CATALOG_NAME = /^[\w/]+$/;
+
+/**
+ * The catalog names a shell reads its metrics by: those its schemas model, its last DBIRTH declared
+ * and `asset_config` holds, and the derived metrics its schemas name (a replay lane's original's
+ * too). Each once, sorted, and only names the catalog can hold.
+ */
+export function catalogNamesFor(
+  device: Record<string, unknown>,
+  config: Record<string, unknown>[],
+  schemas: Record<string, unknown>[],
+  derivedSchemas: Record<string, unknown>[] = [],
+): string[] {
+  const names = new Set<string>();
+  for (const schema of schemas) {
+    for (const name of modelledMetrics((schema.schema_definition as Record<string, unknown> | null) ?? null)) {
+      names.add(name);
+    }
+  }
+  for (const schema of [...schemas, ...derivedSchemas]) {
+    for (const name of Array.isArray(schema.derived_metrics) ? schema.derived_metrics : []) names.add(String(name));
+  }
+  for (const name of Array.isArray(device.last_birth_metrics) ? device.last_birth_metrics : []) names.add(String(name));
+  for (const row of config) if (row.metric_name) names.add(String(row.metric_name));
+  return [...names].filter((name) => CATALOG_NAME.test(name)).sort();
+}
+
+/**
+ * The rows of `table` whose `column` is one of `values`, VALUES_PER_READ values a read. Without
+ * rows from any read (an error, or a database that lacks the table) it is none, as one read was.
+ */
+async function rowsWhereIn<Row = Record<string, unknown>>(
+  client: Client,
+  table: string,
+  columns: string,
+  column: string,
+  values: string[],
+): Promise<Row[]> {
+  const reads = await Promise.all(
+    chunks(values, VALUES_PER_READ).map((chunk) => client.from(table).select(columns).in(column, chunk)),
+  );
+  return reads.some((read: { data: unknown }) => !read.data)
+    ? []
+    : reads.flatMap((read: { data: Row[] }) => read.data);
+}
+
+/**
+ * Read every row one device's shell is composed from, or null when there is no such device. The
+ * device's own rows come first, in parallel, since the REST API hits this per request; then the
+ * catalog rows they name, those rows' further ids, and the rows of every id the shell can reference,
+ * because each needs the rows before it. The catalog is never read whole: a page costs the same on a
+ * site with a large one.
  */
 export async function loadDeviceRecord(
   client: Client,
@@ -918,16 +981,13 @@ export async function loadDeviceRecord(
   const [
     { data: configRows },
     { data: linkRows },
-    { data: catalogRows },
     { data: gatewayRows },
     { data: nameplateRows },
     { data: templateRows },
     { data: elementRows },
-    { data: supplementalRows },
   ] = await Promise.all([
     client.from("asset_config").select("*").eq("asset_id", device.sparkplug_id),
     client.from("device_schemas").select("schema_id, submodel_key").eq("device_id", device.id),
-    client.from("metric_catalog").select("*"),
     device.gateway_id
       ? client.from("gateways").select("name,sparkplug_id").eq("id", device.gateway_id)
       : Promise.resolve({ data: [] }),
@@ -938,8 +998,6 @@ export async function loadDeviceRecord(
     client.from("idta_template_elements")
       .select("template_id, template_name, template_number, path, parent_path, ordinal, id_short, model_type, value_type, semantic_id, cardinality")
       .in("template_id", [NAMEPLATE_TEMPLATE_ID, CONTACT_INFORMATION_TEMPLATE_ID]),
-    // Without rows (an error, or a database that lacks the table) each metric exports its own id alone.
-    client.from("metric_semantic_ids").select("metric_id, semantic_id, semantic_id_type"),
   ]);
 
   const links = linkRows ?? [];
@@ -959,49 +1017,71 @@ export async function loadDeviceRecord(
     derivedSchemas = originalSchemas ?? [];
   }
 
-  // One query for every vocabulary definition the shell can use. Without rows (an error, or a
-  // database that lacks the view) each definition falls back to the catalog text.
-  const conceptIds = conceptIdsFor({
-    catalog: catalogRows ?? [],
-    schemas: schemaRows ?? [],
-    supplemental: supplementalRows ?? [],
-  });
-  // Started first, so it runs beside the definitions. Without rows (an error, or a database that lacks
-  // the view) no definition names its source.
-  const sourcesRequest = conceptIds.length > 0
-    ? client.from("concept_sources").select("semantic_id, source").in("semantic_id", conceptIds)
-    : Promise.resolve({ data: [] });
-  const { data: definitionRows } = conceptIds.length > 0
-    ? await client.from("concept_definitions").select("semantic_id, name, definition, standard")
-      .in("semantic_id", conceptIds)
-    : { data: [] };
-  const { data: sourceRows } = await sourcesRequest;
+  // The catalog rows the device's own rows name, and their further ids. Without rows (an error, or a
+  // database that lacks the table) each metric exports its own id alone.
+  const named = await rowsWhereIn(
+    client,
+    "metric_catalog",
+    "*",
+    "name",
+    catalogNamesFor(device, configRows ?? [], schemaRows ?? [], derivedSchemas),
+  );
+  const supplementalRows = await rowsWhereIn<SupplementalSemanticId>(
+    client,
+    "metric_semantic_ids",
+    "metric_id, semantic_id, semantic_id_type",
+    "metric_id",
+    named.map((m) => String(m.id)),
+  );
 
-  // The imported site vocabularies, for the same ids and for the files the catalog links to. Without
-  // rows (an error, or a database that lacks the tables) an id keeps its other definitions.
-  const { data: siteConceptRows } = conceptIds.length > 0
-    ? await client.from("site_vocabulary_concepts")
-      .select("semantic_id, preferred_name, definition, site_vocabularies(name, kind, standard_name, standard_edition, definitions_shareable)")
-      .in("semantic_id", conceptIds)
-    : { data: [] };
-  const linked = [...new Set((catalogRows ?? []).map((m: Record<string, unknown>) => m.site_vocabulary_id).filter(Boolean))];
-  const { data: siteVocabularyRows } = linked.length > 0
-    ? await client.from("site_vocabularies").select("id, name, kind, standard_name, standard_edition").in("id", linked)
-    : { data: [] };
+  // Every id the shell can reference, and for each: every catalog row that carries it, whichever
+  // device models it, so two shells describe one concept alike; its vocabulary definition (without
+  // rows, from an error or a database that lacks the view, the catalog text answers); the source of
+  // that definition; and the imported site vocabularies' concepts (without rows, an id keeps its
+  // other definitions). The files the device's metrics link to decide the KPI split.
+  const conceptIds = conceptIdsFor({ catalog: named, schemas: schemaRows ?? [], supplemental: supplementalRows });
+  const linked = [...new Set(named.map((m) => m.site_vocabulary_id).filter(Boolean).map(String))];
+  const none = Promise.resolve({ data: [] });
+  const byId = (table: string, columns: string) =>
+    conceptIds.length > 0 ? client.from(table).select(columns).in("semantic_id", conceptIds) : none;
+  const [
+    { data: carryingRows },
+    { data: definitionRows },
+    { data: sourceRows },
+    { data: siteConceptRows },
+    { data: siteVocabularyRows },
+  ] = await Promise.all([
+    byId("metric_catalog", "*"),
+    byId("concept_definitions", "semantic_id, name, definition, standard"),
+    byId("concept_sources", "semantic_id, source"),
+    byId(
+      "site_vocabulary_concepts",
+      "semantic_id, preferred_name, definition, site_vocabularies(name, kind, standard_name, standard_edition, definitions_shareable)",
+    ),
+    linked.length > 0
+      ? client.from("site_vocabularies").select("id, name, kind, standard_name, standard_edition").in("id", linked)
+      : none,
+  ]);
   const interfaces = await interfacesRequest;
+
+  // Each catalog row once: an id is unique, and so is a name.
+  const catalog = [
+    ...new Map([...named, ...(carryingRows ?? [])].map((m: Record<string, unknown>) => [String(m.id ?? m.name), m]))
+      .values(),
+  ];
 
   return {
     device,
     config: configRows ?? [],
     links,
-    catalog: catalogRows ?? [],
+    catalog,
     gateway: gatewayRows?.[0] ?? null,
     nameplate: nameplateRows?.[0] ?? null,
     templates: templateRows ?? [],
     elements: elementRows ?? [],
     schemas: schemaRows ?? [],
     ...(derivedSchemas ? { derivedSchemas } : {}),
-    supplemental: supplementalRows ?? [],
+    supplemental: supplementalRows,
     definitions: definitionRows ?? [],
     sources: sourceRows ?? [],
     siteConcepts: siteConceptRows ?? [],

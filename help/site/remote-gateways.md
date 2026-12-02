@@ -571,7 +571,7 @@ merge its own pull request.
   fifteen minutes.
 * **When a newer release arrives first**, Aber opens the newer pull request and closes its older one.
 * **A tag you chose yourself is left alone**: a branch, a commit, a pre-release such as
-  `v1.10.0-rc.1`, or a release newer than your Aber.
+  `vX.Y.Z-rc.1`, or a release newer than your Aber.
 * **If `main`'s `platform.yml` changes meanwhile**, the forge may report a conflict. Close Aber's pull
   request, and move the tag in a change of your own.
 * **If Aber cannot tell which line to change**, it opens nothing. The functions log says why.

@@ -15,9 +15,11 @@
 import {
   BASE_IRI,
   type BuiltShell,
+  chunks,
   OPC_MACHINERY,
   SPECIFIC_ASSET_ID_NAMES,
   type SpecificAssetId,
+  VALUES_PER_READ,
 } from "../_shared/aas/shell.ts";
 import { b64urlDecode, ClientMistake, identifierIn, json, paged, problem } from "./http.ts";
 import { buildShells, type Client, deviceCursor, devicePage, type DeviceScope, shellById } from "./shells.ts";
@@ -50,9 +52,6 @@ const PUBLISHED_AS: Record<string, string> = {
   [SPECIFIC_ASSET_ID_NAMES.serialNumber]: OPC_MACHINERY.SerialNumber,
   [SPECIFIC_ASSET_ID_NAMES.productUri]: OPC_MACHINERY.ProductInstanceUri,
 };
-
-/** Ids in one `in.()` filter, so a value many devices share never makes a URL too long for the gateway. */
-const IDS_PER_READ = 100;
 
 /** Candidates built at a time while a lookup looks for a page of matches. */
 const CANDIDATES_PER_ROUND = 20;
@@ -101,12 +100,6 @@ export function linksAskedFor(url: URL): AssetLink[] {
   return links;
 }
 
-function chunks<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-  return out;
-}
-
 async function rows(query: Anything): Promise<Record<string, unknown>[]> {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -124,7 +117,7 @@ async function indexedDevices(
   { lanes = false }: DeviceScope = {},
 ): Promise<string[]> {
   const ids: string[] = [];
-  for (const chunk of chunks([...new Set(values)], IDS_PER_READ)) {
+  for (const chunk of chunks([...new Set(values)], VALUES_PER_READ)) {
     const query = client.from("devices").select("id").in(column, chunk).eq("is_archived", false);
     const found = await rows(lanes ? query : query.is("shadow_of", null));
     ids.push(...found.map((row) => String(row.id)));
@@ -147,7 +140,7 @@ async function metricsPublishing(client: Client, semanticId: string, fallbacks: 
   ]);
   const furtherIds = further.map((row) => String(row.metric_id));
   const named = furtherIds.length > 0
-    ? (await Promise.all(chunks(furtherIds, IDS_PER_READ).map((chunk) =>
+    ? (await Promise.all(chunks(furtherIds, VALUES_PER_READ).map((chunk) =>
       rows(client.from("metric_catalog").select("name").in("id", chunk))
     ))).flat()
     : [];

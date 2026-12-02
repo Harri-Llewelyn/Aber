@@ -298,8 +298,8 @@ describe('GatewayBundleModal — confirm before issuing', () => {
   })
 
   /**
-   * And it looks shut: the `disabled` attribute changes nothing in this stylesheet, `.btn-disabled`
-   * is what greys it.
+   * And it looks shut: it carries `.btn-disabled`, the greyed look ActionButton gives a button that
+   * cannot go ahead.
    */
   it('looks refused while it is refusing', () => {
     api.downloadGatewayBundle.mockResolvedValue(bundleResponse())

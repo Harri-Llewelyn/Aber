@@ -142,12 +142,12 @@ describe('Prepare Replay Lanes', () => {
     await waitFor(() => expect(api.ensureShadowLanes).toHaveBeenCalledWith('cap-2'))
   }
 
-  it('says how many lanes are ready, for what, and opens them on the Devices page', async () => {
+  it('says how many lanes are ready, for what, and opens them on the Replay tab of the Devices page', async () => {
     api.ensureShadowLanes.mockResolvedValue({ [RECORDED]: 'dev770000000000400080000', [ALSO]: 'dev770000000000400080000' })
     const showToast = vi.fn()
     await prepare(showToast)
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('1 replay lane ready for Spindle 4.', 'success',
-      { to: `/devices?gateway=${TARGET.id}&replay=1` }))
+      { to: '/devices/replay' }))
     expect(showToast).toHaveBeenCalledTimes(1)
   })
 

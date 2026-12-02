@@ -3,7 +3,9 @@ import { api } from '../api'
 import { PERMISSION_UUIDS, REALTIME_ENABLED, refreshInterval } from '../constants'
 import { usePolling } from './usePolling'
 import { useRealtimeTable } from './useRealtimeTable'
-import { gatewayFleetCounts, deviceFleetCounts } from '../utils/fleetCounts'
+import { gatewayFleetCounts, deviceFleetCounts, isShadowDevice } from '../utils/fleetCounts'
+import { isInQueue } from '../utils/quarantineHold'
+import { deviceIds } from '../utils/sparkplugId'
 import { canDecide } from '../utils/proposalAuthority'
 import { mayAcknowledge } from '../utils/alertAcknowledgement'
 import { countAlertedSubjects, signalFromParts } from '../utils/navSignal'
@@ -25,6 +27,10 @@ import { countAlertedSubjects, signalFromParts } from '../utils/navSignal'
  * keeps for the header's counter, not a second read. One counts when nobody has acknowledged it and
  * no window keeps it quiet, for the viewer who may acknowledge one (the check the counter's
  * Acknowledge button uses), and the count is the devices, or gateways, not the alerts.
+ *
+ * Devices' alert count is of the devices its Registered tab lists by default: an alert on a replay
+ * lane, an archived device or one in the Quarantine queue is left out (`deviceAlertsByTab()`). A
+ * lane's is the Replay tab's own part, `tabOnly`, so it flags that tab and never Devices' number.
  */
 export function navSignalsFrom({ cells = [], gateways = [], devices = [], proposals = [], alerts = [] } = {}, viewer = {}) {
   const { hasPermission = () => false, userRole = null, userId = null } = viewer
@@ -36,12 +42,15 @@ export function navSignalsFrom({ cells = [], gateways = [], devices = [], propos
     if (signal) signals[page] = signal
   }
 
-  const alertedDevices = mayAct ? countAlertedSubjects(alerts, 'device') : 0
+  const deviceAlerts = deviceAlertsByTab(alerts, devices)
+  const alertedDevices = mayAct ? countAlertedSubjects(deviceAlerts.registered, 'device') : 0
+  const alertedLanes = mayAct ? countAlertedSubjects(deviceAlerts.replay, 'device') : 0
   const dev = deviceFleetCounts(devices)
   const mayApprove = hasPermission(PERMISSION_UUIDS.QUARANTINE_APPROVE) || hasPermission(PERMISSION_UUIDS.QUARANTINE_REJECT)
   flag('devices', {
     ...(alertedDevices > 0 && { alerts: { tone: 'danger', count: alertedDevices, note: `${plural(alertedDevices, 'device')} with a firing alert`, tabNote: `${alertedDevices} with a firing alert` } }),
     ...(dev.quarantined > 0 && mayApprove && { quarantine: { tone: 'warning', count: dev.quarantined, note: `${plural(dev.quarantined, 'device')} awaiting zero-touch onboarding approval`, tabNote: `${dev.quarantined} waiting` } }),
+    ...(alertedLanes > 0 && { replay: { tone: 'danger', count: alertedLanes, note: `${plural(alertedLanes, 'replay lane')} with a firing alert`, tabNote: `${alertedLanes} with a firing alert`, tabOnly: true } }),
   })
 
   // Awaiting setup is not offline: a gateway waiting for its bundle is an unfinished task, not a
@@ -66,6 +75,32 @@ export function navSignalsFrom({ cells = [], gateways = [], devices = [], propos
   })
 
   return signals
+}
+
+/**
+ * The device alerts split by the Devices tab that lists their device by default: `registered`, and
+ * `replay` for a replay lane. An alert on an archived device or lane, or on a device in the
+ * Quarantine queue, is in neither. One whose device is not in `devices` stays in `registered`, so an
+ * alert that arrives before the list is still counted. A device is found by its issued Sparkplug id
+ * or its UUID, as `alertIndex()` finds it.
+ */
+export function deviceAlertsByTab(alerts = [], devices = []) {
+  const byKey = new Map()
+  for (const d of devices) {
+    for (const key of [deviceIds(d).issued, d.asset_id]) if (key) byKey.set(key, d)
+  }
+  const registered = []
+  const replay = []
+  for (const alert of alerts) {
+    const device = (alert?.entity_type ?? 'device') === 'device'
+      ? byKey.get(alert.sparkplug_id) ?? byKey.get(alert.entity_id)
+      : null
+    if (!device) registered.push(alert)
+    else if (device.is_archived || isInQueue(device)) continue
+    else if (isShadowDevice(device)) replay.push(alert)
+    else registered.push(alert)
+  }
+  return { registered, replay }
 }
 
 /**

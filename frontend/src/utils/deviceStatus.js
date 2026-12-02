@@ -5,7 +5,7 @@
  */
 import { isNeverSeen, isProvisioningOverdue } from './deviceProvisioning';
 import { isAcknowledged } from './alertAcknowledgement';
-import { deviceUrl } from '../routes';
+import { deviceUrl, replayLaneUrl } from '../routes';
 
 /**
  * The three lifecycle states, in the order of precedence they are resolved in. QUARANTINED
@@ -206,11 +206,12 @@ export function deviceChipFlags(device, alert = null) {
 
 /**
  * A device's RecordChip in a table's cell, as `<RecordChip {...deviceChipProps(d, alert)} />`: it opens
- * the device on the Devices page, with the drawer's dot and tooltip and its state in words.
+ * the device on the Devices page, a replay lane on its Replay tab, with the drawer's dot and tooltip
+ * and its state in words.
  */
 export const deviceChipProps = (device, alert = null) => ({
   kind: 'devices',
-  to: deviceUrl(device.asset_id),
+  to: device.shadow_of ? replayLaneUrl(device.asset_id) : deviceUrl(device.asset_id),
   name: device.asset_name,
   note: deviceChipNote(device, alert),
   dot: deviceDotStyle(device, alert),

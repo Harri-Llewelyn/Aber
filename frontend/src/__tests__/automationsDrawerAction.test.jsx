@@ -100,8 +100,8 @@ describe("the Devices drawer's View in Automations", () => {
 
   it('is left off a replay lane, which is a recording of a device and no device itself', async () => {
     api.automationsForEntity.mockResolvedValue([])
-    // The Devices page hides replay lanes until asked.
-    window.history.replaceState(null, '', '/devices?replay=1')
+    // A replay lane is listed on the Replay tab.
+    window.history.replaceState(null, '', '/devices/replay')
     const panel = await open([device({ shadow_of: 'aaaaaaaa-0000-4000-8000-0000000000ff' })])
     expect(panel.queryByRole('link', { name: /View in Automations/ })).toBeNull()
   })

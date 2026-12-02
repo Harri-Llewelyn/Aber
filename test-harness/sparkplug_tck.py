@@ -557,7 +557,8 @@ def evidence(stack, subject, since, prompted_at, timeout=10):
               payload" is not judged here.
     gateway:  the gateway reads OFFLINE, its change is recorded during the test, and its
               last_heartbeat, the host's clock at the NDEATH, is no earlier than the prompt less 5 s.
-    devices:  every device of the gateway reads OFFLINE.
+    devices:  every device of the gateway is held to device's rule: it reads OFFLINE, and its change
+              to OFFLINE is recorded during the test, so one already OFFLINE before it cannot pass.
     """
     if subject == "device":
         def dead():
@@ -577,14 +578,18 @@ def evidence(stack, subject, since, prompted_at, timeout=10):
         ok = wait_until(dead, timeout)
         return ok, ("the gateway reads OFFLINE, at the host's time of the NDEATH" if ok else
                     "the gateway does not read OFFLINE, or not at the host's time of the NDEATH")
-    rows = []
+    rows, unproven = [], []
 
     def dead():
         rows[:] = stack.devices()
-        return bool(rows) and all(row.get("status") == "OFFLINE" for row in rows)
+        unproven[:] = [row for row in rows if row.get("status") != "OFFLINE"
+                       or not stack.went_offline(row.get("id"), since - 2)]
+        return bool(rows) and not unproven
     ok = wait_until(dead, timeout)
-    return ok, (f"{len(rows)} device(s) of the gateway, all OFFLINE" if ok else
-                f"not every device of the gateway reads OFFLINE: {rows}")
+    if ok:
+        return ok, f"{len(rows)} device(s) of the gateway, each OFFLINE and changed during the test"
+    return ok, ("not every device of the gateway reads OFFLINE with its change to OFFLINE recorded "
+                f"during the test: {unproven or 'the gateway has no device'}")
 
 
 # -------------------------------------------------------------------------------------------------

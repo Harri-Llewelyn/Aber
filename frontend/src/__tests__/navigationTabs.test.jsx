@@ -88,9 +88,9 @@ describe('one list per page', () => {
     expect(TABS.find(t => t.id === 'approvals').signalTabs).toEqual({ proposals: 'open' })
   })
 
-  it('carries one signal on each of the two tabs of Devices: firing alerts on Registered, quarantine on Quarantine', () => {
+  it('carries one signal on each of the three tabs of Devices: firing alerts on Registered, quarantine on Quarantine, lanes on Replay', () => {
     const devices = TABS.find(t => t.id === 'devices')
-    expect(devices.signalTabs).toEqual({ alerts: 'registered', quarantine: 'quarantine' })
+    expect(devices.signalTabs).toEqual({ alerts: 'registered', quarantine: 'quarantine', replay: 'replay' })
     // No two signals share a tab, so each count is on a tab of its own.
     expect(new Set(Object.values(devices.signalTabs)).size).toBe(Object.keys(devices.signalTabs).length)
   })

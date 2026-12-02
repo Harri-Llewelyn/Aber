@@ -51,7 +51,7 @@ describe("the help panel's Back and Home", () => {
     expect(title()).toBe('Home')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(title()).toBe('Devices')
-    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('adds no step when Home is pressed on Home', () => {

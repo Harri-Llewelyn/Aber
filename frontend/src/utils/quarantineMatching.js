@@ -1,5 +1,6 @@
 import { nameSimilarity } from './stringSimilarity'
 import { isNeverSeen } from './deviceProvisioning'
+import { isReplayLane } from './replayLanes'
 import { schemasForDevice, modelledMetrics } from './deviceTags'
 
 const MIN_NAME_SIMILARITY = 0.5
@@ -38,11 +39,13 @@ function bestModelledOverlap(schemas, reportedMetrics) {
  * best, however each was attached. A device that publishes a valid sparkplug_id resolves exactly and
  * never reaches the queue; what is compared here is the quarantined device's reported label, since
  * `asset_id` is the UUID of its own quarantine row. A device held again (`requarantined_at`) was
- * registered before, and a merge would delete what is set on it, so it is matched with nothing.
+ * registered before, and a merge would delete what is set on it, so it is matched with nothing. A
+ * replay lane is never a candidate: it stands in for a device a capture recorded, and no birth
+ * comes from it but a playback's.
  */
 export function suggestMatches(quarantineItem, assets, schemas, { limit = 1 } = {}) {
   if (quarantineItem?.requarantined_at) return []
-  const candidates = (assets || []).filter(isNeverSeen)
+  const candidates = (assets || []).filter(isNeverSeen).filter(a => !isReplayLane(a))
   const reportedMetrics = quarantineItem?.reported_metrics || []
 
   const scored = candidates.map(candidate => {
