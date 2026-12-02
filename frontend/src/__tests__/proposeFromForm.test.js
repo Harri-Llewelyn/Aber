@@ -158,9 +158,10 @@ describe('the fields a proposal may not name', () => {
     expect(nonProposableFields('area')).toEqual({})
   })
 
-  it('withholds what a gateway IS, and its address, not what it is called', () => {
+  it('withholds what a gateway IS, not what it is called', () => {
+    // Its Sparkplug group is in no form: a gateway keeps the site's.
     expect(Object.keys(nonProposableFields('gateway')).sort())
-      .toEqual(['deployment', 'is_simulated', 'sparkplug_group'])
+      .toEqual(['deployment', 'is_simulated'])
   })
 
   it('names every withheld field as one this form actually has', () => {

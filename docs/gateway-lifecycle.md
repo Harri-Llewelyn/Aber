@@ -114,19 +114,20 @@ ends anything: Remote to another type, or another type to Remote.
 | **An archived gateway**, to another type | As for a gateway that is not archived: `OFFLINE` if it becomes Remote, or leaves Remote in `PENDING_ENROLLMENT` or `AWAITING_BIRTH`. Otherwise its own word. | Already cancelled | Unchanged | Already disabled. A revocation still owed is asked again whatever the new type. | The key was removed when it was archived | Restore Gateway | One `UPDATE` |
 | **Remote, to another type and back**, never enrolled again | `OFFLINE` | None | `enrolled_at` is older than the stamp, so no enrolment stands, and the database counts none. Leaving Remote again asks for no second revocation. | Disabled | The repository is kept, with no deploy key until the appliance enrols again | Set Up Gateway (primary) | One `UPDATE` each way |
 
-## Renaming and changing the Sparkplug group
+## Renaming, and the Sparkplug group
 
-Neither is a lifecycle step in the database: each is one `UPDATE` and nothing follows it. The rows say so, so
-that a change which makes something follow it is a decision.
+A rename is not a lifecycle step in the database: it is one `UPDATE`, and nothing follows it. A gateway's
+Sparkplug group is the site's: it is created under it and keeps it. A gateway created under any other
+group is refused, as is a change to one, for every role.
+The rows say so, so that a change which makes something follow either is a decision.
 
 | Step and type | Status | Setup token | Record | Broker | Forge | Drawer | Audit and toast |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Rename**, any type | Unchanged | Unchanged | Unchanged | Unchanged: the account is named by the Sparkplug ID, never the name | The repository is named by the Sparkplug ID, so it keeps its place. Its description and wiki home keep the name written at enrolment (confirmed by the live walk, item 5). | Unchanged | One `UPDATE`. The toast says it was saved. |
-| **Group change**, Remote | Unchanged | Unchanged. A token redeemed afterwards hands the appliance the new group. | Unchanged | Unchanged: the broker pins the node's ID, not its group | Unchanged | Unchanged. While the appliance publishes under the old group, the page warns. | One `UPDATE`. The toast says it was saved. The Factory+ Directory address moves at once. An enrolled appliance keeps the group written into its flow and `platform.yml` until it is set up again or its flow changes (confirmed by the live walk, item 5). |
-| **Group change**, Third-party, Host or Simulated | Unchanged | None | Unchanged | Unchanged | None | Unchanged. The edge node is changed on the node itself. | As above |
-| **Group change**, Playback | Not offered | n/a | n/a | n/a | n/a | The drawer has no Edit Details | n/a |
+| **Group change**, to any group but the site's, any type | Refused by a trigger | n/a | n/a | n/a | n/a | Edit Details has no group field | A refusal naming the gateway, the group asked for and the site's. Nothing is written. |
+| **Back to the site's group**, a gateway moved to another before 1.12.0 | Unchanged | Unchanged. A token redeemed afterwards hands the appliance the site's group. | Unchanged | Unchanged: the broker pins the node's ID, not its group | Unchanged | Unchanged. While the edge node publishes under the old group, the page warns. | One `UPDATE`, through the API or on the database: the dashboard offers none. The Factory+ Directory address moves at once. An enrolled appliance keeps the group written into its flow and `platform.yml` until it is set up again or its flow changes. |
 
-A group cannot be empty, and cannot contain `/`, `+` or `#`: a constraint refuses it.
+A gateway's group cannot be empty, and cannot contain `/`, `+` or `#`: a constraint refuses it.
 
 ## Archive, restore, auto-delete and delete
 

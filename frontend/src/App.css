@@ -8898,8 +8898,6 @@ ol.gateway-steps {
 /* GATEWAYS: the list page. */
 .gateway-name-badge { margin-left: 8px; }
 .gateway-cell-warning { color: var(--warning-text); }
-/* The Edit dialog's offer of the group a gateway was last seen publishing under, below the field. */
-.gateway-group-offer { margin-top: 6px; }
 .gateway-withheld { color: var(--warning-text); }
 
 /* METRICS, SCHEMAS, VOCABULARY. The Add Metric form: fields wrap, and each carries its own flex

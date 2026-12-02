@@ -9059,12 +9059,15 @@ components:
           type: string
           example: Aber
           description: >-
-            The Sparkplug B Group ID. Left out on POST, a new gateway takes the site's group. Not empty,
-            and no `/`, `+` or `#` (`gateways_sparkplug_group_format`, 23514 otherwise). Changing it
-            moves the gateway's Factory+ Directory address; it does not reconfigure the edge node,
-            which goes on publishing under its own group until it is changed there (an enrolled
-            appliance keeps its enrolment group until it is set up again). Administrator and
-            Shopfloor_Manager only, as for every gateway update.
+            The Sparkplug B Group ID: the site's group. Left out on POST, a new gateway takes it. A
+            POST that names another group, and a PATCH that changes it to one, are refused (23514,
+            naming the gateway, the group asked for and the site's), whoever sends them (0358); a
+            PATCH that sends the group the row has passes. A gateway under another group, left there
+            when the site changed its group or moved before 1.12.0, may be set back to the site's
+            group, which moves its Factory+ Directory address; the edge node goes on publishing
+            under its own group until it is changed there (an enrolled appliance keeps its enrolment
+            group until it is set up again). Administrator and Shopfloor_Manager only, as for every
+            gateway write.
         cell_id: { type: string, format: uuid, nullable: true }
         area_id: { type: string, format: uuid, nullable: true }
         location_scope: { $ref: '#/components/schemas/LocationScope' }

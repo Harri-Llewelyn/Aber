@@ -111,13 +111,22 @@ class Base(unittest.TestCase):
         return cell_id
 
     def make_gateway(self, cell_id, simulated=False, group=GROUP):
+        # Under `group`, so the path's enterprise is the gateway's: created while the site's group is
+        # `group`, then set back, as a site that changes its group leaves a gateway (0358 admits no other way).
         gateway_id = str(uuid.uuid4())
+        self.cur.execute("SELECT value #>> '{}' FROM public.system_settings WHERE key = 'sparkplug.group_id';")
+        site = self.cur.fetchone()[0]
+        self.cur.execute("UPDATE public.system_settings SET read_only = false WHERE key = 'sparkplug.group_id';")
+        self.cur.execute("UPDATE public.system_settings SET value = to_jsonb(%s::text) WHERE key = 'sparkplug.group_id';",
+                         (group,))
         self.cur.execute(
-            "INSERT INTO public.gateways (id, name, cell_id, deployment, is_simulated, sparkplug_group) "
-            "VALUES (%s, %s, %s, %s, %s, %s);",
+            "INSERT INTO public.gateways (id, name, cell_id, deployment, is_simulated) "
+            "VALUES (%s, %s, %s, %s, %s);",
             (gateway_id, f"Test_0214_GW_{gateway_id[:8]}", cell_id, "host" if simulated else "remote",
-             simulated, group),
+             simulated),
         )
+        self.cur.execute("UPDATE public.system_settings SET value = to_jsonb(%s::text), read_only = true"
+                         " WHERE key = 'sparkplug.group_id';", (site,))
         return gateway_id
 
     def make_device(self, name, gateway_id, cell_id=None, scope=None, area_id=None, shadow_of=None):

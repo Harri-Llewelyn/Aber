@@ -1,9 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /**
- * PUT /api/v1/gateways/:id writes `sparkplug_group` when the form sends it, and a refusal by
- * gateways_sparkplug_group_format comes back as the rule rather than the constraint's name.
+ * PUT /api/v1/gateways/:id writes `sparkplug_group` only when a caller sends it; the dashboard never
+ * does. A gateway keeps the site's group: the database refuses another in its own words, which come
+ * back as they are, and admits the site's. A refusal by gateways_sparkplug_group_format comes back as
+ * the rule rather than the constraint's name.
  */
+
+// refuse_a_gateway_outside_the_sites_group()'s words (0358), as PostgREST hands them on.
+const MOVED = {
+  code: '23514',
+  message: 'the Sparkplug group of gateway "Line_A" cannot be changed to "Plant-B". Every gateway on this site publishes under the site\'s group, "Aber".',
+  hint: 'Leave sparkplug_group out of the change. A gateway under another group may be set back to "Aber".'
+};
 
 const calls = vi.hoisted(() => ({ update: [], result: { data: [{ id: 'gw-1' }], error: null } }));
 
@@ -28,9 +37,17 @@ beforeEach(() => {
 });
 
 describe("a gateway's Sparkplug group through the API layer", () => {
-  it('is written when the form sends it', async () => {
-    await api.put('/api/v1/gateways/gw-1', { gateway_name: 'Line_A', sparkplug_group: 'Plant-B' });
-    expect(calls.update[0]).toMatchObject({ name: 'Line_A', sparkplug_group: 'Plant-B' });
+  it('is written back to the site’s group when a caller sends it', async () => {
+    await expect(api.put('/api/v1/gateways/gw-1', { gateway_name: 'Line_A', sparkplug_group: 'Aber' }))
+      .resolves.toEqual({ id: 'gw-1' });
+    expect(calls.update[0]).toMatchObject({ name: 'Line_A', sparkplug_group: 'Aber' });
+  });
+
+  it('comes back refused in the database’s words when it names another group', async () => {
+    calls.result = { data: null, error: MOVED };
+    await expect(api.put('/api/v1/gateways/gw-1', { gateway_name: 'Line_A', sparkplug_group: 'Plant-B' }))
+      .rejects.toMatchObject({ code: '23514', message: MOVED.message });
+    expect(calls.update[0]).toMatchObject({ sparkplug_group: 'Plant-B' });
   });
 
   it('is left alone when the form does not send it', async () => {

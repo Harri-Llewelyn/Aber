@@ -4917,7 +4917,8 @@ const apiMethods = {
       if ('is_simulated' in body) patch.is_simulated = !!body.is_simulated;
       // See the devices patch: emptyToNull so clearing the field stores NULL, not ''.
       if ('description' in body) patch.description = emptyToNull(body.description);
-      // As typed: the column is NOT NULL, and gateways_sparkplug_group_format refuses '' itself.
+      // The dashboard sends none. A gateway keeps the site's group: the database refuses any other in
+      // its own words, and admits the site's. As typed: gateways_sparkplug_group_format refuses ''.
       if ('sparkplug_group' in body) patch.sparkplug_group = body.sparkplug_group ?? '';
       // Same pairing rule as devices: marking a gateway Site-Wide clears its cell. `deployment` says
       // where the connector runs; site-wide is an assertion about where the assets are.

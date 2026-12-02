@@ -26,7 +26,6 @@ import { SchemaBuilderModal } from '../components/modals/SchemaBuilderModal'
 import { SchemaDetailModal } from '../components/modals/SchemaDetailModal'
 import { ServiceTokenInventoryModal } from '../components/modals/ServiceTokenInventoryModal'
 import { DevicesTab } from '../components/tabs/DevicesTab'
-import { GatewaysTab } from '../components/tabs/GatewaysTab'
 import { ProfileTab } from '../components/tabs/ProfileTab'
 import { tokenStatus } from '../utils/serviceIdentities'
 import { rollingWindow, TIME_PRESETS } from '../utils/timeWindow'
@@ -315,30 +314,6 @@ describe('a device’s and a gateway’s fields', () => {
     saysWhy(policy, 'will not be written to the historian and cannot be recovered', { invalid: false })
     type(policy, 'audit')
     saysNothing(policy)
-  })
-
-  it('Edit Gateway, the Sparkplug group', async () => {
-    const gateway = {
-      gateway_id: 'bbbbbbbb-0000-4000-8000-000000000001', gateway_name: 'Line_A', location_scope: 'site_wide', status: 'ONLINE',
-      deployment: 'remote', is_archived: false, sparkplug_group: 'Aber', last_heartbeat: new Date().toISOString(), devices: [],
-    }
-    api.get.mockImplementation(async (path) => (path.startsWith('/api/v1/gateways') ? [gateway] : []))
-    render(<GatewaysTab showToast={vi.fn()} hasPermission={() => true} onClearFilter={vi.fn()} />)
-    fireEvent.click(await within(await waitFor(() => {
-      const page = document.querySelector('.page-main')
-      expect(page).not.toBeNull()
-      return page
-    })).findByText('Line_A'))
-    fireEvent.click(within(document.querySelector('.context-panel')).getByRole('button', { name: /Edit Details/ }))
-    const group = screen.getByLabelText('Sparkplug Group')
-    saysNothing(group)
-    type(group, 'Plant/B')
-    saysWhy(group, 'cannot contain /')
-    // Under the hint, which has no id to be named by.
-    const hint = screen.getByText(/^The second level of every topic/)
-    expect(hint.compareDocumentPosition(namedError(group, /./)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    type(group, '')
-    saysWhy(group, 'A Sparkplug group cannot be empty.')
   })
 
   it('Approve & Onboard says why it was held, under the id it published', () => {
