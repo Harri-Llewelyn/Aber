@@ -16,8 +16,6 @@ const RULE_IN_README = '**A count shows its records, not a number.**';
 const STAYS = [
   // Alert occurrences have no page or drawer of their own; the Alerts tab lists them over the window.
   { file: 'common/AlertKey.jsx', words: "{count} {count === 1 ? 'alert' : 'alerts'} in this window" },
-  // A machine identity's tokens have no page; the button opens the dialog that lists them, to revoke one.
-  { file: 'tabs/AccessControlTab.jsx', words: '{status.outstanding} active' },
   // A search's matches on another tab: the link opens that tab, which lists them under the same search.
   { file: 'tabs/EntitiesTab.jsx', words: '{s.count} {s.label.toLowerCase()}' },
 ];

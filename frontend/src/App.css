@@ -8223,14 +8223,38 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .person-sessions-table th:last-child,
 .person-sessions-table td:last-child { padding-right: 0; }
 
-/* The people who allow an app, in its drawer on Access Control › Apps: the same narrowing. */
+/* The people who allow an app, in its drawer on Access Control › Apps, and a machine identity's
+   tokens, in its drawer on Machine identities: the same narrowing. */
 .app-approvals-table th,
-.app-approvals-table td { padding: 8px 6px; font-size: 12px; }
-.app-approvals-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
+.app-approvals-table td,
+.identity-tokens-table th,
+.identity-tokens-table td { padding: 8px 6px; font-size: 12px; }
+.app-approvals-table th,
+.identity-tokens-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
 .app-approvals-table th:first-child,
 .app-approvals-table td:first-child { padding-left: 0; }
 .app-approvals-table th:last-child,
 .app-approvals-table td:last-child { padding-right: 0; }
+
+/* A table in a drawer section, edge to edge (`table-bleed` on its `.table-wrap`): its header band and
+   row rules reach the drawer's sides over the body's padding, and its outer cells take that padding
+   back, so their text lines up with the fields above. */
+.context-panel-body .table-bleed { margin-inline: calc(-1 * var(--inset-tight)); }
+.context-panel-body .table-bleed :is(th, td):first-child { padding-left: var(--inset-tight); }
+.context-panel-body .table-bleed :is(th, td):last-child { padding-right: var(--inset-tight); }
+
+/* A machine identity, in its row and its drawer: what it holds, a badge each. Its drawer's tokens,
+   under the sentence that gives the date that matters. A token's cells stay on one line: the four
+   columns fit the drawer at its narrowest (336px inside the overlay), so every row is one height. */
+.identity-holds { display: flex; gap: 5px; flex-wrap: wrap; }
+.identity-tokens-count { white-space: nowrap; }
+.identity-tokens-detail { margin: 2px 0 6px; font-size: 12px; color: var(--text-muted); }
+/* Show expired, the section's one button, between what the list says and the list it adds to. */
+.identity-tokens-toggle { margin: 6px 0 8px; }
+/* As tall as Revoke, so a row with a badge or a dash in its place is no shorter. */
+.identity-tokens-table td { white-space: nowrap; height: 46px; }
+/* The last header's sort arrow stays inside its label, so it ends where Revoke does. */
+.identity-tokens-table th:last-child .sort-header { margin-right: 0; }
 
 
 /* The sign-in screen's theme toggle. In App.css rather than inline because it needs :hover and

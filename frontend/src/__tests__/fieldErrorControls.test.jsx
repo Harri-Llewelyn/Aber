@@ -24,10 +24,8 @@ import { NewPasswordModal } from '../components/modals/NewPasswordModal'
 import { RegisterAppModal } from '../components/modals/RegisterAppModal'
 import { SchemaBuilderModal } from '../components/modals/SchemaBuilderModal'
 import { SchemaDetailModal } from '../components/modals/SchemaDetailModal'
-import { ServiceTokenInventoryModal } from '../components/modals/ServiceTokenInventoryModal'
 import { DevicesTab } from '../components/tabs/DevicesTab'
 import { ProfileTab } from '../components/tabs/ProfileTab'
-import { tokenStatus } from '../utils/serviceIdentities'
 import { rollingWindow, TIME_PRESETS } from '../utils/timeWindow'
 import { fileOf } from './aasFixtures'
 
@@ -36,7 +34,7 @@ vi.mock('../api', async () => {
   return {
     ...actual,
     api: {
-      get: vi.fn(), post: vi.fn(), put: vi.fn(), registerApp: vi.fn(), revokeServiceToken: vi.fn(), siteVocabularyHolders: vi.fn(),
+      get: vi.fn(), post: vi.fn(), put: vi.fn(), registerApp: vi.fn(), siteVocabularyHolders: vi.fn(),
     }
   }
 })
@@ -331,22 +329,6 @@ describe('a device’s and a gateway’s fields', () => {
 })
 
 describe('the rest', () => {
-  it('a token that could not be revoked, named by its Revoke button', async () => {
-    const now = Date.parse('2026-09-03T12:00:00Z')
-    const mint = (jti) => ({ jti, issued_at: new Date(now - 1e8).toISOString(), expires_at: new Date(now + 1e9).toISOString() })
-    api.revokeServiceToken.mockRejectedValue(new Error('insufficient privileges'))
-    render(<ServiceTokenInventoryModal principalName="Reader" status={tokenStatus([mint('kept'), mint('other')], now, new Set())} now={now}
-      onClose={vi.fn()} onChanged={vi.fn()} showToast={vi.fn()} />)
-    const row = (jti) => screen.getByText(jti, { selector: 'td' }).closest('tr')
-    const button = (jti) => within(row(jti)).getByRole('button', { name: 'Revoke' })
-    saysNothing(button('kept'))
-    fireEvent.click(button('kept'))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Revoke Token' })).getByRole('button', { name: 'Revoke Token' }))
-    await within(row('kept')).findByRole('alert')
-    saysWhy(button('kept'), 'insufficient privileges', { invalid: false })
-    saysNothing(button('other'))
-  })
-
   it('Import vocabulary, a file that cannot be read', async () => {
     render(<ImportVocabularyModal onImported={vi.fn()} onClose={vi.fn()} />)
     const file = screen.getByLabelText(/^File/)

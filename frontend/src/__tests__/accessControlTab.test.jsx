@@ -1,13 +1,13 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import { AccessControlTab } from '../components/tabs/AccessControlTab'
 import { api } from '../api'
 import { SESSION_REFUSED } from '../lib/connectionState'
 import { findTabLink, tabLink, tabLinks } from '../test/tabBar'
 import { dropdownButton, pick, valuesShown } from '../test/listFilters'
-import { getAllByTooltip, getByTooltip, tooltipOf } from '../test/tooltips'
+import { getAllByTooltip, tooltipOf } from '../test/tooltips'
 
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -69,11 +69,6 @@ vi.mock('../components/modals/ServicePrincipalCreateModal', () => ({
 vi.mock('../components/modals/ServicePrincipalDescribeModal', () => ({
   ServicePrincipalDescribeModal: ({ principal }) => <div data-testid="describe-modal">{principal.name}</div>
 }))
-vi.mock('../components/modals/ServiceTokenInventoryModal', () => ({
-  ServiceTokenInventoryModal: ({ principalName, status }) => (
-    <div data-testid="inventory-modal">{principalName}:{status.rows.length}</div>
-  )
-}))
 
 const provisioned = {
   id: '12000000-0000-4000-8000-000000000001',
@@ -119,6 +114,27 @@ async function renderTab(label) {
   const result = render(<AccessControlTab showToast={vi.fn()} />)
   fireEvent.click(await findTabLink(label))
   return result
+}
+
+/** The open drawer: a machine identity's, once its row is clicked. */
+const drawer = () => document.querySelector('.context-panel-open')
+
+/** A field's value in a drawer, by its label. */
+const fieldOf = (open, label) => [...open.querySelectorAll('.context-field')]
+  .find(f => f.querySelector('dt').textContent.trim() === label)?.querySelector('dd') ?? null
+
+/** An action at a drawer's foot, by its label, or null. */
+const actionIn = (open, name) => within(open.querySelector('.context-panel-actions') || document.createElement('div'))
+  .queryByRole('button', { name })
+
+/** Clicks the machine identity's row, named as its Identity cell shows it, and returns its drawer. */
+async function openIdentity(name) {
+  fireEvent.click(await screen.findByText(name, { selector: 'td strong' }))
+  return waitFor(() => {
+    const open = drawer()
+    if (!open) throw new Error(`no drawer opened for ${name}`)
+    return open
+  })
 }
 
 describe('AccessControlTab', () => {
@@ -400,15 +416,16 @@ describe('AccessControlTab', () => {
     expect(card().querySelector('.section-count')).toBeNull()
   })
 
-  it('heads the two action columns Actions', async () => {
+  it('heads the credentials’ action column Actions, and gives machine identities none', async () => {
     api.listGatewayCredentials.mockResolvedValue([provisioned])
     render(<AccessControlTab showToast={vi.fn()} />)
 
     await waitFor(() => expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeTruthy())
     expect(screen.queryByRole('columnheader', { name: 'Issue' })).toBeNull()
     fireEvent.click(tabLink('Machine identities'))
-    await waitFor(() => expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeTruthy())
-    expect(screen.queryByRole('columnheader', { name: 'Mint' })).toBeNull()
+    // An identity's actions are in its drawer.
+    await screen.findByText('Read-only API client')
+    expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Identity', 'Principal ID', 'Holds', 'Reaches', 'Tokens'])
   })
 
   /**
@@ -679,13 +696,15 @@ describe('AccessControlTab', () => {
     await renderTab('Machine identities')
 
     await waitFor(() => expect(screen.getByText(/Undocumented machine identity/i)).toBeTruthy())
-    // Both origins, which is the assertion rather than the exact sentence: an unknown principal may
-    // come from a migration or from an RLS suite that seeded a fixture and did not clean up.
-    expect(getByTooltip(/by a migration, or by a test suite/i)).toBeTruthy()
     // No grant of its own, said in a column because it answers "what can this reach". The wording
     // must not claim every policy refuses it: the asset inventory reads are `TO authenticated USING
     // (true)`, so a signed token reaches them with no grant at all.
     expect(screen.getByText(/reaches only what is open to any authenticated caller/i)).toBeTruthy()
+    // Both origins, which is the assertion rather than the exact sentence: an unknown principal may
+    // come from a migration or from an RLS suite that seeded a fixture and did not clean up. Its
+    // purpose is in its drawer.
+    const open = await openIdentity('Undocumented machine identity')
+    expect(fieldOf(open, 'Purpose')).toHaveTextContent(/by a migration, or by a test suite/i)
   })
 
   /**
@@ -709,7 +728,7 @@ describe('AccessControlTab', () => {
   /**
    * Issue Token is offered where a token is read, and nowhere else: the two environment-keyed
    * daemons take their key from the environment, so a minted token for them fixes nothing. Asserted
-   * per row rather than by counting buttons.
+   * per drawer rather than by counting buttons.
    */
   it('offers Issue Token for the Read-only API client and not for the two environment keys', async () => {
     api.listGatewayCredentials.mockResolvedValue([])
@@ -720,12 +739,11 @@ describe('AccessControlTab', () => {
     ])
     await renderTab('Machine identities')
 
-    await waitFor(() => expect(screen.getByText('Read-only API client')).toBeTruthy())
-
-    const rowFor = (name) => screen.getByText(name).closest('tr')
-    expect(within(rowFor('Read-only API client')).queryByRole('button', { name: /Issue Token/i })).toBeTruthy()
-    expect(within(rowFor('Service_Ingestor')).queryByRole('button', { name: /Issue Token/i })).toBeNull()
-    expect(within(rowFor('Service_Playback')).queryByRole('button', { name: /Issue Token/i })).toBeNull()
+    expect(actionIn(await openIdentity('Read-only API client'), 'Issue Token')).toBeTruthy()
+    expect(actionIn(await openIdentity('Service_Ingestor'), 'Issue Token')).toBeNull()
+    expect(actionIn(await openIdentity('Service_Playback'), 'Issue Token')).toBeNull()
+    // The table holds no button for any of them.
+    expect(card().querySelector('tbody button:not(.copyable-id)')).toBeNull()
   })
 
   /**
@@ -740,8 +758,7 @@ describe('AccessControlTab', () => {
     ])
     await renderTab('Machine identities')
 
-    await waitFor(() => expect(screen.getByText(/Undocumented machine identity/i)).toBeTruthy())
-    expect(screen.getByRole('button', { name: /Issue Token/i })).toBeTruthy()
+    expect(actionIn(await openIdentity('Undocumented machine identity'), 'Issue Token')).toBeTruthy()
   })
 
   /**
@@ -759,16 +776,17 @@ describe('AccessControlTab', () => {
     await renderTab('Machine identities')
 
     await waitFor(() => expect(screen.getByText('Line 4 OEE report')).toBeTruthy())
-    expect(getByTooltip('Reads the hourly rollup.')).toBeTruthy()
     expect(screen.queryByText(/Undocumented machine identity/i)).toBeNull()
-    expect(within(screen.getByText('Line 4 OEE report').closest('tr')).queryByRole('button', { name: /Issue Token/i })).toBeTruthy()
+    const open = await openIdentity('Line 4 OEE report')
+    expect(fieldOf(open, 'Purpose')).toHaveTextContent('Reads the hourly rollup.')
+    expect(actionIn(open, 'Issue Token')).toBeTruthy()
   })
 
   /**
    * Renaming is offered only where there is a row to rename: a pinned identity is named in
-   * the registry and the RPC refuses it, so a pencil on its row would open a dialog to fail.
+   * the registry and the RPC refuses it, so Edit Details in its drawer would open a dialog to fail.
    */
-  it('offers Describe for a named principal and not for a pinned one', async () => {
+  it('offers Edit Details for a named principal and not for a pinned one', async () => {
     api.listGatewayCredentials.mockResolvedValue([])
     api.listServicePrincipals.mockResolvedValue([
       READ_ONLY_PRINCIPAL,
@@ -778,10 +796,9 @@ describe('AccessControlTab', () => {
       }
     ])
     await renderTab('Machine identities')
-    await waitFor(() => expect(screen.getByText('Line 4 OEE report')).toBeTruthy())
 
-    expect(screen.queryByRole('button', { name: /Describe Read-only API client/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Describe Line 4 OEE report/ }))
+    expect(actionIn(await openIdentity('Read-only API client'), 'Edit Details')).toBeNull()
+    fireEvent.click(actionIn(await openIdentity('Line 4 OEE report'), 'Edit Details'))
     await waitFor(() => expect(screen.getByTestId('describe-modal').textContent).toBe('Line 4 OEE report'))
   })
 
@@ -823,23 +840,22 @@ describe('AccessControlTab', () => {
     expect(api.listServicePrincipals).toHaveBeenCalledTimes(2)
   })
 
-  it('opens the token dialog for the principal whose button was pressed', async () => {
+  it('opens the token dialog for the identity whose drawer Issue Token was pressed in', async () => {
     api.listGatewayCredentials.mockResolvedValue([])
     await renderTab('Machine identities')
 
-    await waitFor(() => expect(screen.getByText('Read-only API client')).toBeTruthy())
-    screen.getByRole('button', { name: /Issue Token/i }).click()
+    fireEvent.click(actionIn(await openIdentity('Read-only API client'), 'Issue Token'))
 
     // The NAME is carried into the modal rather than looked up again there, so asserting it here
-    // is asserting that the right row opened the dialog.
+    // is asserting that the right drawer opened the dialog.
     await waitFor(() => expect(screen.getByTestId('token-modal').textContent).toBe('Read-only API client'))
   })
 
   /**
-   * The count is the way in: a principal has N tokens and `revoke_service_token()` takes one jti,
-   * so a row-level Revoke button would have to guess.
+   * The count is what the table sorts by; the tokens are in the drawer, which the row opens. A
+   * principal has N tokens and `revoke_service_token()` takes one jti, so each has its own Revoke.
    */
-  it('opens the token inventory from the count, carrying the rows it counted', async () => {
+  it('counts the tokens in the row, and lists the rows it counted in the drawer', async () => {
     api.listGatewayCredentials.mockResolvedValue([])
     api.listServiceTokens.mockResolvedValue(new Map([[
       READ_ONLY_PRINCIPAL.principal_id,
@@ -850,13 +866,13 @@ describe('AccessControlTab', () => {
     ]]))
     await renderTab('Machine identities')
 
-    await waitFor(() => expect(screen.getByText('2 active')).toBeTruthy())
-    screen.getByRole('button', { name: '2 active' }).click()
-
-    // The STATUS is passed rather than recomputed in the dialog, so asserting the row count here
-    // asserts that the list and the link cannot disagree.
-    await waitFor(() => expect(screen.getByTestId('inventory-modal').textContent)
-      .toBe('Read-only API client:2'))
+    const count = (await screen.findByText('2 active')).closest('td')
+    // No longer a way in of its own: the row is.
+    expect(count.querySelector('button, a')).toBeNull()
+    const open = await openIdentity('Read-only API client')
+    const tokens = within(open).getByRole('region', { name: 'Read-only API client\'s tokens' })
+    expect(tokens.querySelectorAll('tbody tr')).toHaveLength(2)
+    expect(within(tokens).getAllByRole('button', { name: /^Revoke the token/ })).toHaveLength(2)
   })
 
   /** The count must not include what has been revoked. */
@@ -876,20 +892,25 @@ describe('AccessControlTab', () => {
     expect(screen.queryByText('2 active')).toBeNull()
   })
 
-  /** Nothing to list means nothing to open -- a link onto an empty dialog is worse than a dash. */
+  /** Nothing recorded: the one muted dash, and the drawer says why that is not the same as none. */
   it('shows a plain dash when no mint is recorded', async () => {
     api.listGatewayCredentials.mockResolvedValue([])
     await renderTab('Machine identities')
 
     await waitFor(() => expect(screen.getByText('Read-only API client')).toBeTruthy())
-    const cell = getByTooltip(/not the same as none existing/i)
+    const cell = screen.getByText('Read-only API client').closest('tr').cells[4]
     expect(cell.textContent).toBe('—')
-    expect(cell.tagName).toBe('SPAN')
-    expect(within(cell.closest('tr')).queryByText(/active$/)).toBeNull()
+    expect(cell).toHaveClass('cell-meta')
+    const open = await openIdentity('Read-only API client')
+    expect(open.querySelector('.identity-tokens-detail')).toHaveTextContent(/not the same as none existing/i)
+    expect(open.querySelector('.identity-tokens-table')).toBeNull()
   })
 
-  /** Every token expired or revoked: still a way in to the list, reading 0 active. */
-  it('links 0 active when every recorded token has lapsed', async () => {
+  /**
+   * Every token expired: 0 active, and the drawer says when the last lapsed, with the expired one
+   * behind Show expired.
+   */
+  it('reads 0 active when every recorded token has lapsed', async () => {
     api.listGatewayCredentials.mockResolvedValue([])
     api.listServiceTokens.mockResolvedValue(new Map([[
       READ_ONLY_PRINCIPAL.principal_id,
@@ -897,21 +918,26 @@ describe('AccessControlTab', () => {
     ]]))
     await renderTab('Machine identities')
 
-    const link = await screen.findByRole('button', { name: '0 active' })
-    expect(tooltipOf(link)).toMatch(/The last token expired on/)
+    await screen.findByText('0 active')
+    const open = await openIdentity('Read-only API client')
+    expect(open.querySelector('.identity-tokens-detail')).toHaveTextContent(/The last token expired on/)
+    expect(within(open).getByText('No token is active or revoked.')).toBeTruthy()
+    fireEvent.click(within(open).getByRole('button', { name: 'Show expired (1)' }))
+    expect(within(open).getByText('EXPIRED')).toBeTruthy()
   })
 
   /**
-   * Withdraw sits beside Issue, so the page that hands out credentials also has the control that
-   * takes the identity back.
+   * Withdraw sits with Issue Token, so the drawer that hands out credentials also has the control
+   * that takes the identity back.
    */
   it('offers Withdraw beside Issue Token for a live identity', async () => {
     api.listGatewayCredentials.mockResolvedValue([])
     await renderTab('Machine identities')
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /Issue Token/i })).toBeTruthy())
-    expect(screen.getByRole('button', { name: /^Withdraw$/i })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Reinstate/i })).toBeNull()
+    const open = await openIdentity('Read-only API client')
+    expect(actionIn(open, 'Issue Token')).toBeTruthy()
+    expect(actionIn(open, 'Withdraw')).toBeTruthy()
+    expect(actionIn(open, 'Reinstate')).toBeNull()
   })
 
   /**
@@ -930,17 +956,20 @@ describe('AccessControlTab', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Show withdrawn (1)' }))
     await waitFor(() => expect(screen.getByText('WITHDRAWN')).toBeTruthy())
     expect(screen.queryByText('REVOKED')).toBeNull()
-    expect(screen.queryByRole('button', { name: /Issue Token/i })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Withdraw$/i })).toBeNull()
-    expect(screen.getByRole('button', { name: /Reinstate/i })).toBeTruthy()
+    const open = await openIdentity('Read-only API client')
+    expect(actionIn(open, 'Issue Token')).toBeNull()
+    expect(actionIn(open, 'Withdraw')).toBeNull()
+    expect(actionIn(open, 'Reinstate')).toBeTruthy()
+    // When, and why, as a field; WITHDRAWN under the name.
+    expect(fieldOf(open, 'Withdrawn')).toHaveTextContent('leaked')
+    expect(within(open.querySelector('.context-panel-subtitle')).getByText('WITHDRAWN')).toBeTruthy()
   })
 
   it('opens the dialog in the direction the identity needs', async () => {
     api.listGatewayCredentials.mockResolvedValue([])
     await renderTab('Machine identities')
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Withdraw$/i })).toBeTruthy())
-    screen.getByRole('button', { name: /^Withdraw$/i }).click()
+    fireEvent.click(actionIn(await openIdentity('Read-only API client'), 'Withdraw'))
     await waitFor(() => expect(screen.getByTestId('identity-modal').textContent)
       .toBe('withdraw:Read-only API client'))
   })
@@ -1106,25 +1135,79 @@ describe('AccessControlTab', () => {
     // action -- a clickable span would be neither.
     await waitFor(() => expect(screen.getByRole('button', { name: /gwy120000000000400080000/ })).toBeTruthy())
     fireEvent.click(tabLink('Machine identities'))
-    // Exact, because the mint command in the next column also contains this id. CopyableId's
-    // accessible name is `Copy <label> <value>`, so naming the label makes this exact.
+    // CopyableId's accessible name is `Copy <label> <value>`, so naming the label makes this exact.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Copy principal id b0000000-0000-4000-8000-000000000001' })).toBeTruthy())
   })
 
   /**
-   * The break-glass path stays a copyable command with the principal already in it:
-   * `mint-api-token.mjs` works when nobody can sign in to this page.
+   * The break-glass path stays a command to copy, with the principal already in it:
+   * `mint-api-token.mjs` works when nobody can sign in to this page. It is a drawer action, a ghost
+   * button as the others are, and copies the whole command.
    */
-  it('offers the mint command as well as the Issue Token button', async () => {
-    api.listGatewayCredentials.mockResolvedValue([])
-    await renderTab('Machine identities')
+  describe('Copy Command', () => {
+    let writeText
+    beforeEach(() => {
+      writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true, writable: true })
+    })
+    afterEach(() => { delete navigator.clipboard })
 
-    await waitFor(() => expect(
-      screen.getByRole('button', {
-        name: `Copy mint command node scripts/mint-api-token.mjs --principal ${READ_ONLY_PRINCIPAL.principal_id}`
-      })
-    ).toBeTruthy())
-    expect(screen.queryByRole('button', { name: /^Mint token$/i })).toBeNull()
+    it('copies the mint command beside Issue Token', async () => {
+      api.listGatewayCredentials.mockResolvedValue([])
+      const showToast = vi.fn()
+      render(<AccessControlTab showToast={showToast} />)
+      fireEvent.click(await findTabLink('Machine identities'))
+
+      const copy = actionIn(await openIdentity('Read-only API client'), 'Copy Command')
+      expect(copy).toHaveClass('btn-ghost', 'context-action')
+      expect(tooltipOf(copy)).toMatch(/break-glass path/)
+      fireEvent.click(copy)
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(`node scripts/mint-api-token.mjs --principal ${READ_ONLY_PRINCIPAL.principal_id}`))
+      expect(showToast).toHaveBeenCalledWith('Copied mint command to clipboard', 'success')
+      expect(screen.queryByRole('button', { name: /^Mint token$/i })).toBeNull()
+    })
+
+    /**
+     * Per principal: the two keys in the release Secret are rotated, never minted, because the
+     * daemons read their key from the environment at start.
+     */
+    it('copies rotation, not a fresh mint, for the two keys in the release Secret', async () => {
+      api.listGatewayCredentials.mockResolvedValue([])
+      api.listServicePrincipals.mockResolvedValue([
+        { principal_id: 'b0000000-0000-4000-8000-000000000002', permissions: ['telemetry:read'], created_at: null, can_sign_in: false },
+        { principal_id: 'b0000000-0000-4000-8000-000000000001', permissions: ['telemetry:read'], created_at: null, can_sign_in: false }
+      ])
+      await renderTab('Machine identities')
+
+      const rotate = actionIn(await openIdentity('Service_Ingestor'), 'Copy Command')
+      // Said in the chart's terms: the Secret key the Deployment reads, and which Deployment.
+      expect(tooltipOf(rotate)).toMatch(/SUPABASE_INGESTION_KEY in the release Secret/)
+      expect(tooltipOf(rotate)).toMatch(/ingestion Deployment/)
+      expect(tooltipOf(rotate)).not.toMatch(/\.env|containers/)
+      fireEvent.click(rotate)
+      await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('npm run keys:rotate'))
+
+      // The Read-only API client is the one the mint command IS right for, so it keeps it.
+      fireEvent.click(actionIn(await openIdentity('Read-only API client'), 'Copy Command'))
+      await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(expect.stringMatching(/mint-api-token\.mjs --principal /)))
+    })
+
+    /** The release check's key is rotated too, and read by a CronJob at each run, which no rotation restarts. */
+    it('names the release check identity, rotated and read by its CronJob, with no permission to show', async () => {
+      api.listGatewayCredentials.mockResolvedValue([])
+      api.listServicePrincipals.mockResolvedValue([
+        { principal_id: 'b0000000-0000-4000-8000-000000000004', permissions: [], created_at: null, can_sign_in: false }
+      ])
+      await renderTab('Machine identities')
+
+      const open = await openIdentity('Service_ReleaseCheck')
+      const rotate = actionIn(open, 'Copy Command')
+      expect(tooltipOf(rotate)).toMatch(/SUPABASE_RELEASE_CHECK_KEY in the release Secret/)
+      expect(tooltipOf(rotate)).toMatch(/release-check CronJob at each run/)
+      expect(tooltipOf(rotate)).not.toMatch(/Deployment/)
+      expect(actionIn(open, 'Issue Token')).toBeNull()
+      expect(fieldOf(open, 'Holds')).toHaveTextContent('CANNOT SIGN IN')
+    })
   })
 
   /**
@@ -1144,19 +1227,10 @@ describe('AccessControlTab', () => {
     await renderTab('Machine identities')
 
     await waitFor(() => expect(screen.getByText('2 active')).toBeTruthy())
-    // The earliest expiry is the one reported: the next date on which something stops working. Read
-    // off the tooltip; the link carries the count and the tooltip the detail.
-    expect(tooltipOf(screen.getByText('2 active'))).toMatch(/in 12 days/i)
-  })
-
-  it('says a principal has no token on record rather than implying it has none at all', async () => {
-    api.listGatewayCredentials.mockResolvedValue([])
-    await renderTab('Machine identities')
-
-    await waitFor(() => expect(screen.getByText('Read-only API client')).toBeTruthy())
-    // An empty cell is a fact about the record, not the credential, stated on the dash's tooltip.
-    const row = screen.getByText('Read-only API client').closest('tr')
-    expect(getByTooltip(/not the same as none existing/i, row).textContent).toBe('—')
+    // The earliest expiry is the one reported: the next date on which something stops working. The
+    // row carries the count and the drawer the detail.
+    const open = await openIdentity('Read-only API client')
+    expect(open.querySelector('.identity-tokens-detail')).toHaveTextContent(/in 12 days/i)
   })
 
   /**
@@ -1167,73 +1241,9 @@ describe('AccessControlTab', () => {
     api.listGatewayCredentials.mockResolvedValue([])
     await renderTab('Machine identities')
 
-    await waitFor(() => expect(screen.getByText(/Read-only API client/i)).toBeTruthy())
-    // On the row: the dash itself says an empty cell is a statement about the record.
-    const dash = within(screen.getByText('Read-only API client').closest('tr')).getByText('—')
-    expect(tooltipOf(dash)).toMatch(/not the same as none existing/i)
-    expect(tooltipOf(dash)).toMatch(/before this database exists/i)
-  })
-
-  /**
-   * The mint column is per principal: the two keys in the release Secret are rotated, never
-   * minted, because the daemons read their key from the environment at start.
-   */
-  it('offers rotation, not a fresh mint, for the two keys in the release Secret', async () => {
-    api.listGatewayCredentials.mockResolvedValue([])
-    api.listServicePrincipals.mockResolvedValue([
-      { principal_id: 'b0000000-0000-4000-8000-000000000002', permissions: ['telemetry:read'], created_at: null, can_sign_in: false },
-      { principal_id: 'b0000000-0000-4000-8000-000000000001', permissions: ['telemetry:read'], created_at: null, can_sign_in: false }
-    ])
-    await renderTab('Machine identities')
-
-    await waitFor(() => expect(screen.getByText('Service_Ingestor')).toBeTruthy())
-    const rowOf = (name) => screen.getByText(name).closest('tr')
-
-    // Asserted on what would be copied, not what is drawn: both rows render the same "Copy Command"
-    // label, and the command survives in the accessible name.
-    expect(within(rowOf('Service_Ingestor')).getByLabelText(/npm run keys:rotate/)).toBeTruthy()
-    // Said in the chart's terms: the Secret key the Deployment reads, and which Deployment.
-    const rotate = within(rowOf('Service_Ingestor')).getByLabelText(/npm run keys:rotate/)
-    expect(tooltipOf(rotate)).toMatch(/SUPABASE_INGESTION_KEY in the release Secret/)
-    expect(tooltipOf(rotate)).toMatch(/ingestion Deployment/)
-    expect(tooltipOf(rotate)).not.toMatch(/\.env|containers/)
-    expect(within(rowOf('Service_Ingestor')).queryByLabelText(/mint-api-token/)).toBeNull()
-    // The Read-only API client is the one that command IS right for, so it keeps it.
-    expect(within(rowOf('Read-only API client')).getByLabelText(/mint-api-token\.mjs --principal/)).toBeTruthy()
-  })
-
-  /** The release check's key is rotated too, and read by a CronJob at each run, which no rotation restarts. */
-  it('names the release check identity, rotated and read by its CronJob, with no permission to show', async () => {
-    api.listGatewayCredentials.mockResolvedValue([])
-    api.listServicePrincipals.mockResolvedValue([
-      { principal_id: 'b0000000-0000-4000-8000-000000000004', permissions: [], created_at: null, can_sign_in: false }
-    ])
-    await renderTab('Machine identities')
-
-    await waitFor(() => expect(screen.getByText('Service_ReleaseCheck')).toBeTruthy())
-    const row = screen.getByText('Service_ReleaseCheck').closest('tr')
-    const rotate = within(row).getByLabelText(/npm run keys:rotate/)
-    expect(tooltipOf(rotate)).toMatch(/SUPABASE_RELEASE_CHECK_KEY in the release Secret/)
-    expect(tooltipOf(rotate)).toMatch(/release-check CronJob at each run/)
-    expect(tooltipOf(rotate)).not.toMatch(/Deployment/)
-    expect(within(row).queryByRole('button', { name: /Issue Token/i })).toBeNull()
-  })
-
-  /**
-   * The copy control is styled as a ghost button. `.copyable-id` is understated for identifiers in
-   * dense cells; with a fixed label the element is the affordance. `.btn-ghost` is the pairing
-   * themeContrast.test.js measures in both themes, so asserting the class ties this control to that
-   * guarantee.
-   */
-  it('renders the copy control as a ghost button, not as an understated identifier', async () => {
-    api.listGatewayCredentials.mockResolvedValue([])
-    await renderTab('Machine identities')
-
-    await waitFor(() => expect(screen.getByText('Read-only API client')).toBeTruthy())
-
-    const copy = screen.getByLabelText(/mint-api-token\.mjs --principal/)
-    expect(copy.className).toMatch(/btn-ghost/)
-    expect(copy.className).not.toMatch(/copyable-id/)
+    const detail = (await openIdentity('Read-only API client')).querySelector('.identity-tokens-detail')
+    expect(detail).toHaveTextContent(/not the same as none existing/i)
+    expect(detail).toHaveTextContent(/before this database exists/i)
   })
 
   /**
@@ -1246,7 +1256,9 @@ describe('AccessControlTab', () => {
     await renderTab('Machine identities')
 
     await waitFor(() => expect(screen.getByText(/Read-only API client/i)).toBeTruthy())
-    expect(getByTooltip(/No token recorded for this identity/).textContent).toBe('—')
+    expect(screen.getByText('Read-only API client').closest('tr').cells[4].textContent).toBe('—')
+    expect((await openIdentity('Read-only API client')).querySelector('.identity-tokens-detail'))
+      .toHaveTextContent(/No token recorded for this identity/)
   })
 
   it('surfaces a failed read rather than rendering an empty inventory', async () => {
@@ -1374,7 +1386,7 @@ describe('AccessControlTab card composition', () => {
     expect(create.className).toContain('btn-primary')
   })
 
-  it('draws a token count that opens something as a count-link, with no pill inside', async () => {
+  it('draws a token count as plain text, with no pill inside: the row is the way in', async () => {
     api.listGatewayCredentials.mockResolvedValue([])
     api.listServiceTokens.mockResolvedValue(new Map([[
       READ_ONLY_PRINCIPAL.principal_id,
@@ -1382,24 +1394,21 @@ describe('AccessControlTab card composition', () => {
     ]]))
     await renderTab('Machine identities')
 
-    const tokens = await screen.findByRole('button', { name: '1 active' })
-    expect(tokens.className).toBe('count-link')
-    expect(tokens.querySelector('.badge, .section-count')).toBeNull()
+    const cell = (await screen.findByText('1 active')).closest('td')
+    expect(cell.querySelector('button, a, .badge, .section-count')).toBeNull()
+    expect(cell.closest('tr')).toHaveClass('row-selectable')
   })
 
-  it('puts row actions in a right-aligned Actions column at btn-sm, with Withdraw as the danger action', async () => {
+  it('puts a machine identity’s actions in its drawer, with Withdraw as the danger action, and the credentials’ in a right-aligned Actions column', async () => {
     api.listGatewayCredentials.mockResolvedValue([provisioned])
     await renderTab('Machine identities')
 
-    await screen.findByRole('button', { name: /Issue Token/i })
-    expect(within(card()).getByRole('columnheader', { name: 'Actions' }).className).toContain('row-actions')
-    const row = screen.getByText('Read-only API client').closest('tr')
-    const cell = row.querySelector('td.row-actions')
-    expect(cell).toBeTruthy()
-    for (const b of cell.querySelectorAll('button')) expect(b.className).toContain('btn-sm')
-    const withdraw = within(row).getByRole('button', { name: /^Withdraw$/ })
-    expect(withdraw.className).toContain('btn-danger')
-    expect(withdraw.className).toContain('btn-danger-reveal')
+    const open = await openIdentity('Read-only API client')
+    const withdraw = actionIn(open, 'Withdraw')
+    expect(withdraw).toHaveClass('context-action', 'context-action-danger')
+    // Issue Token and Copy Command share a row of the grid; Withdraw takes one of its own.
+    expect([...open.querySelectorAll('.context-panel-actions .context-action')].map(b => b.textContent.trim()))
+      .toEqual(['Issue Token', 'Copy Command', 'Withdraw'])
 
     fireEvent.click(tabLink('Broker credentials'))
     expect(within(card()).getByRole('columnheader', { name: 'Actions' }).className).toContain('row-actions')
@@ -1569,7 +1578,7 @@ describe('Access Control: sorting by a column (#801)', () => {
       [playback.principal_id, [live('f')]],
     ]))
     await renderTab('Machine identities')
-    await screen.findByRole('button', { name: '0 active' })
+    await screen.findByText('0 active')
 
     sortBy('Tokens')
     expect(firstCells()).toEqual(['Line 4 OEE report', 'Service_Playback', 'Read-only API client', 'Service_Ingestor'])
