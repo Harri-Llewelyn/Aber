@@ -156,6 +156,25 @@ For example:
 > *This:* "If a setting is missing or wrong, the install stops before anything starts, and the
 > error says what to fix."
 
+## Branch names
+
+**A pull request's branch is named as a sentence** saying what is true once it merges, in lower
+case with hyphens, such as `the-pinned-eslint-takes-cross-spawn-7-1-2`. It is deleted when the
+pull request merges.
+
+**Only a maintenance branch starts with `release-`.** There are two kinds of release branch, and
+they need opposite rules:
+
+- **A maintenance branch** lives as long as a minor version gets patch releases. It is cut from the
+  minor's tag and named `release-X.Y`: `release-1.9` was cut at `v1.9.0`, and `v1.9.1` is on it.
+  It cannot be deleted or force-pushed, and changes only by pull request.
+- **A release pull request's branch** brings a release into `main`: the new version number and the
+  folded notes. It is named as a sentence like any other, such as `aber-1-12-0-is-released`, and is
+  deleted when it merges. The pull request's title is `Release X.Y.Z`.
+
+The *Maintenance branches* ruleset finds maintenance branches by the name `release-*`. A pull
+request's branch named that way would be protected too, and could not be deleted when it merges.
+
 ## Before you open a pull request
 
 Run the suites that cover what you touched — the full inventory, what each one needs, and which

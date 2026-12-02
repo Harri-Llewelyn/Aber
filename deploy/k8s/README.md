@@ -527,6 +527,10 @@ the release, and every place that names the current release:
 checkout of the tag then documents and renders the release it is, and `npm run setup` prints its
 install.
 
+Name the pull request's branch as a sentence, such as `aber-1-0-3-is-released`, and its title
+`Release 1.0.3`. A branch starting `release-` is a maintenance branch, and is protected
+([*Branch names*](../../CONTRIBUTING.md#branch-names)).
+
 **Rehearse it.** Go to Actions → Release → *Run workflow* on `main`, give the version, and leave
 `dry_run` ticked. Everything builds, the chart is packaged, and every check runs, but nothing is
 pushed. A dry run also checks the ingestion chain's attestations, from the OCI archives it builds
