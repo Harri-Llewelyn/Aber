@@ -48,8 +48,8 @@ const metric = (id: string, name: string, semanticId: string | null, extra: Row 
 const unrelated = Array.from({ length: 250 }, (_, at) => metric(`u${at}`, `Other/METRIC_${at}`, `https://example.test/other/${at}`));
 
 /**
- * d1 models two metrics and a KPI, names a derived metric, and declared a serial number at its birth
- * that no schema models. d2's metric carries d1's temperature id with another unit and description.
+ * d1 models two metrics and a KPI, names a derived metric, and declared a serial number and a mode at
+ * its birth that no schema models. d2's metric carries d1's temperature id with another unit and description.
  */
 function site(): Record<string, Row[]> {
   return {
@@ -60,7 +60,7 @@ function site(): Record<string, Row[]> {
         sparkplug_id: "dev1",
         gateway_id: null,
         shadow_of: null,
-        last_birth_metrics: ["Press/TEMPERATURE", "Press/PRESSURE", "Machine/SerialNumber", "Node Control/Rebirth"],
+        last_birth_metrics: ["Press/TEMPERATURE", "Press/PRESSURE", "Press/MODE", "Machine/SerialNumber", "Node Control/Rebirth"],
       },
     ],
     asset_config: [
@@ -89,6 +89,7 @@ function site(): Record<string, Row[]> {
       metric("m4", "Machine/SerialNumber", OPC_MACHINERY.SerialNumber, { datatype: 12, units: null }),
       metric("m5", "Press/PARTS_PER_HOUR", null, { derivation: { kind: "counter_rate", input: "Press/RAW_COUNT" } }),
       metric("m6", "Press/RAW_COUNT", null),
+      metric("m8", "Press/MODE", null, { datatype: 12, units: null }),
       metric("m7", "Other/TEMPERATURE", TEMPERATURE, { units: "FAHRENHEIT", description: "Another press's reading." }),
       ...unrelated,
     ],
@@ -133,6 +134,7 @@ Deno.test("the names are the schemas' metrics, the birth's, asset_config's and t
   assert.equal(catalogNamesFor(rows.devices[0], rows.asset_config, rows.schemas), [
     "Line/OEE",
     "Machine/SerialNumber",
+    "Press/MODE",
     "Press/PARTS_PER_HOUR",
     "Press/PRESSURE",
     "Press/RAW_COUNT",
@@ -155,9 +157,9 @@ Deno.test("the catalog is read by those names and by the shell's ids, and never 
   ]);
   assert.equal(
     reads.filter((r) => r.table === "metric_semantic_ids").map((r) => r.filters),
-    [[["metric_id", ["m1", "m2", "m3", "m4", "m5", "m6"]]]],
+    [[["metric_id", ["m1", "m2", "m3", "m4", "m5", "m6", "m8"]]]],
   );
-  assert.equal(loaded!.catalog.map((m) => m.id), ["m1", "m2", "m3", "m4", "m5", "m6", "m7"]);
+  assert.equal(loaded!.catalog.map((m) => m.id), ["m1", "m2", "m3", "m4", "m5", "m6", "m8", "m7"]);
   assert.equal(loaded!.supplemental, [{ metric_id: "m2", semantic_id: PRESSURE_FURTHER, semantic_id_type: "IRDI" }]);
   assert.equal(loaded!.siteVocabularies?.map((v) => v.id), ["v-iso"]);
 });
@@ -168,7 +170,7 @@ Deno.test("the shell is the one the whole catalog builds", async () => {
     client(site(), ["metric_catalog", "metric_semantic_ids", "site_vocabularies"]).client,
     "d1",
   );
-  assert.equal((whole as DeviceRecord).catalog.length, 257);
+  assert.equal((whole as DeviceRecord).catalog.length, 258);
   const built = buildEnvironment(narrow as DeviceRecord);
   assert.equal(built.environment, buildEnvironment(whole as DeviceRecord).environment);
   assert.equal(built.stats, buildEnvironment(whole as DeviceRecord).stats);
