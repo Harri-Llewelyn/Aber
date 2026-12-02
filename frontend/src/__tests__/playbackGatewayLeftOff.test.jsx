@@ -10,7 +10,7 @@ import { PLAYBACK_GATEWAY_TIP, playbackProblem } from '../utils/playbackGateway'
 
 /**
  * The Playback gateway is left off the Gateways page until its check is on, in the Filters panel as
- * Devices' Show replay lanes is. What is pinned: the check and the address; that its row is found by the
+ * History's Show replay lanes is. What is pinned: the check and the address; that its row is found by the
  * flag and never by its name; that a link to it shows it and opens its drawer; that a search which finds
  * it alone says it is hidden; that no count changes; and that something wrong with it shows it, which the
  * check says.

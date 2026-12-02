@@ -105,6 +105,6 @@ describe('the help drawer', () => {
     rerender(<HelpPanel open={false} tabId="cells" onClose={() => {}} />)
     rerender(<HelpPanel open tabId="cells" onClose={() => {}} />)
     expect(screen.getByText('Cells', { selector: '.context-panel-title *' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Back/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Back/ })).toHaveAttribute('aria-disabled', 'true')
   })
 })

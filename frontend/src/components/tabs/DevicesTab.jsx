@@ -43,9 +43,8 @@ import { SuppressionWindows } from '../common/SuppressionWindows'
 import { CardHeading } from '../common/CardHeading'
 import { TabStrip } from '../common/TabStrip'
 import { FiltersPopover } from '../common/FiltersPopover'
-import { FilterCheck, FilterDropdown, FilterList } from '../common/FilterChecklist'
+import { FilterDropdown, FilterList } from '../common/FilterChecklist'
 import { devicesInGroupUrl } from '../../routes'
-import { REPLAY_LANES_LABEL, REPLAY_LANES_TIP } from '../../utils/replayLanes'
 import { ApproveQuarantineModal } from '../modals/ApproveQuarantineModal'
 import { ArchiveModal } from '../modals/ArchiveModal'
 import { ConfirmModal } from '../modals/ConfirmModal'
@@ -57,6 +56,7 @@ import { EntityLinksModal } from '../modals/EntityLinksModal'
 import { isProvisioningOverdue, isNeverSeen } from '../../utils/deviceProvisioning'
 import {
   DEVICE_STATUS,
+  deviceChipProps,
   deviceLifecycleStatus,
   deviceStatusBadge
 } from '../../utils/deviceStatus'
@@ -129,8 +129,18 @@ const STATUS_OPTIONS = [
 ]
 const STATUS_VALUES = STATUS_OPTIONS.map(o => o.value)
 
+/** The Replay tab's Status values: a replay lane is never late with its first birth. */
+const LANE_STATUS_OPTIONS = STATUS_OPTIONS.filter(o => o.value !== 'overdue')
+
 /** Whether two lists of schema ids name the same schemas, in any order. */
 const sameSchemaSet = (a, b) => a.length === b.length && a.every(id => b.includes(id))
+
+/**
+ * Whether a device matches the search, by everything an engineer might paste in: the friendly name,
+ * the internal UUID (for log correlation), the issued Sparkplug id and the one it publishes under.
+ */
+const matchesSearch = (device, query) => !query || [device.asset_name, ...deviceIdentifiers(device)]
+  .filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase())
 
 /** The Schema Conformance choices, by the value stored, in the words the form shows. */
 const CONFORMANCE_LABELS = {
@@ -138,7 +148,7 @@ const CONFORMANCE_LABELS = {
   enforce: 'Enforce — record it and DROP the reading',
 }
 
-/** The two tabs, in order (navigation.jsx). The description is the tab's tooltip; the help page has the rest. */
+/** The three tabs, in order (navigation.jsx). The description is the tab's tooltip; the help page has the rest. */
 export const VIEWS = DEVICES_TABS
 
 /** The Quarantine table's sortable columns. A birth with no gateway name shows "—" and goes last. */
@@ -282,15 +292,16 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   const [configAsset, setConfigAsset] = useState(null)
   const [nameplateFor, setNameplateFor] = useState(null)
   const [openProposals, setOpenProposals] = useState([])
-  // The card's tab, in the path: `/devices` or `/devices/quarantine`. A tab change drops the
-  // query, so the filters and the drawer, which belong to that tab, go with it.
+  // The card's tab, in the path: `/devices`, `/devices/quarantine` or `/devices/replay`. A tab
+  // change drops the query, so the filters and the drawer, which belong to that tab, go with it.
   const [view, setView, viewHref] = useUrlTab('devices', VIEWS.map(v => v.id), 'registered')
   // An ID, not the device object -- this page polls, so a captured object would freeze while the
   // row beside it kept updating. Resolved against `assets` every render, or against the queue on the
   // Quarantine tab, so a device let in or archived there closes its drawer. In the address as
-  // `?device=`, so a link can open one device.
+  // `?device=`, so a link can open one device: a replay lane on the Replay tab, any other here.
   const [selectedId, setSelectedId] = useUrlState('device', '', {
-    allowed: loading ? null : (view === 'quarantine' ? quarantine : assets).map(a => a.asset_id)
+    allowed: loading ? null : (view === 'quarantine' ? quarantine : assets.filter(a => Boolean(a.shadow_of) === (view === 'replay')))
+      .map(a => a.asset_id)
   })
   const [docsForDevice, setDocsForDevice] = useState(null)
   // Bumped when EntityLinksModal closes; the telemetry and catalog read below keys on it, since a
@@ -377,8 +388,12 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   // table's device count links here.
   const [areaFilter, setAreaFilter] = useUrlList('area', NONE, { allowed: loading ? null : areas.map(a => a.area_id) })
   const [attentionOnly, setAttentionOnly] = useUrlState('attention', false)
-  // Shadow devices. Off by default; not a lifecycle, which is the archived axis.
-  const [showShadows, setShowShadows] = useUrlState('replay', false)
+  // An old link that showed the replay lanes among the devices (`?replay=1`) opens the Replay tab,
+  // which lists them now. The tab change drops the rest of its query.
+  const oldLaneLink = view === 'registered' && queryOf(url).has('replay')
+  useEffect(() => {
+    if (oldLaneLink) setView('replay', { replace: true })
+  }, [oldLaneLink, setView])
 
   const resetFilters = () => {
     setSearchQuery('')
@@ -390,18 +405,21 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     setCellFilter([])
     setAttentionOnly(false)
     setLifecycle(LIFECYCLE_DEFAULT)
-    setShowShadows(false)
   }
 
-  // The Filters popover's own Clear: only the filters inside it, the schema hand-over included.
+  // The Filters popover's own Clear: only the filters inside it, the schema hand-over included. The
+  // Replay tab's popover holds Lifecycle and Status, so its Clear resets those two.
   const clearPopoverFilters = () => {
     setLifecycle(LIFECYCLE_DEFAULT)
+    if (view === 'replay') {
+      setStatusFilter([])
+      return
+    }
     setTagFilter([])
     setSchemaFilter([])
     setGatewayFilter([])
     setAreaFilter([])
     setCellFilter([])
-    setShowShadows(false)
   }
 
   const loadAll = useCallback(async (signal) => {
@@ -719,6 +737,44 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     )
   }
 
+  /**
+   * A device's Status cell, one line of badges so a row is no taller for an alert or a finding: its
+   * lifecycle state, or ARCHIVED, then its alert and its findings. The Registered and Replay tables
+   * draw it, resolved by utils/deviceStatus.js, so the cell, the drawer and the Site Map chip agree.
+   */
+  const statusCell = (a) => {
+    const findingBadges = findingsFor(a).map(finding => findingBadge(a, finding))
+    if (a.is_archived) {
+      return (
+        <div className="badge-line">
+          <ArchivedBadge size="sm" />
+          {findingBadges}
+        </div>
+      )
+    }
+    const badge = deviceStatusBadge(a)
+    return (
+      <div className="badge-line">
+        {/* The triangle replaces the dot only once the wait is overdue: a device registered a
+            minute ago is not a fault. */}
+        <Badge
+          tone={badge.tone}
+          size="sm"
+          dot={!badge.overdue}
+          icon={badge.overdue ? <IconAlertTriangle size={11} /> : undefined}
+          title={badge.title}
+        >
+          {badge.label}
+        </Badge>
+        {/* The alert sits beside the lifecycle state, not instead of it, as on the Gateways page. */}
+        <AlertBadge alert={alertFor(a)} />
+        {/* The findings follow the state and the alert: they are facts about the device's data,
+            not about the connection. */}
+        {findingBadges}
+      </div>
+    )
+  }
+
   // Indexes for the three lookups that run per device row, memoised so they survive renders that
   // changed no list.
   const gatewayById = useMemo(
@@ -737,7 +793,8 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   /**
    * A device's metric groups as tags in their own case, each a link that sets the Metric groups filter
    * to that group alone, as a record's chip opens one record. Names, not records and not states, so no
-   * icon and no dot. `onPick` follows the filter's change: the drawer closes onto the list.
+   * icon and no dot. `onPick` follows the filter's change: the drawer closes onto the list. A replay
+   * lane's, on the Replay tab, which has no such filter, opens the Registered tab filtered to it.
    */
   const metricGroupTags = (device, onPick) => deviceTagList(device, schemasForDevice(device, schemas))
     .map(tag => ({
@@ -749,7 +806,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           to={devicesInGroupUrl(tag)}
           name={tag}
           title={`Show the devices in ${tag}`}
-          onNavigate={() => { setTagFilter([tag]); onPick?.() }}
+          onNavigate={view === 'replay' ? undefined : () => { setTagFilter([tag]); onPick?.() }}
         />
       ),
     }))
@@ -777,12 +834,12 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   // A device an operator needs to act on: quarantined, past its provisioning window with no birth
   // (24h+), carrying a finding (unmodelled metrics, a value out of vocabulary), or with a location
   // finding. No device resolves to an archived cell: the database refuses the archive while one does.
-  const needsAttention = (a) =>
+  const needsAttention = useCallback((a) =>
     isInQueue(a) || isProvisioningOverdue(a) || findingsFor(a).length > 0 ||
     // Location findings. Unassigned is the work queue that should drain; a mismatch is "this
     // resolved to something, but look at it".
     needsCellAssignment(a, gatewayById.get(a.active_gateway_id) || null) ||
-    a.cell_mismatch
+    a.cell_mismatch, [findingsFor, gatewayById])
 
   /**
    * The statuses a device is in, as the Status filter offers them. Through the shared helper, not a
@@ -790,7 +847,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
    * "Never seen" is distinct from offline: the row exists but no DBIRTH has ever arrived, and
    * "Offline / DDEATH" is a claim about something the device sent.
    */
-  const statusesOf = (a) => {
+  const statusesOf = useCallback((a) => {
     const findings = findingsFor(a).map(f => f.tag)
     return [
       deviceLifecycleStatus(a) === DEVICE_STATUS.ONLINE && !a.is_archived && 'online',
@@ -800,18 +857,18 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
       findings.includes(UNMODELLED_TAG) && STATUS_UNMODELLED,
       findings.includes(OUT_OF_VOCABULARY_TAG) && STATUS_OUT_OF_VOCABULARY,
     ].filter(Boolean)
-  }
+  }, [findingsFor])
 
   /**
    * The cell lanes a device is in: its RESOLVED cell, not the explicit override, or every device that
    * follows its gateway would be hidden; and Unassigned and Site-Wide, which are lanes rather than
    * rows in `cells`. A device behind a Site-Wide gateway is in the Site-Wide lane.
    */
-  const cellLanesOf = (a) => [
+  const cellLanesOf = useCallback((a) => [
     needsCellAssignment(a, gatewayById.get(a.active_gateway_id) || null) && CELL_FILTER_UNASSIGNED,
     isSiteWideSource(a.location_source) && CELL_FILTER_SITE_WIDE,
     a.effective_cell_id,
-  ].filter(Boolean)
+  ].filter(Boolean), [gatewayById])
 
   // Memoised: the facets resolve schemas, tags, gateway and cell for every device, and this
   // component re-renders on any of thirty pieces of state. The dependency list is the contract:
@@ -827,29 +884,28 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     { key: 'cell', chosen: cellFilter, values: cellLanesOf },
     { key: 'status', chosen: statusFilter, values: statusesOf },
     // A facet, so the button's count is this facet's own: what pressing it shows, over what every
-    // other filter lets through. A replay lane the list hides is not counted.
+    // other filter lets through.
     { key: 'attention', chosen: attentionOnly ? [true] : [], values: a => (needsAttention(a) ? [true] : []) },
   ], (a) => {
     // A device in the Quarantine queue belongs to its tab and nowhere else; an archived one is listed
     // with the archived. The two lists come from different sources, so the separation is enforced here.
     if (isInQueue(a)) return false
-    // Replay lanes are out by default: `ensure_shadow_devices()` mints one per captured device when
-    // a playback starts, which would otherwise double the list. Not a lifecycle, which is the
-    // archived axis; a shadow can be archived or not.
-    if (!showShadows && a.shadow_of) return false
-    if (searchQuery) {
-      // Searchable by everything an engineer might paste in: the friendly name, the internal
-      // UUID (for log correlation), the issued Sparkplug id and the one the device publishes under.
-      const q = searchQuery.toLowerCase()
-      const haystack = [a.asset_name, ...deviceIdentifiers(a)]
-        .filter(Boolean).join(' ').toLowerCase()
-      if (!haystack.includes(q)) return false
-    }
-    return true
+    // A replay lane is the Replay tab's, so no filter here counts one: `ensure_shadow_devices()`
+    // mints one per captured device when a playback starts.
+    if (a.shadow_of) return false
+    return matchesSearch(a, searchQuery)
   }), [
-    assets, lifecycle, schemaFilter, schemas, tagFilter, gatewayFilter, areaFilter, cellFilter, gatewayById,
-    attentionOnly, showShadows, statusFilter, searchQuery, findingsFor, cellById,
+    assets, lifecycle, schemaFilter, schemas, tagFilter, gatewayFilter, areaFilter, cellFilter, cellLanesOf,
+    statusFilter, statusesOf, attentionOnly, needsAttention, searchQuery,
   ])
+
+  // The Replay tab's rows: the lanes, by the search and the two filters in its Filters panel. A lane
+  // is never late with its first birth (utils/deviceProvisioning.js), so its Status offers no 24h+.
+  const { rows: matchingLanes, counts: laneCounts } = useMemo(() => applyFacets(assets, [
+    { key: 'lifecycle', chosen: lifecycle, values: lifecycleOf },
+    { key: 'status', chosen: statusFilter, values: statusesOf },
+  ], (a) => !!a.shadow_of && !isInQueue(a) && matchesSearch(a, searchQuery)),
+  [assets, lifecycle, statusFilter, statusesOf, searchQuery])
 
   // Each column sorts on what its cell shows. Status puts a firing alert first, the worst severity
   // first, then an acknowledged one, then the lifecycle badge (statusSortRank(), as Gateways sorts);
@@ -880,32 +936,41 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   const [filteredAssets, rosterSort] = useSortableRows(matchingAssets, rosterSortColumns, { active: view === 'registered' })
   const [quarantineRows, quarantineSort] = useSortableRows(quarantine, QUARANTINE_SORT, { active: view === 'quarantine' })
 
+  // The device each replay lane plays back, by its `shadow_of`: the Replay tab's Machine column.
+  const deviceById = useMemo(() => new Map(assets.map(a => [a.asset_id, a])), [assets])
+  const machineOf = useCallback((lane) => deviceById.get(lane.shadow_of) || null, [deviceById])
+  // The Replay tab sorts as the roster does; Machine by the machine's name.
+  const laneSortColumns = useMemo(() => ({
+    name: rosterSortColumns.name,
+    machine: { type: 'text', value: a => machineOf(a)?.asset_name || null },
+    status: rosterSortColumns.status,
+  }), [rosterSortColumns, machineOf])
+  const [laneRows, laneSort] = useSortableRows(matchingLanes, laneSortColumns, { active: view === 'replay' })
+
   // The attention facet's count: exactly the rows pressing Needs attention shows, so the two cannot
   // disagree. Quarantined devices are counted by the Quarantine queue instead.
   const attentionCount = facetCounts.attention.get(true) ?? 0
-  // Counted across every device, not the filtered list: it is the number the toggle reveals.
-  // Quarantined lanes are excluded as attentionCount excludes them.
-  const shadowCount = useMemo(
-    () => assets.filter(a => !isInQueue(a) && a.shadow_of).length,
-    [assets]
-  )
   // Walks every device's schemas for the Metric groups filter.
   const tagOptions = useMemo(
     () => availableTags(assets, schemas),
     [assets, schemas]
   )
-  // The roster's own rows: everything but the queue, and the replay lanes unless they are shown.
-  // The empty state reads it to tell none yet from none matching.
+  // Each list's own rows: the roster everything but the queue and the replay lanes, the Replay tab
+  // the lanes. The empty states read them to tell none yet from none matching.
   const roster = useMemo(
-    () => assets.filter(a => !isInQueue(a) && (showShadows || !a.shadow_of)),
-    [assets, showShadows]
+    () => assets.filter(a => !isInQueue(a) && !a.shadow_of),
+    [assets]
   )
-  // The filters inside the Filters popover, which its button counts; the bar's Clear counts all.
-  const popoverFilterCount =
-    [schemaFilter, tagFilter, gatewayFilter, areaFilter, cellFilter].filter(l => l.length > 0).length +
-    (showShadows ? 1 : 0) + (lifecycleChanged(lifecycle) ? 1 : 0)
-  const activeFilterCount =
-    popoverFilterCount + (statusFilter.length ? 1 : 0) + (searchQuery ? 1 : 0) + (attentionOnly ? 1 : 0)
+  const laneCount = useMemo(() => assets.filter(a => a.shadow_of && !isInQueue(a)).length, [assets])
+  // The filters inside the Filters popover, which its button counts; the bar's Clear counts all. The
+  // Replay tab's popover holds Lifecycle and Status.
+  const popoverFilterCount = view === 'replay'
+    ? (statusFilter.length ? 1 : 0) + (lifecycleChanged(lifecycle) ? 1 : 0)
+    : [schemaFilter, tagFilter, gatewayFilter, areaFilter, cellFilter].filter(l => l.length > 0).length +
+      (lifecycleChanged(lifecycle) ? 1 : 0)
+  const activeFilterCount = view === 'replay'
+    ? popoverFilterCount + (searchQuery ? 1 : 0)
+    : popoverFilterCount + (statusFilter.length ? 1 : 0) + (searchQuery ? 1 : 0) + (attentionOnly ? 1 : 0)
   const schemaNames = schemaFilter.map(id => schemas.find(sc => sc.schema_uuid === id)?.schema_name).filter(Boolean)
 
   /** The cell filter's values: the two lanes, then the cells under their areas. */
@@ -924,8 +989,8 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   const chooseView = (next) => { setView(next); setSelectedId(null) }
 
   // Arriving from a chip, an alert row or the Site Map with one device named: open it rather than
-  // leave a one-row table. A device in the Quarantine queue opens its drawer on that tab.
-  // Identifier equality only; see the hook.
+  // leave a one-row table. A device in the Quarantine queue opens its drawer on that tab, and a
+  // replay lane on the Replay tab. Identifier equality only; see the hook.
   useArrivalSelection(
     searchQuery,
     assets,
@@ -934,16 +999,21 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
       // Replaced, not pushed: Back from here should leave the page, not land on the arrival again.
       // The tab first: a tab change drops the query, the search with it.
       if (isInQueue(a)) { setView('quarantine', { replace: true }); setSelectedId(a.asset_id); return }
+      const tab = a.shadow_of ? 'replay' : 'registered'
+      const moving = view !== tab
+      if (moving) setView(tab, { replace: true })
       // An archived device is off the default list, so the list shows it as well as the drawer.
-      if (a.is_archived && lifecycle.length > 0 && !lifecycle.includes('archived')) setLifecycle(v => [...v, 'archived'])
-      if (view !== 'registered') setView('registered', { replace: true })
+      const shown = moving ? LIFECYCLE_DEFAULT : lifecycle
+      if (a.is_archived && shown.length > 0 && !shown.includes('archived')) setLifecycle([...shown, 'archived'])
       setSelectedId(a.asset_id)
     }
   )
 
   // Resolved fresh every render, as the note on selectedId says. A deleted device resolves to null
-  // and the drawer closes itself. Each tab's drawer opens on its own tab only.
-  const selectedDevice = (view === 'registered' && assets.find(a => a.asset_id === selectedId)) || null
+  // and the drawer closes itself. Each tab's drawer opens on its own tab only: the Registered tab's
+  // on a device, the Replay tab's on a replay lane.
+  const selectedDevice = (view !== 'quarantine'
+    && assets.find(a => a.asset_id === selectedId && Boolean(a.shadow_of) === (view === 'replay'))) || null
   const selectedHeld = (view === 'quarantine' && quarantine.find(q => q.asset_id === selectedId)) || null
   const selectedIds = deviceIds(selectedDevice)
   /* A replay lane holds no model of its own: it shows its machine's, read-only. A lane whose
@@ -1048,13 +1118,13 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
     <div className="page-layout page-fill">
       <div className="page-main">
 
-      {/* One card, two tabs, and the card scrolls. The Quarantine tab carries the attention state
+      {/* One card, three tabs, and the card scrolls. The Quarantine tab carries the attention state
           while a birth waits, so the roster never moves when a device arrives. */}
       <div className="card card-fill">
         <CardHeading
           icon={<IconCpu size={15} />}
           title="Devices"
-          description="Shopfloor devices that publish through a gateway, and the births still waiting to be let in."
+          description="Shopfloor devices that publish through a gateway, the births still waiting to be let in, and the lanes a playback replays through."
         />
         <TabStrip
           ariaLabel="Devices"
@@ -1265,17 +1335,6 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
             counts={facetCounts.cell}
             tip="A device's own cell if it has one, otherwise its gateway's."
           />
-
-          {/* Shown only when there are any: it appears the moment a playback mints the first lane. */}
-          {shadowCount > 0 && (
-            <FilterCheck
-              label={REPLAY_LANES_LABEL}
-              checked={showShadows}
-              onChange={setShowShadows}
-              count={shadowCount}
-              tip={REPLAY_LANES_TIP}
-            />
-          )}
         </FiltersPopover>
 
         <div className="filter-bar-actions">
@@ -1326,7 +1385,6 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
               </thead>
               <tbody>
                 {filteredAssets.map(a => {
-                  const findingBadges = findingsFor(a).map(finding => findingBadge(a, finding))
                   return (
                     <React.Fragment key={a.asset_id}>
                       {/* Clicks originating on a button, link or input inside the row are ignored
@@ -1343,17 +1401,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                         }}
                       >
                         <td className="fit-name">
-                          {/* One line, cut and sliding, so every row is one height. A replay lane is
-                              marked whenever shown, because the toggle that revealed it is a filter
-                              and filters are forgotten: the badge answers whether a reading happened. */}
+                          {/* One line, cut and sliding, so every row is one height. */}
                           <div className="fit-name-line">
                             <strong><OverflowText>{a.asset_name}</OverflowText></strong>
-                            {a.shadow_of && (
-                              <Badge size="sm" className="cell-tag" icon={<IconPlay size={11} />}
-                                     title="A replay lane, not a machine. Its readings are a capture's, republished: they happened on the real device, on the day of the capture.">
-                                Replay lane
-                              </Badge>
-                            )}
                             {a.is_archived && (
                               <ArchivedBadge size="sm" className="cell-tag" />
                             )}
@@ -1422,43 +1472,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                         <td className="fit-880 device-record-cell">
                           {a.active_gateway_id ? gatewayChip(a) : <span className="cell-meta">{NO_VALUE}</span>}
                         </td>
-                        <td>
-                          {/* One line of badges, so a row is no taller for an alert or a finding. */}
-                          {a.is_archived ? (
-                            <div className="badge-line">
-                              <ArchivedBadge size="sm" />
-                              {findingBadges}
-                            </div>
-                          ) : (
-                            // Resolved by utils/deviceStatus.js, so this cell, the drawer and the
-                            // Site Map chip agree.
-                            (() => {
-                              const badge = deviceStatusBadge(a)
-                              const alert = alertFor(a)
-                              return (
-                                <div className="badge-line">
-                                  {/* The triangle replaces the dot only once the wait is overdue:
-                                      a device registered a minute ago is not a fault. */}
-                                  <Badge
-                                    tone={badge.tone}
-                                    size="sm"
-                                    dot={!badge.overdue}
-                                    icon={badge.overdue ? <IconAlertTriangle size={11} /> : undefined}
-                                    title={badge.title}
-                                  >
-                                    {badge.label}
-                                  </Badge>
-                                  {/* The alert sits beside the lifecycle state, not instead of it,
-                                      as on the Gateways page. */}
-                                  <AlertBadge alert={alert} />
-                                  {/* The findings follow the state and the alert: they are facts about
-                                      the device's data, not about the connection. */}
-                                  {findingBadges}
-                                </div>
-                              )
-                            })()
-                          )}
-                        </td>
+                        <td>{statusCell(a)}</td>
                         <td className="fit-1100">
                           {/* Names in their own case, each a link to the list filtered to it: one line
                               of those that fit, then "and N more", which opens the device's details. */}
@@ -1475,6 +1489,101 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                         </td>
                       </tr>
                     </React.Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </>)}
+
+      {view === 'replay' && (<>
+      {/* The search, then every filter in the Filters panel. A playback makes the lanes, so the tab
+          has no New button. */}
+      <div className="filter-bar">
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search name, UUID or Sparkplug ID…"
+          ariaLabel="Search replay lanes"
+        />
+
+        <FiltersPopover activeCount={popoverFilterCount} onClear={clearPopoverFilters}>
+          <FilterList
+            label="Lifecycle"
+            plural="lifecycles"
+            options={LIFECYCLE_OPTIONS}
+            value={lifecycle}
+            defaultValue={LIFECYCLE_DEFAULT}
+            onChange={setLifecycle}
+            counts={laneCounts.lifecycle}
+          />
+
+          <FilterList
+            label="Status"
+            plural="statuses"
+            options={LANE_STATUS_OPTIONS}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            counts={laneCounts.status}
+          />
+        </FiltersPopover>
+
+        <div className="filter-bar-actions">
+          <ClearFilters count={activeFilterCount} onClear={resetFilters} />
+        </div>
+      </div>
+
+        {loading ? <LoadingState label="replay lanes" /> :
+         laneRows.length === 0 ? (
+           <EmptyState
+             icon={<IconPlay size={36} />}
+             filtered={activeFilterCount > 0 || laneCount > 0}
+             message="No replay lanes yet. A playback makes one for each device its capture recorded."
+             filteredMessage="No replay lanes match these filters."
+           />
+         ) : (
+          <div className="table-wrap">
+            {/* Fits its card as the roster does: Machine goes at the narrowest step, and the drawer
+                names it. Every lane is on the Playback gateway and placed in no cell, so neither is
+                a column. */}
+            <table className="table-fit">
+              <thead>
+                <tr>
+                  <SortHeader sort={laneSort} column="name" className="fit-name">Name</SortHeader>
+                  <SortHeader sort={laneSort} column="machine" className="fit-520" title="The device this lane plays back: the one its capture recorded.">Machine</SortHeader>
+                  <SortHeader sort={laneSort} column="status" title="Its state, any alert, and any finding. A lane is online only while a playback plays it.">Status</SortHeader>
+                </tr>
+              </thead>
+              <tbody>
+                {laneRows.map(a => {
+                  const machine = machineOf(a)
+                  return (
+                    // As a roster row: a click on a control inside it is the control's (rowSelectHandler).
+                    <tr
+                      key={a.asset_id}
+                      className={`row-selectable${selectedId === a.asset_id ? ' row-selected' : ''}${a.is_archived ? ' row-archived' : ''}`}
+                      onClick={rowSelectHandler(() => setSelectedId(id => id === a.asset_id ? null : a.asset_id))}
+                      tabIndex={0}
+                      onKeyDown={e => {
+                        if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== e.currentTarget) return
+                        e.preventDefault()
+                        setSelectedId(id => id === a.asset_id ? null : a.asset_id)
+                      }}
+                    >
+                      <td className="fit-name">
+                        <div className="fit-name-line">
+                          <strong><OverflowText>{a.asset_name}</OverflowText></strong>
+                          {a.is_archived && <ArchivedBadge size="sm" className="cell-tag" />}
+                        </div>
+                      </td>
+                      <td className="fit-520 device-record-cell">
+                        {machine
+                          ? <RecordChip {...deviceChipProps(machine, alertFor(machine))} />
+                          : <span className="cell-meta">{NO_VALUE}</span>}
+                      </td>
+                      <td>{statusCell(a)}</td>
+                    </tr>
                   )
                 })}
               </tbody>
@@ -1887,6 +1996,13 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           help: "Operator note. Shown here, and served by i3X as the device's description; nothing acts on it."
         }}
         fields={selectedDevice ? [
+          // A replay lane's machine, as the Replay tab's Machine column names it.
+          ...(selectedDevice.shadow_of ? [{
+            label: 'Machine',
+            full: true,
+            value: laneMachine ? <RecordChip {...deviceChipProps(laneMachine, alertFor(laneMachine))} /> : null,
+            help: 'The device this replay lane plays back: the one its capture recorded. Opens it on the Registered tab.'
+          }] : []),
           // Always the issued id, whatever the device publishes under: readings, exports, the AAS
           // shell and i3X are keyed on it.
           { label: 'Sparkplug Device ID', value: selectedIds.issued, mono: true, copyable: true },

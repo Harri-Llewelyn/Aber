@@ -5,6 +5,7 @@ import { DevicesTab } from '../components/tabs/DevicesTab'
 import { ApproveQuarantineModal } from '../components/modals/ApproveQuarantineModal'
 import { api } from '../api'
 import { gatewayAcceptsDevices, noDeviceAssignmentReason } from '../utils/gatewayType'
+import { tabLink } from '../test/tabBar'
 
 /**
  * A device cannot be assigned to the Playback gateway: it would appear on the shadow lane without
@@ -151,10 +152,8 @@ describe("the device form's gateway picker", () => {
       location_source: 'shadow',
       shadow_of: 'aaaaaaaa-0000-4000-8000-000000000001'
     })])
-    // Lanes are hidden until asked for, in the Filters popover.
-    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
-    fireEvent.click(await screen.findByText(/Show replay lanes/))
-    fireEvent.keyDown(document, { key: 'Escape' })
+    // A replay lane is listed on the Replay tab.
+    fireEvent.click(tabLink('Replay'))
     await waitFor(() => expect(screen.getByText('CNC_01 (replay)')).toBeTruthy())
     openEdit('CNC_01 (replay)')
     // Nobody can move it, so its gateway is a label with the lane hint as its reason, not a greyed select.

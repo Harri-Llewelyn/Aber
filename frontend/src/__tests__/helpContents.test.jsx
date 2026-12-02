@@ -57,7 +57,7 @@ describe('the Home view', () => {
   it('opens an entry in the panel, and Back returns to Home, then to the page', () => {
     render(<HelpPanel open tabId="devices" onClose={() => {}} />)
     const back = () => screen.getByRole('button', { name: /Back/ })
-    expect(back()).toBeDisabled()
+    expect(back()).toHaveAttribute('aria-disabled', 'true')
     openHome()
     expect(screen.getByText('Home', { selector: '.context-panel-title *' })).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Help home' })).getByRole('link', { name: 'Build your first machine' }))
@@ -71,7 +71,7 @@ describe('the Home view', () => {
     expect(screen.getByText('Home', { selector: '.context-panel-title *' })).toBeInTheDocument()
     fireEvent.click(back())
     expect(screen.getByText('Devices', { selector: '.context-panel-title *' })).toBeInTheDocument()
-    expect(back()).toBeDisabled()
+    expect(back()).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('leaves the browser’s history alone', () => {

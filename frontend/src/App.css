@@ -2068,7 +2068,7 @@ table td.fit-name { max-width: 0; }
 /* The name keeps four letters, as a chip keeps them, before what follows it. */
 .fit-name-line > :first-child { flex: 0 1 auto; min-width: 4ch; }
 /* Under 520px a quarter of the card has no room for a name's four letters and a whole tag: a tag with
-   an icon (Archived, Replay lane) is its icon and Derived is its letter. The word is still the tag's
+   an icon (Archived) is its icon and Derived is its letter. The word is still the tag's
    text, read aloud, and its tooltip says what it means; a shape and a word, never a colour alone. */
 @container table (width < 520px) {
   .fit-name-line > .badge { padding: 2px 5px; margin-left: 4px; }
@@ -2720,19 +2720,33 @@ td.row-actions, th.row-actions {
 
 .btn-sm { padding: 6px 12px; font-size: 13px; }
 
-/* A button that cannot go ahead: not permitted, or held until a form is complete. ActionButton adds
-   it whenever it is disabled and not pending; the `disabled` attribute alone changes nothing here. */
-.btn-disabled {
+/* A button that cannot go ahead: not permitted, held by other work, or with nothing to act on yet.
+   ActionButton adds `.btn-disabled` whenever it is disabled and not pending. A `.btn` with the
+   `disabled` attribute alone looks the same, except a pending one (`.btn-loading`), which has to
+   stay legible. */
+.btn-disabled,
+.btn:disabled:not(.btn-loading) {
   opacity: 0.45 !important;
   cursor: not-allowed !important;
   filter: grayscale(0.9) !important;
   box-shadow: none !important;
   transform: none !important;
 }
-.btn-disabled:hover {
+.btn-disabled:hover,
+.btn:disabled:not(.btn-loading):hover {
   filter: grayscale(0.9) !important;
   box-shadow: none !important;
   transform: none !important;
+}
+/* Pointing at one changes nothing: the variants whose hover changes a colour keep their resting
+   ones. Primary and warning change only what the rule above takes away. */
+.btn-ghost:is(.btn-disabled, :disabled:not(.btn-loading)):hover { color: var(--text-primary); border-color: var(--border); }
+.btn-icon:is(.btn-disabled, :disabled:not(.btn-loading)):hover { color: var(--text-muted); background: transparent; }
+.btn-danger:is(.btn-disabled, :disabled:not(.btn-loading)):hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.btn-danger.btn-danger-reveal:is(.btn-disabled, :disabled:not(.btn-loading)):hover {
+  background: var(--bg-glass);
+  color: var(--text-muted);
+  border-color: var(--border);
 }
 
 /* Button pending state: a button whose action is in flight. Not `.btn-disabled`, which means it
@@ -8204,14 +8218,38 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .person-sessions-table th:last-child,
 .person-sessions-table td:last-child { padding-right: 0; }
 
-/* The people who allow an app, in its drawer on Access Control › Apps: the same narrowing. */
+/* The people who allow an app, in its drawer on Access Control › Apps, and a machine identity's
+   tokens, in its drawer on Machine identities: the same narrowing. */
 .app-approvals-table th,
-.app-approvals-table td { padding: 8px 6px; font-size: 12px; }
-.app-approvals-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
+.app-approvals-table td,
+.identity-tokens-table th,
+.identity-tokens-table td { padding: 8px 6px; font-size: 12px; }
+.app-approvals-table th,
+.identity-tokens-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
 .app-approvals-table th:first-child,
 .app-approvals-table td:first-child { padding-left: 0; }
 .app-approvals-table th:last-child,
 .app-approvals-table td:last-child { padding-right: 0; }
+
+/* A table in a drawer section, edge to edge (`table-bleed` on its `.table-wrap`): its header band and
+   row rules reach the drawer's sides over the body's padding, and its outer cells take that padding
+   back, so their text lines up with the fields above. */
+.context-panel-body .table-bleed { margin-inline: calc(-1 * var(--inset-tight)); }
+.context-panel-body .table-bleed :is(th, td):first-child { padding-left: var(--inset-tight); }
+.context-panel-body .table-bleed :is(th, td):last-child { padding-right: var(--inset-tight); }
+
+/* A machine identity, in its row and its drawer: what it holds, a badge each. Its drawer's tokens,
+   under the sentence that gives the date that matters. A token's cells stay on one line: the four
+   columns fit the drawer at its narrowest (336px inside the overlay), so every row is one height. */
+.identity-holds { display: flex; gap: 5px; flex-wrap: wrap; }
+.identity-tokens-count { white-space: nowrap; }
+.identity-tokens-detail { margin: 2px 0 6px; font-size: 12px; color: var(--text-muted); }
+/* Show expired, the section's one button, between what the list says and the list it adds to. */
+.identity-tokens-toggle { margin: 6px 0 8px; }
+/* As tall as Revoke, so a row with a badge or a dash in its place is no shorter. */
+.identity-tokens-table td { white-space: nowrap; height: 46px; }
+/* The last header's sort arrow stays inside its label, so it ends where Revoke does. */
+.identity-tokens-table th:last-child .sort-header { margin-right: 0; }
 
 
 /* The sign-in screen's theme toggle. In App.css rather than inline because it needs :hover and

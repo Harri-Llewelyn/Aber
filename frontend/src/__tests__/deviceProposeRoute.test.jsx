@@ -5,6 +5,7 @@ import { DevicesTab } from '../components/tabs/DevicesTab'
 import { PERMISSION_UUIDS } from '../constants'
 import { pick } from '../test/listFilters'
 import { api } from '../api'
+import { tabLink } from '../test/tabBar'
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual('../api')
@@ -223,9 +224,7 @@ describe('proposing a change from a device', () => {
   it('shows a replay lane its gateway as text, with no note about who moves it, where nobody does', async () => {
     const lane = device({ asset_id: 'bbbbbbbb-0000-4000-8000-000000000002', asset_name: 'CNC_01 (replay)', shadow_of: DEVICE_ID })
     await show(asOperator, [device(), lane])
-    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
-    fireEvent.click(await screen.findByText(/Show replay lanes/))
-    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(tabLink('Replay'))
     await waitFor(() => expect(screen.getByText('CNC_01 (replay)')).toBeTruthy())
     fireEvent.click(within(document.querySelector('.page-main')).getByText('CNC_01 (replay)'))
     clickAction('Propose a Change')

@@ -31,8 +31,7 @@ const GATED = [
 
 /** The dialogs that use the words and take no gate, with why. */
 const UNGATED = [
-  ['modals/ServiceTokenInventoryModal.jsx', 'Tokens', 'revoking a token must stay quick, and another can be issued'],
-  ['modals/ServiceTokenInventoryModal.jsx', 'Revoke Token', 'revoking a token must stay quick, and another can be issued'],
+  ['tabs/MachineIdentityDrawer.jsx', 'Revoke Token', 'revoking a token must stay quick, and another can be issued'],
   ['modals/ServiceTokenModal.jsx', 'Issue Token', 'the token is shown once; issuing one destroys nothing'],
   ['modals/SigningKeyModal.jsx', 'Signing Key', 'the key is shown once; rotating it must stay quick, and another can be issued'],
   ['modals/GatewayCredentialModal.jsx', 'Generate Broker Credential', "the password is shown once; the dialog asks for the gateway's name itself"],

@@ -36,7 +36,7 @@ The strips follow the Audit Trail's time axis, after the column of names, so the
 1. Select **Filters** in the toolbar. The button appears once a replay lane exists.
 2. Tick **Show replay lanes**. The number beside it is how many lanes it adds.
 
-The **Replay lanes** group then appears after **Simulated**. The same tick box is on the Devices page, and on the Device tab. Select **Clear** in the panel to hide the lanes again.
+The **Replay lanes** group then appears after **Simulated**. The same tick box is on the Device tab. The Devices page lists the replay lanes on its **Replay** tab. Select **Clear** in the panel to hide the lanes again.
 
 The part of the window after now is hatched and says **No readings yet**. A crosswise hatch marks a stretch the historian has not counted yet. After an upgrade it counts older history in the background, and the line above the lanes says so, for example **Coverage before 3 Oct is still being computed**.
 

@@ -61,12 +61,17 @@ export const devicesInGroupUrl = (group) => pageUrl('devices', { group: [group] 
 
 /**
  * Every device on one gateway, archived ones included, as its row on the Gateways page lists them. `lanes`
- * shows replay lanes, which are what the Playback gateway serves.
+ * is the Playback gateway's: its devices are the replay lanes, on the Devices page's Replay tab.
  */
-export const devicesOnGatewayUrl = (id, lanes = false) => pageUrl('devices', { gateway: id, lifecycle: ['active', 'archived'], replay: lanes })
+export const devicesOnGatewayUrl = (id, lanes = false) => (lanes
+  ? pageUrl('devices', { lifecycle: ['active', 'archived'] }, 'replay')
+  : pageUrl('devices', { gateway: id, lifecycle: ['active', 'archived'] }))
 
-/** The replay lanes on one gateway, the Playback gateway: the Devices page hides lanes by default. */
-export const replayLanesUrl = (gatewayId) => pageUrl('devices', { gateway: gatewayId, replay: true })
+/** The replay lanes: the Devices page's Replay tab. Every lane is on the one Playback gateway. */
+export const replayLanesUrl = () => tabUrl('devices', 'replay')
+
+/** One replay lane, on the Replay tab with its drawer open, as `heldDeviceUrl()` opens a held device. */
+export const replayLaneUrl = (id) => pageUrl('devices', { device: id }, 'replay')
 
 /** The Site Map, scrolled to one area. */
 export const siteMapAreaUrl = (id) => pageUrl('site-map', { area: id })
@@ -178,6 +183,13 @@ export const personUrl = (userId, removed = false) =>
  * likewise the withdrawn.
  */
 export const identityUrl = (name, withdrawn = false) => pageUrl('access-control', { search: name, withdrawn }, 'identities')
+
+/**
+ * One machine identity on Access Control › Machine identities with its drawer open, by its principal
+ * id. The tab opens it whatever its filters show; a withdrawn one is shown with the withdrawn.
+ */
+export const machineIdentityUrl = (principalId, withdrawn = false) =>
+  pageUrl('access-control', { withdrawn, identity: principalId }, 'identities')
 
 /**
  * One gateway's broker credential on Access Control › Broker credentials, found by its MQTT username;

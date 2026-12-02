@@ -43,6 +43,7 @@ import {
 export const DEVICES_TABS = [
   { id: 'registered', label: 'Registered', description: 'Devices admitted to Aber. Their status says when one publishes what its schema does not include, or nothing yet.' },
   { id: 'quarantine', label: 'Quarantine', description: 'Births from devices Aber does not know, and registered ones held again. Their readings are dropped until someone approves them.' },
+  { id: 'replay', label: 'Replay', description: 'The lanes a playback publishes through, one for each device a capture recorded. They are recordings, not machines.' },
 ]
 
 export const APPROVALS_TABS = [
@@ -236,7 +237,7 @@ export const TABS = [
   { id: 'areas',          label: 'Areas',          group: 'assets',  icon: <IconFactory size={16} /> },
   { id: 'cells',          label: 'Cells',          group: 'assets',  icon: <IconLayoutDashboard size={16} /> },
   { id: 'gateways',       label: 'Gateways',       group: 'assets',  icon: <IconRadio size={16} /> },
-  { id: 'devices',        label: 'Devices',        group: 'assets',  icon: <IconCpu size={16} />, pageTabs: DEVICES_TABS, signalTabs: { alerts: 'registered', quarantine: 'quarantine' } },
+  { id: 'devices',        label: 'Devices',        group: 'assets',  icon: <IconCpu size={16} />, pageTabs: DEVICES_TABS, signalTabs: { alerts: 'registered', quarantine: 'quarantine', replay: 'replay' } },
 
   { id: 'schemas',        label: 'Schemas',        group: 'model',   icon: <IconClipboardList size={16} /> },
   // IconTag, not IconGauge (which already means a metrology cell) and not IconActivity (which
