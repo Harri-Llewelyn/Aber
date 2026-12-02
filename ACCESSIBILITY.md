@@ -84,10 +84,11 @@ review keeps, not a check.
 - **Nothing checks accessibility automatically beyond contrast and the `title` rule.** There is no
   `eslint-plugin-jsx-a11y` in the lint, and no axe in the component tests
   ([#1813](https://github.com/Harri-Llewelyn/Aber/issues/1813)).
-- **No review against WCAG 2.2 AA as a whole, and no screen-reader walkthrough on record.** No
-  issue tracks this yet.
+- **No review against WCAG 2.2 AA as a whole, and no screen-reader walkthrough on record**
+  ([#1828](https://github.com/Harri-Llewelyn/Aber/issues/1828)).
 - **Some motion stays when the system asks for less:** a dialog's entrance, a drawer's widening and
-  the loading spinner (above). No issue tracks this yet.
+  the loading spinner (above)
+  ([#1828](https://github.com/Harri-Llewelyn/Aber/issues/1828)).
 - **The dashboard is in English only**
   ([#446](https://github.com/Harri-Llewelyn/Aber/issues/446)).
 
