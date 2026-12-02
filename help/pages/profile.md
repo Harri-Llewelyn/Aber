@@ -4,6 +4,8 @@ This page is yours. It shows the account you are signed in with, how the dashboa
 
 To open it, select your avatar at the foot of the sidebar, then select **Profile**.
 
+To open one of its tabs, select the arrow beside your avatar. The tabs are listed above your avatar, as any page's tabs are listed under it, and the tab you are on is marked. The arrow shows while the sidebar shows the page names. **Collapse all tabs** closes the list.
+
 The settings for the whole site are on the **Settings** page, not here.
 
 ## What the controls do

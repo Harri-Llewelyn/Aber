@@ -189,7 +189,7 @@ There are no arrow-key rules, which a tree would bring and nobody expects in a m
   of page does, from the rail, a link, `[` and `]` or the address bar. Until then, pages opened by
   hand stay open together. Closing the current page lasts until the next arrival on it.
 - **Collapse all tabs**, the foot's item under the account control, closes every list, the current
-  page's included. While none is open it is `aria-disabled`, dimmed and inert but still a Tab stop,
+  page's and Profile's included. While none is open it is `aria-disabled`, dimmed and inert but still a Tab stop,
   rather than hidden, so the foot never changes height. It is 34px, the row the account menu's
   arrow is measured from.
 - **Counts.** A signal from `useNavSignals` belongs to a page and is built from parts, one for each
@@ -220,7 +220,14 @@ There are no arrow-key rules, which a tree would bring and nobody expects in a m
   shows on the page. System lists its three groups, and Logs for an Administrator ([A tab can be
   gated by role](#a-tab-can-be-gated-by-role)); the page adds a tab for any service type no group
   claims.
-- **Profile** is not in the rail, so its tabs are on its tab bar only.
+- **Profile's tabs are at the foot.** Profile is not among the pages, so its `TABS` entry carries
+  `foot`, and `Sidebar` draws its chevron beside the account control, in `.sidebar-account-row`,
+  and its list with the same `SidebarTabList` every page's list is drawn by. The list follows the
+  chevron in the markup, so the Tab order is the account control, the chevron, each tab, then
+  Collapse all tabs; `order: -1` draws it above the account row, so the row does not move under
+  the pointer. The foot is pinned, so an open list takes its rows from the page list, which scrolls
+  behind it. It opens on arrival, closes on the next, counts towards Collapse all tabs and shows
+  only on the wide rail, as a page's does. The account control still opens the account menu.
 
 ### Tooltips
 
@@ -1523,8 +1530,9 @@ Value, Actions), header row and all, so the two read alike.
   then toasts and reads the list again. A trigger on GoTrue's table writes the Audit Trail row.
 
 - **Profile is not in the page list.** Its `TABS` entry has no group, so `groupedNav()` leaves it
-  out of the rail; the router, the help drawer, the tab title and the search still know it. The way
-  in is the account menu, App.jsx's `UserMenu`, which `Sidebar` draws at the rail's pinned foot
+  out of the rail; the router, the help drawer, the tab title and the search still know it. Its tabs
+  are listed at the rail's foot, behind a chevron beside the account control ([The rail lists each
+  page's tabs](#the-rail-lists-each-pages-tabs)). The way in is the account menu, App.jsx's `UserMenu`, which `Sidebar` draws at the rail's pinned foot
   above Collapse all tabs: the session's facts, then the Theme switch and the Sidebar layout switch,
   each a section of its own, then Profile, Report Bug and Sign Out. Each switch is a
   `SegmentedControl` with `menu` and `fill`, edge to edge across the whole row: a `role="group"` of

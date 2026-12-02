@@ -8534,6 +8534,15 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
   flex-shrink: 0;
 }
 
+/* The account control and the chevron of the page the foot lists (Profile) share a row, as a page's
+   link and its chevron do; the chevron shows only on the wide rail (`.sidebar-disclosure`). */
+.sidebar-account-row { display: flex; align-items: center; gap: 2px; }
+.sidebar-account-row > .user-menu { flex: 1 1 auto; min-width: 0; }
+/* That page's tabs open above the account row, so the row stays under the pointer. The markup keeps
+   them after the chevron, which is the Tab order. The foot is pinned, so an open list takes its
+   rows from the page list, which scrolls behind it. */
+.sidebar-foot > .sidebar-tabs { order: -1; }
+
 /* Collapse all tabs (Sidebar.jsx): 34px, the row the account menu's arrow is measured from. While
    no page's tabs are open it is aria-disabled, dimmed and inert, and keeps its place. */
 .sidebar-collapse-all {

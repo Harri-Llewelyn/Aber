@@ -286,7 +286,8 @@ describe('Collapse all tabs', () => {
   it('sits at the rail\'s foot under the account control, shaped like a rail item but not a page', () => {
     renderRail({ account: <div className="user-menu">Account</div> })
     const foot = rail().querySelector('.sidebar-foot')
-    expect([...foot.children].map(c => c.className)).toEqual(['user-menu', 'sidebar-collapse-all'])
+    expect([...foot.children].map(c => c.className)).toEqual(['sidebar-account-row', 'sidebar-collapse-all'])
+    expect(foot.querySelector('.sidebar-account-row > .user-menu')).toBeTruthy()
     expect(collapseAll()).not.toHaveClass('sidebar-item')
     expect(collapseAll().querySelector('.sidebar-item-icon svg')).toBeTruthy()
     expect(collapseAll().querySelector('.sidebar-item-label')).toHaveTextContent('Collapse all tabs')

@@ -284,8 +284,9 @@ export const TABS = [
   // Administrators only); changing one is the database's Administrator gate, and the page is
   // read-only for any other role.
   { id: 'settings',       label: 'Settings',       group: 'admin',   icon: <IconSettings size={16} />, pageTabs: SETTINGS_TABS },
-  // No group, so the rail does not draw it: the account menu at the rail's foot is its way in.
-  { id: 'profile',        label: 'Profile',        icon: <IconUser size={16} />, pageTabs: PROFILE_TABS }
+  // No group, so the rail does not draw it among the pages: the account menu at the rail's foot is
+  // its way in, and `foot` lists its tabs there, behind a chevron beside the account control.
+  { id: 'profile',        label: 'Profile',        icon: <IconUser size={16} />, pageTabs: PROFILE_TABS, foot: true }
 ]
 
 /**
