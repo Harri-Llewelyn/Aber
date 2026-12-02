@@ -194,6 +194,9 @@ export const settingUrl = (key) => pageUrl('settings', { setting: key })
 /** Settings › Notifications: the webhook, its routes and the delivery log. */
 export const notificationsUrl = () => pageUrl('settings', {}, 'notifications')
 
+/** Settings › Notifications with the delivery log open; with a message's id, at its row, highlighted. */
+export const deliveryLogUrl = (deliveryId = '') => pageUrl('settings', { log: true, delivery: deliveryId }, 'notifications')
+
 /** The Metric Catalog with Unmapped on. */
 export const unmappedMetricsUrl = () => pageUrl('metrics', { unmapped: true })
 

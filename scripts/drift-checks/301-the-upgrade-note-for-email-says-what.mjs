@@ -17,9 +17,10 @@ export default function check() {
   for (const value of ['smtpCaCert', 'smtpPassword']) {
     if (!CHART_VALUES.includes(`${value}:`)) problems301.push(`values.yaml has no ${value}, which the email note names`);
   }
-  const labels = read('frontend/src/components/tabs/NotificationsPanel.jsx');
+  // The note names the buttons as 1.8.0 wrote them; the panel has since put them in Title Case.
+  const labels = read('frontend/src/components/tabs/NotificationsPanel.jsx').toLowerCase();
   for (const button of ['Set up email', 'Email a test']) {
-    if (!labels.includes(button)) problems301.push(`the Notifications panel has no "${button}" button, which the email note names`);
+    if (!labels.includes(button.toLowerCase())) problems301.push(`the Notifications panel has no "${button}" button, which the email note names`);
   }
   if (problems301.length) {
     fail("the email upgrade note and the chart or the page disagree:\n" + problems301.map((p) => `        ${p}`).join('\n'));

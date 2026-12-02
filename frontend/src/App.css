@@ -8103,22 +8103,12 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
   }
 }
 
-/* Settings › Notifications: under the category's table, the delivery log, a table of its own with
-   its own header row. Time, Event, Channel, Outcome and Attempts are fixed, so the rows line up; the alert
-   and the error take the rest, cut with an ellipsis and slid on hover (OverflowText). */
+/* Settings › Notifications: the delivery log, a dialog the toolbar's Delivery Log opens. Time, Event,
+   Channel, Outcome and Attempts are fixed, so the rows line up; the alert and the error take the rest,
+   cut with an ellipsis and slid on hover (OverflowText). The table fits the dialog (table-fit): below
+   700px, a 600px window's, Event, Channel and Attempts give way, and the Alert cell says the event and
+   the channel on a second line, in every row, so every row keeps one height. */
 .notification-admin-note { min-height: 0; }
-
-.notification-log {
-  padding: 16px var(--inset) 20px;
-  border-top: 1px solid var(--border);
-}
-
-.notification-log-title {
-  margin: 0 0 4px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
 
 .notification-log-lead,
 .notification-log-empty {
@@ -8131,11 +8121,16 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .notification-log-table { table-layout: fixed; width: 100%; }
 .notification-col-time { width: 170px; }
 .notification-col-event { width: 96px; }
-.notification-col-channel { width: 88px; }
-.notification-col-outcome { width: 104px; }
+.notification-col-channel { width: 100px; }
+.notification-col-outcome { width: 112px; }
 .notification-col-attempts { width: 80px; }
 
 .notification-log-cut { display: block; min-width: 0; max-width: 100%; }
+.notification-log-kind { display: none; }
+@container table (max-width: 699px) {
+  .notification-col-time { width: 144px; }
+  .notification-log-kind { display: block; font-size: 12px; color: var(--text-muted); }
+}
 
 /* Who is emailed and whether the site can send, between the toolbar and the table. Every role reads it. */
 .notification-email { padding: 12px var(--inset) 0; }

@@ -1,22 +1,17 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { api } from '../../api'
-import { usePolling } from '../../hooks/usePolling'
-import { notificationsUrl } from '../../routes'
-import { Badge } from '../common/Badge'
+import { useUrlState } from '../../hooks/useUrlState'
+import { deliveryLogUrl, notificationsUrl } from '../../routes'
 import { Callout } from '../common/Callout'
-import { IconAlertTriangle, IconGlobe, IconLock, IconMail, IconZap } from '../common/Icons'
-import { OverflowText } from '../common/OverflowText'
+import { IconAlertTriangle, IconClipboardList, IconGlobe, IconLock, IconMail, IconZap } from '../common/Icons'
 import { Tooltip } from '../common/Tooltip'
+import { DeliveryLogModal } from '../modals/DeliveryLogModal'
 import { EmailModal } from '../modals/EmailModal'
 import { SigningKeyModal } from '../modals/SigningKeyModal'
 import { WebhookModal } from '../modals/WebhookModal'
 import { formatDateTime } from '../../utils/format'
-import {
-  ALLOWED_HOSTS_KEY, CHANNEL_LABELS, EMAIL_ROLES_KEY, EVENT_LABELS, deliveryOutcome, deliverySubject, roleLabel
-} from '../../utils/notifications'
+import { ALLOWED_HOSTS_KEY, DELIVERY_LOG_LIMIT, EMAIL_ROLES_KEY, roleLabel } from '../../utils/notifications'
 
-/** The log is read again this often while the tab is open: a poll, as the Backups page polls. */
-const LOG_POLL_MS = 30_000
 /** While a test is out, how often its row is read, and for how long, before the log takes over. */
 const TEST_POLL_MS = 1000
 const TEST_WAIT_MS = 30_000
@@ -32,7 +27,7 @@ function WebhookButton({ webhook, onEdit }) {
   if (ready) {
     return (
       <Tooltip text={`Posts to an address on ${webhook.allowedHosts.length ? webhook.allowedHosts.join(', ') : 'no allowed host yet'}`}>
-        <button className="btn btn-primary btn-sm" onClick={onEdit}><IconGlobe size={14} /> Change webhook</button>
+        <button className="btn btn-primary btn-sm" onClick={onEdit}><IconGlobe size={14} /> Change Webhook</button>
       </Tooltip>
     )
   }
@@ -43,7 +38,7 @@ function WebhookButton({ webhook, onEdit }) {
     <>
       <Tooltip text={message} describe={false}>
         <button className="btn btn-warning btn-sm" onClick={onEdit} aria-describedby={descriptionId}>
-          <IconAlertTriangle size={14} /> {webhook.urlSet ? 'Change webhook' : 'Set up the webhook'}
+          <IconAlertTriangle size={14} /> {webhook.urlSet ? 'Change Webhook' : 'Set Up the Webhook'}
         </button>
       </Tooltip>
       <span id={descriptionId} className="sr-only">{message}</span>
@@ -62,7 +57,7 @@ function EmailButton({ email, onEdit }) {
   if (told && !unavailable) {
     return (
       <Tooltip text={`Emails the ${email.roles.map(roleLabel).join(', ')} role${email.roles.length === 1 ? '' : 's'}`}>
-        <button className="btn btn-primary btn-sm" onClick={onEdit}><IconMail size={14} /> Change email</button>
+        <button className="btn btn-primary btn-sm" onClick={onEdit}><IconMail size={14} /> Change Email</button>
       </Tooltip>
     )
   }
@@ -71,7 +66,7 @@ function EmailButton({ email, onEdit }) {
     <>
       <Tooltip text={message} describe={false}>
         <button className="btn btn-warning btn-sm" onClick={onEdit} aria-describedby={descriptionId}>
-          <IconAlertTriangle size={14} /> {told ? 'Change email' : 'Set up email'}
+          <IconAlertTriangle size={14} /> {told ? 'Change Email' : 'Set Up Email'}
         </button>
       </Tooltip>
       <span id={descriptionId} className="sr-only">{message}</span>
@@ -101,72 +96,38 @@ function EmailStatus({ email }) {
   )
 }
 
-/** The newest messages, newest first, with what became of each. Every role reads it. */
-function DeliveryLog({ rows, error }) {
+/**
+ * The delivery log's toolbar button, for every role. While any of the newest messages failed it is a
+ * warning, as the webhook's and email's are while nothing can be sent, and says how many.
+ */
+function DeliveryLogButton({ failed, onOpen }) {
+  const descriptionId = useId()
+  if (failed === 0) {
+    return (
+      <Tooltip text={`The newest ${DELIVERY_LOG_LIMIT} messages, and what became of each`}>
+        <button className="btn btn-primary btn-sm" onClick={onOpen}><IconClipboardList size={14} /> Delivery Log</button>
+      </Tooltip>
+    )
+  }
+  const message = `${failed} of the newest ${DELIVERY_LOG_LIMIT} messages failed. The log says why.`
   return (
-    <section className="notification-log" aria-labelledby="notification-log-title">
-      <h4 id="notification-log-title" className="notification-log-title">Delivery log</h4>
-      <p className="notification-log-lead">
-        The newest 50 messages, newest first. A message that fails is tried again, for about three
-        hours, before it is marked failed.
-      </p>
-      {error && (
-        <Callout tone="danger">{error}</Callout>
-      )}
-      {rows.length === 0 && !error ? (
-        <p className="notification-log-empty">Nothing has been sent yet.</p>
-      ) : rows.length > 0 && (
-        <table className="notification-log-table">
-          <thead>
-            <tr>
-              <th scope="col" className="notification-col-time">Time</th>
-              <th scope="col" className="notification-col-event">Event</th>
-              <th scope="col" className="notification-col-channel">Channel</th>
-              <th scope="col">Alert</th>
-              <th scope="col" className="notification-col-outcome">Outcome</th>
-              <th scope="col" className="notification-col-attempts">Attempts</th>
-              <th scope="col">Last error</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(row => {
-              const outcome = deliveryOutcome(row)
-              const subject = deliverySubject(row)
-              return (
-                <tr key={row.id} data-delivery={row.id}>
-                  <td>{formatDateTime(row.created_at)}</td>
-                  <td>{EVENT_LABELS[row.event] || row.event}</td>
-                  <td>{CHANNEL_LABELS[row.channel] || row.channel}</td>
-                  <td>
-                    <Tooltip text={subject} describe={false}>
-                      <span className="notification-log-cut"><OverflowText>{subject}</OverflowText></span>
-                    </Tooltip>
-                  </td>
-                  <td><Badge tone={outcome.tone} size="sm" title={outcome.detail}>{outcome.label}</Badge></td>
-                  <td>{row.attempts}</td>
-                  <td>
-                    {row.last_error ? (
-                      <Tooltip text={row.last_error} describe={false}>
-                        <span className="notification-log-cut"><OverflowText>{row.last_error}</OverflowText></span>
-                      </Tooltip>
-                    ) : <span className="notification-log-none">None</span>}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      )}
-    </section>
+    <>
+      <Tooltip text={message} describe={false}>
+        <button className="btn btn-warning btn-sm" onClick={onOpen} aria-describedby={descriptionId}>
+          <IconAlertTriangle size={14} /> Delivery Log ({failed})
+        </button>
+      </Tooltip>
+      <span id={descriptionId} className="sr-only">{message}</span>
+    </>
   )
 }
 
 /**
  * The Notifications category: the toolbar for the webhook, its signing key and a test, and for
  * email, who it tells and a test; who is emailed and whether the site can send, in words, for every
- * role; the category's settings table (`children`), as every category has one; and the delivery
- * log. The toolbar is an Administrator's, as every change on Settings is; anyone else reads the
- * rest.
+ * role; and the category's settings table (`children`), as every category has one. The toolbar is
+ * an Administrator's, as every change on Settings is, but for Delivery Log, which every role reads.
+ * The log is a dialog with an address (`?log=1`, with `&delivery=<id>` at a message's row).
  */
 export function NotificationsPanel({ children, showToast, readOnly = false }) {
   const [webhook, setWebhook] = useState(null)
@@ -180,6 +141,8 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
   const [editing, setEditing] = useState(false)
   const [issuing, setIssuing] = useState(false)
   const [testing, setTesting] = useState(false)
+  const [logOpen, setLogOpen] = useUrlState('log', false)
+  const [foundDelivery, setFoundDelivery] = useUrlState('delivery', '')
   // Set again on every mount, so a remount (React's strict mode makes one) reads as alive.
   const alive = useRef(true)
   useEffect(() => {
@@ -214,8 +177,12 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
     }
   }, [])
 
+  // The log is read on opening, for the button's count, and after each test; the dialog reads it
+  // every 30 seconds while open.
   useEffect(() => { loadWebhook(); loadEmail(); loadLog() }, [loadWebhook, loadEmail, loadLog])
-  usePolling(loadLog, LOG_POLL_MS, true)
+  // Failed, as deliveryOutcome() words it.
+  const failed = rows.filter(row => row.state === 'dead').length
+  const closeLog = () => { setLogOpen(false); setFoundDelivery('') }
 
   const onWebhookSaved = async () => {
     setEditing(false)
@@ -248,12 +215,12 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
       }
       await loadLog()
       if (!row || row.state === 'pending') {
-        showToast(`${byEmail ? 'Test email' : 'Test'} queued. The delivery log shows how it went once the dispatcher has sent it.`, 'info', { to: notificationsUrl() })
+        showToast(`${byEmail ? 'Test email' : 'Test'} queued. The delivery log shows how it went once the dispatcher has sent it.`, 'info', { to: deliveryLogUrl(id) })
       } else if (row.state === 'sent') {
         showToast(byEmail ? 'Test email sent: the mail relay accepted it for your address.' : `Test sent: the receiver answered ${row.response_status ?? 'with success'}.`,
-          'success', { to: notificationsUrl() })
+          'success', { to: deliveryLogUrl(id) })
       } else {
-        showToast(`${byEmail ? 'Test email' : 'Test'} failed: ${row.last_error || (byEmail ? 'the mail relay did not accept it.' : 'the receiver did not accept it.')}`, 'error', { to: notificationsUrl() })
+        showToast(`${byEmail ? 'Test email' : 'Test'} failed: ${row.last_error || (byEmail ? 'the mail relay did not accept it.' : 'the receiver did not accept it.')}`, 'error', { to: deliveryLogUrl(id) })
       }
     } catch (err) {
       showToast(err.message, 'error')
@@ -279,19 +246,21 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
 
   return (
     <>
-      {/* The page's actions, under the tab bar, as a toolbar's are: an Administrator's alone. */}
+      {/* The page's actions, under the tab bar, as a toolbar's are: an Administrator's, but for
+          Delivery Log, which every role reads, so it sits outside that check. */}
       <div className="filter-bar">
-        {readOnly || (webhook && !webhook.visible) ? (
+        {(readOnly || (webhook && !webhook.visible)) && (
           <span className="setting-fixed notification-admin-note">
             Only an Administrator sees and changes the webhook and who is emailed. Every role reads the delivery log.
           </span>
-        ) : webhook && (
-          <div className="filter-bar-actions">
+        )}
+        <div className="filter-bar-actions">
+          {!readOnly && webhook?.visible && (<>
             <Tooltip text={webhook.signingKeyIssuedAt
               ? `Issued ${formatDateTime(webhook.signingKeyIssuedAt)}. Rotating stops the old key at once.`
               : 'Generate the key each message is signed with. It is shown once.'}>
               <button className="btn btn-primary btn-sm" onClick={() => setIssuing(true)}>
-                <IconLock size={14} /> {webhook.signingKeyIssuedAt ? 'Rotate signing key' : 'Issue signing key'}
+                <IconLock size={14} /> {webhook.signingKeyIssuedAt ? 'Rotate Signing Key' : 'Issue Signing Key'}
               </button>
             </Tooltip>
             <Tooltip text={testBlocked || 'Post an aber.test message and show how it went'}>
@@ -300,7 +269,7 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
                 onClick={sendTest}
                 disabled={!ready || testing}
               >
-                <IconZap size={14} /> {testing ? 'Sending…' : 'Send a test'}
+                <IconZap size={14} /> {testing ? 'Sending…' : 'Send a Test'}
               </button>
             </Tooltip>
             <WebhookButton webhook={webhook} onEdit={() => setEditing(true)} />
@@ -312,12 +281,13 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
                   onClick={sendTestEmail}
                   disabled={emailUnavailable || emailTesting}
                 >
-                  <IconMail size={14} /> {emailTesting ? 'Sending…' : 'Email a test'}
+                  <IconMail size={14} /> {emailTesting ? 'Sending…' : 'Email a Test'}
                 </button>
               </Tooltip>
             )}
-          </div>
-        )}
+          </>)}
+          <DeliveryLogButton failed={failed} onOpen={() => setLogOpen(true)} />
+        </div>
       </div>
 
       {(webhookError || emailError) && (
@@ -328,10 +298,7 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
 
       {email && <EmailStatus email={email} />}
 
-      <div className="table-wrap settings-wrap">
-        {children}
-        <DeliveryLog rows={rows} error={logError} />
-      </div>
+      <div className="table-wrap settings-wrap">{children}</div>
 
       {editing && webhook && (
         <WebhookModal
@@ -351,6 +318,9 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
           onSaved={onEmailSaved}
           onClose={() => setEditingEmail(false)}
         />
+      )}
+      {logOpen && (
+        <DeliveryLogModal rows={rows} error={logError} foundId={foundDelivery} onRead={loadLog} onClose={closeLog} />
       )}
       {issuing && webhook && (
         <SigningKeyModal

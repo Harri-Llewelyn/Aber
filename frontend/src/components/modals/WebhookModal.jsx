@@ -71,7 +71,7 @@ export function WebhookModal({ webhook, saveHosts, writeUrl, onSaved, onRemove, 
         credential={credential}
         label="Address"
         disabled={pending}
-        consequence="If the new one is wrong, the first sign is the next message failing in the delivery log."
+        consequence="If the new one is wrong, the first sign is the next message failing, which Delivery Log in the toolbar shows."
       />
 
       <div className="form-group">
@@ -106,7 +106,7 @@ export function WebhookModal({ webhook, saveHosts, writeUrl, onSaved, onRemove, 
         <ConfirmModal
           title="Remove Webhook"
           icon={<IconTrash size={18} />}
-          message="Stop the webhook, and drop what is waiting for it? The delivery log keeps every row."
+          message="Stop the webhook, and drop what is waiting for it? Delivery Log keeps every row."
           confirmLabel="Remove Webhook"
           pendingLabel="Removing…"
           onConfirm={onRemove}
