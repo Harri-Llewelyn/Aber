@@ -2,15 +2,17 @@ import React from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-import { ServiceTokenInventoryModal } from '../components/modals/ServiceTokenInventoryModal'
-import { tokenStatus, tokenStatusLabel, tokenStatusDetail, TOKEN_STATES } from '../utils/serviceIdentities'
+import { MachineIdentityDrawer } from '../components/tabs/MachineIdentityDrawer'
+import { describePrincipal, tokenStatus, tokenStatusLabel, tokenStatusDetail, TOKEN_STATES } from '../utils/serviceIdentities'
 import { NO_VALUE, formatDate, formatDateTime } from '../utils/format'
 import { api } from '../api'
+import { tooltipOf } from '../test/tooltips'
 
-vi.mock('../api', () => ({ api: { revokeServiceToken: vi.fn() } }))
+vi.mock('../api', async (importOriginal) => ({ ...(await importOriginal()), api: { revokeServiceToken: vi.fn() } }))
 
 const DAY = 86400000
 const NOW = Date.parse('2026-09-03T12:00:00Z')
+const CLIENT = 'b0000000-0000-4000-8000-000000000001'
 
 const mint = (jti, daysAhead) => ({
   jti,
@@ -37,7 +39,7 @@ describe('tokenStatus with a denylist', () => {
 
   /**
    * Marked, not dropped: "there were three and two are revoked" is the useful sentence, and the
-   * dialog lists them so an operator can confirm a revocation took.
+   * drawer lists them so an operator can confirm a revocation took.
    */
   it('still returns the revoked rows, flagged', () => {
     const status = tokenStatus([mint('a', 10), mint('b', 20)], NOW, new Set(['a']))
@@ -71,14 +73,20 @@ describe('tokenStatus with a denylist', () => {
   })
 })
 
-describe('ServiceTokenInventoryModal', () => {
-  // THE SAME CLOCK THE STATUS WAS COMPUTED AT. Without it the fixtures are a time bomb: every
-  // expiry here is relative to NOW, so once the real date passed it the dialog read every row as
-  // expired and offered no Revoke, and four tests began failing on a date rather than on a change.
-  const openWith = (mints, revoked = new Set(), props = {}) => render(
-    <ServiceTokenInventoryModal
-      principalName="Read-only API client"
+/**
+ * A machine identity's tokens, in its drawer (MachineIdentityDrawer). THE SAME CLOCK THE STATUS
+ * WAS COMPUTED AT: every expiry here is relative to NOW, and a list that read the real clock would
+ * read every row as expired once the real date passed it.
+ */
+const IDENTITY = { principal_id: CLIENT, permissions: ['telemetry:read'], can_sign_in: false }
+
+function openWith(mints, revoked = new Set(), props = {}) {
+  return render(
+    <MachineIdentityDrawer
+      identity={IDENTITY}
+      meta={describePrincipal(CLIENT)}
       status={tokenStatus(mints, NOW, revoked)}
+      revocation={null}
       now={NOW}
       onClose={vi.fn()}
       onChanged={vi.fn()}
@@ -86,20 +94,31 @@ describe('ServiceTokenInventoryModal', () => {
       {...props}
     />
   )
+}
 
-  const rowFor = (jti) => screen.getByText(jti, { selector: 'td' }).closest('tr')
-  /** Revoke on the row, then Revoke Token in the dialog it opens. */
-  const revokeConfirmed = (jti) => {
-    fireEvent.click(within(rowFor(jti)).getByRole('button', { name: /Revoke/i }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Revoke Token' })).getByRole('button', { name: 'Revoke Token' }))
-  }
+const rowFor = (jti) => document.querySelector(`.identity-tokens-table tr[data-jti="${jti}"]`)
+const revokeOn = (jti) => within(rowFor(jti)).queryByRole('button', { name: /^Revoke the token/ })
+const confirmation = () => screen.getByRole('dialog', { name: /^Revoke Token/ })
+/** Revoke on the row, then Revoke Token in the dialog it opens. */
+const revokeConfirmed = (jti) => {
+  fireEvent.click(revokeOn(jti))
+  fireEvent.click(within(confirmation()).getByRole('button', { name: 'Revoke Token' }))
+}
 
+describe("a machine identity's tokens, in its drawer", () => {
   it('offers Revoke on a live token and not on one already revoked', () => {
     openWith([mint('live-one', 10), mint('gone-one', 20)], new Set(['gone-one']))
 
-    expect(within(rowFor('live-one')).getByRole('button', { name: /Revoke/i })).toBeTruthy()
-    expect(within(rowFor('gone-one')).queryByRole('button', { name: /Revoke/i })).toBeNull()
+    expect(revokeOn('live-one')).toBeTruthy()
+    expect(revokeOn('gone-one')).toBeNull()
     expect(within(rowFor('gone-one')).getByText('REVOKED')).toBeTruthy()
+  })
+
+  /** Label the exception: an active token is one with Revoke, and no badge says ACTIVE. */
+  it('labels a revoked or expired token, and not an active one', () => {
+    openWith([mint('live-one', 10)])
+    expect(within(rowFor('live-one')).queryByText('ACTIVE')).toBeNull()
+    expect(rowFor('live-one').querySelector('.badge')).toBeNull()
   })
 
   /**
@@ -108,52 +127,63 @@ describe('ServiceTokenInventoryModal', () => {
    * refuses the token everywhere.
    */
   it('offers no Revoke on an expired token', () => {
-    openWith([mint('old-one', -1)])
-    expect(within(rowFor('old-one')).queryByRole('button', { name: /Revoke/i })).toBeNull()
+    openWith([mint('old-one', -1)], new Set(['old-one']))
+    expect(revokeOn('old-one')).toBeNull()
     expect(within(rowFor('old-one')).getByText('EXPIRED')).toBeTruthy()
   })
 
-  it('revokes by jti and marks the row without waiting for a reload', async () => {
+  it('names each Revoke by the token it revokes', () => {
+    openWith([mint('one', 10), mint('two', 20)])
+    expect(revokeOn('one')).toHaveAccessibleName(`Revoke the token that expires ${formatDate(NOW + 10 * DAY)}`)
+    expect(revokeOn('two')).toHaveAccessibleName(`Revoke the token that expires ${formatDate(NOW + 20 * DAY)}`)
+  })
+
+  it('revokes by jti, marks the row without waiting for a reload, and reads the page again', async () => {
     api.revokeServiceToken.mockResolvedValue(1)
-    openWith([mint('doomed', 10)])
+    const onChanged = vi.fn()
+    const onClose = vi.fn()
+    openWith([mint('doomed', 10)], new Set(), { onChanged, onClose })
 
     revokeConfirmed('doomed')
 
-    await waitFor(() => expect(api.revokeServiceToken).toHaveBeenCalledWith('doomed'))
-    expect(api.revokeServiceToken).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(within(rowFor('doomed')).getByText('REVOKED')).toBeTruthy())
-    expect(within(rowFor('doomed')).queryByRole('button', { name: /Revoke/i })).toBeNull()
-    // The confirmation closes; the list it was opened over stays.
-    expect(screen.queryByRole('dialog', { name: 'Revoke Token' })).toBeNull()
-    expect(screen.getByRole('dialog', { name: /^Tokens — / })).toBeInTheDocument()
+    expect(api.revokeServiceToken).toHaveBeenCalledTimes(1)
+    expect(api.revokeServiceToken).toHaveBeenCalledWith('doomed')
+    expect(revokeOn('doomed')).toBeNull()
+    expect(onChanged).toHaveBeenCalledTimes(1)
+    // The confirmation closes; the drawer it was opened from stays.
+    expect(screen.queryByRole('dialog', { name: /^Revoke Token/ })).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
-  /** Per-row, not a dialog banner: several tokens can be revoked in one visit. */
-  it('reports a failure against the row it belongs to and leaves the button', async () => {
+  /** A refusal stays in the confirmation, as every ConfirmModal's does, and the row is as it was. */
+  it('keeps the confirmation open with the refusal, and the token revocable', async () => {
     api.revokeServiceToken.mockRejectedValue(new Error('insufficient privileges'))
-    openWith([mint('stubborn', 10)])
+    const onChanged = vi.fn()
+    openWith([mint('stubborn', 10)], new Set(), { onChanged })
 
     revokeConfirmed('stubborn')
 
-    await waitFor(() => expect(within(rowFor('stubborn')).getByText(/insufficient privileges/i)).toBeTruthy())
-    // Closed, so the row's message can be read.
-    expect(screen.queryByRole('dialog', { name: 'Revoke Token' })).toBeNull()
-    expect(within(rowFor('stubborn')).getByText('ACTIVE')).toBeTruthy()
-    expect(within(rowFor('stubborn')).getByRole('button', { name: /Revoke/i })).toBeTruthy()
+    await within(confirmation()).findByText(/insufficient privileges/i)
+    expect(revokeOn('stubborn')).toBeTruthy()
+    expect(onChanged).not.toHaveBeenCalled()
   })
 
-  /** Revoking cannot be undone, so it asks first, over the list, as Revoke Approval does. */
+  /** Revoking cannot be undone, so it asks first, over the page, as Revoke Approval does. */
   describe('Revoke asks first', () => {
     const issued = formatDate(NOW - 5 * DAY)
 
-    it('names the token as its row does, and says it cannot be undone', () => {
+    it('names the token, says what revoking reaches and that it cannot be undone', () => {
       openWith([mint('a1b2c3', 10)])
-      fireEvent.click(within(rowFor('a1b2c3')).getByRole('button', { name: /Revoke/i }))
+      fireEvent.click(revokeOn('a1b2c3'))
 
-      const dialog = screen.getByRole('dialog', { name: 'Revoke Token' })
+      const dialog = confirmation()
       const question = dialog.querySelector('.modal-lead').textContent.replace(/\s+/g, ' ')
       expect(question).toContain(`Revoke the token a1b2c3, issued ${issued}, for “Read-only API client”?`)
-      expect(question).toContain(`until it expires on ${formatDate(NOW + 10 * DAY)}`)
+      // A revoked token is not a deleted one: the scope is stated where the act is confirmed.
+      expect(question).toContain('The API, i3X, the AAS API and the Factory+ Directory refuse it from its next request.')
+      expect(question).toContain(`Storage and realtime accept it until it expires on ${formatDate(NOW + 10 * DAY)}`)
+      expect(question).not.toMatch(/edge functions|Studio/)
       expect(question).toMatch(/This cannot be undone\.$/)
       expect(within(dialog).getByRole('button', { name: 'Revoke Token' })).toHaveClass('btn-danger')
       expect(api.revokeServiceToken).not.toHaveBeenCalled()
@@ -161,69 +191,50 @@ describe('ServiceTokenInventoryModal', () => {
 
     it('leaves out the issue date when none is recorded', () => {
       openWith([{ ...mint('undated', 10), issued_at: null }])
-      fireEvent.click(within(rowFor('undated')).getByRole('button', { name: /Revoke/i }))
+      fireEvent.click(revokeOn('undated'))
 
-      const question = screen.getByRole('dialog', { name: 'Revoke Token' }).querySelector('.modal-lead').textContent
+      const question = confirmation().querySelector('.modal-lead').textContent
       expect(question.replace(/\s+/g, ' ')).toContain('Revoke the token undated for “Read-only API client”?')
+      expect(rowFor('undated').cells[0].textContent).toBe(NO_VALUE)
     })
 
-    it('revokes nothing on Cancel, and leaves the list open', () => {
+    it('revokes nothing on Cancel, and leaves the token revocable', () => {
       openWith([mint('kept', 10)])
-      fireEvent.click(within(rowFor('kept')).getByRole('button', { name: /Revoke/i }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'Revoke Token' })).getByRole('button', { name: 'Cancel' }))
+      fireEvent.click(revokeOn('kept'))
+      fireEvent.click(within(confirmation()).getByRole('button', { name: 'Cancel' }))
 
-      expect(screen.queryByRole('dialog', { name: 'Revoke Token' })).toBeNull()
-      expect(screen.getByRole('dialog', { name: /^Tokens — / })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: /^Revoke Token/ })).toBeNull()
       expect(api.revokeServiceToken).not.toHaveBeenCalled()
-      expect(within(rowFor('kept')).getByText('ACTIVE')).toBeTruthy()
+      expect(revokeOn('kept')).toBeTruthy()
     })
 
-    it('closes only itself on Escape, handing focus back to the row', () => {
+    it('closes only itself on Escape, not the drawer, handing focus back to the row', () => {
       const onClose = vi.fn()
       openWith([mint('kept', 10)], new Set(), { onClose })
-      const button = within(rowFor('kept')).getByRole('button', { name: /Revoke/i })
+      const button = revokeOn('kept')
       button.focus()
       fireEvent.click(button)
-      expect(screen.getByRole('dialog', { name: 'Revoke Token' })).toHaveFocus()
+      expect(confirmation()).toHaveFocus()
 
       fireEvent.keyDown(document, { key: 'Escape' })
 
-      expect(screen.queryByRole('dialog', { name: 'Revoke Token' })).toBeNull()
+      expect(screen.queryByRole('dialog', { name: /^Revoke Token/ })).toBeNull()
       expect(onClose).not.toHaveBeenCalled()
       expect(button).toHaveFocus()
       expect(api.revokeServiceToken).not.toHaveBeenCalled()
     })
   })
 
-  /** The dialog is opened to look at least as often as to act; a glance must not refetch. */
-  it('reloads the page only when something was actually revoked', async () => {
-    api.revokeServiceToken.mockResolvedValue(1)
-    const onChanged = vi.fn()
-    const onClose = vi.fn()
-    openWith([mint('one', 10)], new Set(), { onChanged, onClose })
-
-    screen.getByText('Close').click()
-    expect(onChanged).not.toHaveBeenCalled()
-    expect(onClose).toHaveBeenCalled()
-
-    revokeConfirmed('one')
-    await waitFor(() => expect(api.revokeServiceToken).toHaveBeenCalled())
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Revoke Token' })).toBeNull())
-    screen.getByText('Close').click()
-    expect(onChanged).toHaveBeenCalled()
-  })
-
-  /** A revoked token is not a deleted one; the scope is stated where the control is offered. */
-  it('states what revoking reaches, what it does not, and that it cannot be undone', () => {
-    const { container } = openWith([mint('one', 10)])
-    const copy = container.textContent.replace(/\s+/g, ' ')
-    expect(copy).toMatch(/Revoking stops a token at the API, i3X, the AAS API and the Factory\+ Directory\. Storage and realtime verify the signature themselves/)
-    expect(copy).not.toMatch(/edge functions|Studio/)
-    expect(copy).toMatch(/cannot be undone/i)
+  /** A row recorded without a jti cannot be addressed, so it says so instead of offering Revoke. */
+  it('offers no Revoke on a token recorded without an id', () => {
+    openWith([{ ...mint(null, 10) }])
+    const row = document.querySelector('.identity-tokens-table tbody tr')
+    expect(within(row).queryByRole('button', { name: /^Revoke/ })).toBeNull()
+    expect(tooltipOf(within(row).getAllByText(NO_VALUE).at(-1))).toMatch(/no token ID/)
   })
 })
 
-describe('ServiceTokenInventoryModal: sorting by a column (#801)', () => {
+describe("a machine identity's tokens: sorting by a column (#801)", () => {
   /** Issued `issuedDaysAgo` days before NOW (null: no record of when), expiring `daysAhead` after. */
   const token = (jti, issuedDaysAgo, daysAhead) => ({
     jti,
@@ -231,19 +242,10 @@ describe('ServiceTokenInventoryModal: sorting by a column (#801)', () => {
     expires_at: new Date(NOW + daysAhead * DAY).toISOString(),
   })
   // Newest expiry first by default: undated, pulled (revoked), live, lapsed (expired).
-  const TOKENS = [token('live', 2, 10), token('lapsed', 40, -1), token('pulled', 20, 30), token('undated', null, 60)]
+  const MINTS = [token('live', 2, 10), token('lapsed', 40, -1), token('pulled', 20, 30), token('undated', null, 60)]
 
-  const open = () => render(
-    <ServiceTokenInventoryModal
-      principalName="Read-only API client"
-      status={tokenStatus(TOKENS, NOW, new Set(['pulled']))}
-      now={NOW}
-      onClose={vi.fn()}
-      onChanged={vi.fn()}
-      showToast={vi.fn()}
-    />
-  )
-  const jtis = () => screen.getAllByRole('row').slice(1).map(r => r.cells[0].textContent)
+  const open = () => openWith(MINTS, new Set(['pulled']))
+  const jtis = () => [...document.querySelectorAll('.identity-tokens-table tbody tr')].map(r => r.dataset.jti)
   const sortBy = (label) => fireEvent.click(screen.getByRole('button', { name: label }))
 
   it('sorts by when each token was issued, with one of unknown issue last either way', () => {
@@ -258,15 +260,14 @@ describe('ServiceTokenInventoryModal: sorting by a column (#801)', () => {
     expect(screen.getByRole('columnheader', { name: 'Issued' })).toHaveAttribute('aria-sort', 'descending')
   })
 
-  /** Revoked, then expired, then active; a token revoked in the dialog moves up at once. */
+  /** Revoked, then expired, then active; a token revoked here moves up at once. */
   it('sorts by state, revoked first, and ranks a token revoked here with the revoked', async () => {
     api.revokeServiceToken.mockResolvedValue(1)
     open()
 
     sortBy('State')
     expect(jtis()).toEqual(['pulled', 'lapsed', 'undated', 'live'])
-    fireEvent.click(within(screen.getByText('live').closest('tr')).getByRole('button', { name: /Revoke/i }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Revoke Token' })).getByRole('button', { name: 'Revoke Token' }))
+    revokeConfirmed('live')
     await waitFor(() => expect(jtis()).toEqual(['pulled', 'live', 'lapsed', 'undated']))
   })
 
@@ -280,11 +281,24 @@ describe('ServiceTokenInventoryModal: sorting by a column (#801)', () => {
     expect(jtis()).toEqual(['undated', 'pulled', 'live', 'lapsed'])
     expect(window.location.pathname + window.location.search).toBe('/access-control/identities?sort=-tokens')
   })
+
+  /** Each identity's list starts in its own order: the drawer moving to another forgets the sort. */
+  it('starts each identity on its default order', () => {
+    const { rerender } = open()
+    sortBy('Issued')
+    expect(jtis()).toEqual(['lapsed', 'pulled', 'live', 'undated'])
+    const other = { principal_id: 'c0000000-0000-4000-8000-000000000009', permissions: [], can_sign_in: false, name: 'Report' }
+    rerender(
+      <MachineIdentityDrawer identity={other} meta={describePrincipal(other.principal_id, other)}
+        status={tokenStatus(MINTS, NOW, new Set(['pulled']))} revocation={null} now={NOW}
+        onClose={vi.fn()} onChanged={vi.fn()} showToast={vi.fn()} />
+    )
+    expect(jtis()).toEqual(['undated', 'pulled', 'live', 'lapsed'])
+  })
 })
 
-describe('ServiceTokenInventoryModal: Last Used (#1028)', () => {
+describe("a machine identity's tokens: Last Used (#1028)", () => {
   const HOUR = 3600000
-  const CLIENT = 'b0000000-0000-4000-8000-000000000001'
   const INGESTOR = 'b0000000-0000-4000-8000-000000000002'
   /** A live token for `principal`, last used `hoursAgo` hours before NOW (null: never; undefined: unread). */
   const used = (jti, hoursAgo, principal = CLIENT) => ({
@@ -293,42 +307,35 @@ describe('ServiceTokenInventoryModal: Last Used (#1028)', () => {
     lastUsedAt: hoursAgo === undefined ? undefined
       : hoursAgo === null ? null : new Date(NOW - hoursAgo * HOUR).toISOString(),
   })
-  const TOKENS = [used('recent', 1), used('idle', null), used('daemon', null, INGESTOR),
+  const MINTS = [used('recent', 1), used('idle', null), used('daemon', null, INGESTOR),
     used('unread', undefined), used('old', 300)]
 
-  const open = (tokens = TOKENS) => render(
-    <ServiceTokenInventoryModal
-      principalName="Read-only API client"
-      status={tokenStatus(tokens, NOW)}
-      now={NOW}
-      onClose={vi.fn()}
-      onChanged={vi.fn()}
-      showToast={vi.fn()}
-    />
-  )
-  const lastUsedOf = (jti) => {
-    const row = screen.getByText(jti).closest('tr')
+  const open = () => openWith(MINTS)
+  const lastUsedCell = (jti) => {
     const column = screen.getAllByRole('columnheader').findIndex(h => /Last Used/.test(h.textContent))
-    return row.cells[column].textContent
+    return rowFor(jti).cells[column]
   }
-  const jtis = () => screen.getAllByRole('row').slice(1).map(r => r.cells[0].textContent)
+  const jtis = () => [...document.querySelectorAll('.identity-tokens-table tbody tr')].map(r => r.dataset.jti)
 
-  it('shows the hour a token was last used, or Never', () => {
+  /** How long ago, as a person's sessions say it, with the hour in the tooltip. */
+  it('says how long ago a token was last used, with the hour in its tooltip, or Never', () => {
     open()
-    expect(lastUsedOf('recent')).toBe(formatDateTime(NOW - HOUR))
-    expect(lastUsedOf('old')).toBe(formatDateTime(NOW - 300 * HOUR))
-    expect(lastUsedOf('idle')).toBe('Never')
+    expect(lastUsedCell('recent').textContent).toBe('1h ago')
+    expect(tooltipOf(within(lastUsedCell('recent')).getByText('1h ago'))).toBe(formatDateTime(NOW - HOUR))
+    expect(lastUsedCell('old').textContent).toBe('12d ago')
+    expect(tooltipOf(within(lastUsedCell('old')).getByText('12d ago'))).toBe(formatDateTime(NOW - 300 * HOUR))
+    expect(lastUsedCell('idle').textContent).toBe('Never')
   })
 
   /** Their daemons call the REST API directly, so Never would invite revoking a live key. */
   it('says Not recorded for an identity whose key the deployment holds', () => {
     open()
-    expect(lastUsedOf('daemon')).toBe('Not recorded')
+    expect(lastUsedCell('daemon').textContent).toBe('Not recorded')
   })
 
   it('does not say Never when the last use could not be read', () => {
     open()
-    expect(lastUsedOf('unread')).toBe(NO_VALUE)
+    expect(lastUsedCell('unread').textContent).toBe(NO_VALUE)
   })
 
   /** Ascending brings the tokens nobody presents to the top; the cells with no answer go last. */

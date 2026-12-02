@@ -15,7 +15,7 @@ There is no Refresh button. Every change you make here reads the list again. To 
 - People whose access is removed are hidden. Select **Show removed** to list them. The button shows how many there are, and appears only while there are some. While it is on, the status filter also offers **Access removed**.
 - A **Sign-in still open** row is never hidden. Its removal did not finish, so it still needs **Remove Access**.
 - **Clear filters** resets the search, both filters and Show removed. When nothing matches, the list says so.
-- **A column's heading sorts the table** by that column, on every tab. Click it again to reverse the order, and a third time to go back to the usual order. A status sorts the most serious first, and an empty cell always sorts last. The page's address keeps the order, so a link or a reload shows the table the same way. The token list that **Tokens** opens sorts the same way, until it closes.
+- **A column's heading sorts the table** by that column, on every tab. Click it again to reverse the order, and a third time to go back to the usual order. A status sorts the most serious first, and an empty cell always sorts last. The page's address keeps the order, so a link or a reload shows the table the same way. The token list in a machine identity's drawer sorts the same way, until the drawer closes or moves to another identity.
 
 ## Adding and removing people
 
@@ -129,20 +129,24 @@ An app such as Grafana can sign a person in with their Aber account. The first t
 - **Read-only API client** is the identity for a tool that only reads: i3X Explorer, an MCP client, an AAS client, Swagger UI or a script. Issue it a token, and give the tool that token. It reads telemetry and the assets' shells, and cannot read the Audit Trail or change anything.
 - A machine identity's token works on the REST API, the i3X server, the AAS API and the Factory+ Directory. The other edge functions take a person's token only.
 - After **Issue Token**, the dialog says how to connect, for any identity that reads telemetry. It gives the i3X server's address and a setup for each client, with the token already in it. The setups go when the dialog closes, as the token does.
-- The pencil beside an identity's name changes its name or purpose. What it holds is fixed when it is created, because a wider grant would apply to every token already issued for it.
-- **Holds** is the permissions the identity has, and **Reaches** is what those let it get to. Hover over its name for its purpose. The purpose tells you whether an unfamiliar identity is safe to leave alone, or safe to remove.
+- **Click an identity's row**, or press Enter on it, to open its drawer. Click the row again, or press Escape, to close it.
+- Every action for that identity is in the drawer: **Issue Token** or **Reinstate**, **Copy Command**, **Edit Details**, and **Withdraw**.
+- The drawer shows its principal ID, its purpose, what it holds and reaches, and its tokens. The purpose tells you whether an unfamiliar identity is safe to leave alone, or safe to remove.
+- **Holds** is the permissions the identity has, and **Reaches** is what those let it get to.
+- **Edit Details** changes the name or purpose of an identity created on this page. What it holds is fixed when it is created, because a wider grant would apply to every token already issued for it.
 - **Issue Token** signs a long-lived token for the identity. It shows the token once, with its expiry and its token ID. Issuing another **adds** a credential; it does not replace the first.
-- **Copy Command** copies a command to run from a shell. Three identities keep their keys in the deployment's environment. They have no **Issue Token** button, and their **Copy Command** copies the rotation command. For every other identity, it copies the mint command, which is the way in when nobody can sign in to this page.
-- **Tokens** shows how many tokens are still valid, such as **2 active**. Click it to list every recorded token, including expired and revoked ones. Each live token has a **Revoke** button there. A dialog asks first, naming the token. Select **Revoke Token** to do it; it cannot be undone. A revoked one reads **REVOKED**.
-- A dash under **Tokens** means no token is on record. That is not the same as none existing: hover over it for why.
+- **Copy Command** copies a command to run from a shell. Three identities keep their keys in the deployment's environment. They have no **Issue Token**, and their **Copy Command** copies the rotation command. For every other identity, it copies the mint command, which is the way in when nobody can sign in to this page.
+- **Tokens**, on the row, shows how many tokens are still valid, such as **2 active**. The drawer lists every recorded token, including expired and revoked ones, with when each was issued and expires.
+- Each live token in the drawer has a **Revoke** button. A dialog asks first, naming the token. Select **Revoke Token** to do it; it cannot be undone. A revoked one reads **REVOKED**, and a lapsed one **EXPIRED**.
+- A dash under **Tokens** means no token is on record. That is not the same as none existing: the drawer says why.
 - **Aber warns before a token expires.** A 30- or 90-day token warns 7 days before it expires. A 7-day token warns when a quarter of its life is left, about 42 hours before.
 - The warning is the Grafana alert **Service Token Expiring**. It pops up as a message, and is listed under the alert counter in the top bar. It names the identity, the token ID and when the token expires. In the dashboard, only Administrators see it. Select it to open the identity on this tab.
-- To deal with it, select **Issue Token** on the identity's row, and put the new token in the client that uses the old one. Then open **Tokens**, select **Revoke** on the old token, and select **Revoke Token**. The alert clears once the old token is revoked.
-- An identity with no **Issue Token** button is renewed by the command its **Copy Command** copies. Run it, then revoke the old token in the same way.
+- To deal with it, open the identity's drawer and select **Issue Token**. Put the new token in the client that uses the old one. Then select **Revoke** on the old token in the drawer, and select **Revoke Token**. The alert clears once the old token is revoked.
+- An identity with no **Issue Token** is renewed by the command its **Copy Command** copies. Run it, then revoke the old token in the same way.
 - Only a token Aber recorded can warn. The keys those three identities were given when Aber was installed were not recorded, so their first expiry gives no warning. `npm run keys:check` says how long they have left.
-- **Last Used**, in the token list, says when a client last used each token through the i3X server. It shows the hour, or **Never**.
+- **Last Used**, in the drawer's token list, says when a client last used each token through the i3X server. It says how long ago, or **Never**. Point at it for the date and the hour.
 - It covers i3X Explorer, MCP clients and any other client of the i3X server. A script that calls the API directly is not recorded, so its token can read **Never** while it is in use.
-- The three identities with no **Issue Token** button read **Not recorded**. Their services call the API directly, never through the i3X server.
+- The three identities with no **Issue Token** read **Not recorded**. Their services call the API directly, never through the i3X server.
 - Select the **Last Used** heading to bring the unused tokens to the top. If a token has read **Never** for weeks, and you know no script calls the API with it, revoke it.
 - **Withdraw** takes a whole machine identity out of use, with an optional reason. **Reinstate** puts it back. **New Machine Identity**, **Issue Token**, **Withdraw** and **Reinstate** are each recorded in the Audit Trail.
 - **Rules** on a broker role is the number of rules the broker reports for it. To see the rules exactly as the broker holds them, click the role's row, or press Enter or Space on it. They open in a side panel. Its **Held by** lists the accounts that hold the role. A gateway's account is named for its gateway and opens on **Broker credentials**. Any other opens on **Broker accounts**. Past six, **and N more** opens that tab. A row ending in a chevron opens a panel. Leaving the **Broker roles** tab closes the panel.

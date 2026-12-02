@@ -1346,6 +1346,19 @@ is shown once, in the dialog's state until it closes, beside the client ID and t
 (`<API address>/auth/v1/.well-known/openid-configuration`); a public app has none. The success toast
 links to the app's row, and the drawer says an app that is not Aber's own is sign-in only.
 
+The **Machine identities** tab lists `list_service_principals()`. A row is the identity, its
+principal ID, what it holds and reaches, and how many of its tokens are active, a count it sorts by.
+A click or Enter opens its drawer (`components/tabs/MachineIdentityDrawer.jsx`), in the address as
+`?identity=<principal id>` (`machineIdentityUrl()`), which the tab checks against every identity it
+read, filtered or not; a withdrawn one's link shows the withdrawn. The drawer gives the facts, then
+the tokens, then the actions: Issue Token or Reinstate, Copy Command, Edit Details for an identity
+created here, and Withdraw. The tokens are each mint the Audit Trail recorded, newest expiry first
+and sortable while the drawer shows them: Issued, Expires, Last Used (how long ago, with the hour in
+its tooltip), and State, which is Revoke for an active token and REVOKED or EXPIRED otherwise. Revoke
+asks first and calls `revoke_service_token()`; a refusal stays in its dialog. The four columns fit
+the drawer at its narrowest, 336px inside the overlay, so the list never scrolls sideways, and at
+1920×917 an identity with six tokens shows them all with the actions in view.
+
 **Change Password**, the Password row's action on Profile's Account tab, opens `ChangePasswordModal`.
 `utils/passwords.js` sends the current password with the new one in one
 `supabase.auth.updateUser()`, and GoTrue checks the current one before it sets anything
@@ -1878,7 +1891,7 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | Capture | `device`, `captures`, `playbacks` | Gateways and Devices: `stored`, `search`, `gateway`, `sort`; `subject`. Captures and Playbacks: `search`, `sort`; `job` |
 | Entities | `archived`, `retired` | `find`, which the three tabs share; `kind`, the groups that start open; `sort`; `entity` |
 | System | the group, `logs` | `sort`. Logs: `service`, `level`, `search`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)) |
-| Access Control | `credentials`, `identities`, `accounts`, `roles` | Every tab: `sort`. People: `search`, `role`, `status`, `removed`. Broker credentials: `search`, `state`, `archived`. Machine identities: `search`, `withdrawn`. Broker roles: `broker-role` |
+| Access Control | `credentials`, `identities`, `accounts`, `roles` | Every tab: `sort`. People: `search`, `role`, `status`, `removed`. Broker credentials: `search`, `state`, `archived`. Machine identities: `search`, `withdrawn`; `identity`. Broker roles: `broker-role` |
 | Backups | | `status`, `sort`; `run` |
 | Cold Storage | | `sort`; `chunk`, the chunk whose object's drawer is open |
 | Settings | the category, as a slug (`cold-storage`) | `setting`, the search bar's highlight |

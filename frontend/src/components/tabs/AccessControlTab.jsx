@@ -7,14 +7,14 @@ import { ConfirmModal } from '../modals/ConfirmModal'
 import { GatewayBundleModal } from '../modals/GatewayBundleModal'
 import { GatewayCredentialModal } from '../modals/GatewayCredentialModal'
 import { ServiceTokenModal } from '../modals/ServiceTokenModal'
-import { ServiceTokenInventoryModal } from '../modals/ServiceTokenInventoryModal'
 import { ServicePrincipalRevocationModal } from '../modals/ServicePrincipalRevocationModal'
 import { ServicePrincipalCreateModal } from '../modals/ServicePrincipalCreateModal'
 import { ServicePrincipalDescribeModal } from '../modals/ServicePrincipalDescribeModal'
 import { PeopleSection } from './PeopleSection'
+import { IdentityHolds, MachineIdentityDrawer, withdrawnNote } from './MachineIdentityDrawer'
 import { AppsSection } from './AppsSection'
 import {
-  IconArchive, IconBot, IconDownload, IconLock, IconPencil, IconPlus, IconRadio,
+  IconArchive, IconBot, IconDownload, IconLock, IconPlus, IconRadio,
   IconShieldCheck, IconTrash,
 } from '../common/Icons'
 import { Badge, ArchivedBadge } from '../common/Badge'
@@ -38,7 +38,7 @@ import { RecordChip } from '../common/RecordChip'
 import { RouteLink } from '../common/RouteLink'
 import { brokerCredentialUrl, tabUrl } from '../../routes'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
-import { formatDateTime } from '../../utils/format'
+import { NO_VALUE, formatDateTime } from '../../utils/format'
 import {
   CREDENTIAL_STATES,
   brokerConnectionExplanation,
@@ -60,11 +60,9 @@ import {
   GATEWAY_ROLE,
   describeBrokerAccount,
   describePrincipal,
-  isMintableFromPage,
   isSubscriberAccount,
   permissionReach,
   tokenStatus,
-  tokenStatusDetail,
 } from '../../utils/serviceIdentities'
 import { gatewayType, gatewayTypeLabel, gatewayTypeTone } from '../../utils/gatewayType'
 import { classifyRefreshError, FAILURE_SESSION } from '../../lib/connectionState'
@@ -184,9 +182,6 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
   // { principal, name } while the mint dialog is open. The name is carried rather than re-derived,
   // so an undocumented principal is labelled once.
   const [mintFor, setMintFor] = useState(null)
-  // { principal, name, status } while the inventory dialog is open. The status is passed, so the
-  // dialog lists exactly what the badge counted.
-  const [tokensFor, setTokensFor] = useState(null)
   // The jtis auth_pre_request() is refusing. Its own state because it is its own read with its own
   // authority: an Auditor can see the denylist, a Shopfloor_Manager cannot, and tokenStatus()
   // degrades on an empty set rather than claiming everything is live.
@@ -208,6 +203,11 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
   // True while New Read-Only Account is open; the read-only account being deleted, or null.
   const [creatingSubscriber, setCreatingSubscriber] = useState(false)
   const [deletingSubscriber, setDeletingSubscriber] = useState(null)
+  // The machine identity whose drawer is open, by principal id, in the address as `?identity=`.
+  // Whoever the list holds, filtered out or not, as People opens a person.
+  const [openIdentity, setOpenIdentity] = useUrlState('identity', '', {
+    allowed: principalsLoading ? null : (value) => principals.some(p => p.principal_id === value),
+  })
 
   const load = useCallback((isInitial = false) => {
     if (isInitial) {
@@ -730,7 +730,6 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                     <SortHeader sort={identitySort} column="tokens" title="Long-lived tokens signed for this identity that have not yet expired">
                       Tokens
                     </SortHeader>
-                    <th className="row-actions">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -743,150 +742,39 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                     // a defaulted second.
                     const status = tokenStatus(tokens.get(p.principal_id), Date.now(), revokedJtis)
                     const revocation = revokedPrincipals.get(p.principal_id) || null
+                    // A click on the row, or Enter or Space on it, opens the drawer, which holds
+                    // every action for the identity and its tokens.
+                    const toggle = () => setOpenIdentity(open => (open === p.principal_id ? '' : p.principal_id))
                     return (
-                      <tr key={p.principal_id}>
-                        {/* The purpose is a tooltip: three lines of background on a row whose other
-                            columns are the answer. The dotted underline says there is something to
-                            hover, and the name takes focus so a keyboard reaches it too. */}
-                        <td>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <Tooltip text={meta.purpose}>
-                              <strong className="hint-underline" tabIndex={meta.purpose ? 0 : undefined}>{meta.name}</strong>
-                            </Tooltip>
-                            {/* Only a row with a name of its own can be renamed: the three pinned
-                                identities are named in the registry, and the RPC refuses them. */}
-                            {p.name && (
-                              <Tooltip text={`Rename ${meta.name} or change its purpose`}>
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-icon"
-                                  onClick={() => setDescribing(p)}
-                                  aria-label={`Describe ${meta.name}`}
-                                >
-                                  <IconPencil size={12} />
-                                </button>
-                              </Tooltip>
-                            )}
-                          </span>
-                        </td>
+                      <tr
+                        key={p.principal_id}
+                        className={`row-selectable${openIdentity === p.principal_id ? ' row-selected' : ''}`}
+                        onClick={rowSelectHandler(toggle)}
+                        onKeyDown={e => {
+                          if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+                          e.preventDefault()
+                          toggle()
+                        }}
+                        tabIndex={0}
+                      >
+                        <td><strong>{meta.name}</strong></td>
                         <td>
                           <CopyableId value={p.principal_id} label="principal id" onNotify={showToast} />
                         </td>
                         <td>
-                          <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-                            {(p.permissions || []).map(perm => (
-                              <Badge key={perm} size="sm">{perm}</Badge>
-                            ))}
-                            {/* Stated, not assumed: `can_sign_in` is returned by the RPC rather
-                                than inferred from the predicate it selected on. */}
-                            {p.can_sign_in === false && <Badge size="sm" tone="success">CANNOT SIGN IN</Badge>}
-                            {/* Beside the grants, because a withdrawal is a fact about the
-                                identity and outranks its tokens. */}
-                            {revocation && (
-                              <Badge
-                                size="sm"
-                                tone="danger"
-                                title={`Withdrawn ${formatDateTime(revocation.revoked_at)}`
-                                  + (revocation.reason ? ` — ${revocation.reason}` : '')
-                                  + '. Every token naming this identity is refused by the API, including any issued afterwards.'}
-                              >
-                                WITHDRAWN
-                              </Badge>
-                            )}
-                          </div>
+                          {/* A withdrawal beside the grants: it is a fact about the identity, and
+                              outranks its tokens. */}
+                          <IdentityHolds principal={p}>
+                            {revocation && <Badge size="sm" tone="danger" title={withdrawnNote(revocation)}>WITHDRAWN</Badge>}
+                          </IdentityHolds>
                         </td>
                         <td className="cell-meta" style={{ maxWidth: '40ch' }}>
                           {permissionReach(p.permissions)}
                         </td>
-                        {/* The count is the way in: an identity has N tokens and
-                            `revoke_service_token()` takes a jti, so a row-level Revoke would have
-                            to pick one. A dash when nothing is recorded to list. */}
-                        <td>
-                          {status.rows.length > 0 ? (
-                            <Tooltip text={`${tokenStatusDetail(status)} Click to list them and revoke one.`}>
-                              <button
-                                type="button"
-                                className="count-link"
-                                onClick={() => setTokensFor({ principal: p, name: meta.name, status })}
-                              >
-                                {status.outstanding} active
-                              </button>
-                            </Tooltip>
-                          ) : (
-                            <Tooltip text={tokenStatusDetail(status)}><span>—</span></Tooltip>
-                          )}
-                        </td>
-                        {/* A button where a token is actually read, and the command everywhere
-                            else. `isMintableFromPage()` decides: the three environment-key identities
-                            take their key from the environment at boot, so a minted token for them
-                            would be a second privileged credential nothing reads. They keep the
-                            rotate command. */}
-                        <td className="row-actions">
-                          {isMintableFromPage(meta) ? (
-                            <>
-                              {/* Minting is not offered for a withdrawn identity:
-                                  record_service_token_issued() refuses it. Reinstating is the
-                                  action available, so it is the one shown. */}
-                              {revocation ? (
-                                <Tooltip text="A withdrawn identity cannot be issued a token. Reinstate it first; its previous tokens stay revoked.">
-                                  <button
-                                    className="btn btn-ghost btn-sm"
-                                    onClick={() => setRevokeIdentity({
-                                      principal: p, name: meta.name, revocation, activeTokens: status.outstanding,
-                                    })}
-                                  >
-                                    Reinstate
-                                  </button>
-                                </Tooltip>
-                              ) : (
-                                <Tooltip text="Sign a token and show it once. It is recorded in the Audit Trail first, and can be revoked later.">
-                                  <button
-                                    className="btn btn-ghost btn-sm"
-                                    onClick={() => setMintFor({ principal: p, name: meta.name })}
-                                  >
-                                    <IconLock size={13} /> Issue Token
-                                  </button>
-                                </Tooltip>
-                              )}
-                              {/* Withdrawing is offered wherever minting is. */}
-                              {!revocation && (
-                                <Tooltip text="Refuse every token naming this identity, including any issued later, unlike revoking tokens one at a time.">
-                                  <button
-                                    className="btn btn-sm btn-danger btn-danger-reveal"
-                                    onClick={() => setRevokeIdentity({
-                                      principal: p, name: meta.name, revocation: null, activeTokens: status.outstanding,
-                                    })}
-                                  >
-                                    Withdraw
-                                  </button>
-                                </Tooltip>
-                              )}
-                              {/* Kept beside it: `mint-api-token.mjs` survives as break-glass for a
-                                  stack whose only Administrator cannot sign in. */}
-                              <CopyableId
-                                value={meta.mintCommand.replace('{id}', p.principal_id)}
-                                label="mint command"
-                                display="Copy Command"
-                                variant="button"
-                                className="btn-sm"
-                                title="The break-glass path: it works when nobody can sign in to this page."
-                                onNotify={showToast}
-                              />
-                            </>
-                          ) : (
-                            <CopyableId
-                              value={meta.mintCommand.replace('{id}', p.principal_id)}
-                              label="rotate command"
-                              display="Copy Command"
-                              variant="button"
-                              className="btn-sm"
-                              // The tooltip carries the distinction the label cannot: this is `npm
-                              // run keys:rotate`, because the identity's key is in the release
-                              // Secret and its Deployment reads it at start.
-                              title={`The key is ${meta.secretKey || 'a key'} in the release Secret, read by ${meta.readBy || `the ${meta.deployment || 'worker'} Deployment at start`}. Rotating it, not minting a token, changes what the process presents.`}
-                              onNotify={showToast}
-                            />
-                          )}
+                        {/* What is outstanding; the drawer lists every token recorded. A dash when
+                            none is recorded, which the drawer says is not the same as none existing. */}
+                        <td className={status.rows.length > 0 ? 'identity-tokens-count' : 'cell-meta'}>
+                          {status.rows.length > 0 ? `${status.outstanding} active` : NO_VALUE}
                         </td>
                       </tr>
                     )
@@ -1129,6 +1017,33 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
         )
       })()}
 
+      {/* One machine identity at a time, beside its table: what it is, its tokens and every action
+          for it. The dialogs it opens are the page's, below. */}
+      {(() => {
+        const p = section === 'identities' ? principals.find(x => x.principal_id === openIdentity) || null : null
+        const meta = p ? describePrincipal(p.principal_id, p) : null
+        const now = Date.now()
+        const status = p ? tokenStatus(tokens.get(p.principal_id), now, revokedJtis) : null
+        const revocation = p ? revokedPrincipals.get(p.principal_id) || null : null
+        const withdrawal = (r) => () => setRevokeIdentity({ principal: p, name: meta.name, revocation: r, activeTokens: status.outstanding })
+        return (
+          <MachineIdentityDrawer
+            identity={p}
+            meta={meta}
+            status={status}
+            revocation={revocation}
+            now={now}
+            onClose={() => setOpenIdentity('')}
+            onIssue={() => setMintFor({ principal: p, name: meta.name })}
+            onWithdraw={withdrawal(null)}
+            onReinstate={withdrawal(revocation)}
+            onDescribe={() => setDescribing(p)}
+            onChanged={load}
+            showToast={showToast}
+          />
+        )
+      })()}
+
       {/* A box of its own would be a third column; `contents` makes the drawer a flex item of the row. */}
       <div ref={setPersonDrawerHost} style={{ display: 'contents' }} />
 
@@ -1156,18 +1071,6 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
           principal={mintFor.principal}
           principalName={mintFor.name}
           onClose={() => { setMintFor(null); load() }}
-          showToast={showToast}
-        />
-      )}
-
-      {/* `onChanged` rather than reloading on every close: the dialog is opened to look as often as
-          to act. */}
-      {tokensFor && (
-        <ServiceTokenInventoryModal
-          principalName={tokensFor.name}
-          status={tokensFor.status}
-          onClose={() => setTokensFor(null)}
-          onChanged={load}
           showToast={showToast}
         />
       )}

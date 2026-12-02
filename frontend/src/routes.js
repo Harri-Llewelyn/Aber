@@ -180,6 +180,13 @@ export const personUrl = (userId, removed = false) =>
 export const identityUrl = (name, withdrawn = false) => pageUrl('access-control', { search: name, withdrawn }, 'identities')
 
 /**
+ * One machine identity on Access Control › Machine identities with its drawer open, by its principal
+ * id. The tab opens it whatever its filters show; a withdrawn one is shown with the withdrawn.
+ */
+export const machineIdentityUrl = (principalId, withdrawn = false) =>
+  pageUrl('access-control', { withdrawn, identity: principalId }, 'identities')
+
+/**
  * One gateway's broker credential on Access Control › Broker credentials, found by its MQTT username;
  * an archived gateway's with the archived shown, as the tab hides them.
  */
