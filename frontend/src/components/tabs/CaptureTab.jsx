@@ -10,14 +10,15 @@ import { ActionButton } from '../common/ActionButton'
 import { gatewayType, gatewayTypeLabel, gatewayTypeDescription, gatewayTypeTone } from '../../utils/gatewayType'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { schemasForDevice } from '../../utils/deviceTags'
-import { deviceIdentifiers, deviceIdKey } from '../../utils/sparkplugId'
+import { deviceIdentifiers, deviceIdKey, gatewaySparkplugId } from '../../utils/sparkplugId'
+import { isGatewayMetric } from '../../utils/gatewayMetrics'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { StartCaptureModal } from '../modals/StartCaptureModal'
 import { StartPlaybackModal } from '../modals/StartPlaybackModal'
 import { UploadCaptureModal } from '../modals/UploadCaptureModal'
 import { JobHistory } from './CaptureHistory'
 import {
-  IconCpu, IconDownload, IconPlay, IconRadio, IconRecord, IconTrash,
+  IconCpu, IconDownload, IconPlay, IconRadio, IconRecord, IconTag, IconTrash,
   IconX
 } from '../common/Icons'
 import { RecordChip } from '../common/RecordChip'
@@ -137,6 +138,8 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
   const [knownDeviceIds, setKnownDeviceIds] = useState(() => new Set())
   // The same devices by each of those ids, so a capture's drawer can name and open what it recorded.
   const [deviceByAnyId, setDeviceByAnyId] = useState(() => new Map())
+  // Every gateway by its edge node id, archived ones too, so the drawer can open the one it recorded.
+  const [gatewayByNode, setGatewayByNode] = useState(() => new Map())
 
   // A depth, not a flag: dragenter and dragleave fire for every child the pointer crosses.
   const dragDepth = useRef(0)
@@ -164,6 +167,8 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
       .flatMap(deviceIdentifiers).map(deviceIdKey)))
     setDeviceByAnyId(new Map((devs || []).filter(d => !d.shadow_of)
       .flatMap(d => deviceIdentifiers(d).map(id => [deviceIdKey(id), d]))))
+    setGatewayByNode(new Map((gws || []).filter(g => !g.is_shadow)
+      .flatMap(g => [...new Set([g.sparkplug_id, gatewaySparkplugId(g.id)])].filter(Boolean).map(id => [id, g]))))
   }, [])
 
   const loadJobs = useCallback(async () => {
@@ -455,10 +460,18 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
   const machineMetrics = listedMetrics.filter(isMachineMetric)
   const machineMetricCount = (capture?.manifest?.metric_name_count ?? listedMetrics.length)
     - (listedMetrics.length - machineMetrics.length)
+  // The manifest caps its names, the gateway's and the devices' together, so what is past the cap
+  // belongs to neither list.
   const unlistedMetrics = machineMetricCount - machineMetrics.length
+  const gatewayMetrics = machineMetrics.filter(isGatewayMetric)
+  const catalogMetrics = machineMetrics.filter(name => !isGatewayMetric(name))
   // Lists only: a capture uploaded through the API before its manifest was checked may carry anything.
   const deviceIds = Array.isArray(capture?.manifest?.device_ids) ? capture.manifest.device_ids : []
   const edgeNodeIds = Array.isArray(capture?.manifest?.edge_node_ids) ? capture.manifest.edge_node_ids : []
+  // The gateway it was recorded under, when the manifest names one this site holds; several, or none
+  // held, and the gateway's metrics open nothing.
+  const recordedGateways = [...new Set(edgeNodeIds.map(id => gatewayByNode.get(id)).filter(Boolean))]
+  const recordedGateway = recordedGateways.length === 1 ? recordedGateways[0] : null
 
   // Only a dragged file lights the card up; a drop is offered to the roles that can store one.
   const hasFiles = e => Array.from(e.dataTransfer?.types || []).includes('Files')
@@ -804,31 +817,57 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
               )}
             </div>
           )}
-          {machineMetrics.length > 0 && (
+          {gatewayMetrics.length > 0 && (
+          <div style={{ marginBottom: '12px' }}>
+            <div className="context-panel-section-label">
+              Gateway Metrics
+              <span className="section-count capture-label-count">
+                {gatewayMetrics.length}
+              </span>
+              <HelpTip label="What these are" text="What the gateway reports about itself. The metric catalog does not hold them: the gateway's drawer shows them, under Health. Each opens the gateway it was recorded under." />
+            </div>
+            {/* Not the catalog's: each opens the gateway, whose Health block shows the figure. */}
+            <div className="context-device-list">
+              {gatewayMetrics.map(name => (recordedGateway ? (
+                <RecordChip
+                  key={name}
+                  icon={<IconTag size={11} />}
+                  to={gatewayUrl(recordedGateway.id, recordedGateway.is_archived)}
+                  name={name}
+                  title={`Open ${recordedGateway.name} on the Gateways page, which reports ${name} about itself`}
+                />
+              ) : (
+                <span key={name} className="chip"><OverflowText className="chip-name">{name}</OverflowText></span>
+              )))}
+            </div>
+          </div>
+          )}
+          {catalogMetrics.length > 0 && (
           <div>
             <div className="context-panel-section-label">
               Captured Metrics
               <span className="section-count capture-label-count">
-                {machineMetricCount}
+                {catalogMetrics.length}
               </span>
             </div>
             {/* Chips rather than a comma-separated run: a Sparkplug metric name is a path, and each
                 chip is one metric, opening the Metrics catalog searched for it. */}
             <div className="context-device-list">
-              {machineMetrics.map(name => (
+              {catalogMetrics.map(name => (
                 <RecordChip key={name} kind="metric_catalog" to={metricSearchUrl(name)} name={name} title={`Find ${name} in the Metrics page's catalog`} />
               ))}
-              {/* No filter of the Metrics page holds a capture's names, so the rest is a count. */}
-              {unlistedMetrics > 0 && <span className="capture-list-more">and {unlistedMetrics} more</span>}
             </div>
-            {/* The cap is the database's, not this list's; said in view so a short list is not read
-                as a short capture. */}
-            {unlistedMetrics > 0 && (
-              <div className="capture-list-note">
-                Only the first {machineMetrics.length} names are listed. The capture holds all {machineMetricCount}.
-              </div>
-            )}
           </div>
+          )}
+          {/* The cap is the database's, not these lists'; said in view so a short list is not read as
+              a short capture. No filter of the Metrics page holds a capture's names, so the rest is a
+              count. */}
+          {unlistedMetrics > 0 && (
+            <div className="capture-list-note">
+              <span className="capture-list-more">and {unlistedMetrics} more.</span>{' '}
+              The capture holds {machineMetricCount} metric names, the gateway's and its devices' together,
+              {' '}and {gatewayMetrics.length > 0 && catalogMetrics.length > 0 ? 'these lists show' : 'this list shows'} the first {machineMetrics.length}.
+            </div>
           )}
           </>
         )}
