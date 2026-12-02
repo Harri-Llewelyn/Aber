@@ -1381,6 +1381,9 @@ DECLARE
   v_type     record;
   v_triggers jsonb;
 BEGIN
+  -- Each row's columns are set by RETURN QUERY EXECUTE, which plpgsql_check cannot follow in a loop.
+  trigger_id := NULL; entity_id := NULL; metric_name := NULL; value := NULL;
+  observed_at := NULL; breached := NULL; judged := NULL;
   FOR v_type IN
     SELECT y.name, y.read_function FROM public.automation_types y
      WHERE y.list = 'triggers' AND y.fires_from = 'read'
@@ -1442,6 +1445,9 @@ DECLARE
   v_pairs jsonb;
   v_type  record;
 BEGIN
+  -- Each row's columns are set by RETURN QUERY EXECUTE, which plpgsql_check cannot follow in a loop.
+  condition := NULL; sparkplug_id := NULL; subject := NULL; value := NULL; detail := NULL;
+  trigger_id := NULL; entity_id := NULL; metric_name := NULL;
   SELECT coalesce(jsonb_agg(jsonb_build_object(
            'kind', t.kind, 'trigger_id', r.trigger_id, 'entity_id', r.entity_id, 'metric_name', r.metric_name,
            'value', r.value, 'observed_at', r.observed_at, 'judged', r.judged)), '[]'::jsonb)
