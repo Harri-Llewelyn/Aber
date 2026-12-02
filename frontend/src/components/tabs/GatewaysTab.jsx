@@ -264,7 +264,7 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
   const [kindFilter, setKindFilter] = useUrlList('type', NONE, { allowed: LISTED_TYPES })
   const [quarantineOnly, setQuarantineOnly] = useUrlState('quarantined', false)
   const [releaseOnly, setReleaseOnly] = useUrlState('release', false)
-  // Off by default, as Devices' replay lanes are; not a lifecycle, which is the archived axis.
+  // Off by default, as History's replay lanes are; not a lifecycle, which is the archived axis.
   const [showPlayback, setShowPlayback] = useUrlState(PLAYBACK_GATEWAY_PARAM, false)
 
   const resetFilters = () => {
