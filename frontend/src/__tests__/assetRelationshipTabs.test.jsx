@@ -276,6 +276,8 @@ describe('The Site Map hands a cell over to the Cells page', () => {
 describe('CellsTab consumes a handed-over cell filter', () => {
   const otherCell = { cell_id: 'cell-2', cell_name: 'Weld Bay 2', is_archived: false, gateways: [], gateway_count: 0 }
   const bothCells = routeGet({ cells: [cell, otherCell] })
+  // The table's rows: the arrival opens the cell's drawer too, which names it again.
+  const listed = () => within(document.querySelector('.page-main .card table'))
 
   afterEach(() => {
     window.history.replaceState({}, '', '/')
@@ -287,7 +289,7 @@ describe('CellsTab consumes a handed-over cell filter', () => {
 
     render(<CellsTab showToast={vi.fn()} onSelectDevice={vi.fn()} hasPermission={() => true} />)
 
-    await waitFor(() => expect(screen.getByText('Assembly Line 1')).toBeInTheDocument())
+    await waitFor(() => expect(listed().getByText('Assembly Line 1')).toBeInTheDocument())
     expect(screen.queryByText('Weld Bay 2')).not.toBeInTheDocument()
     // The existing affordance is what tells the user the list is narrowed.
     expect(screen.getByText(/Clear filters \(1\)/)).toBeInTheDocument()
@@ -297,7 +299,7 @@ describe('CellsTab consumes a handed-over cell filter', () => {
     window.history.replaceState({}, '', '/cells?search=cell-1')
     api.get.mockImplementation(bothCells)
     render(<CellsTab showToast={vi.fn()} onSelectDevice={vi.fn()} hasPermission={() => true} />)
-    await waitFor(() => expect(screen.getByText('Assembly Line 1')).toBeInTheDocument())
+    await waitFor(() => expect(listed().getByText('Assembly Line 1')).toBeInTheDocument())
 
     // Back to an entry that named the other cell: the page reads the address it lands on.
     act(() => {
@@ -329,7 +331,7 @@ describe('CellsTab consumes a handed-over cell filter', () => {
 
     render(<CellsTab showToast={vi.fn()} onSelectDevice={vi.fn()} hasPermission={() => true} />)
 
-    await waitFor(() => expect(screen.getByText('Assembly Line 1')).toBeInTheDocument())
+    await waitFor(() => expect(listed().getByText('Assembly Line 1')).toBeInTheDocument())
     fireEvent.click(screen.getByText(/Clear filters/))
 
     // The filter leaves the address; the open drawer is not a filter, and stays.
