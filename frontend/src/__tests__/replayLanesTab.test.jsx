@@ -102,11 +102,21 @@ describe('the Replay tab', () => {
       ['Online', 'Offline / DDEATH', 'Awaiting first birth', 'Publishing unmodelled metrics', 'Out of vocabulary'])
   })
 
-  it('opens the lane\'s drawer on a row, as the roster does', async () => {
+  it('opens the lane\'s drawer on a row, as the roster does, which names the Machine the column does', async () => {
     await visit('/devices/replay', 'Lathe_01 (replay)')
     fireEvent.click(screen.getByText('Lathe_01 (replay)'))
     await waitFor(() => expect(document.querySelector('.context-panel-open')).toBeTruthy())
     expect(pathAndQuery()).toBe(`/devices/replay?device=${LANE_ID}`)
+    // The column goes at the narrowest step (fit-520), so the drawer has it.
+    expect(screen.getByRole('columnheader', { name: /Machine/ })).toHaveClass('fit-520')
+    const field = within(document.querySelector('.context-panel-open')).getByText('Machine').closest('div')
+    expect(within(field.parentElement).getByRole('link', { name: /Lathe_01/ })).toHaveAttribute('href', deviceUrl(MACHINE_ID))
+  })
+
+  it('names no Machine in a device\'s drawer on the Registered tab', async () => {
+    await visit(`/devices?device=${MACHINE_ID}`, 'Lathe_01')
+    await waitFor(() => expect(document.querySelector('.context-panel-open')).toBeTruthy())
+    expect(within(document.querySelector('.context-panel-open')).queryByText('Machine')).toBeNull()
   })
 })
 

@@ -1544,13 +1544,14 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
            />
          ) : (
           <div className="table-wrap">
-            {/* Fits its card as the roster does. Every lane is on the Playback gateway and placed in
-                no cell, so neither is a column. Machine is never hidden: the drawer does not name it. */}
+            {/* Fits its card as the roster does: Machine goes at the narrowest step, and the drawer
+                names it. Every lane is on the Playback gateway and placed in no cell, so neither is
+                a column. */}
             <table className="table-fit">
               <thead>
                 <tr>
                   <SortHeader sort={laneSort} column="name" className="fit-name">Name</SortHeader>
-                  <SortHeader sort={laneSort} column="machine" title="The device this lane plays back: the one its capture recorded.">Machine</SortHeader>
+                  <SortHeader sort={laneSort} column="machine" className="fit-520" title="The device this lane plays back: the one its capture recorded.">Machine</SortHeader>
                   <SortHeader sort={laneSort} column="status" title="Its state, any alert, and any finding. A lane is online only while a playback plays it.">Status</SortHeader>
                 </tr>
               </thead>
@@ -1576,7 +1577,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                           {a.is_archived && <ArchivedBadge size="sm" className="cell-tag" />}
                         </div>
                       </td>
-                      <td className="device-record-cell">
+                      <td className="fit-520 device-record-cell">
                         {machine
                           ? <RecordChip {...deviceChipProps(machine, alertFor(machine))} />
                           : <span className="cell-meta">{NO_VALUE}</span>}
@@ -1995,6 +1996,13 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
           help: "Operator note. Shown here, and served by i3X as the device's description; nothing acts on it."
         }}
         fields={selectedDevice ? [
+          // A replay lane's machine, as the Replay tab's Machine column names it.
+          ...(selectedDevice.shadow_of ? [{
+            label: 'Machine',
+            full: true,
+            value: laneMachine ? <RecordChip {...deviceChipProps(laneMachine, alertFor(laneMachine))} /> : null,
+            help: 'The device this replay lane plays back: the one its capture recorded. Opens it on the Registered tab.'
+          }] : []),
           // Always the issued id, whatever the device publishes under: readings, exports, the AAS
           // shell and i3X are keyed on it.
           { label: 'Sparkplug Device ID', value: selectedIds.issued, mono: true, copyable: true },
