@@ -2068,7 +2068,7 @@ table td.fit-name { max-width: 0; }
 /* The name keeps four letters, as a chip keeps them, before what follows it. */
 .fit-name-line > :first-child { flex: 0 1 auto; min-width: 4ch; }
 /* Under 520px a quarter of the card has no room for a name's four letters and a whole tag: a tag with
-   an icon (Archived, Replay lane) is its icon and Derived is its letter. The word is still the tag's
+   an icon (Archived) is its icon and Derived is its letter. The word is still the tag's
    text, read aloud, and its tooltip says what it means; a shape and a word, never a colour alone. */
 @container table (width < 520px) {
   .fit-name-line > .badge { padding: 2px 5px; margin-left: 4px; }

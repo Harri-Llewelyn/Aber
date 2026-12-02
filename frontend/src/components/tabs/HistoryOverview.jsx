@@ -384,8 +384,8 @@ function SelectionPopover({ box, layerRef, words, keys, win, names, chartFor, ex
  * Audit Trail's lane grid: a label column, then a track per row, under an axis. A row per device,
  * grouped as the Site Map places devices (overviewGroups()): each area and its cells, the cells in
  * no area, then Site-Wide, Simulated, Replay lanes and Unassigned, each group a section row. The
- * Replay lanes group is out until Filters' Show replay lanes is on (`?replay=1`, as on the Devices
- * page), and the check is offered only while a lane exists. A track is a strip of
+ * Replay lanes group is out until Filters' Show replay lanes is on (`?replay=1`, as on the Device
+ * tab), and the check is offered only while a lane exists. A track is a strip of
  * blocks, darker where more readings arrived, from telemetry_coverage() (0245), read for every
  * device at about one block per COVERAGE_BLOCK_PX of the track, in parts that fit its bound; the
  * block under the pointer is read out in words. A closed group's section row carries its devices'

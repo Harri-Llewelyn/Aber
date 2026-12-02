@@ -83,6 +83,7 @@ export const CARDS = [
   { id: 'edge-gateways',        label: 'Gateways',             tab: 'gateways',       keywords: ['gateway list', 'nodes'] },
   { id: 'device-list',          label: 'Devices',              tab: 'devices',        keywords: ['device list', 'assets'] },
   { id: 'quarantine-queue',     ...tabCard('devices', 'quarantine'), keywords: ['quarantine queue', 'onboarding', 'approve device', 'unknown device'] },
+  { id: 'replay-lanes',         ...tabCard('devices', 'replay'), keywords: ['replay lanes', 'playback lanes'] },
   // What the page was, on the tab that holds it.
   { id: 'archived-list',        ...tabCard('entities', 'archived'), keywords: ['archived entities', 'restore', 'auto-purge', 'permanent delete'] },
   { id: 'retired-list',         ...tabCard('entities', 'retired'), keywords: ['retired entities', 'tombstones', 'deleted'] },
