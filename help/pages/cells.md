@@ -7,6 +7,7 @@ In ISA-95 terms a cell is a work center. It is not a "work cell", which the stan
 ## What the controls do
 
 - **The filters** are a search on the cell's UUID or name; the lifecycle filter; **Needs attention**; and **Empty**. **Clear filters** appears while any of them is changed.
+- **The numbers on Needs attention and Empty** count only the cells the other filters let through. Each is what pressing it shows. With a search typed, a cell the search hides is not counted.
 - **The lifecycle filter** opens on **Active**. Tick **Archived** as well to see every cell, or untick Active to see only archived ones. Each value shows how many cells it holds.
 - **New Cell** and **Edit Details** open the form. **Cell Name** and **Cell Icon** are what the rest of the dashboard shows. The icon is a picture from a fixed set. Point at a picture, or move to it with the keyboard, to see its name. It helps tell cells apart on the Site Map and in lists, and does not say what a cell does. If you may not edit a cell, you see **Propose a Change** instead, and an approver decides.
 - **Area** files the cell in an area, or leaves it unfiled. Once you choose an area, **Place on the Plan** shows its plan: click to pin the cell where it stands. **Clear Place** removes the pin and keeps the cell in the area. An area with no plan shows the default outline. The Site Map shows only cells that have a place.

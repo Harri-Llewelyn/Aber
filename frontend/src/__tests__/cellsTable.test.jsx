@@ -205,7 +205,7 @@ describe('assigned gateways and devices', () => {
 
     const filter = screen.getByRole('button', { name: /^Empty/ })
     expect(filter).toHaveTextContent('Empty (1)')
-    expect(tooltipOf(filter)).toBe('Cells with no gateway and no device in service')
+    expect(tooltipOf(filter)).toBe('Cells with no gateway and no device in service. Counted among those the other filters show.')
     fireEvent.click(filter)
     expect([...table().querySelectorAll('tbody tr strong')].map(s => s.textContent)).toEqual(['Only Archived'])
   })
