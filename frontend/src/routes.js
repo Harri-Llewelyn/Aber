@@ -155,6 +155,8 @@ export const proposalUrl = (id, decided = false) => pageUrl('approvals', { propo
 /** One metric with its drawer open, in the catalog or on the Deprecated Metrics tab. */
 export const metricUrl = (uuid, deprecated = false, derived = false) =>
   pageUrl('metrics', { metric: uuid }, deprecated ? 'deprecated' : derived ? 'derived' : '')
+/** The Metric Catalog searched for a text, as a metric's name: the groups it matches open. */
+export const metricSearchUrl = (text) => pageUrl('metrics', { search: text })
 /** A name devices declare that the catalog lacks: the Metrics page's Uncatalogued tab, its drawer open. */
 export const uncataloguedMetricUrl = (name) => pageUrl('metrics', { declared: name }, 'uncatalogued')
 
