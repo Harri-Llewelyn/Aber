@@ -708,8 +708,8 @@ export async function forwardOnFreePort (spawnAt, ms) {
 // ports are relayed instead: each host connection gets a forward of its own, opened ahead of
 // time, and a session that ends with a reset takes down only the forward it used. The relay
 // runs on this process's event loop, so whatever runs while it is open must not block that
-// loop: the suites run through `runAsync`, not `run`.
-async function openRelay (f) {
+// loop: the suites run through `runAsync`, not `run`. `spawnAt(port)` starts kubectl.
+export async function openRelay (f, spawnAt = port => spawnForward(f, port)) {
   const WARM = 3
   const ready = []
   const waiting = []
@@ -718,21 +718,24 @@ async function openRelay (f) {
   let closed = false
   const prepare = async () => {
     pending++
-    const port = await freePort()
-    const child = spawnForward(f, port)
-    live.add(child)
-    child.on('exit', () => live.delete(child))
-    const opened = await forwardReady(child)
+    let port
+    const opened = await forwardOnFreePort(at => {
+      port = at
+      const child = spawnAt(at)
+      live.add(child)
+      child.on('exit', () => live.delete(child))
+      return child
+    })
     pending--
     if (!opened.ok || closed) {
       if (!opened.ok && !closed) {
         console.error(`  ${c.red('relay')} a forward for ${f.what} (${port} -> ${f.service}:${f.remote}) did not open: ${opened.reason}`)
       }
-      child.kill()
+      opened.child?.kill()
       while (waiting.length && !pending) waiting.shift()(null)
       return
     }
-    const fw = { child, port }
+    const fw = { child: opened.child, port }
     if (waiting.length) waiting.shift()(fw); else ready.push(fw)
   }
   const fill = () => { while (!closed && ready.length + pending < WARM) prepare() }
