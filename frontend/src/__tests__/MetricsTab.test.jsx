@@ -897,16 +897,18 @@ describe('Metric Catalog — Standard and Unmapped filters', () => {
     expect(listed()).toEqual(['Controller/FIRMWARE'])
   })
 
-  it('counts each standard among what the search and Unmapped let through, and keeps Unmapped\'s whole', async () => {
+  it('counts each standard among what the search and Unmapped let through, and Unmapped among what the search and Standard do', async () => {
     await setup()
 
     fireEvent.change(search(), { target: { value: 'OEE' } })
     fireEvent.click(unmappedButton())
     // Of the OEE metrics, only MTBF has no semantic id.
     expect(optionTexts()).toEqual(['MTConnect 0', 'ISO 22400 1', 'OPC UA 0', 'ASHRAE 223P 0', 'VDA 5050 0', 'Local extension 0'])
+    expect(unmappedButton().textContent).toBe('Unmapped (1)')
 
+    // No OEE metric is under OPC UA, so pressing Unmapped there would show none.
     chooseStandard('OPC UA')
-    expect(unmappedButton().textContent).toBe('Unmapped (4)')
+    expect(unmappedButton().textContent).toBe('Unmapped (0)')
   })
 
   it('opens a link written with one standard', async () => {
