@@ -335,7 +335,7 @@ export function HistoryTab({ showToast, userRole, onSelectDevice, onSelectGatewa
   const areaId = areaIdFrom(segments)
   const [win, setWin] = useTimeWindow({ ranges: HISTORY_RANGES, fallback: DEFAULT_HISTORY_WINDOW, spans: HISTORY_SPANS })
   const [search, setSearch] = useUrlState('search', '')
-  // Replay lanes are out of the Device tab's lists until this is on, as on the Devices page.
+  // Replay lanes are out of the Device tab's lists until this is on, as they are out of Overview.
   const [showLanes, setShowLanes] = useUrlState(REPLAY_LANES_PARAM, false)
   const [loaded, setLoaded] = useState(null)
   const [error, setError] = useState(null)
