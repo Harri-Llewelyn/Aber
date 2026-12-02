@@ -229,7 +229,7 @@ class TestWhoMayChangeAGatewaysGroup(unittest.TestCase):
         "Auditor": "a0d18100-0000-4000-8000-0000000810d4",
     }
     GATEWAY = "0a810000-0000-4000-8000-000000000810"
-    MOVED = "0a810000-0000-4000-8000-000000000811"
+    MOVED = "0a811000-0000-4000-8000-000000000811"
 
     def setUp(self):
         self.conn = get_connection()
