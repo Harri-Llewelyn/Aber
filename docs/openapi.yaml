@@ -5675,9 +5675,12 @@ paths:
       tags: [Registry]
       summary: Every entity, with each id it goes by
       description: |
-        Read-only view (`0321`), one row for each area, cell, gateway, device, schema version, metric,
-        capture, backup, automation and machine identity an Administrator made, and for each tombstone in
-        `retired_entities`. It is the Entities page's Active tab, and what `find_entities` searches.
+        Read-only view (`0321`, `0356`), one row for each area, cell, gateway, device, schema version,
+        metric, capture, backup, automation and machine identity an Administrator made, and for each
+        tombstone in `retired_entities`. The Entities page lists its `active` rows on the Active tab. Its
+        Archived tab takes each archived entity's description, further ids and place from the `archived`
+        rows, and lists from them each schema version a newer one replaced. `find_entities` searches it
+        for the page's search, on every tab.
 
         **Runs as the caller** (`security_invoker`): the policies of the tables beneath decide the rows.
         Every role reads the plant, the model and the automations. Captures are for Administrators,
@@ -9300,7 +9303,7 @@ components:
     Entity:
       type: object
       readOnly: true
-      description: One entity and the ids it goes by, from `public.entity_directory` (0321).
+      description: One entity and the ids it goes by, from `public.entity_directory` (0321, 0356).
       properties:
         kind:
           type: string
@@ -9309,7 +9312,7 @@ components:
         id: { type: string, format: uuid, description: 'Its key.' }
         name: { type: string, nullable: true, description: "A capture's is its subject's, and a backup's its stamp." }
         description: { type: string, nullable: true, description: "A capture's or a backup's note, and a machine identity's purpose." }
-        state: { type: string, enum: [active, archived, retired], description: "The archive lifecycle's. Only an area, a cell, a gateway or a device is ever archived or retired." }
+        state: { type: string, enum: [active, archived, retired], description: "The archive lifecycle's for an area, a cell, a gateway or a device, the only kinds ever retired. A schema version a newer one replaced is archived, and nothing restores, deletes or purges it." }
         variant:
           type: string
           nullable: true

@@ -176,7 +176,8 @@ them, the exports, now need nothing (below). That leaves 8 functions and about 9
    `derived_metric_refusal_path()` points a refusal at the kind's own key.
 3. **Its inputs.** `derivation_input_names()` lists them. `enforce_derived_metric()` checks each one:
    that it is in the catalogue, measured, and of a datatype the kind reads. The export of values
-   takes them from here too.
+   takes them from here too. Mirror check 208 holds the list to the dashboard's `derivationInputs()`,
+   and fails until it has an example of the new kind.
 4. **Its unit.** `enforce_derived_metric()` sets it from the inputs. If the unit follows an input, add
    the kind to the rule that refuses to change that input's unit.
 5. **Its window.** `derived_window_minutes()` says how far back the current value looks.
@@ -222,8 +223,8 @@ Drift check 671 fails if either names a kind's keys again.
       change the check to read the shapes from the newest migration first.
 12. **The help.** `help/pages/metrics.md` (the kinds, their inputs and units) and `help/pages/history.md`
     (how each is drawn and exported). **Silent:** no check names the kinds there.
-13. **The checks that name the kinds.** Mirror checks 94, 109 and 199 read the kinds from
-    `DERIVATION_KINDS`. Add an example of the new kind to 109 and 199. Check 94 fails until
+13. **The checks that name the kinds.** Mirror checks 94, 109, 199 and 208 read the kinds from
+    `DERIVATION_KINDS`. Add an example of the new kind to 109, 199 and 208. Check 94 fails until
     `derived_window_minutes()` gives the kind a window (step 5).
 14. **The tests.** Fixtures in `supabase/derived-metrics-fixtures/` for a valid file and for each new
     refusal. A case for the kind in the db suites of the shape, the series, the current value and the

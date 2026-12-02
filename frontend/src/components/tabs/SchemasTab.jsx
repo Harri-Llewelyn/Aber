@@ -680,7 +680,7 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
               </RouteLink>
             ) : null,
             full: true,
-            help: 'The IDTA submodel template this version is built from. Each metric that fills one of its elements exports with the element\'s semantic id.'
+            help: 'The submodel template this version is built from: one Aber comes with, or one an Administrator added. Each metric that fills one of its elements exports with the element\'s semantic id.'
           },
           {
             label: 'Parent Schema',
