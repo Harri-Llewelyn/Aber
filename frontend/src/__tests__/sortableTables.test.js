@@ -75,7 +75,7 @@ const TABLES = {
   'components/tabs/CaptureTab.jsx': { sortable: 1 },
   'components/tabs/CellsTab.jsx': { sortable: 1 },
   'components/tabs/ColdStorageTab.jsx': { sortable: 1 },
-  'components/tabs/DevicesTab.jsx': { sortable: 2 },
+  'components/tabs/DevicesTab.jsx': { sortable: 3 },
   'components/tabs/EntitiesTab.jsx': { sortable: 3 },
   'components/tabs/GatewaysTab.jsx': { sortable: 1 },
   'components/tabs/HistoryAlerts.jsx': { sortable: 1 },

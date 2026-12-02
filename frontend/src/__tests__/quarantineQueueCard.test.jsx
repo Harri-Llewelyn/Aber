@@ -108,7 +108,7 @@ describe('the Devices card', () => {
 
     const strip = card().querySelector(':scope > .card-heading + .tab-strip')
     expect(strip).toBeTruthy()
-    expect(within(strip).getAllByRole('link').map(t => t.textContent.replace(/\d+$/, ''))).toEqual(['Registered', 'Quarantine'])
+    expect(within(strip).getAllByRole('link').map(t => t.textContent.replace(/\d+$/, ''))).toEqual(['Registered', 'Quarantine', 'Replay'])
     expect(tab('Registered')).toHaveAttribute('aria-current', 'page')
     expect(card().querySelector('.section-count')).toBeNull()
   })
