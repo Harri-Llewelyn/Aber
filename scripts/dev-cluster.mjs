@@ -81,7 +81,8 @@ const CERT_MANAGER_VERSION = 'v1.16.2'
 // holds it to deploy/install.sh's and the help's.
 export const CERT_MANAGER_SHA256 = '1d51cdecd442f1f5f89783e9e0169b95d372724da203cc75dd7a5c4e50a10ce6'
 const CERT_MANAGER_URL = `https://github.com/cert-manager/cert-manager/releases/download/${CERT_MANAGER_VERSION}/cert-manager.yaml`
-// Seconds to wait after each failed download of it before the next: five tries, about two minutes.
+// Seconds to wait after each failed download of it before the next: five tries, each cut off after
+// 60 s, so about two minutes when GitHub refuses and about 6 when it never answers.
 export const CERT_MANAGER_WAITS = [5, 10, 20, 40]
 
 // Every image the chart names, tagged exactly as it pulls them: an empty `image.tag` resolves to
@@ -303,7 +304,7 @@ export async function fetchCertManager ({ get = fetch, pause = sleep, log = cons
   for (let attempt = 1; ; attempt++) {
     let answer
     try {
-      const res = await get(CERT_MANAGER_URL, { signal: AbortSignal.timeout(120_000) })
+      const res = await get(CERT_MANAGER_URL, { signal: AbortSignal.timeout(60_000) })
       if (res.ok) manifest = Buffer.from(await res.arrayBuffer())
       else answer = `GitHub answered with HTTP status ${res.status}`
     } catch (error) {

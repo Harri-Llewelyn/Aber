@@ -52,7 +52,8 @@ STEPS=10
 PULL_TRIES=3
 PULL_PAUSE=10
 # A failed download of cert-manager's manifest is tried this many times before the install stops,
-# waiting this many seconds after the first failure and twice as long after each next one.
+# waiting this many seconds after the first failure and twice as long after each next one. Each try
+# is cut off after 60 s, so a GitHub that never answers stops the install in about 6 minutes.
 CERT_MANAGER_TRIES=5
 CERT_MANAGER_PAUSE=5
 
@@ -726,7 +727,7 @@ fetch_cert_manager() {
     # No --fail, so the status GitHub answered is printed; a body with any other status than 200 is
     # neither checked nor applied.
     fc_exit=0
-    fc_status=$(curl -sSL --connect-timeout 15 --max-time 120 -o "$CERT_MANAGER_FILE" -w '%{http_code}' "$fc_url" 2>"$WORK/curl.log") || fc_exit=$?
+    fc_status=$(curl -sSL --connect-timeout 15 --max-time 60 -o "$CERT_MANAGER_FILE" -w '%{http_code}' "$fc_url" 2>"$WORK/curl.log") || fc_exit=$?
     if [ "$fc_exit" = 0 ] && [ "$fc_status" = 200 ]; then
       say "done"
       break

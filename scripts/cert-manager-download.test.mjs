@@ -60,7 +60,8 @@ const STUBS = {
     while [ $# -gt 0 ]; do
       case $1 in
         -o) out=$2; shift ;;
-        -w | --connect-timeout | --max-time) shift ;;
+        --max-time) echo "$2" >> "$STUB_DIR/max-times"; shift ;;
+        -w | --connect-timeout) shift ;;
         http*) url=$1 ;;
       esac
       shift
@@ -114,6 +115,7 @@ function prepareCluster({ answers, pin, dryRun = false }) {
     kubectl: left('kubectl'),
     urls: left('urls'),
     sleeps: left('sleeps').map(Number),
+    maxTimes: left('max-times').map(Number),
   };
 }
 
@@ -122,6 +124,7 @@ test('the installer tries a failed download again after a growing wait, and appl
   assert.equal(run.code, 0, run.said);
   assert.deepEqual(run.urls, [MANIFEST_URL, MANIFEST_URL, MANIFEST_URL]);
   assert.deepEqual(run.sleeps, [5, 10]);
+  assert.deepEqual(run.maxTimes, [60, 60, 60], 'each try is cut off after 60 s');
   for (const line of ['failed: GitHub answered with HTTP status 618', 'trying again in 5s (try 2 of 5)',
     'failed: curl: (6) Could not resolve host: github.com', 'trying again in 10s (try 3 of 5)', 'done']) {
     assert.ok(run.said.includes(line), `missing "${line}" in:\n${run.said}`);
