@@ -475,7 +475,8 @@ class Acts(SiteVocabularyBase):
     def test_sharing_needs_a_yes_or_a_no_and_a_vocabulary(self):
         vocabulary = self.imported()
         self.assertRefused("22023", self.as_person, ADMIN_ID, "SELECT public.set_site_vocabulary_sharing(%s, NULL);", (vocabulary,))
-        self.assertRefused("P0002", self.as_person, ADMIN_ID,
+        # A missing id is raise_not_found()'s 404 (0357), SQLSTATE PGRST to a caller that is not PostgREST.
+        self.assertRefused("PGRST", self.as_person, ADMIN_ID,
                            "SELECT public.set_site_vocabulary_sharing('00000000-0000-4000-8000-000000000000', true);")
 
     def test_a_removal_takes_the_concepts_and_files_a_lifecycle_row_that_says_what_went(self):
@@ -490,7 +491,7 @@ class Acts(SiteVocabularyBase):
         removed = rows[1]
         self.assertEqual((removed[2], removed[3], removed[4], removed[6]), (ADMIN_ID, "user", "asset", None))
         self.assertEqual((removed[7]["name"], removed[7]["concepts"], removed[7]["metrics_linked"]), (f"{T} file 1", 2, 0))
-        self.assertRefused("P0002", self.as_person, ADMIN_ID, "SELECT public.remove_site_vocabulary(%s);", (vocabulary,))
+        self.assertRefused("PGRST", self.as_person, ADMIN_ID, "SELECT public.remove_site_vocabulary(%s);", (vocabulary,))
 
     def test_a_refused_act_leaves_no_row(self):
         vocabulary = self.imported()
