@@ -3,10 +3,10 @@ import { api } from '../../api'
 import { PERMISSION_UUIDS } from '../../constants'
 import { requiresRolesTitle } from '../../hooks/usePermissions'
 import { TABS, tabIsVisible } from '../../navigation'
-import { areaUrl, automationsForEntityUrl, cellUrl, deviceUrl, entityUrl, gatewayUrl, trailUrl } from '../../routes'
+import { areaUrl, automationsForEntityUrl, cellUrl, deviceUrl, devicesForSchemaUrl, entityUrl, gatewayUrl, trailUrl } from '../../routes'
 import { REPLACED_VERSION_WORDS, entityWarnings, isReplacedVersion, kindLabel, purgeWarning, secondIdFields, variantBadge } from '../../utils/entities'
 import { ENTITY_PAGES, KIND_ICONS } from '../../utils/entityPages'
-import { formatDate, formatDateTime } from '../../utils/format'
+import { formatDate, formatDateTime, plural } from '../../utils/format'
 import { ArchivedBadge, Badge } from '../common/Badge'
 import { ContextPanel } from '../common/ContextPanel'
 import { gatewayRepositoryUrl } from '../common/GatewayRepositoryPanel'
@@ -63,6 +63,41 @@ function WhatSurvives({ entity, canReadTrail, onDownload }) {
   )
 }
 
+/** The devices a replaced version's Devices field draws as chips before one link to the rest. */
+const DEVICES_SHOWN = 6
+
+/** No device in service, for a drawer opened without the page's rows. */
+const NO_DEVICES = new Map()
+
+/**
+ * A replaced schema version's Devices field: the devices in service still on it, in name order, each a
+ * chip that opens it, and past DEVICES_SHOWN one link to the Devices page filtered to the version. Left
+ * out with none; a failed read says so.
+ */
+function versionDevicesField(version, ids, devicesInService) {
+  if (ids === undefined) return null
+  if (ids === null) return { label: 'Devices', value: <span className="cell-meta">Could not be read.</span> }
+  const devices = ids.map(id => devicesInService.get(id)).filter(Boolean)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+  if (devices.length === 0) return null
+  const rest = devices.length - DEVICES_SHOWN
+  return {
+    label: 'Devices',
+    full: true,
+    value: (
+      <div className="context-device-list">
+        {devices.slice(0, DEVICES_SHOWN).map(d => <RecordChip key={d.id} kind="devices" to={deviceUrl(d.id)} name={d.name} />)}
+        {rest > 0 && (
+          <RouteLink className="count-link" to={devicesForSchemaUrl(version.id)} title={`Open the Devices page on every device still on ${version.name}, to see the other ${plural(rest, 'device')}`}>
+            and {rest} more
+          </RouteLink>
+        )}
+      </div>
+    ),
+    help: 'Devices in service still on this version, not counting quarantined, archived or replay-lane ones. Each opens on the Devices page.',
+  }
+}
+
 /** Who deleted a retired entity: a person, a machine identity by its id, or nobody. */
 function retiredBy(entity) {
   if (entity.retired_by_email) return { value: <PersonName name={entity.retired_by_name} email={entity.retired_by_email} stacked /> }
@@ -84,6 +119,9 @@ function retiredBy(entity) {
  *
  * @param {Function} nameOf (kind, id) => the name of another entity the page holds, or undefined.
  *
+ * @param {Map} devicesInService The page's devices in service and not held, by id: the ones a replaced
+ * version's Devices field names.
+ *
  * @param {object|null} lastExport The newest bundle of an archived device, or null.
  *
  * @param {Function} onRestore, onExport, onPurge Open an archived entity's dialogs, with its row.
@@ -93,7 +131,7 @@ function retiredBy(entity) {
  * @param {string} userRole With `hasPermission`, decides which pages this reader may open: the Access
  * Control page is an Administrator's, and an Auditor reads the people and identities on it here.
  */
-export function EntityDrawer({ entity, nameOf, lastExport = null, onRestore, onExport, onPurge, onDownload, onClose, showToast, userRole, hasPermission }) {
+export function EntityDrawer({ entity, nameOf, devicesInService = NO_DEVICES, lastExport = null, onRestore, onExport, onPurge, onDownload, onClose, showToast, userRole, hasPermission }) {
   const canReadTrail = hasPermission(PERMISSION_UUIDS.AUDIT_TRAIL_READ)
   const canArchive = hasPermission(PERMISSION_UUIDS.ARCHIVE_MANAGE)
   const deniedTitle = requiresRolesTitle(PERMISSION_UUIDS.ARCHIVE_MANAGE)
@@ -119,6 +157,21 @@ export function EntityDrawer({ entity, nameOf, lastExport = null, onRestore, onE
       .then(rows => { if (live && Array.isArray(rows)) setAutomationCount(new Set(rows.map(r => r.key)).size) }, () => {})
     return () => { live = false }
   }, [deviceId])
+
+  /* The ids of the devices still on a replaced version, kept with the version they were read for: undefined
+     until read, null when the read failed. */
+  const versionId = replaced ? entity.id : null
+  const [read, setRead] = useState({ versionId: null, ids: undefined })
+  useEffect(() => {
+    if (!versionId) return undefined
+    let live = true
+    Promise.resolve()
+      .then(() => api.deviceIdsOnSchema(versionId))
+      .then(ids => (Array.isArray(ids) ? ids : null), () => null)
+      .then(ids => { if (live) setRead({ versionId, ids }) })
+    return () => { live = false }
+  }, [versionId])
+  const onVersion = read.versionId === versionId ? read.ids : undefined
 
   const entityPage = entity ? ENTITY_PAGES[entity.kind] : null
   const pageUrl = entityPage ? entityUrl(entityPage.type, entity.page_id, entity.variant, entity.state) : null
@@ -153,6 +206,7 @@ export function EntityDrawer({ entity, nameOf, lastExport = null, onRestore, onE
     place('Cell', 'cells', entity.cell_id, cellUrl),
     place('Area', 'areas', entity.area_id, areaUrl),
     replaced && { label: 'Why Archived', full: true, value: REPLACED_VERSION_WORDS },
+    replaced && versionDevicesField(entity, onVersion, devicesInService),
     (lifecycle || retired) && { label: 'Archived At', value: entity.archived_at && formatDateTime(entity.archived_at) },
     // Held, or due within a week, it is one of the warnings.
     lifecycle && !purgeWarning(entity)

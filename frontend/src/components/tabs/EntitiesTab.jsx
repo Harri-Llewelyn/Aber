@@ -37,11 +37,11 @@ import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
 import { hadEnrolled } from '../../utils/credentialState'
 import {
-  ENTITY_KINDS, archivedRow, byKindThenName, entityKey, findText, groupByKind, isWholeId, kindCount, kindLabel, kindPlural, lastDeleted, mergeFound,
-  nextPurge, purgeIsHeld, purgeIsSoon, retiredRow, variantBadge,
+  ENTITY_KINDS, archivedRow, byKindThenName, entityKey, findText, groupByKind, isReplacedVersion, isWholeId, kindCount, kindLabel, kindPlural,
+  lastDeleted, mergeFound, nextPurge, purgeIsHeld, purgeIsSoon, retiredRow, variantBadge,
 } from '../../utils/entities'
 import { KIND_ICONS } from '../../utils/entityPages'
-import { breakAfterSeparators, formatDate, formatDateTime, plural } from '../../utils/format'
+import { NO_VALUE, breakAfterSeparators, formatDate, formatDateTime, plural } from '../../utils/format'
 
 /** The three states, in tab order (navigation.jsx). The description is the tab's tooltip; the help page has the rest. */
 export const STAGES = ENTITIES_TABS
@@ -247,6 +247,12 @@ export function EntitiesTab({ showToast, userRole, hasPermission, unmappedMetric
   useEffect(() => { if (selectedKey) arrived.current() }, [selectedKey])
   const nameOf = (kind, id) => (everyActive.find(row => row.kind === kind && row.id === id)
     ?? everyArchived.find(row => row.kind === kind && row.id === id))?.name
+  // The devices in service and not held, by id: an Active device row with no variant. The view lists a
+  // replay lane only once archived, so none is here. What a replaced version's drawer names.
+  const devicesInService = useMemo(
+    () => new Map(active.rows.filter(row => row.kind === 'devices' && !row.variant).map(row => [row.id, row])),
+    [active.rows]
+  )
 
   // A whole id that names one row opens it, on the tab that lists it.
   const exact = searching ? NONE : matches.filter(row => isWholeId(row, found.text))
@@ -509,6 +515,7 @@ export function EntitiesTab({ showToast, userRole, hasPermission, unmappedMetric
       <EntityDrawer
         entity={selected}
         nameOf={nameOf}
+        devicesInService={devicesInService}
         lastExport={selected?.kind === 'devices' ? latestExports.get(selected.id) ?? null : null}
         onRestore={setConfirmRestore}
         onExport={setExportFor}
@@ -654,7 +661,10 @@ const ArchivedRow = memo(function ArchivedRow({ row, selected, onSelect, notify,
       <td><CopyableId value={row.id} label="uuid" onNotify={notify} /></td>
       <td className="cell-meta">{formatDateTime(row.archived_at)}</td>
       <td>
-        {purgeIsHeld(row) ? (
+        {/* A replaced schema version has no purge at all: the quiet dash, as its Archived At is. */}
+        {isReplacedVersion(row) ? (
+          <span className="cell-meta">{NO_VALUE}</span>
+        ) : purgeIsHeld(row) ? (
           <PurgeHeld at={row.auto_delete_at} playbacks={row.playbacks} />
         ) : row.auto_delete_at ? (
           <PurgeDate at={row.auto_delete_at} />

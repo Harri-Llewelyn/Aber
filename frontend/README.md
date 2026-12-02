@@ -1917,7 +1917,8 @@ apart within its kind, and what each kind's further ids are called.
 - **An arrival opens the group its row is in:** `?entity=`, or a whole id. Closing that group leaves the
   drawer open.
 - **`EntityDrawer` is the same for every kind, and every row opens it.** It reads the row and nothing more,
-  except how many automations apply to a device in service. `entityUrl()` in `routes.js` knows each kind's
+  except how many automations apply to a device in service and which devices are on a replaced schema
+  version. `entityUrl()` in `routes.js` knows each kind's
   own page (`ENTITY_PAGES` in `utils/entityPages.js` is the rail's name for it), and `tabIsVisible()` decides
   whether this reader may open it: an Auditor reads an identity here, and Access Control is an
   Administrator's.
@@ -1932,7 +1933,12 @@ apart within its kind, and what each kind's further ids are called.
     page's status filter to show it. `/api/v1/archives` takes such versions from `entity_directory`'s
     archived rows, the read it makes already, so without that read none is listed. Neither it nor a
     disabled automation is badged (`variantBadge()`): the tab says the one, and the Automations page the
-    other.
+    other. Its Auto-Purge cell is the quiet dash, as its Archived At is: no purge applies, so *Never
+    auto-purged* is left to an archived entity whose timer is off. Its drawer's Devices names the devices in service still on it, a
+    chip each, and past six "and N more" to the Devices page on that version (`devicesForSchemaUrl()`, which
+    the Schema filter keeps, since `/api/v1/schemas` lists every status). The ids are the drawer's one read
+    of `device_schemas` (`api.deviceIdsOnSchema()`); the page's Active rows name those in service and not
+    held. With none the field is left out.
   - **A retired row's is read-only.** It has no page, so it has no actions: the links of *What Survives* are a
     section. Its ids are read from the tombstone the page holds already, as the view's own arm for them
     reads them (`retiredRow()`, mirror check `168`).

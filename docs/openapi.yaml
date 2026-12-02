@@ -3531,6 +3531,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Select'
         - { name: device_id, in: query, schema: { type: string }, description: 'e.g. `eq.<uuid>`' }
+        - { name: schema_id, in: query, schema: { type: string }, description: 'e.g. `eq.<uuid>`: the devices on one schema version' }
       responses:
         '200':
           description: Resolved attachments.

@@ -86,7 +86,9 @@ Select a row to open its panel. It shows what an active entity's panel does, and
 
 Archiving an area changes nothing beneath it. Its cells stay filed in it, and every topic under its name keeps that name. The Site Map leaves it off unless archived areas are shown there. Only deleting an area takes its cells out of it.
 
-**A schema version under Schema Versions** was archived when a newer version of its schema was published. Nobody archived it here, so it has no **Restore**, no **Permanent Delete** and no auto-purge: its panel says so. It stays as the record of what that version said. **View in Schemas** opens it on the Schemas page, with the archived versions shown.
+**A schema version under Schema Versions** was archived when a newer version of its schema was published. Nobody archived it here, so it has no **Restore**, no **Permanent Delete** and no auto-purge: its panel says so. Its **Archived At** and **Auto-Purge** read **—**. It stays as the record of what that version said. **View in Schemas** opens it on the Schemas page, with the archived versions shown.
+
+Its panel's **Devices** lists the devices in service still on that version. Each opens on the Devices page. Quarantined, archived and replay-lane devices are not listed. Past six, **and N more** opens the Devices page on every device still on that version. With none, the panel has no **Devices**.
 
 ## Retired entities
 

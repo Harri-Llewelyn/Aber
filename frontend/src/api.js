@@ -2562,6 +2562,17 @@ const apiMethods = {
     return data ?? [];
   },
 
+  /**
+   * The ids of the devices bound to one schema version, each once, from the `device_schemas` view the
+   * device list reads. Archived devices and replay lanes are among them: the caller decides which count.
+   */
+  deviceIdsOnSchema: async (schemaId) => {
+    if (!isUuid(schemaId)) return [];
+    const { data, error } = await supabase.from('device_schemas').select('device_id').eq('schema_id', schemaId);
+    if (error) throw new Error(error.message || 'Could not read the devices on the schema');
+    return [...new Set((data || []).map(row => row.device_id))];
+  },
+
   // -------------------------------------------------------------------------------------------
   // Apps that sign people in with Aber, and who has allowed each (0217). An app is one of the
   // sign-in service's OAuth clients; an approval is a person's consent to one.
