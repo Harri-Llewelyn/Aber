@@ -210,7 +210,7 @@ them. Where a rule is a choice, its reason follows it.
 
 **The `Maintenance branches` ruleset** covers every branch named `release-*`, such as `release-1.9`,
 which carries the 1.9 patch releases. A release pull request's branch is named as a sentence, so
-the ruleset does not reach it.
+the ruleset does not reach it ([*Branch names*](../CONTRIBUTING.md#branch-names)).
 
 - **As on `main`:** no deletion, no force push, and a pull request that merges as a merge commit
   with no approval required. The Admin role has the same bypass, for a pull request only.
