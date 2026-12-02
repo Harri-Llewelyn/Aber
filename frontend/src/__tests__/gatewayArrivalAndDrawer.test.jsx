@@ -131,8 +131,9 @@ describe('a gateway publishing under another Sparkplug group', () => {
     await show([gateway(elsewhere)])
     const [warning] = within(openPanel().getByRole('list', { name: 'Warnings' })).getAllByRole('listitem')
     expect(warning).toHaveTextContent('Publishes under group Plant-B; registered under Aber.')
-    expect(warning).toHaveTextContent('Set the edge node to publish under Aber')
-    expect(warning).toHaveTextContent('change this gateway’s Sparkplug group to Plant-B')
+    // One fix: a gateway keeps the site's group, so the edge node is what changes.
+    expect(warning).toHaveTextContent(/Set the edge node to publish under Aber\.$/)
+    expect(warning).not.toHaveTextContent('Edit Details')
   })
 
   it('says nothing once it publishes under its own group again', async () => {

@@ -754,8 +754,8 @@ a description list, so a screen reader reads the name with the value. Drift chec
 - **Decided by something else:** the field says what decides it. A device whose gateway takes no cell
   follows the gateway, and a Simulated gateway's location is decided by its type.
 - **Fixed for this role.** A proposer's Edit Device Configuration shows the gateway, the schemas and
-  Schema Conformance as static fields, and Edit Gateway the type and the Sparkplug group, each with the
-  sentence `nonProposableFields()` gives. What a proposal can change stays an input. A Settings row for
+  Schema Conformance as static fields, and Edit Gateway the type, each with the sentence
+  `nonProposableFields()` gives. What a proposal can change stays an input. A Settings row for
   anyone but an Administrator shows its value as text, and Actions says who can change it. The
   Notifications tab's rows are the same rows. So is a draft schema for a role that may not manage
   schemas, and a Digital Nameplate for one that may neither edit nor propose; a notice at the top says

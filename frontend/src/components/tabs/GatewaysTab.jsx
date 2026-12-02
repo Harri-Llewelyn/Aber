@@ -14,7 +14,7 @@ import {
   formatCertExpiry, holdsOlderRoot, formatBytes, CERT_EXPIRY_WARN_DAYS,
   gatewayGroupMismatch
 } from '../../utils/gatewayStatus'
-import { gatewaySparkplugId, sparkplugGroupProblem } from '../../utils/sparkplugId'
+import { gatewaySparkplugId } from '../../utils/sparkplugId'
 import { NO_VALUE } from '../../utils/format'
 import {
   GATEWAY_TYPES, SELECTABLE_TYPES, LISTED_TYPES, gatewayType, gatewayTypeFields,
@@ -326,10 +326,9 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
 
   // Throws a refusal, so whichever dialog asked shows it: the form's error slot, or the question's.
   const saveEdit = async () => {
-    // The group only when it was changed: it is half of the gateway's address, and sending the
-    // copy the dialog opened with would undo a change made meanwhile.
-    const { sparkplug_group: group, ...unchanged } = form
-    const saved = await api.put(`/api/v1/gateways/${editing.gateway_id}`, group === editing.sparkplug_group ? unchanged : form)
+    // Never the group: a gateway keeps the site's, and the database refuses any other.
+    const { sparkplug_group: _group, ...body } = form
+    const saved = await api.put(`/api/v1/gateways/${editing.gateway_id}`, body)
     setConfirmTypeChange(false); setShowForm(false); load()
     // What ended, as the database answered: a revocation is stamped only once it was asked for.
     const ended = [
@@ -469,22 +468,12 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
   const [openProposals, setOpenProposals] = useState([])
   const withheldFields = nonProposableFields('gateway')
 
-  // The Sparkplug group, offered in the Edit dialog only: a new gateway takes the site's. Checked as
-  // gateways_sparkplug_group_format checks it, and the group the gateway was last seen publishing
-  // under is offered when it differs from the row's.
-  const groupEdited = !!editing && !proposeMode && form.sparkplug_group !== editing.sparkplug_group
-  const groupProblem = groupEdited ? sparkplugGroupProblem(form.sparkplug_group) : null
-  const editingMismatch = editing ? gatewayGroupMismatch(editing) : null
-  const offeredGroup = editingMismatch && !proposeMode && form.sparkplug_group !== editingMismatch.observed
-    ? editingMismatch.observed : null
-  const groupChanged = groupEdited && !groupProblem
   // The database refuses Area-Wide with no area; it would take an empty name. A proposal of nothing is
   // refused too, so one not filed yet is held to what it would change.
   const formCheck = useFormCheck({
     name: { id: 'gateway-name', missing: !(form.gateway_name || '').trim() && 'Give the gateway a name' },
     type: { id: 'gateway-type', missing: remoteWithheld && 'This deployment cannot set up a Remote gateway yet' },
     location: { id: 'gateway-area', missing: locationIncomplete(form) && 'Choose which area the gateway serves' },
-    group: { id: 'gateway-sparkplug-group', wrong: groupProblem },
   }, {
     unchanged: !!editing && (proposeMode && !editingProposal
       ? Object.keys(patchFromForm('gateway', editing, form)).length === 0
@@ -493,7 +482,6 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
   const openForm = (gateway, seed) => {
     setEditing(gateway); setForm(seed); setFormOpened(seed); formCheck.reset(); setShowForm(true)
   }
-  const groupFollowsTheNode = groupChanged && form.sparkplug_group === editing.observed_sparkplug_group
 
   // Mirrors the `forge` listener in supabase/envoy.yaml, which admits these two roles.
   const canOpenForge = userRole === 'Administrator' || userRole === 'Shopfloor_Manager'
@@ -619,8 +607,7 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
             Publishes under group <span className="mono">{selectedGroupMismatch.observed}</span>;
             registered under <span className="mono">{selectedGroupMismatch.registered}</span>.
           </strong>{' '}
-          Set the edge node to publish under {selectedGroupMismatch.registered}, or change
-          this gateway&rsquo;s Sparkplug group to {selectedGroupMismatch.observed} in Edit Details.
+          Set the edge node to publish under {selectedGroupMismatch.registered}.
         </>
       ),
     },
@@ -1085,56 +1072,6 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                   ? 'Devices served by this gateway that follow it appear under this cell. A device with a place of its own keeps it.'
                   : null}
             </div>
-          </div>
-        )}
-        {editing && proposeMode && (
-          <StaticField label="Sparkplug Group" value={form.sparkplug_group} mono copyable reason={withheldFields.sparkplug_group} />
-        )}
-        {editing && !proposeMode && (
-          <div className="form-group">
-            <label className="form-label" htmlFor="gateway-sparkplug-group">Sparkplug Group</label>
-            <input
-              id="gateway-sparkplug-group"
-              className="form-control mono"
-              value={form.sparkplug_group ?? ''}
-              onChange={e => setForm(f => ({ ...f, sparkplug_group: e.target.value }))}
-              {...fieldErrorProps(formCheck.errors.group, 'gateway-sparkplug-group-error')}
-            />
-            {offeredGroup && (
-              <Tooltip text="The group this gateway was last seen publishing under">
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm gateway-group-offer"
-                  onClick={() => setForm(f => ({ ...f, sparkplug_group: offeredGroup }))}
-                >
-                  Use {offeredGroup}
-                </button>
-              </Tooltip>
-            )}
-            {/* What a change does, said before it is saved. The broker grants a gateway every group
-                under its own node id, so only the edge node and the Directory are concerned. */}
-            {groupFollowsTheNode ? (
-              <div className="form-hint">
-                The edge node already publishes under {form.sparkplug_group}, so saving makes the two
-                agree and clears the warning. The gateway&rsquo;s Factory+ Directory address moves with it.
-              </div>
-            ) : groupChanged ? (
-              <div className="form-hint hint-warning">
-                Saving moves this gateway&rsquo;s Factory+ Directory address to {form.sparkplug_group},
-                and the broker needs nothing. The edge node does not move with it:{' '}
-                {editing.deployment === 'remote'
-                  ? 'an enrolled Remote gateway keeps the group written into its flow until it is set up again or its flow is changed.'
-                  : 'change the group on the edge node itself.'}{' '}
-                Until it does, this page warns, and its Unified Namespace topics stay under the group it
-                publishes under.
-              </div>
-            ) : (
-              <div className="form-hint">
-                The second level of every topic this gateway publishes, and half of its Factory+ Directory
-                address.
-              </div>
-            )}
-            <FieldError id="gateway-sparkplug-group-error" error={formCheck.errors.group} />
           </div>
         )}
         <div className="form-group">

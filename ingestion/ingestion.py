@@ -1433,11 +1433,10 @@ def _resolve_gateway_row(wire_id: str, group_id: str = None):
                 logger.warning(
                     "SPARKPLUG GROUP MISMATCH: edge node '%s' published under Sparkplug group "
                     "'%s' but is registered under '%s'. Accepted: a sparkplug_id is unique "
-                    "site-wide, so the group adds no identity. To make them agree, set "
-                    "gateways.sparkplug_group to '%s', or reconfigure the gateway to publish "
-                    "under '%s'.",
+                    "site-wide, so the group adds no identity. To make them agree, reconfigure "
+                    "the gateway to publish under '%s'.",
                     wire_id, group_id, row.get("sparkplug_group"),
-                    group_id, row.get("sparkplug_group") or DEFAULT_SPARKPLUG_GROUP
+                    row.get("sparkplug_group") or DEFAULT_SPARKPLUG_GROUP
                 )
 
         _gateway_cache.set(cache_key, row)
