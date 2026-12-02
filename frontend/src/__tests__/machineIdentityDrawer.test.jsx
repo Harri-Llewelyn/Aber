@@ -9,7 +9,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccessControlTab } from '../components/tabs/AccessControlTab'
 import { api } from '../api'
-import { machineIdentityUrl } from '../routes'
+import { changesByUrl, machineIdentityUrl } from '../routes'
+import { PERMISSION_UUIDS } from '../constants'
 import { findTabLink, tabLink } from '../test/tabBar'
 
 vi.mock('../api', async (importOriginal) => ({
@@ -145,5 +146,32 @@ describe("a machine identity's drawer", () => {
     fireEvent.click(await row('Read-only API client'))
     fireEvent.click((await findDrawer('Read-only API client')).getByRole('button', { name: 'Issue Token' }))
     expect((await screen.findByTestId('token-modal')).textContent).toBe('Read-only API client')
+  })
+
+  /**
+   * What the identity changed, as a person's drawer links to what they changed: the Audit Trail with
+   * Changed by set to its principal id, among the actions before the danger one. Withheld from a
+   * reader who may not open the Audit Trail.
+   */
+  it('links to the changes it made, for a reader of the Audit Trail', async () => {
+    const reads = (permission) => permission === PERMISSION_UUIDS.AUDIT_TRAIL_READ
+    render(<AccessControlTab showToast={vi.fn()} hasPermission={reads} />)
+    fireEvent.click(await findTabLink('Machine identities'))
+    fireEvent.click(await row('Read-only API client'))
+    const drawer = await findDrawer('Read-only API client')
+
+    const trail = drawer.getByRole('link', { name: 'View in Audit Trail' })
+    expect(trail).toHaveAttribute('href', changesByUrl(READER))
+    expect(changesByUrl(READER)).toBe(`/audit-trail?changed_by=${READER}`)
+    expect(trail).toHaveClass('context-action')
+    expect([...document.querySelectorAll('.context-panel-open .context-panel-actions .context-action')].map(b => b.textContent.trim()))
+      .toEqual(['Issue Token', 'Copy Command', 'View in Audit Trail', 'Withdraw'])
+  })
+
+  it('offers no View in Audit Trail to a reader who may not open it', async () => {
+    render(<AccessControlTab showToast={vi.fn()} hasPermission={() => false} />)
+    fireEvent.click(await findTabLink('Machine identities'))
+    fireEvent.click(await row('Read-only API client'))
+    expect((await findDrawer('Read-only API client')).queryByRole('link', { name: 'View in Audit Trail' })).toBeNull()
   })
 })

@@ -1352,7 +1352,8 @@ A click or Enter opens its drawer (`components/tabs/MachineIdentityDrawer.jsx`),
 `?identity=<principal id>` (`machineIdentityUrl()`), which the tab checks against every identity it
 read, filtered or not; a withdrawn one's link shows the withdrawn. The drawer gives the facts, then
 the tokens, then the actions: Issue Token or Reinstate, Copy Command, Edit Details for an identity
-created here, and Withdraw. The tokens are each mint the Audit Trail recorded, newest expiry first
+created here, View in Audit Trail (`changesByUrl()`, what it changed, offered as People's is), and
+Withdraw. The tokens are each mint the Audit Trail recorded, newest expiry first
 and sortable while the drawer shows them: Issued, Expires, Last Used (how long ago, with the hour in
 its tooltip), and State, which is Revoke for an active token and REVOKED or EXPIRED otherwise. Revoke
 asks first and calls `revoke_service_token()`; a refusal stays in its dialog. The four columns fit

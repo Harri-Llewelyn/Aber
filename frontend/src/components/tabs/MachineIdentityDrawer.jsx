@@ -3,12 +3,12 @@ import { api } from '../../api'
 import { ActionButton } from '../common/ActionButton'
 import { Badge } from '../common/Badge'
 import { ContextPanel } from '../common/ContextPanel'
-import { IconBot, IconCopy, IconLock, IconPencil, IconRefreshCw, IconShieldAlert } from '../common/Icons'
+import { IconBot, IconCopy, IconHistory, IconLock, IconPencil, IconRefreshCw, IconShieldAlert } from '../common/Icons'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { useLocalSortableRows } from '../../hooks/useTableSort'
-import { identityUrl } from '../../routes'
+import { changesByUrl, identityUrl } from '../../routes'
 import { copyText } from '../../utils/copyText'
 import { NO_VALUE, formatDate, formatDateTime, formatRelative } from '../../utils/format'
 import { REVOCATION_REACHES, SIGNATURE_ONLY } from '../../utils/revocationScope'
@@ -140,12 +140,14 @@ function IdentityTokens({ status, now, justRevoked, onRevoke }) {
  *
  * Revoke asks first, over the page, naming the token, and stays open with a refusal. The row's
  * state changes at once, and `onChanged` reads the page again. `onIssue`, `onWithdraw`,
- * `onReinstate` and `onDescribe` open the page's dialogs. The three keys `npm run keys:rotate`
- * renews offer only their rotation command: a token minted for one would be a second credential
- * nothing reads. Only an identity created from the page can be renamed.
+ * `onReinstate` and `onDescribe` open the page's dialogs. `canReadTrail` offers View in Audit Trail,
+ * the changes the identity made. The three keys `npm run keys:rotate` renews offer only their
+ * rotation command: a token minted for one would be a second credential nothing reads. Only an
+ * identity created from the page can be renamed.
  */
 export function MachineIdentityDrawer({
   identity, meta, status, revocation, now, onClose, onIssue, onWithdraw, onReinstate, onDescribe, onChanged, showToast,
+  canReadTrail = false,
 }) {
   const principalId = identity?.principal_id || null
   // The jtis revoked from this drawer since it opened on this identity, so a row changes at once.
@@ -235,6 +237,12 @@ export function MachineIdentityDrawer({
             label: 'Edit Details', icon: <IconPencil size={13} />,
             onClick: onDescribe,
             title: `Rename ${name} or change its purpose. What it holds stays as it is.`,
+          },
+          // Withheld from a reader who may not open the Audit Trail, as every drawer's View in Audit Trail is.
+          canReadTrail && {
+            label: 'View in Audit Trail', icon: <IconHistory size={13} />,
+            to: changesByUrl(identity.principal_id),
+            title: 'Open the Audit Trail filtered to the changes it made',
           },
           // Offered wherever minting is.
           mintable && !revocation && {

@@ -130,7 +130,8 @@ An app such as Grafana can sign a person in with their Aber account. The first t
 - A machine identity's token works on the REST API, the i3X server, the AAS API and the Factory+ Directory. The other edge functions take a person's token only.
 - After **Issue Token**, the dialog says how to connect, for any identity that reads telemetry. It gives the i3X server's address and a setup for each client, with the token already in it. The setups go when the dialog closes, as the token does.
 - **Click an identity's row**, or press Enter on it, to open its drawer. Click the row again, or press Escape, to close it.
-- Every action for that identity is in the drawer: **Issue Token** or **Reinstate**, **Copy Command**, **Edit Details**, and **Withdraw**.
+- Every action for that identity is in the drawer: **Issue Token** or **Reinstate**, **Copy Command**, **Edit Details**, **View in Audit Trail**, and **Withdraw**.
+- **View in Audit Trail** opens the Audit Trail with **Changed by** set to that identity. It lists every change the identity made, such as a proposal it filed.
 - The drawer shows its principal ID, its purpose, what it holds and reaches, and its tokens. The purpose tells you whether an unfamiliar identity is safe to leave alone, or safe to remove.
 - **Holds** is the permissions the identity has, and **Reaches** is what those let it get to.
 - **Edit Details** changes the name or purpose of an identity created on this page. What it holds is fixed when it is created, because a wider grant would apply to every token already issued for it.

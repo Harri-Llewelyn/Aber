@@ -1040,6 +1040,7 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
             onDescribe={() => setDescribing(p)}
             onChanged={load}
             showToast={showToast}
+            canReadTrail={!!hasPermission?.(PERMISSION_UUIDS.AUDIT_TRAIL_READ)}
           />
         )
       })()}
