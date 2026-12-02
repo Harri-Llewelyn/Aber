@@ -108,11 +108,13 @@ RETURNS TABLE (trigger_id uuid, entity_id uuid, metric_name text, value double p
     JOIN timescale.telemetry_latest l ON l.asset_id = d.sparkplug_id AND l.metric_name = t.metric_name
    WHERE l.val_double IS NOT NULL AND p_at IS NOT NULL;
 $$;
-CREATE FUNCTION public.test_equal_trigger_words(p_pair jsonb) RETURNS jsonb
+CREATE FUNCTION public.test_equal_trigger_words(p_pairs jsonb)
+RETURNS TABLE (trigger_id uuid, entity_id uuid, metric_name text, words text, "values" jsonb)
     LANGUAGE sql IMMUTABLE SET search_path TO 'public' AS $$
-  SELECT jsonb_build_object(
-    'words', format('%s is %s, equal to %s', p_pair ->> 'metric_name', p_pair ->> 'value', p_pair -> 'judged' ->> 'equals'),
-    'values', jsonb_build_object('value', p_pair -> 'value', 'equals', p_pair -> 'judged' -> 'equals'));
+  SELECT (p ->> 'trigger_id')::uuid, (p ->> 'entity_id')::uuid, p ->> 'metric_name',
+         format('%s is %s, equal to %s', p ->> 'metric_name', p ->> 'value', p -> 'judged' ->> 'equals'),
+         jsonb_build_object('value', p -> 'value', 'equals', p -> 'judged' -> 'equals')
+    FROM jsonb_array_elements(p_pairs) p;
 $$;
 REVOKE ALL ON FUNCTION public.test_equal_trigger_parse(jsonb, text, jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.test_equal_trigger_read(jsonb, timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;

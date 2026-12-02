@@ -294,7 +294,7 @@ table refuses a function an API role may execute. Name them for the definition, 
 | :--- | :--- | :--- | :--- |
 | parse | every type | `(p_item jsonb, p_path text, p_context jsonb)` | `{reasons, rows}` |
 | read | a trigger judged at each run | `(p_triggers jsonb, p_at timestamptz)` | `TABLE (trigger_id uuid, entity_id uuid, metric_name text, value double precision, observed_at timestamptz, breached boolean, judged jsonb)` |
-| words | a trigger | `(p_pair jsonb)` | `{words, values}` |
+| words | a trigger | `(p_pairs jsonb)` | `TABLE (trigger_id uuid, entity_id uuid, metric_name text, words text, "values" jsonb)` |
 | check | a condition | `(p_pairs jsonb, p_at timestamptz)` | `TABLE (condition_id uuid, trigger_id uuid, entity_id uuid, metric_name text)` |
 | run | an action | `(p_fired jsonb, p_at timestamptz)` | `void` |
 
@@ -309,10 +309,12 @@ table refuses a function an API role may execute. Name them for the definition, 
 - **Read** answers one row for each pair (a device and a metric) that has a reading, with its value,
   when it arrived, whether it breaches, and what it judged against. It reads only the triggers it is
   given: `p_triggers` is the live ones, each a trigger row as JSON (`id`, `automation_id`, `entity_id`,
-  `metric_name`, `comparison`, `threshold`, `hold_seconds` and `settings`). A pair with no reading has no row, which is no breach. It reads at the instant `p_at`, so
-  a backtest can replay it. It raises when the historian cannot be read, and the core says so.
-- **Words** says a breaching pair for an alert: `words` follows the device's name in the summary
-  (`Lathe 3: Spindle/LOAD is 82.5 %, above 80 %`), and `values` are the numbers the alert keeps.
+  `metric_name`, `comparison`, `threshold`, `hold_seconds` and `settings`). A pair with no reading has
+  no row, which is no breach. It reads at the instant `p_at`, so a backtest can replay it. It raises
+  when the historian cannot be read, and the core says so.
+- **Words** says each breaching pair for an alert, one row each, in one call for a run's pairs:
+  `words` follows the device's name in the summary (`Lathe 3: Spindle/LOAD is 82.5 %, above 80 %`), and
+  `values` are the numbers the alert keeps. A pair it leaves out is said by its metric's name.
 - **Check** answers the pairs that pass, of those due to fire. A pair a condition stops waits, pending,
   and fires at the first run at which every condition passes.
 - **Run** does the action for each pair that fired, once, when it fires. Actions run in the order of
@@ -330,6 +332,7 @@ SELECT public.register_automation_type('stopped_reporting', 'triggers',
 ```
 
 `p_keys` starts with the type key and is the definition's properties, which mirror check 71 holds.
+Write the name, the list, `p_keys` and `p_parse` first, in that order: the check reads them so.
 `p_most` bounds how many one automation may hold. `p_writers` names the roles that alone may write an
 automation that holds the type. A trigger that fires once for each event, from a queue, is
 `p_fires_from => 'queue'`; no such type exists yet, and the first brings the queue. The call runs on

@@ -142,7 +142,8 @@ BEGIN
         ('parse', NEW.parse_function, 'jsonb, text, jsonb', 'jsonb'),
         ('read', NEW.read_function, 'jsonb, timestamp with time zone',
          'TABLE(trigger_id uuid, entity_id uuid, metric_name text, value double precision, observed_at timestamp with time zone, breached boolean, judged jsonb)'),
-        ('words', NEW.words_function, 'jsonb', 'jsonb'),
+        ('words', NEW.words_function, 'jsonb',
+         'TABLE(trigger_id uuid, entity_id uuid, metric_name text, words text, "values" jsonb)'),
         ('check', NEW.check_function, 'jsonb, timestamp with time zone',
          'TABLE(condition_id uuid, trigger_id uuid, entity_id uuid, metric_name text)'),
         ('run', NEW.run_function, 'jsonb, timestamp with time zone', 'void')) AS x(role, name, args, result)
@@ -433,10 +434,13 @@ BEGIN
   IF p_at IS NULL THEN
     RAISE EXCEPTION 'threshold_trigger_read: p_at is the instant to judge at' USING ERRCODE = 'invalid_parameter_value';
   END IF;
+  -- Each metric's pairs are taken apart once, with their device's wire id, and each arm reads its own.
   FOR v_metric IN
     SELECT t.metric_name AS name, coalesce(bool_or(m.derivation IS NOT NULL), false) AS derived,
-           array_agg(DISTINCT d.sparkplug_id) AS assets
-      FROM jsonb_to_recordset(p_triggers) AS t(id uuid, entity_id uuid, metric_name text)
+           array_agg(DISTINCT d.sparkplug_id) AS assets,
+           jsonb_agg(jsonb_build_object('id', t.id, 'entity_id', t.entity_id, 'comparison', t.comparison,
+                                        'threshold', t.threshold, 'sparkplug_id', d.sparkplug_id)) AS pairs
+      FROM jsonb_to_recordset(p_triggers) AS t(id uuid, entity_id uuid, metric_name text, comparison text, threshold double precision)
       JOIN public.devices d ON d.id = t.entity_id
       LEFT JOIN public.metric_catalog m ON m.name = t.metric_name
      WHERE d.sparkplug_id IS NOT NULL
@@ -447,26 +451,23 @@ BEGIN
       FOR v_at IN 1..cardinality(v_metric.assets) BY c_chunk LOOP
         v_part := v_metric.assets[v_at : v_at + c_chunk - 1];
         RETURN QUERY
-        SELECT t.id, t.entity_id, t.metric_name, c.value, c.observed_at,
+        SELECT t.id, t.entity_id, v_metric.name, c.value, c.observed_at,
                CASE t.comparison WHEN 'above' THEN c.value > t.threshold ELSE c.value < t.threshold END,
                jsonb_build_object('comparison', t.comparison, 'threshold', t.threshold)
-          FROM jsonb_to_recordset(p_triggers) AS t(id uuid, entity_id uuid, metric_name text, comparison text, threshold double precision)
-          JOIN public.devices d ON d.id = t.entity_id
+          FROM jsonb_to_recordset(v_metric.pairs) AS t(id uuid, entity_id uuid, comparison text, threshold double precision, sparkplug_id text)
           JOIN public.derived_current(v_part, ARRAY[v_metric.name]) c
-            ON c.asset_id = d.sparkplug_id AND c.metric_name = t.metric_name
-         WHERE t.metric_name = v_metric.name AND d.sparkplug_id = ANY (v_part)
+            ON c.asset_id = t.sparkplug_id AND c.metric_name = v_metric.name
+         WHERE t.sparkplug_id = ANY (v_part)
            AND c.value IS NOT NULL AND c.value <> 'NaN'::double precision;
       END LOOP;
     ELSIF cardinality(v_metric.assets) < c_whole THEN
       RETURN QUERY
-      SELECT t.id, t.entity_id, t.metric_name, l.val_double, l."time",
+      SELECT t.id, t.entity_id, v_metric.name, l.val_double, l."time",
              CASE t.comparison WHEN 'above' THEN l.val_double > t.threshold ELSE l.val_double < t.threshold END,
              jsonb_build_object('comparison', t.comparison, 'threshold', t.threshold)
-        FROM jsonb_to_recordset(p_triggers) AS t(id uuid, entity_id uuid, metric_name text, comparison text, threshold double precision)
-        JOIN public.devices d ON d.id = t.entity_id
-        JOIN timescale.telemetry_latest l ON l.asset_id = d.sparkplug_id AND l.metric_name = t.metric_name
-       WHERE t.metric_name = v_metric.name
-         AND l.asset_id = ANY (v_metric.assets) AND l.metric_name = v_metric.name
+        FROM jsonb_to_recordset(v_metric.pairs) AS t(id uuid, entity_id uuid, comparison text, threshold double precision, sparkplug_id text)
+        JOIN timescale.telemetry_latest l ON l.asset_id = t.sparkplug_id AND l.metric_name = v_metric.name
+       WHERE l.asset_id = ANY (v_metric.assets) AND l.metric_name = v_metric.name
          AND l.val_double IS NOT NULL AND l.val_double <> 'NaN'::double precision;
     ELSE
       RETURN QUERY
@@ -476,13 +477,11 @@ BEGIN
          WHERE x.metric_name = v_metric.name
            AND x.val_double IS NOT NULL AND x.val_double <> 'NaN'::double precision
       )
-      SELECT t.id, t.entity_id, t.metric_name, l.val_double, l."time",
+      SELECT t.id, t.entity_id, v_metric.name, l.val_double, l."time",
              CASE t.comparison WHEN 'above' THEN l.val_double > t.threshold ELSE l.val_double < t.threshold END,
              jsonb_build_object('comparison', t.comparison, 'threshold', t.threshold)
-        FROM jsonb_to_recordset(p_triggers) AS t(id uuid, entity_id uuid, metric_name text, comparison text, threshold double precision)
-        JOIN public.devices d ON d.id = t.entity_id
-        JOIN l ON l.asset_id = d.sparkplug_id
-       WHERE t.metric_name = v_metric.name;
+        FROM jsonb_to_recordset(v_metric.pairs) AS t(id uuid, entity_id uuid, comparison text, threshold double precision, sparkplug_id text)
+        JOIN l ON l.asset_id = t.sparkplug_id;
     END IF;
   END LOOP;
 END
@@ -499,26 +498,27 @@ COMMENT ON FUNCTION public.threshold_trigger_read(jsonb, timestamp with time zon
   'pair with no value has no row. Raises when the historian cannot be read (0270, 0283, 0351, 0360).';
 
 -- "Spindle/BEARING_TEMPERATURE is 82.5 °C, above 80 °C", through 0292's words for a value and a
--- threshold; the alert's values are the reading and the threshold, unrounded and with no unit.
-CREATE OR REPLACE FUNCTION public.threshold_trigger_words(p_pair jsonb) RETURNS jsonb
+-- threshold; the alert's values are the reading and the threshold, unrounded and with no unit. One call
+-- for the pairs of a run: a function with a pinned path is not inlined, and costs a call each.
+CREATE OR REPLACE FUNCTION public.threshold_trigger_words(p_pairs jsonb)
+RETURNS TABLE (trigger_id uuid, entity_id uuid, metric_name text, words text, "values" jsonb)
     LANGUAGE sql STABLE
     SET search_path TO 'public'
     AS $$
-  SELECT jsonb_build_object(
-           'words', format('%s is %s, %s %s', x.metric_name, public.automation_value_words(x.metric_name, x.value),
-                           x.comparison, public.automation_threshold_words(x.metric_name, x.threshold)),
-           'values', jsonb_build_object('value', x.value, 'threshold', x.threshold))
-    FROM (SELECT p_pair ->> 'metric_name' AS metric_name, (p_pair ->> 'value')::double precision AS value,
-                 p_pair -> 'judged' ->> 'comparison' AS comparison,
-                 (p_pair -> 'judged' ->> 'threshold')::double precision AS threshold) x;
+  SELECT x.trigger_id, x.entity_id, x.metric_name,
+         format('%s is %s, %s %s', x.metric_name, public.automation_value_words(x.metric_name, x.value),
+                x.judged ->> 'comparison',
+                public.automation_threshold_words(x.metric_name, (x.judged ->> 'threshold')::double precision)),
+         jsonb_build_object('value', x.value, 'threshold', (x.judged ->> 'threshold')::double precision)
+    FROM jsonb_to_recordset(p_pairs) AS x(trigger_id uuid, entity_id uuid, metric_name text, value double precision, judged jsonb);
 $$;
 
 ALTER FUNCTION public.threshold_trigger_words(jsonb) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.threshold_trigger_words(jsonb) FROM PUBLIC, anon, authenticated, service_role;
 
 COMMENT ON FUNCTION public.threshold_trigger_words(jsonb) IS
-  'A breaching threshold pair in words, {words, values}: "Spindle/LOAD is 82.5 °C, above 80 °C", and '
-  'the reading and the threshold as numbers (0271, 0283, 0292, 0360).';
+  'Breaching threshold pairs in words, one row each: "Spindle/LOAD is 82.5 °C, above 80 °C", and the '
+  'reading and the threshold as numbers, the alert''s values (0271, 0283, 0292, 0360).';
 
 -- -------------------------------------------------------------------------------------------------
 -- 4. The `alert` action
@@ -1391,7 +1391,7 @@ BEGIN
     RETURN QUERY EXECUTE format(
       'SELECT r.trigger_id, r.entity_id, r.metric_name, r.value, r.observed_at, r.breached, r.judged'
       '  FROM public.%I($1, $2) r'
-      ' WHERE r.trigger_id = ANY (ARRAY(SELECT (x ->> ''id'')::uuid FROM jsonb_array_elements($1) x))',
+      ' WHERE r.trigger_id IN (SELECT (x ->> ''id'')::uuid FROM jsonb_array_elements($1) x)',
       v_type.read_function) USING v_triggers, p_at;
   END LOOP;
 END
@@ -1455,10 +1455,11 @@ BEGIN
      ORDER BY y.name
   LOOP
     RETURN QUERY EXECUTE format(
-      'SELECT p.kind, d.sparkplug_id, d.name, p.value::numeric, public.%I(x) ->> ''words'', p.trigger_id, p.entity_id, p.metric_name'
-      '  FROM jsonb_array_elements($1) x'
-      ' CROSS JOIN LATERAL jsonb_to_record(x) AS p(kind text, trigger_id uuid, entity_id uuid, metric_name text, value double precision)'
+      'SELECT p.kind, d.sparkplug_id, d.name, p.value::numeric, w.words, p.trigger_id, p.entity_id, p.metric_name'
+      '  FROM jsonb_to_recordset($1) AS p(kind text, trigger_id uuid, entity_id uuid, metric_name text, value double precision)'
       '  JOIN public.devices d ON d.id = p.entity_id'
+      '  LEFT JOIN public.%I((SELECT jsonb_agg(x) FROM jsonb_array_elements($1) x WHERE x ->> ''kind'' = $2)) w'
+      '    ON w.trigger_id = p.trigger_id AND w.entity_id = p.entity_id AND w.metric_name = p.metric_name'
       ' WHERE p.kind = $2', v_type.words_function) USING v_pairs, v_type.name;
   END LOOP;
 END
@@ -1687,11 +1688,13 @@ BEGIN
      WHERE y.list = 'triggers' AND EXISTS (SELECT 1 FROM jsonb_array_elements(v_fired) x WHERE x ->> 'kind' = y.name)
      ORDER BY y.name
   LOOP
+    SELECT jsonb_agg(x) INTO v_part FROM jsonb_array_elements(v_fired) x WHERE x ->> 'kind' = v_words.name;
     EXECUTE format(
-      'SELECT coalesce(jsonb_agg(x || jsonb_build_object(''words'', w.said ->> ''words'', ''values'', w.said -> ''values'')), ''[]''::jsonb)'
-      '  FROM jsonb_array_elements($1) x CROSS JOIN LATERAL (SELECT public.%I(x) AS said) w'
-      ' WHERE x ->> ''kind'' = $2', v_words.words_function)
-      INTO v_part USING v_fired, v_words.name;
+      'SELECT coalesce(jsonb_agg(x || jsonb_build_object(''words'', coalesce(w.words, x ->> ''metric_name''), ''values'', w."values")), ''[]''::jsonb)'
+      '  FROM jsonb_array_elements($1) x'
+      '  LEFT JOIN public.%I($1) w ON w.trigger_id = (x ->> ''trigger_id'')::uuid AND w.entity_id = (x ->> ''entity_id'')::uuid'
+      '                           AND w.metric_name = x ->> ''metric_name''', v_words.words_function)
+      INTO v_part USING v_part;
     v_said := v_said || v_part;
   END LOOP;
 
