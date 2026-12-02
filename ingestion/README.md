@@ -1511,6 +1511,13 @@ assert `test-harness/fixtures/sparkplug-json-values.json`.
 Rows are keyed by **`sparkplug_id`**, never by name, so a rename never breaks a series. The
 `assets` dimension row is upserted on every write with the current display label.
 
+**A DBIRTH's values go to `asset_config`, not the historian, each with the device's time.**
+`store_birth_parameters()` sends each value's `stated_at`: the metric's own timestamp, else the
+payload's, else the time it arrived, as for a DDATA sample (`birth_stated_at()`). So a stored birth
+and a sample can be ordered by one clock, as i3X's fill does after a restart. No sanity window
+applies, since a birth's values are kept whatever its time says. `updated_at` stays the database's
+time ([*A stored birth keeps the time the device stated it at*](../unreleased/migrations/0359.md)).
+
 ### Two integrity rules
 
 - **`ON CONFLICT … DO NOTHING`**, not `DO UPDATE`. The historian records what was observed; it is

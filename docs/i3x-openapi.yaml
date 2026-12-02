@@ -85,7 +85,7 @@ info:
     | Replicas | Exactly one, always. The service holds a plain `spBv1.0/#` broker subscription and its subscription state is in process memory; a second instance would answer `/subscriptions/sync` for ids it has never seen |
     | Reachability during a restart | None — the old instance stops before the new one starts, so the endpoint is absent rather than degraded |
     | Subscriptions across a restart | None. Queues, sequence numbers and open streams are lost |
-    | Current values just after a restart | Filled on the first read: what the value cache lacks for a device is read from `telemetry_latest`, with each sample's stored time. Only a metric the historian does not hold is `GoodNoData` until it next changes |
+    | Current values just after a restart | Filled on the first read: what the value cache lacks for a device is read from `telemetry_latest`, with each sample's stored time, and a metric the device's last DBIRTH declared from its stored birth too. The newer of the two, by the device's clock, is served. Only a metric that neither holds is `GoodNoData` until it next changes |
     | Metadata and history | Unaffected — neither is held by this service |
 
     `/subscriptions/sync` and `/subscriptions/stream` answer **404** for a subscriptionId this
@@ -459,8 +459,8 @@ paths:
 
         `quality` is derived at read time, never stored, from the device, its gateway and
         whether a value is held: see `Quality`. What the value cache lacks for a device named
-        here is read once from `telemetry_latest` as the caller, and a failed read makes what
-        is missing `Bad`.
+        here is read once from `telemetry_latest` and the device's stored birth as the caller,
+        the newer of the two served, and a failed read makes what is missing `Bad`.
 
         **A device and its metrics.** A device's value is the map of its metrics' latest
         values. Each metric is also an object, `<sparkplug_id>/<metric name>`, and a component

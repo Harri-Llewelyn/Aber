@@ -2152,9 +2152,10 @@ def _fill_from_historian(pg: PostgrestClient, space: dict, objects, device_ids) 
     Seed the value cache with each device's components it lacks, from `telemetry_latest` read as
     the caller, once per device per process: Sparkplug reports by exception, so a restart would
     otherwise leave a slow metric empty until it next changes. A component the device's last DBIRTH
-    declared and the historian does not hold is filled from the birth (`_fill_from_births()`). A
-    value already cached is never replaced. Returns the devices whose read failed, for which what
-    the cache lacks is Bad.
+    declared is read from the stored birth too (`_stored_births()`), and the newer of the birth and
+    the historian's newest sample, by the device's clock, is served; the sample alone where the birth
+    cannot be read. A value already cached is never replaced. Returns the devices whose read failed,
+    for which what the cache lacks is Bad.
     """
     missing: Dict[str, set] = {}
     with _filled_lock:
@@ -2184,50 +2185,64 @@ def _fill_from_historian(pg: PostgrestClient, space: dict, objects, device_ids) 
                            "telemetry_latest: %s", len(chunk), getattr(exc, "detail", exc))
             failed.update(chunk)
             continue
+        samples = {}
+        for row in rows:
+            sid, name = row.get("asset_id"), row.get("metric_name")
+            if name not in missing.get(sid, ()):
+                continue
+            datatype = (births.get(sid) or {}).get(name) or catalog.get(name)
+            samples[(sid, name)] = (_rfc3339(row.get("time")), {
+                "value": _stored_value(row, datatype),
+                "timestamp": A.to_rfc3339_utc(row.get("time")),
+            })
+        # A short read is every series the historian holds for these devices, so a birth can be
+        # weighed against it. A full one may have stopped short: its samples are taken as they are,
+        # and its devices are read again on their next request.
+        complete = len(rows) < FILL_MAX_ROWS
+        declared = {}
+        for sid in chunk if complete else ():
+            names = missing[sid] & set(_declared(devices.get(sid) or {}))
+            if names:
+                declared[sid] = names
+        stated, unfinished, unread = (_stored_births(pg, declared, catalog, births) if declared
+                                      else ({}, (), ()))
+        failed.update(unread)
         with _values_lock:
-            for row in rows:
-                sid, name = row.get("asset_id"), row.get("metric_name")
-                if name not in missing.get(sid, ()):
-                    continue
-                datatype = (births.get(sid) or {}).get(name) or catalog.get(name)
-                _values.setdefault(sid, {}).setdefault(name, {
-                    "value": _stored_value(row, datatype),
-                    "timestamp": A.to_rfc3339_utc(row.get("time")),
-                })
-        if len(rows) < FILL_MAX_ROWS:
-            # A short read is every series the historian holds for these devices, so what it lacks
-            # was never published in a DDATA it still holds.
-            held = {(row.get("asset_id"), row.get("metric_name")) for row in rows}
-            lacking = {}
-            for sid in chunk:
-                declared = set(_declared(devices.get(sid) or {}))
-                names = {n for n in missing[sid] & declared if (sid, n) not in held}
-                if names:
-                    lacking[sid] = names
-            unfinished, unread = _fill_from_births(pg, lacking, catalog, births) if lacking else ((), ())
-            failed.update(unread)
+            # Where the birth could not be read, `stated` holds nothing of it and the sample is served.
+            for (sid, name), (at, entry) in samples.items():
+                birth_at, birth = stated.get((sid, name), (None, None))
+                if birth_at is not None and at is not None and birth_at > at:
+                    entry = birth
+                _values.setdefault(sid, {}).setdefault(name, entry)
+            for (sid, name), (_, birth) in stated.items():
+                if (sid, name) not in samples:
+                    _values.setdefault(sid, {}).setdefault(name, birth)
+        if complete:
             with _filled_lock:
                 _filled.update(set(chunk) - set(unfinished))
     return failed
 
 
 # The columns a device's birth values are read in, as ingestion writes them.
-BIRTH_COLUMNS = "asset_id,metric_name,val_double,val_string,val_bool,datatype,updated_at"
+BIRTH_COLUMNS = "asset_id,metric_name,val_double,val_string,val_bool,datatype,updated_at,stated_at"
 
 
-def _fill_from_births(pg: PostgrestClient, lacking: Dict[str, set], catalog: dict,
-                      births: dict) -> tuple:
+def _stored_births(pg: PostgrestClient, wanted: Dict[str, set], catalog: dict,
+                   births: dict) -> tuple:
     """
-    Seed the cache with each component in `lacking` (by device) from what the device's DBIRTH
-    stated, its `asset_config` row read as the caller, at the time ingestion stored it. Returns
-    (the devices not filled, those of them whose read failed).
+    What each device's stored DBIRTH stated for the components in `wanted` (by device), from its
+    `asset_config` rows read as the caller. Returns ({(device, name): (stated, entry)}, the devices
+    not read whole, those of them whose read failed). `stated` is the time the device stated the
+    value at, by its clock, and None for a row stored before ingestion kept that time: such a row
+    is never the newer of it and a sample. An entry's time is `stated`, else when the row was stored.
 
-    A value is held `doubtful` unless the birth is shown current: the historian's raw samples begin
-    before it, so a DDATA since would be there, and it is the device's newest stored birth, so no
-    later birth left the metric without a value. A read that comes back full may have stopped short
-    of a device's newest birth, so none of it is taken, and its devices are read again next request.
+    An entry is held `doubtful` unless the birth is shown current: the historian's raw samples
+    begin before it, so a DDATA since would be there, and it is the device's newest stored birth, so
+    no later birth left the metric without a value. A read that comes back full may have stopped
+    short of a device's newest birth, so none of it is taken, and its devices are read again next
+    request.
     """
-    devices = sorted(lacking)
+    devices = sorted(wanted)
     try:
         rows = pg.get("asset_config", {
             "select": BIRTH_COLUMNS,
@@ -2235,37 +2250,44 @@ def _fill_from_births(pg: PostgrestClient, lacking: Dict[str, set], catalog: dic
             "limit": str(FILL_MAX_ROWS),
         })
     except (SubscriptionError, requests.RequestException) as exc:
-        logger.warning("birth values for %d device(s) could not be read from asset_config: %s",
+        # The historian's samples are served without it: usually the newer, and a transient failure
+        # must not make a good value Bad. What only the birth holds is Bad until the next request.
+        logger.warning("birth values for %d device(s) could not be read from asset_config, so the "
+                       "historian's sample is served without choosing the newer of the two: %s",
                        len(devices), getattr(exc, "detail", exc))
-        return devices, devices
+        return {}, devices, devices
     if len(rows) >= FILL_MAX_ROWS:
-        return devices, ()
+        return {}, devices, ()
     try:
         horizons = pg.get("telemetry_horizons", {"select": "relation,oldest"})
     except (SubscriptionError, requests.RequestException):
         horizons = []
     raw_from = next((_rfc3339(r.get("oldest")) for r in horizons if r.get("relation") == "telemetry"),
                     None)
-    stored = [(row, _rfc3339(row.get("updated_at"))) for row in rows]
+    # One birth's rows are written in one call, so they share updated_at, which says which birth is
+    # the newest. stated_at may differ from metric to metric within it.
+    stored = [(row, _rfc3339(row.get("updated_at")), _rfc3339(row.get("stated_at"))) for row in rows]
     newest: Dict[str, datetime] = {}
-    for row, at in stored:
+    for row, at, _ in stored:
         sid = row.get("asset_id")
         if at is not None and (sid not in newest or at > newest[sid]):
             newest[sid] = at
-    with _values_lock:
-        for row, at in stored:
-            sid, name = row.get("asset_id"), row.get("metric_name")
-            if name not in lacking.get(sid, ()):
-                continue
-            datatype = (births.get(sid) or {}).get(name) or row.get("datatype") or catalog.get(name)
-            value = _stored_value(row, datatype)
-            if value is None:
-                continue
-            entry = {"value": value, "timestamp": A.to_rfc3339_utc(row.get("updated_at"))}
-            if at is None or raw_from is None or at < raw_from or at != newest.get(sid):
-                entry["doubtful"] = True
-            _values.setdefault(sid, {}).setdefault(name, entry)
-    return (), ()
+    found = {}
+    for row, at, stated in stored:
+        sid, name = row.get("asset_id"), row.get("metric_name")
+        if name not in wanted.get(sid, ()):
+            continue
+        datatype = (births.get(sid) or {}).get(name) or row.get("datatype") or catalog.get(name)
+        value = _stored_value(row, datatype)
+        if value is None:
+            continue
+        when = stated or at
+        entry = {"value": value,
+                 "timestamp": A.to_rfc3339_utc(row.get("stated_at") if stated else row.get("updated_at"))}
+        if when is None or raw_from is None or when < raw_from or at != newest.get(sid):
+            entry["doubtful"] = True
+        found[(sid, name)] = (stated, entry)
+    return found, (), ()
 
 
 def _current_value(objects, space: dict, element_id: str, unfilled=frozenset()):

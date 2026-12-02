@@ -1640,9 +1640,32 @@ def verify_gateway_binding(device: dict, gateway_wire_id: str, group_id: str = N
 
     return None
 
+def _device_time(ms):
+    """
+    A Sparkplug timestamp (ms since the epoch) as a UTC datetime, or None where it is unset or no
+    datetime holds it: a clock that far out must not stop the birth it came with.
+    """
+    if not isinstance(ms, (int, float)) or ms <= 0:
+        return None
+    try:
+        return datetime.fromtimestamp(ms / 1000.0, timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+def birth_stated_at(metric, payload_dt: datetime) -> datetime:
+    """
+    When a birth stated a metric's value, by the device's clock, as process_ddata() chooses a
+    sample's time: the metric's own timestamp, else the payload's (`payload_dt`).
+    """
+    if metric.HasField("timestamp"):
+        return _device_time(metric.timestamp) or payload_dt
+    return payload_dt
+
 def store_birth_parameters(sparkplug_id: str, payload):
     """
-    Persist the metrics carried by a DBIRTH to `asset_config`, for the device Config view.
+    Persist the metrics carried by a DBIRTH to `asset_config`, for the device Config view, each with
+    the time the device stated it at (`birth_stated_at()`), so a reader can order it against the
+    historian's samples by one clock.
 
     Keyed by `sparkplug_id`, so a rename keeps the parameters attached. Stored for quarantined
     devices too, so an administrator can inspect a device before approving it.
@@ -1650,6 +1673,8 @@ def store_birth_parameters(sparkplug_id: str, payload):
     if not supabase_client:
         return
 
+    # A payload with no timestamp is stated at its arrival, as a DDATA sample is.
+    payload_dt = _device_time(getattr(payload, "timestamp", 0)) or datetime.now(timezone.utc)
     derived = derived_metric_names()
     rows = []
     for metric in payload.metrics:
@@ -1665,13 +1690,15 @@ def store_birth_parameters(sparkplug_id: str, payload):
 
         # No `asset_id` and no `updated_at`: the gate pins both. It takes the asset once as an
         # argument and ignores whatever the row objects carry, so a malformed batch cannot write
-        # parameters against somebody else's asset -- see 0047.
+        # parameters against somebody else's asset -- see 0047. `stated_at` is the device's time,
+        # which the gate writes beside its own `updated_at` (0359).
         row = {
             "metric_name": metric.name,
             "val_double": None,
             "val_string": None,
             "val_bool": None,
             "datatype": metric.datatype if metric.HasField("datatype") else None,
+            "stated_at": birth_stated_at(metric, payload_dt).isoformat(),
         }
 
         if metric.HasField("int_value"):
