@@ -1356,9 +1356,11 @@ created here, View in Audit Trail (`changesByUrl()`, what it changed, offered as
 Withdraw. The tokens are each mint the Audit Trail recorded, newest expiry first
 and sortable while the drawer shows them: Issued, Expires, Last Used (how long ago, with the hour in
 its tooltip), and State, which is Revoke for an active token and REVOKED or EXPIRED otherwise. Revoke
-asks first and calls `revoke_service_token()`; a refusal stays in its dialog. The four columns fit
-the drawer at its narrowest, 336px inside the overlay, so the list never scrolls sideways, and at
-1920×917 an identity with six tokens shows them all with the actions in view.
+asks first and calls `revoke_service_token()`; a refusal stays in its dialog. The list runs edge to
+edge across the drawer: `table-bleed` on a drawer section's `.table-wrap` takes the body's side padding
+for its header band and row rules and gives it back to the outer cells, so their text lines up with
+the fields. The four columns fit the drawer at its narrowest, 336px of text inside the overlay, so the
+list never scrolls sideways; at 1920×917 a dozen tokens scroll under the pinned actions.
 
 **Change Password**, the Password row's action on Profile's Account tab, opens `ChangePasswordModal`.
 `utils/passwords.js` sends the current password with the new one in one

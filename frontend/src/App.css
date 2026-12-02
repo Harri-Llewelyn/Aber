@@ -8218,13 +8218,16 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .app-approvals-table th,
 .identity-tokens-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
 .app-approvals-table th:first-child,
-.app-approvals-table td:first-child,
-.identity-tokens-table th:first-child,
-.identity-tokens-table td:first-child { padding-left: 0; }
+.app-approvals-table td:first-child { padding-left: 0; }
 .app-approvals-table th:last-child,
-.app-approvals-table td:last-child,
-.identity-tokens-table th:last-child,
-.identity-tokens-table td:last-child { padding-right: 0; }
+.app-approvals-table td:last-child { padding-right: 0; }
+
+/* A table in a drawer section, edge to edge (`table-bleed` on its `.table-wrap`): its header band and
+   row rules reach the drawer's sides over the body's padding, and its outer cells take that padding
+   back, so their text lines up with the fields above. */
+.context-panel-body .table-bleed { margin-inline: calc(-1 * var(--inset-tight)); }
+.context-panel-body .table-bleed :is(th, td):first-child { padding-left: var(--inset-tight); }
+.context-panel-body .table-bleed :is(th, td):last-child { padding-right: var(--inset-tight); }
 
 /* A machine identity, in its row and its drawer: what it holds, a badge each. Its drawer's tokens,
    under the sentence that gives the date that matters. A token's cells stay on one line: the four
@@ -8234,7 +8237,7 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .identity-tokens-detail { margin: 2px 0 6px; font-size: 12px; color: var(--text-muted); }
 /* As tall as Revoke, so a row with a badge or a dash in its place is no shorter. */
 .identity-tokens-table td { white-space: nowrap; height: 46px; }
-/* The last header has no right padding for its sort arrow to hang in, so the arrow stays inside it. */
+/* The last header's sort arrow stays inside its label, so it ends where Revoke does. */
 .identity-tokens-table th:last-child .sort-header { margin-right: 0; }
 
 

@@ -84,7 +84,7 @@ function IdentityTokens({ status, now, justRevoked, onRevoke }) {
   const [rows, sort] = useLocalSortableRows(newestFirst, sortColumns)
 
   return (
-    <div className="table-wrap identity-tokens-table">
+    <div className="table-wrap table-bleed identity-tokens-table">
       <table>
         <thead>
           <tr>

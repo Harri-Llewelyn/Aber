@@ -5,6 +5,8 @@
  * does: the facts, the tokens, then the actions.
  */
 import React from 'react'
+import fs from 'node:fs'
+import path from 'node:path'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccessControlTab } from '../components/tabs/AccessControlTab'
@@ -173,5 +175,29 @@ describe("a machine identity's drawer", () => {
     fireEvent.click(await findTabLink('Machine identities'))
     fireEvent.click(await row('Read-only API client'))
     expect((await findDrawer('Read-only API client')).queryByRole('link', { name: 'View in Audit Trail' })).toBeNull()
+  })
+
+  /**
+   * The token list runs edge to edge across the drawer: its header band and row rules reach the
+   * drawer's sides over the body's padding, and its outer cells take that padding back, so their text
+   * lines up with the fields above. The rule is a drawer table's (`table-bleed`), not this table's.
+   * jsdom lays nothing out, so the rules are read from the stylesheet; the layout is measured in a browser.
+   */
+  it('runs its token list edge to edge, its outer text on the drawer\'s inset', async () => {
+    await renderIdentities()
+    fireEvent.click(await row('Read-only API client'))
+    await findDrawer('Read-only API client')
+    expect(document.querySelector('.context-panel-open .identity-tokens-table')).toHaveClass('table-wrap', 'table-bleed')
+
+    const css = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf8')
+    const ruleOf = (selector) => {
+      const at = css.indexOf(`\n${selector} {`)
+      expect(at, selector).toBeGreaterThanOrEqual(0)
+      return css.slice(at, css.indexOf('}', at))
+    }
+    expect(ruleOf('.context-panel-body')).toContain('padding: 10px var(--inset-tight) 12px;')
+    expect(ruleOf('.context-panel-body .table-bleed')).toContain('margin-inline: calc(-1 * var(--inset-tight));')
+    expect(ruleOf('.context-panel-body .table-bleed :is(th, td):first-child')).toContain('padding-left: var(--inset-tight);')
+    expect(ruleOf('.context-panel-body .table-bleed :is(th, td):last-child')).toContain('padding-right: var(--inset-tight);')
   })
 })
