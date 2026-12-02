@@ -34,7 +34,8 @@
 -- with IS NOT DISTINCT FROM.
 --
 -- A threshold automation's alerts, holds, words, notifications and Audit Trail rows are as they were.
--- No function here is granted to an API role except the renderer the page's reads already used.
+-- The functions declared again keep their grants. Of the new ones, only automation_document() is
+-- granted to an API role, authenticated, since automations_document() runs as its caller.
 --
 -- Reasoning: supabase/README.md, "An automation type attaches in one place (0360)". Idempotent.
 --
