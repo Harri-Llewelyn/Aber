@@ -26,9 +26,9 @@ The format constraint still refuses a separator. The group is one segment of
 `spBv1.0/<group>/<TYPE>/<node>`, so a value containing `/`, `+` or `#` addresses a subtree the
 broker grants nothing on -- and at QoS 0 that publish is dropped silently.
 
-A gateway's group is changed only by those who may edit a gateway. The Edit Gateway dialog offers
-the field to them; RLS (gateways_update_privileged) is what refuses everyone else, and it refuses
-by changing no row rather than by raising, so the row count is what is asserted.
+A gateway keeps the site's group. RLS (gateways_update_privileged) refuses everyone who may not edit
+a gateway, by changing no row rather than by raising, so the row count is what is asserted. Those
+who may are refused any group but the site's by 0358's guard, and may set one back to it.
 
 Runs against the Supabase database, not the historian:
 
@@ -217,9 +217,9 @@ class TestSparkplugGroupSetting(unittest.TestCase):
 
 class TestWhoMayChangeAGatewaysGroup(unittest.TestCase):
     """
-    The Edit Gateway dialog offers the group to whoever may edit a gateway, and the database is what
-    holds the line: gateways_update_privileged admits an Administrator and a Shopfloor Manager. A
-    role it does not admit changes nothing, and a change that lands is one audit row. Rolled back.
+    gateways_update_privileged admits an Administrator and a Shopfloor Manager, and a role it does not
+    admit changes nothing. The two it admits are refused another group (0358), and set a gateway under
+    another group back to the site's with one audit row. Rolled back.
     """
 
     PEOPLE = {
@@ -229,6 +229,7 @@ class TestWhoMayChangeAGatewaysGroup(unittest.TestCase):
         "Auditor": "a0d18100-0000-4000-8000-0000000810d4",
     }
     GATEWAY = "0a810000-0000-4000-8000-000000000810"
+    MOVED = "0a810000-0000-4000-8000-000000000811"
 
     def setUp(self):
         self.conn = get_connection()
@@ -258,21 +259,21 @@ class TestWhoMayChangeAGatewaysGroup(unittest.TestCase):
         self.conn.rollback()
         self.conn.close()
 
-    def change_group_as(self, role, group):
+    def change_group_as(self, role, group, gateway=None):
         """Rows changed by `role` setting the group, as PostgREST would run the PATCH."""
         self.cur.execute("SET LOCAL ROLE authenticated")
         self.cur.execute('SET LOCAL "request.jwt.claims" = %s', ('{"sub": "%s"}' % self.PEOPLE[role],))
         # Not reset in a `finally`: after a refusal the transaction is aborted, and tearDown's
         # rollback ends the SET LOCAL anyway.
         self.cur.execute(
-            "UPDATE public.gateways SET sparkplug_group = %s WHERE id = %s", (group, self.GATEWAY)
+            "UPDATE public.gateways SET sparkplug_group = %s WHERE id = %s", (group, gateway or self.GATEWAY)
         )
         changed = self.cur.rowcount
         self.cur.execute("RESET ROLE")
         return changed
 
-    def group(self):
-        self.cur.execute("SELECT sparkplug_group FROM public.gateways WHERE id = %s", (self.GATEWAY,))
+    def group(self, gateway=None):
+        self.cur.execute("SELECT sparkplug_group FROM public.gateways WHERE id = %s", (gateway or self.GATEWAY,))
         return self.cur.fetchone()[0]
 
     def test_a_role_that_may_not_edit_a_gateway_cannot_change_its_group(self):
@@ -282,21 +283,31 @@ class TestWhoMayChangeAGatewaysGroup(unittest.TestCase):
                                  f"{role} changed a gateway's Sparkplug group")
                 self.assertEqual(self.group(), self.registered)
 
-    def test_an_administrator_and_a_manager_can_and_each_change_is_audited(self):
-        self.assertEqual(self.change_group_as("Shopfloor_Manager", "Plant-B"), 1)
-        self.assertEqual(self.change_group_as("Administrator", "Plant-C"), 1)
-        self.assertEqual(self.group(), "Plant-C")
+    def test_an_administrator_and_a_manager_are_refused_another_group(self):
+        for role in ("Shopfloor_Manager", "Administrator"):
+            with self.subTest(role=role):
+                self.cur.execute("SAVEPOINT another_group")
+                with self.assertRaises(psycopg2.errors.CheckViolation):
+                    self.change_group_as(role, "Plant-B")
+                self.cur.execute("ROLLBACK TO SAVEPOINT another_group")
+                self.assertEqual(self.group(), self.registered)
+
+    def test_a_manager_sets_one_under_another_group_back_and_the_change_is_audited(self):
+        # Moved before 0358, which watches no INSERT.
+        self.cur.execute(
+            "INSERT INTO public.gateways (id, name, sparkplug_group) VALUES (%s, 'Group_Moved_Gateway', 'Plant-B')",
+            (self.MOVED,),
+        )
+        self.assertEqual(self.change_group_as("Shopfloor_Manager", self.registered, self.MOVED), 1)
+        self.assertEqual(self.group(self.MOVED), self.registered)
         self.cur.execute(
             "SELECT old_data ->> 'sparkplug_group', new_data ->> 'sparkplug_group', changed_by::text"
             "  FROM public.audit_trail"
             " WHERE causation_id = txid_current() AND entity_type = 'gateways'"
             "   AND action = 'UPDATE' AND entity_id = %s ORDER BY id",
-            (self.GATEWAY,),
+            (self.MOVED,),
         )
-        self.assertEqual(self.cur.fetchall(), [
-            (self.registered, "Plant-B", self.PEOPLE["Shopfloor_Manager"]),
-            ("Plant-B", "Plant-C", self.PEOPLE["Administrator"]),
-        ])
+        self.assertEqual(self.cur.fetchall(), [("Plant-B", self.registered, self.PEOPLE["Shopfloor_Manager"])])
 
     def test_an_administrator_is_refused_a_group_that_is_not_one_topic_level(self):
         with self.assertRaises(psycopg2.errors.CheckViolation):

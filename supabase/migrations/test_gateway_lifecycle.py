@@ -790,18 +790,30 @@ class RenamingAndTheGroup(Lifecycle):
                 gid, after = self.untouched_by(kind, lambda g: self.set_columns(g, name="Renamed by the suite " + kind))
                 self.assertEqual(after["name"], "Renamed by the suite " + kind)
 
-    def test_a_group_change_moves_the_address_and_nothing_else_of_every_type(self):
+    def test_a_group_change_is_refused_and_nothing_moves_for_every_type(self):
         for kind in TYPES:
             with self.subTest(kind=kind):
-                gid, after = self.untouched_by(kind, lambda g: self.set_columns(g, sparkplug_group="Another group"))
-                self.assertEqual(after["sparkplug_group"], "Another group")
+                spec = REMOTE_STATES["pending"] if kind == "remote" else ISSUED_STATES["issued"]
+                gid, _ = self.gateway(kind, **spec)
+                before, rows = self.row(gid), len(self.trail(gid))
+                self.refused(self.manager, "UPDATE public.gateways SET sparkplug_group = 'Another group' WHERE id = %s;",
+                             (gid,), psycopg2.errors.CheckViolation)
+                self.assertEqual(self.row(gid), before)
+                self.assertEqual(len(self.trail(gid)), rows)
 
-    def test_a_token_redeemed_after_a_group_change_carries_the_new_group(self):
-        gid, sparkplug_id = self.gateway("remote")
+    def test_a_token_redeemed_after_a_gateway_is_brought_back_carries_the_sites_group(self):
+        # A gateway moved to another group before 0358, which watches no INSERT. The site's group is the
+        # one change admitted.
+        gid = str(uuid.uuid4())
+        self.cur.execute(
+            "INSERT INTO public.gateways (id, name, description, deployment, status, sparkplug_group)"
+            " VALUES (%s, %s, 'gateway lifecycle suite', 'remote', 'OFFLINE', 'Moved group')"
+            " RETURNING sparkplug_id, public.sparkplug_group_default() AS site;", (gid, f"Test_Lifecycle_{gid[:8]}"))
+        planted = self.cur.fetchone()
         raw = self.issue_setup(gid)
-        self.set_columns(gid, sparkplug_group="Moved group")
+        self.set_columns(gid, sparkplug_group=planted["site"])
         claimed = self.consume(raw)
-        self.assertEqual((claimed[0]["sparkplug_id"], claimed[0]["sparkplug_group"]), (sparkplug_id, "Moved group"))
+        self.assertEqual((claimed[0]["sparkplug_id"], claimed[0]["sparkplug_group"]), (planted["sparkplug_id"], planted["site"]))
 
     def test_the_group_is_never_empty_and_never_a_topic_wildcard(self):
         gid, _ = self.gateway("host")
