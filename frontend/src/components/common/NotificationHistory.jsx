@@ -167,6 +167,7 @@ export function NotificationHistory({ entries = [], onMarkRead, onClear }) {
             {entries.length > 0 && (
               <div className="notif-filter">
                 <SegmentedControl
+                  fill
                   label="Show"
                   value={filter}
                   onChange={setFilter}

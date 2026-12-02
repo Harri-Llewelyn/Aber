@@ -1527,8 +1527,8 @@ Value, Actions), header row and all, so the two read alike.
   in is the account menu, App.jsx's `UserMenu`, which `Sidebar` draws at the rail's pinned foot
   above Collapse all tabs: the session's facts, then the Theme switch and the Sidebar layout switch,
   each a section of its own, then Profile, Report Bug and Sign Out. Each switch is a
-  `SegmentedControl` with `menu` across the whole row: a `role="group"` of `menuitemradio`s, each
-  its icon and its name, the current one checked. Theme holds Light and Dark (a sun, a moon).
+  `SegmentedControl` with `menu` and `fill`, edge to edge across the whole row: a `role="group"` of
+  `menuitemradio`s, each its icon and its name, the current one checked. Theme holds Light and Dark (a sun, a moon).
   Sidebar layout holds Hover, Expanded and Collapsed, the three `SIDEBAR_MODES` in short words so
   they fit the menu; each segment's tooltip is its layout's description, in the shared bubble. Neither
   row has a visible label: the segments' names say what they are, and
@@ -3353,7 +3353,7 @@ that describes a component keeps the detail, and *Not* names what to use instead
 | `HoldToReveal` | Shows a typed password while its button is held | |
 | `RequiredMark` | The asterisk after a required field's label | |
 | `SaveDiscard` | Save and Discard for an unsaved choice, on a page or in a drawer | |
-| `SegmentedControl` | One choice from a few, as one pill of segments | A page's tabs: `TabStrip` |
+| `SegmentedControl` | One choice from a few, as one pill of segments or edge to edge | A page's tabs: `TabStrip` |
 | `SemanticIdField` | A semantic id and its reference type, with the vocabulary search | |
 | `StaticField` | A value nobody can change, where its field would be, with why | A value to copy: `CopyField` |
 
@@ -3893,7 +3893,7 @@ passes `{ record: false }`, as an alert's toast does.
   the alert pill's (`useEscapeKey`, `useClickOutside`): focus moves into it as it opens, and Escape
   or its close button hands focus back to the bell.
 - **The filter.** Under the heading, sticky with it, a `SegmentedControl` offers All, Info and
-  Warnings in one outlined pill, sharing the panel's width. Each segment shows its icon and its
+  Warnings edge to edge (`fill`), sharing the panel's width. Each segment shows its icon and its
   name. Its count is in its tooltip and its accessible name ("Info, 3"), which starts with the
   visible word, so someone using voice control can say "Info" (WCAG 2.5.3, Label in Name).
   It is back on All each time the panel opens, because opening reads what the list shows: a filter
@@ -3907,9 +3907,18 @@ passes `{ record: false }`, as an alert's toast does.
   radio group pattern); with `menu`, a `role="group"` of `menuitemradio` segments for use inside a
   `role="menu"`, where each is a Tab stop like the menu's other items and Left and Right move without
   choosing. Every segment draws its icon and its `label`; an option's `count` is said after the label
-  in the tooltip and the accessible name. The chosen segment takes a sunken fill (`--bg-base`) and a
-  border, so the choice is not shown by colour alone (WCAG 1.4.1), and its icon takes the option's
-  `tone`. Tooltips are the shared bubble (`common/Tooltip.jsx`): an option's `description`, tied by
+  in the tooltip and the accessible name. Inline in a row (the time window, History's and the Audit
+  Trail's choices, the service token dialog) the segments sit in one outlined pill. With `fill`, as
+  the account menu's two switches and the notification filter set it, there is no outline and no
+  padding round the section: the segments share the pop-up's width equally between the section's
+  rules, each as tall as a menu item (`.user-popover-action`), and the focus ring is drawn inside.
+  In both the chosen segment has no outline of its own: it takes a sunken fill (`--bg-base`; on
+  History's group head, which is `--bg-base` itself, the card's) and a 2px `--accent` bar along its
+  bottom edge, so the choice is not shown by colour alone (WCAG 1.4.1). The bar is a border on
+  `::after`, which forced-colours mode keeps where it drops a fill or a shadow. It clears 3:1 on the
+  fill and on every ground the control sits on, in both themes (WCAG 1.4.11; `themeContrast.test.js`).
+  Its icon takes the option's `tone`. Tooltips are the shared bubble (`common/Tooltip.jsx`): an
+  option's `description`, tied by
   `aria-describedby`, as the Sidebar layout switch's segments are; otherwise the name with its
   count, which the label does not show; and none where the label says it all, as on the theme
   switch.

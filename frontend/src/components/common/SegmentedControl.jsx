@@ -2,10 +2,13 @@ import React, { useRef } from 'react'
 import { TooltipBubble, useTooltip } from './Tooltip'
 
 /**
- * One choice from a few, drawn as a single outlined pill with a segment per option: the
- * notification list's filter and the account menu's theme and sidebar layout switches.
+ * One choice from a few, a segment per option. Inline in a row (the time window, History's and the
+ * Audit Trail's choices, the service token dialog) it is one outlined pill. With `fill` it fills
+ * its row edge to edge, with no outline, the segments sharing the width equally and each as tall
+ * as a menu item: the account menu's theme and sidebar layout switches and the notification list's
+ * filter set it.
  *
- *   <SegmentedControl label="Show" value={v} onChange={setV}
+ *   <SegmentedControl label="Show" value={v} onChange={setV} fill
  *     options={[{ id: 'all', label: 'All', count: 12, icon: <IconBell size={14} /> }, …]} />
  *
  * On its own it is a `radiogroup` of `radio` segments, one Tab stop (the chosen segment), whose
@@ -17,8 +20,9 @@ import { TooltipBubble, useTooltip } from './Tooltip'
  * Each option is `{ id, label, count, icon, tone, description, unavailable }`. A segment shows its
  * icon and its `label`. A `count` is said after the label in the tooltip and the accessible name ("Info, 3"),
  * which starts with the visible word, as WCAG 2.5.3 (Label in Name) asks. The chosen segment takes
- * a fill and a border, so the choice is not shown by colour alone (WCAG 1.4.1), and its icon takes
- * `tone`, a `signal-tone-*` name; the others are muted.
+ * a fill and a 2px accent bar along its bottom edge, in every placement, so the choice is not shown
+ * by colour alone (WCAG 1.4.1), and its icon takes `tone`, a `signal-tone-*` name; the others are
+ * muted.
  *
  * A segment's tooltip is in the shared bubble (Tooltip.jsx), after the hover delay and at once on
  * keyboard focus. With a `description` it is that sentence, tied to the segment by
@@ -32,7 +36,7 @@ import { TooltipBubble, useTooltip } from './Tooltip'
  * the page can say the reason where the person acted. An arrow key moves focus onto it and chooses
  * nothing.
  */
-export function SegmentedControl({ label, options, value, onChange, onRefuse, menu = false }) {
+export function SegmentedControl({ label, options, value, onChange, onRefuse, menu = false, fill = false }) {
   const refs = useRef([])
   const chosen = Math.max(0, options.findIndex(o => o.id === value))
 
@@ -46,7 +50,7 @@ export function SegmentedControl({ label, options, value, onChange, onRefuse, me
   }
 
   return (
-    <div role={menu ? 'group' : 'radiogroup'} aria-label={label} className="segmented">
+    <div role={menu ? 'group' : 'radiogroup'} aria-label={label} className={`segmented${fill ? ' segmented-fill' : ''}`}>
       {options.map((o, i) => (
         <Segment
           key={o.id}
