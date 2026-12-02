@@ -3,7 +3,7 @@ Eclipse's Sparkplug TCK against ingestion: the Host Application profile, driven 
 
     python test-harness/sparkplug_tck.py unpack ZIP DIR
     python test-harness/sparkplug_tck.py run --broker HOST:PORT --host-id ID
-        [--api URL --apikey KEY --token TOKEN] [--tests NAME,...] [--log FILE]
+        [--api URL --apikey KEY --token TOKEN] [--tests NAME,...] [--log FILE] [--transcript FILE]
         -- python ingestion/ingestion.py
 
 `unpack` checks the TCK release (ZIP, downloaded from TCK_URL) and its HiveMQ extension against the
@@ -17,6 +17,9 @@ SPARKPLUG_TCK/TEST_CONTROL, answers SPARKPLUG_TCK/CONSOLE_PROMPT from what the i
 reads each test's summary from SPARKPLUG_TCK/RESULT. EdgeSessionTermination and SendCommand need the
 stack the instance writes to (--api, --apikey and an Administrator's --token): the driver makes its
 own gateway and device there, asks for the rebirth through the API, and reads their status back.
+A test that asks nothing within the wait for its first prompt has tested nothing: the driver ends
+it and starts it once more (test-harness/README.md says why). --transcript keeps each test's
+exchange with the TCK, for CI to upload when a test fails or is started once more.
 
 The run holds what was measured: every assertion a test reports must PASS, except those EXPECTED
 names, which must report exactly what is recorded there. Anything else fails the run, a recorded
@@ -254,6 +257,10 @@ class Inbox:
         with self.lock:
             return [payload.decode("utf-8", "replace") for _, t, payload, _ in self.items[since:] if t == topic]
 
+    def since(self, index):
+        with self.lock:
+            return list(self.items[index:])
+
 
 def state_of(payload):
     """(online, timestamp) from a STATE payload, or None."""
@@ -334,6 +341,14 @@ def driver_client_id(edge_client_id, counts=range(2, 65)):
 
 class TckSilent(RuntimeError):
     """The TCK sent no result even after END_TEST: it answers nothing more, so no later test can run."""
+
+
+class Stalled(RuntimeError):
+    """A test asked nothing within the wait for its first prompt and was ended; `text` is its summary."""
+
+    def __init__(self, text):
+        super().__init__("the test asked nothing")
+        self.text = text
 
 
 class Broker:
@@ -579,6 +594,10 @@ class Run:
     """One run: the broker session, the instance, the stack if any, and the ids the tests take."""
 
     END_WAIT_S = 20  # for the summary after END_TEST
+    # Between a test that asked nothing and its second start, so that the stack's record of the
+    # first (its edge node's NDEATH at END_TEST) falls before evidence()'s window, which reaches 2 s
+    # back from NEW_TEST.
+    RETRY_PAUSE_S = 5
 
     def __init__(self, broker, ingestion, stack, ids):
         self.broker = broker
@@ -588,6 +607,7 @@ class Run:
         self.started = 0.0
         self.mark = 0
         self.notes = []
+        self.sent = []  # (time, topic, text) of each message the driver published
 
     # The instance ---------------------------------------------------------------------------------
     def host_offline(self):
@@ -626,13 +646,17 @@ class Run:
                                f"{timeout} s:\n    " + "\n    ".join(self.ingestion.tail()))
 
     # The TCK --------------------------------------------------------------------------------------
+    def send(self, topic, text):
+        self.sent.append((time.time(), topic, text))
+        self.broker.publish(topic, text)
+
     def new_test(self, test, *params):
         self.started = time.time()
         self.mark = self.broker.inbox.mark()
-        self.broker.publish(TEST_CONTROL, " ".join(("NEW_TEST", "host", test, *params)))
+        self.send(TEST_CONTROL, " ".join(("NEW_TEST", "host", test, *params)))
 
     def end_test(self):
-        self.broker.publish(TEST_CONTROL, "END_TEST")
+        self.send(TEST_CONTROL, "END_TEST")
 
     def prompt(self, timeout):
         """(arrival time, text) of the next console prompt, or (None, None) once the test has ended."""
@@ -644,24 +668,54 @@ class Run:
         self.mark = index + 1
         return item[0], item[2].decode("utf-8", "replace")
 
+    def first_prompt(self, timeout):
+        """
+        prompt() for a test's first prompt. A test still running that asked nothing within `timeout`
+        is ended here, and Stalled raised with its summary, so run_tests() can start it once more.
+        """
+        at, text = self.prompt(timeout)
+        if text is None and self.summary(0) is None:
+            self.notes.append(f"asked nothing within {timeout} s; END_TEST sent")
+            raise Stalled(self.end_now())
+        return at, text
+
     def reply(self, answer):
-        self.broker.publish(CONSOLE_REPLY, answer)
+        self.send(CONSOLE_REPLY, answer)
+
+    def summary(self, timeout):
+        """The test's summary if the TCK sends it within `timeout`, else None."""
+        index, item = self.broker.inbox.wait(
+            lambda topic, payload, _r: topic == RESULT and b"OVERALL" in payload, self.mark, timeout)
+        return None if index is None else item[2].decode("utf-8", "replace")
 
     def result(self, timeout):
         """The test's summary, ending the test first if it has not ended itself within `timeout`."""
-        def summary(topic, payload, _r):
-            return topic == RESULT and b"OVERALL" in payload
-        index, item = self.broker.inbox.wait(summary, self.mark, timeout)
-        if index is None:
+        text = self.summary(timeout)
+        if text is None:
             self.notes.append(f"did not end itself within {timeout} s; END_TEST sent")
-            self.end_test()
-            index, item = self.broker.inbox.wait(summary, self.mark, self.END_WAIT_S)
-        if index is None:
+            text = self.end_now()
+        return text
+
+    def end_now(self):
+        """END_TEST, and the summary it brings."""
+        self.end_test()
+        text = self.summary(self.END_WAIT_S)
+        if text is None:
             raise TckSilent("the TCK sent no result, even after END_TEST")
-        return item[2].decode("utf-8", "replace")
+        return text
 
     def tck_log(self):
         return self.broker.inbox.texts(LOG, self.mark)
+
+    def exchange(self, since, since_time):
+        """
+        (time, "->" or "<-", topic, text) of each message the driver sent from `since_time` and
+        received from inbox index `since`, in time order.
+        """
+        got = [(at, "<-", topic, payload.decode("utf-8", "replace"))
+               for at, topic, payload, _ in self.broker.inbox.since(since)]
+        sent = [(at, "->", topic, text) for at, topic, text in self.sent if at >= since_time]
+        return sorted(got + sent, key=lambda line: line[0])
 
     # Each test, as its console instructions describe it ---------------------------------------------
     def SessionEstablishmentTest(self):
@@ -688,8 +742,8 @@ class Run:
         self.host_online()
         ids = self.ids
         self.new_test("EdgeSessionTerminationTest", self.broker.host_id, ids["group"], ids["edge"], ids["device"])
-        for death, words, subject in EDGE_SESSION_PROMPTS:
-            at, text = self.prompt(30)
+        for asked, (death, words, subject) in enumerate(EDGE_SESSION_PROMPTS):
+            at, text = self.prompt(30) if asked else self.first_prompt(30)
             if text is None:
                 self.notes.append("no further prompt arrived")
                 break
@@ -718,7 +772,7 @@ class Run:
         self.host_online()
         ids = self.ids
         self.new_test("SendCommandTest", self.broker.host_id, ids["group"], ids["edge"], ids["device"])
-        at, text = self.prompt(30)
+        at, text = self.first_prompt(30)
         if text is not None and "edge rebirth" in text:
             self.stack.request_rebirth()
             self.notes.append("asked for the rebirth through request_gateway_rebirth()")
@@ -731,21 +785,73 @@ class Run:
         return self.result(30)
 
 
-def run_tests(run, tests, budget=None):
+class Transcript:
+    """Each test's exchange with the TCK, appended to a file as the test ends, for CI to keep."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def write(self, title, lines, notes):
+        with open(self.path, "a", encoding="utf-8") as out:
+            out.write(f"=== {title}\n")
+            for at, way, topic, text in lines:
+                stamp = datetime.fromtimestamp(at, tz=timezone.utc).strftime("%H:%M:%S.%f")[:-3]
+                out.write(f"{stamp} {way} {topic}: " + text.rstrip().replace("\n", "\n    ") + "\n")
+            out.writelines(f"  note: {note}\n" for note in notes)
+
+
+def attempt(run, test, title, transcript=None):
+    """One start of `test`: its summary. Its notes are printed, and its exchange written, as it ends."""
+    run.notes = []
+    since, since_time = run.broker.inbox.mark(), time.time()
+    try:
+        return getattr(run, test)()
+    finally:
+        for note in run.notes:
+            print(f"  {note}")
+        if transcript:
+            transcript.write(title, run.exchange(since, since_time), run.notes)
+
+
+def run_test(run, test, spent, transcript=None):
+    """
+    `test`'s summary. A test that asked nothing is started once more if spent() allows, and the
+    second start's summary is the one judged: a second stall fails as the first would have.
+    """
+    try:
+        return attempt(run, test, test, transcript)
+    except Stalled as stall:
+        if spent():
+            print("  not started again: the run's budget is spent")
+            return stall.text
+    print("  started once more: a test that asked nothing has tested nothing", flush=True)
+    time.sleep(run.RETRY_PAUSE_S)
+    print(f"--- {test}, once more", flush=True)
+    try:
+        return attempt(run, test, f"{test}, once more", transcript)
+    except Stalled as stall:
+        return stall.text
+
+
+def run_tests(run, tests, budget=None, transcript=None):
     """
     (problems, lines) over the tests named, each judged as it reports. No test starts once `budget`
-    seconds have passed, nor after the TCK has stopped answering.
+    seconds have passed, nor after the TCK has stopped answering. A test that asked nothing is
+    started once more within the budget (run_test()).
     """
     problems, lines = [], []
     started = time.monotonic()
+
+    def spent():
+        return budget is not None and time.monotonic() - started > budget
+
     for at, test in enumerate(tests):
-        if budget is not None and time.monotonic() - started > budget:
+        if spent():
             problems.append(f"not run, the run's {budget} s spent: {', '.join(tests[at:])}")
             break
         print(f"--- {test}", flush=True)
-        run.notes = []
         try:
-            text = getattr(run, test)()
+            text = run_test(run, test, spent, transcript)
         except TckSilent as err:
             problems.append(f"{test}: {err}; not run after it: {', '.join(tests[at + 1:]) or 'none'}")
             problems.extend(f"{test}: TCK log: {line}" for line in run.tck_log()[-5:])
@@ -754,9 +860,6 @@ def run_tests(run, tests, budget=None):
             problems.append(f"{test}: the driver could not run it: {err}")
             run.end_test()
             continue
-        finally:
-            for note in run.notes:
-                print(f"  {note}")
         name, results, overall = parse_summary(text)
         print(f"  {name or test}: OVERALL {overall}")
         for assertion, result in sorted(results.items()):
@@ -789,6 +892,7 @@ def main(argv=None):
     go.add_argument("--token", default="", help="an Administrator's access token, for --api")
     go.add_argument("--tests", default=",".join(TESTS), help="which tests, comma-separated")
     go.add_argument("--log", help="a file to append the instance's output to")
+    go.add_argument("--transcript", help="a file to append each test's exchange with the TCK to")
     go.add_argument("--budget", type=int, default=RUN_BUDGET_S,
                     help="seconds after which no further test starts")
     args = parser.parse_args(argv)
@@ -821,7 +925,8 @@ def main(argv=None):
         print(f"TCK {TCK_VERSION} on {args.broker}; host '{args.host_id}'; edge node "
               f"{ids['group']}/{ids['edge']}, device {ids['device']}; the driver is '{client_id}'")
         broker = Broker(host, int(port), args.host_id, client_id)
-        problems, _ = run_tests(Run(broker, ingestion, stack, ids), tests, args.budget)
+        problems, _ = run_tests(Run(broker, ingestion, stack, ids), tests, args.budget,
+                                Transcript(args.transcript) if args.transcript else None)
     finally:
         ingestion.stop()
         if stack:
