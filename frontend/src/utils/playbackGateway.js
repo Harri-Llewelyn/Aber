@@ -4,8 +4,9 @@ import { alertForGateway, alertIndex, worstAlert } from './alertSubjects'
 import { isSuppressed } from './alertSuppression'
 
 /*
- * The Playback gateway on the Gateways page, as replay lanes are on Devices (replayLanes.js): left off
- * the list until a check shows it, or until something is wrong with it.
+ * The Playback gateway on the Gateways page, as replay lanes are in History (replayLanes.js): left off
+ * the list until a check shows it, or until something is wrong with it. The Devices page lists the
+ * lanes on a Replay tab of their own instead.
  */
 
 /** The query key of the check, as the Gateways page keeps it: `?playback=1`. */

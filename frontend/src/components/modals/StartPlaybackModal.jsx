@@ -171,7 +171,7 @@ export function StartPlaybackModal({ capture, subjectName, knownDeviceIds = null
     try {
       const map = await api.ensureShadowLanes(capture.id)
       showToast?.(`${plural(new Set(Object.values(map)).size, 'replay lane')} ready for ${subjectName || capture.subject_sparkplug_id}.`,
-        'success', { to: replayLanesUrl(target.id) })
+        'success', { to: replayLanesUrl() })
       setTargets(await api.playbackTargets())
       setDeviceMap(m => ({ ...m, ...map }))
     } catch (err) {

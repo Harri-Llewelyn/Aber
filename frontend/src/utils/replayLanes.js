@@ -2,11 +2,12 @@ import { SOURCE_SHADOW } from './cellResolution'
 import { isShadowDevice } from './fleetCounts'
 
 /*
- * What the Devices page and History say of replay lanes, once: the check that shows them, its
- * words, and the address key that holds it. Both pages hide the lanes until it is on.
+ * What History says of replay lanes, once: the check that shows them, its words, and the address
+ * key that holds it. History hides the lanes until it is on. The Devices page lists them on a
+ * Replay tab of their own instead.
  */
 
-/** The query key of the check, as the Devices page keeps it: `?replay=1`. */
+/** The query key of the check, as History keeps it: `?replay=1`. */
 export const REPLAY_LANES_PARAM = 'replay'
 
 export const REPLAY_LANES_LABEL = 'Show replay lanes'

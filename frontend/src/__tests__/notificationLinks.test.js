@@ -170,8 +170,8 @@ describe('where a notification links to', () => {
     expect(metricUrl('m-1', true)).toBe('/metrics/deprecated?metric=m-1')
     expect(captureSubjectUrl('gateway', 'g-1')).toBe('/capture?subject=g-1')
     expect(captureSubjectUrl('device', 'd-1')).toBe('/capture/device?subject=d-1')
-    // The lanes Prepare Replay Lanes made, on the Devices page, which hides lanes by default.
-    expect(replayLanesUrl('g-1')).toBe('/devices?gateway=g-1&replay=1')
+    // The lanes Prepare Replay Lanes made, on the Devices page's Replay tab, which lists them alone.
+    expect(replayLanesUrl()).toBe('/devices/replay')
   })
 
   it('opens a recording or a playback on the tab of its kind, narrowed to that job', () => {
@@ -253,7 +253,9 @@ describe('where a notification links to', () => {
     ['components/tabs/CaptureTab.jsx', ["useUrlState('job'", "useUrlState('search'"], 'captures'],
     ['components/tabs/CaptureTab.jsx', ["useUrlState('job'"], 'playbacks'],
     ['components/tabs/BackupsTab.jsx', ["useUrlState('run'"], null],
-    ['components/tabs/DevicesTab.jsx', ["useUrlList('gateway'", "useUrlState('replay'"], null],
+    ['components/tabs/DevicesTab.jsx', ["useUrlList('gateway'"], null],
+    // A replay lane's link names the Replay tab and the lane, whose drawer opens there.
+    ['components/tabs/DevicesTab.jsx', ["useUrlState('device'"], 'replay'],
     ['components/tabs/PeopleSection.jsx', ["useUrlState('removed'", "useUrlState('search'", "useUrlState('person'"], null],
     ['components/tabs/AccessControlTab.jsx', ["useUrlState('withdrawn'"], 'identities'],
     // The list reads the filter its device's link writes, and the alert's link names a trigger.

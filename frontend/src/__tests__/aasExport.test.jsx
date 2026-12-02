@@ -6,6 +6,7 @@ import { api } from '../api'
 import { PERMISSION_UUIDS } from '../constants'
 import { downloadJSON } from '../utils/downloadJSON'
 import { downloadBlob } from '../utils/downloadBlob'
+import { tabLink } from '../test/tabBar'
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual('../api')
@@ -238,10 +239,8 @@ describe('the Bundle format', () => {
   it('is disabled, with the reason, on a replay lane, which keeps both plain exports', async () => {
     renderDevices(vi.fn(), () => true, [{ ...DEVICE, shadow_of: 'bbbbbbbb-0000-4000-8000-000000000002' }])
     await waitFor(() => expect(document.querySelector('.loading-wrap')).toBeNull())
-    // Replay lanes are hidden by default; the popover's toggle shows them.
-    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Show replay lanes/ }))
-    fireEvent.keyDown(document, { key: 'Escape' })
+    // A replay lane is listed on the Replay tab.
+    fireEvent.click(tabLink('Replay'))
     await waitFor(() => expect(screen.getByText('CNC_01')).toBeTruthy())
     const dialog = openExport()
     expect(bundleRadio(dialog)).toBeDisabled()

@@ -194,13 +194,17 @@ There are no arrow-key rules, which a tree would bring and nobody expects in a m
   arrow is measured from.
 - **Counts.** A signal from `useNavSignals` belongs to a page and is built from parts, one for each
   condition the viewer can act on there (`utils/navSignal.js`). `signalTabs` names the tab each
-  part is about: Devices' firing alerts on Registered and its quarantine on Quarantine, and
-  Approvals' proposals on Awaiting a decision. While the page's tabs are on screen each number
+  part is about: Devices' firing alerts on Registered, its quarantine on Quarantine and its replay
+  lanes' firing alerts on Replay, and Approvals' proposals on Awaiting a decision. While the page's tabs are on screen each number
   moves to its tab, named as the tab bar names it ("Quarantine, 3 waiting"), and the page's link
   reads plain. Otherwise the page's link carries the most urgent part's number, `danger` before
   `warning`, and its title and label name every part ("2 devices with a firing alert · 1 device
   awaiting zero-touch onboarding approval"), so no number shows twice and none is the sum of two.
   A page whose tabs are not listed, Gateways, keeps both counts on its link the same way.
+  A `tabOnly` part shows on its tab alone, and never on the page's link, whatever the rail
+  shows: Devices' replay lanes, which are not the plant's devices. Devices' firing alerts count the
+  devices Registered lists by default (`deviceAlertsByTab()`): an alert on a lane, an archived
+  device or one in the queue is not among them.
 - **A firing alert is `danger`.** The rail's danger tone is `--danger-text` on a page or tab and a
   count filled with `--danger` under `--danger-contrast`, as the warning tone is, held to AA in
   both themes by `railDangerContrast.test.js`. The alert counts read the list `usePlatformAlerts`
@@ -317,10 +321,12 @@ cheap: it resolves each device's schemas, tags, gateway and effective cell. Reco
 every device on every render is what turns a search box sticky on a real fleet, and the cause is
 nowhere near the search box.
 
-So `filteredAssets`, `attentionCount` and `tagOptions` are `useMemo`d, and the per-row
-`gateways.find(...)` / `cells.find(...)` scans are hoisted into `gatewayById` / `cellById` Maps.
-**Miss a dependency and the table silently stops responding to that filter** — a worse bug than the
-slowness, so the list names every value the predicate reads, in the order it reads them.
+So the roster's facets (`applyFacets()`, whose rows sort into `filteredAssets` and whose counts
+give `attentionCount` as `facetCounts.attention`), the Replay tab's and `tagOptions` are `useMemo`d,
+the helpers a facet calls (`needsAttention`, `statusesOf`, `cellLanesOf`) are `useCallback`s of
+what they read, and the per-row `gateways.find(...)` / `cells.find(...)` scans are hoisted into
+`gatewayById` / `cellById` Maps. **Miss a dependency and the table silently stops responding to
+that filter** — a worse bug than the slowness, so the list names every value the facets read.
 
 ### A group of rows opens and closes under one heading
 
@@ -1888,7 +1894,7 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | Areas | | `search`, `lifecycle`, `sort`; `area` |
 | Cells | | `search`, `lifecycle`, `attention`, `empty`, `sort`; `cell` |
 | Gateways | | `search`, `lifecycle`, `status`, `type`, `quarantined`, `release`, `playback`, `sort`; `gateway` |
-| Devices | `quarantine` | `search`, `status`, `attention`, `lifecycle`, `type`, `schema`, `gateway`, `area`, `cell`, `replay`, `sort`; `device`. Quarantine: `sort`; `device`, the held device whose drawer is open |
+| Devices | `quarantine`, `replay` | `search`, `status`, `attention`, `lifecycle`, `type`, `schema`, `gateway`, `area`, `cell`, `sort`; `device`. Quarantine: `sort`; `device`, the held device whose drawer is open. Replay: `search`, `lifecycle`, `status`, `sort`; `device`, the lane whose drawer is open. A `replay` on Registered, an old link's, opens Replay |
 | Audit Trail | | `search`, `type`, `action`, `changed_by`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)), `deleted`; `view` (`list`) and the list's `sort` (`time`, `-time`); `event` |
 | Schemas | | `search`, `status`, `metric`, `sort`; `schema` |
 | Metrics | `derived`, `deprecated`, `uncatalogued` | `search`, `standard`, `unmapped`, `sort`; `metric`. Derived: `derived-search`, `sort`. Uncatalogued: `name`, `sort`; `declared`, the name a row's drawer is open on |
@@ -2044,7 +2050,7 @@ const [view, setView, viewHref] = useUrlTab('devices', DEVICES_TABS.map(t => t.i
 | `AreasTab` | The ISA-95 areas. Cells are filed by dragging a chip onto an area row; unfiled cells sit in a queue row above the table. Devices are never filed here: a device's area is its cell's, or its own when Area-Wide. An area's SVG plan is managed from its details panel (`common/AreaPlanPanel.jsx`); a plan is parsed as the browser parses it before upload (`utils/areaPlans.js` `readSvgPlan`), so a file that would draw as nothing, or whose stated size is not the one the browser would use, is refused with the reason. An area is archived from its panel the way a cell is, through the shared `ArchiveModal`, and hidden behind the lifecycle filter; it is deleted only from Entities' Archived tab. Its panel shows the Unified Namespace filter for everything beneath the area, and Edit Details says how many devices' topics a rename moves, while the bridge is on (`common/UnsPlace.jsx`) |
 | `CellsTab` | Cell management. Device membership is grouped from its own `/api/v1/devices` load. The area and the place on the area's plan are on the form; the place is picked by clicking the plan (`common/CellPlacementPicker.jsx`), which refuses a spot closer than `site_map.min_pin_spacing` to another pin. Its panel shows the Unified Namespace filter beneath the cell, and Edit Details what a rename moves, as the Areas page does |
 | `GatewaysTab` | Every action is in the details drawer, with one primary listed first; **Restore replaces Edit** on an archived gateway. The toolbar is Devices': search, Status and the page's toggles in the row, and Lifecycle, Type and the Playback check in the Filters panel, so it keeps to one line at 1366px. The seeded Playback gateway, found by `is_shadow`, is left off the list until **Show Playback gateway** is on (`utils/playbackGateway.js`), as replay lanes are on Devices. Its drawer opening turns that on. Something wrong with it lists it with the check off, and the check says so. It is taken out after the facets have counted, so every count includes it. It reads Playing back or Idle rather than Offline. **Release waiting** lists the gateways with a platform release to approve (`releaseWaits()`, which the drawer's Platform row reads too). It is a facet of one value, so its count is of those the other filters let through, and it is drawn only while that is above zero or it is on |
-| `DevicesTab` | One card, tabs **Registered** and **Quarantine**. A device in the Quarantine queue renders **on the Quarantine tab only** — `filteredAssets` excludes it (`isInQueue()`) before every other filter, so no filter combination can list one twice. An archived device is not in the queue, whose births it no longer holds, and is listed with the archived. A Quarantine row opens a drawer of its own (`QuarantineDrawer`, by `?device=` on that tab, where a link to a held device lands): every field the row has, each metric its birth declared (a catalogued one a link to its entry), its suggested match, and the row's acts. The row keeps **Approve & Onboard** until the narrowest step; Reject is the drawer's. A registered device held again has **Archive Device** in that drawer for Reject, the Registered drawer's `ArchiveModal`, and is then deleted from Entities. **Approve & Onboard** starts from the device's own location and gateway when it was registered before (`requarantined_at`), and from Follow Gateway when nobody registered it (`utils/quarantineHold.js`). For a `GATEWAY_MISMATCH` it names the gateway the device came through under the picker, which stays on the one it is bound to. The Filters panel's **Area** is the device's `effective_area_id`: its cell's area, or the one it or its gateway is Area-Wide in, so the Areas table's devices' "and N more" opens on it (`devicesInAreaUrl()`). The panel's **Export…** opens `modals/DeviceExportModal.jsx` (AAS JSON, AASX or Bundle), which Entities opens too. The panel's **Unified Namespace Topic** is the device's row in `device_uns_paths` (0214) under the chart's root, or the reason it has none in words (`utils/unsPath.js`); while the bridge is off (`VITE_UNS_MQTT_ENABLED`) it says so, and no page reads the view. Its **Sparkplug Topic Path** is the device's `ddata_topic` in `device_sparkplug_topics` (0346, `/api/v1/sparkplug-topics`), never built in the browser, so it names the group the gateway last published under, as the shell's Asset Interfaces Description does; a device with no gateway has wildcards for the group and the edge node (`sparkplugTopicField()`, `utils/sparkplugId.js`). A metric group, in the Metric groups column and the drawer's row, sets the Metric groups filter (`?group=`) to that group alone (`devicesInGroupUrl()`) |
+| `DevicesTab` | One card, tabs **Registered**, **Quarantine** and **Replay**. A device in the Quarantine queue renders **on the Quarantine tab only** — `filteredAssets` excludes it (`isInQueue()`) before every other filter, so no filter combination can list one twice. An archived device is not in the queue, whose births it no longer holds, and is listed with the archived. A replay lane (`shadow_of`) renders **on the Replay tab only**, so Registered's facets, Needs attention and Status count the plant's devices alone. The Replay tab's toolbar is the search and Filters (Lifecycle, and Status without Awaiting first birth (24h+), which a lane never is); its table is the name, **Machine** (the device the lane plays back, `deviceChipProps()`; `fit-520`, and the drawer's Machine row has it) and the status, drawn by `statusCell()` as Registered's is, and a row opens the lane's drawer, the Registered drawer with that one row more. A link to a lane lands on that tab: `deviceUrl()` by `useArrivalSelection`, which moves a lane's arrival there as it moves a held device's to Quarantine, and `replayLaneUrl()`, `replayLanesUrl()` and `devicesOnGatewayUrl(id, true)` name it directly. A `?device=` opens a drawer only on the tab that lists that device. An old `?replay=1`, from when Registered showed the lanes behind a check, opens the Replay tab. `suggestMatches()` offers no lane as a merge target. A Quarantine row opens a drawer of its own (`QuarantineDrawer`, by `?device=` on that tab, where a link to a held device lands): every field the row has, each metric its birth declared (a catalogued one a link to its entry), its suggested match, and the row's acts. The row keeps **Approve & Onboard** until the narrowest step; Reject is the drawer's. A registered device held again has **Archive Device** in that drawer for Reject, the Registered drawer's `ArchiveModal`, and is then deleted from Entities. **Approve & Onboard** starts from the device's own location and gateway when it was registered before (`requarantined_at`), and from Follow Gateway when nobody registered it (`utils/quarantineHold.js`). For a `GATEWAY_MISMATCH` it names the gateway the device came through under the picker, which stays on the one it is bound to. The Filters panel's **Area** is the device's `effective_area_id`: its cell's area, or the one it or its gateway is Area-Wide in, so the Areas table's devices' "and N more" opens on it (`devicesInAreaUrl()`). The panel's **Export…** opens `modals/DeviceExportModal.jsx` (AAS JSON, AASX or Bundle), which Entities opens too. The panel's **Unified Namespace Topic** is the device's row in `device_uns_paths` (0214) under the chart's root, or the reason it has none in words (`utils/unsPath.js`); while the bridge is off (`VITE_UNS_MQTT_ENABLED`) it says so, and no page reads the view. Its **Sparkplug Topic Path** is the device's `ddata_topic` in `device_sparkplug_topics` (0346, `/api/v1/sparkplug-topics`), never built in the browser, so it names the group the gateway last published under, as the shell's Asset Interfaces Description does; a device with no gateway has wildcards for the group and the edge node (`sparkplugTopicField()`, `utils/sparkplugId.js`). A metric group, in the Metric groups column and the drawer's row, sets the Metric groups filter (`?group=`) to that group alone (`devicesInGroupUrl()`) |
 | `SchemasTab` | The schema registry: each schema, its versions and the devices on it. **Building from the catalog is the form for a schema, and Upload the file** ([Schemas read and write YAML](#schemas-read-and-write-yaml)); changing one is versioning, not editing. **Metric**, under Filters, lists the versions that model a metric or name a derived one (`?metric=`), and a line under the toolbar names it, as Devices names its schema; the Metrics drawer's "and N more" opens on it |
 | `AutomationsTab` | The Automations page (tab id `automations`), ungated: rules that watch a device's readings and raise an alert, written as YAML ([Automations and its editor](#automations-and-its-editor)). The list shows each automation's alias, its triggers in words, whether it is enabled, firing now and last fired. `AutomationDetail` is one automation in the YAML editor, or a new one on an example. The page's second tab, **Built-in**, is `BuiltInAlerts` and its drawer `BuiltInAlertDrawer`: the alerts Aber raises about itself, read-only ([The Built-in tab](#the-built-in-tab-lists-the-alerts-aber-raises-about-itself)) |
 | `AuditTrailTab` | Audit trail. The log records what was true when each row was written, and the UI says so |
@@ -2448,9 +2454,9 @@ Its arithmetic is `utils/history.js`, and `__tests__/history.test.js` holds each
   metrics and the buckets. uPlot's own selection stays off: one band covers the number charts and
   the state strips alike, and Escape, the 4px click and touch behave as on the Audit Trail.
 - **Replay lanes are out of the Device tab's two lists**, the picker with no device chosen and the
-  toolbar's switcher, until the Show replay lanes check is on, as on the Devices page: the same
+  toolbar's switcher, until the Show replay lanes check is on, as on Overview: the same
   `FilterCheck` in the same words (`utils/replayLanes.js`, drawn by `ReplayLanesCheck`) and the
-  same key, `?replay=1`. The picker holds it in a Filters panel and the switcher in its own panel,
+  same key, `?replay=1`. The Devices page has no such check: it lists the lanes on its Replay tab. The picker holds it in a Filters panel and the switcher in its own panel,
   and each offers it only while a lane exists (`isReplayLane()`: placed `shadow`, or a
   `shadow_of`). The device charted now stays in the switcher's list, and the switcher carries the
   check to the next device. A link to a lane's charts sets the check, once for each lane opened
@@ -2496,8 +2502,8 @@ arrived over the window, a lane per device, before anything is charted. Its arit
   Simulated, Replay lanes and Unassigned. Archived devices are left off, as on the Site Map.
   **Replay lanes** (`REPLAY_LANES_GROUP`) are the devices placed `shadow`, the Playback gateway's.
   The group is not an area or a cell, so the Site Map, the Areas page, the UNS topic and i3X never
-  see one. Overview leaves it out until Filters' Show replay lanes is on (`?replay=1`, the Devices
-  page's check, offered only while a lane exists), and then reads and draws its lanes as any other. Each heading is a
+  see one. Overview leaves it out until Filters' Show replay lanes is on (`?replay=1`, the Device
+  tab's check too, offered only while a lane exists), and then reads and draws its lanes as any other. Each heading is a
   `GroupHeading` with "4 devices" as its `detail`; a closed group draws one strip of its devices'
   counts merged and renders none of its lanes. Which are open is kept in this browser
   (`OVERVIEW_GROUPS_KEY`, `{ key: open }`, in try/catch); on a first visit every group is open
@@ -4168,7 +4174,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     takes a quarter of the card. The name and its description are a line each, cut with an ellipsis
     that slides on hover or focus (`OverflowText`), and what follows the name on its line (Archived, a
     lock, Derived) stays whole, no taller than the text (`.fit-name-line`), after the name's four
-    letters; under 520px a tag with an icon (Archived, Replay lane) is its icon and Derived its letter, the
+    letters; under 520px a tag with an icon (Archived) is its icon and Derived its letter, the
     word still its text and its tooltip saying what it means. Any other text is one line,
     cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`);
     badges beside a status are one line (`.badge-line`). A cell takes two lines only where it takes

@@ -1,15 +1,15 @@
 /**
  * A replay lane publishes only while a playback plays it, so a lane that has sent no birth is in its
  * normal state: never "awaiting first birth (24h+)", in Needs attention, the Status filter, the
- * drawer or the badge. Its other findings still count. And Needs attention's number is what pressing
- * it shows, so a lane the list hides is not counted, and one it shows is.
+ * drawer or the badge. And Needs attention's number is what pressing it shows: the Registered tab
+ * lists no lane, so it counts none, not even one with a finding. The lanes are the Replay tab's.
  */
 import React from 'react'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isProvisioningOverdue } from '../utils/deviceProvisioning'
 import { deviceStatusBadge } from '../utils/deviceStatus'
-import { pick } from '../test/listFilters'
+import { offered, filterList, pick } from '../test/listFilters'
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual('../api')
@@ -55,12 +55,17 @@ const attentionButton = () => screen.getByRole('button', { name: /Needs attentio
 const counted = () => Number(attentionButton().textContent.match(/\((\d+)\)/)[1])
 const shown = (...names) => names.filter((name) => screen.queryByText(name) !== null)
 const ALL = ['Robot_Late', 'Robot_Late_Replay', 'Press_Replay', 'Press_01']
+/** The names the table lists, by its rows' name cells: a lane's Machine chip names its machine too. */
+const rowNames = () => [...document.querySelectorAll('tbody td.fit-name')].map(td => td.textContent)
 
-async function renderDevices(query = '') {
-  window.history.replaceState({}, '', `/devices${query}`)
+async function renderDevices(query = '', { path = '/devices', first = 'Robot_Late' } = {}) {
+  window.history.replaceState({}, '', `${path}${query}`)
   render(<DevicesTab showToast={vi.fn()} hasPermission={() => true} userRole="Administrator" activeAlerts={[]} />)
-  await waitFor(() => expect(screen.getByText('Robot_Late')).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByText(first)).toBeInTheDocument())
 }
+
+/** The Replay tab, which lists the two lanes. */
+const renderReplay = (query = '') => renderDevices(query, { path: '/devices/replay', first: 'Robot_Late_Replay' })
 
 /** Press Needs attention, wait for the list to follow, and say what it shows and what the button counts. */
 async function pressAttention() {
@@ -90,25 +95,28 @@ describe('a replay lane that has sent no birth', () => {
     expect(deviceStatusBadge(LATE).tone).toBe('warning')
   })
 
-  it('is not in the Status filter\'s Awaiting first birth (24h+), but is Never seen', async () => {
-    await renderDevices('?replay=1')
+  it('is not in the Status filter\'s Awaiting first birth (24h+), which the Replay tab does not offer, but is Never seen', async () => {
+    await renderDevices()
     pick('Status', 'overdue')
     await waitFor(() => expect(screen.queryByText('Press_01')).toBeNull())
     expect(shown(...ALL)).toEqual(['Robot_Late'])
+    cleanup()
+    await renderReplay()
+    expect(offered(filterList('Status'))).not.toContain('Awaiting first birth (24h+)')
     pick('Status', 'unborn')
-    await waitFor(() => expect(screen.getByText('Robot_Late_Replay')).toBeInTheDocument())
-    expect(shown(...ALL)).toEqual(['Robot_Late', 'Robot_Late_Replay'])
+    await waitFor(() => expect(screen.queryByText('Press_Replay')).toBeNull())
+    expect(rowNames()).toEqual(['Robot_Late_Replay'])
   })
 
   it('has no late-birth warning in its drawer', async () => {
-    await renderDevices('?replay=1&device=dev-unplayed')
+    await renderReplay('?device=dev-unplayed')
     await waitFor(() => expect(document.querySelector('.context-panel-open')).toBeTruthy())
     expect(document.querySelector('.context-panel-open .context-warnings')).toBeNull()
   })
 })
 
 describe('Needs attention counts what pressing it shows', () => {
-  it('with replay lanes hidden, counts no lane, not even one with a finding', async () => {
+  it('counts no lane, not even one with a finding: the Registered tab lists none', async () => {
     await renderDevices()
     expect(counted()).toBe(1)
     const { before, after, listed } = await pressAttention()
@@ -116,21 +124,17 @@ describe('Needs attention counts what pressing it shows', () => {
     expect([before, after]).toEqual([1, 1])
   })
 
-  it('with replay lanes shown, counts the lane with a finding and not the one that has never played', async () => {
-    await renderDevices('?replay=1')
-    expect(counted()).toBe(2)
-    const { before, after, listed } = await pressAttention()
-    expect(listed).toEqual(['Robot_Late', 'Press_Replay'])
-    expect([before, after]).toEqual([2, 2])
+  it('is not on the Replay tab, whose toolbar is the search and Filters', async () => {
+    await renderReplay()
+    expect(screen.queryByRole('button', { name: /Needs attention/ })).toBeNull()
+    expect(rowNames()).toEqual(['Robot_Late_Replay', 'Press_Replay'])
   })
 
   it('narrows its count with the other filters, as it narrows the list', async () => {
-    await renderDevices('?replay=1')
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Replay' } })
+    await renderDevices()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Press' } })
     await waitFor(() => expect(screen.queryByText('Robot_Late')).toBeNull())
-    expect(counted()).toBe(1)
-    fireEvent.click(attentionButton())
-    await waitFor(() => expect(screen.queryByText('Robot_Late_Replay')).toBeNull())
-    expect(shown(...ALL)).toEqual(['Press_Replay'])
+    expect(counted()).toBe(0)
+    expect(shown(...ALL)).toEqual(['Press_01'])
   })
 })

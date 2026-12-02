@@ -68,10 +68,9 @@ const routeGet = (rows) => (path) => {
 const manager = () => true
 const operator = (perm) => perm !== PERMISSION_UUIDS.DEVICE_MANAGE
 
-/** The Devices page with replay lanes shown, and the drawer of `name` open. */
+/** The Devices page on the tab that lists `name`, Replay for a lane, and its drawer open. */
 const openDrawer = async (rows, name, hasPermission = manager) => {
-  // The page hides replay lanes until asked, and keeps the choice in its address.
-  window.history.replaceState(null, '', '/devices?replay=1')
+  window.history.replaceState(null, '', rows.find(r => r.asset_name === name)?.shadow_of ? '/devices/replay' : '/devices')
   api.get.mockImplementation(routeGet(rows))
   render(<DevicesTab showToast={vi.fn()} onSelectDevice={vi.fn()} hasPermission={hasPermission} />)
   // The roster opens on Active, so a fixture holding an archived row asks for All first.

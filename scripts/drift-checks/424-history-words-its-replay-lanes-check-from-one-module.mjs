@@ -1,11 +1,11 @@
 import { fail, pass, read } from './lib.mjs';
 
 // -------------------------------------------------------------------------------------------------
-// 424. History words its Show replay lanes check as the Devices page does, from one module. The
-// label, the tip and the address key are held by utils/replayLanes.js; the Devices page draws the
-// check from them and keeps its address key as the module names it, and History's Overview, its
-// Device tab's picker and its device switcher draw ReplayLanesCheck, which draws the same. No page
-// writes the label or the tip again, so the three places cannot drift from the Devices page's.
+// 424. History words its Show replay lanes check from one module. The label, the tip and the
+// address key are held by utils/replayLanes.js; History's Overview, its Device tab's picker and its
+// device switcher draw ReplayLanesCheck, which draws them, and the two that hold the check keep it
+// under that key. No page writes the label or the tip again, so the three places cannot drift
+// apart. The Devices page has no such check: it lists the lanes on a Replay tab of their own.
 // -------------------------------------------------------------------------------------------------
 export default function check() {
   const problems424 = [];
@@ -16,14 +16,6 @@ export default function check() {
   if (!label) problems424.push('frontend/src/utils/replayLanes.js does not export REPLAY_LANES_LABEL');
   if (!key) problems424.push('frontend/src/utils/replayLanes.js does not export REPLAY_LANES_PARAM');
   if (!tip) problems424.push('frontend/src/utils/replayLanes.js does not export REPLAY_LANES_TIP');
-
-  const devices = read('frontend/src/components/tabs/DevicesTab.jsx');
-  if (!devices.includes('label={REPLAY_LANES_LABEL}') || !devices.includes('tip={REPLAY_LANES_TIP}')) {
-    problems424.push('DevicesTab.jsx does not draw its Show replay lanes check from REPLAY_LANES_LABEL and REPLAY_LANES_TIP');
-  }
-  if (key && !devices.includes(`useUrlState('${key}', false)`)) {
-    problems424.push(`DevicesTab.jsx does not keep its replay-lanes check under the key '${key}' that REPLAY_LANES_PARAM names`);
-  }
 
   const component = read('frontend/src/components/common/ReplayLanesCheck.jsx');
   if (!component.includes('label={REPLAY_LANES_LABEL}') || !component.includes('tip={REPLAY_LANES_TIP}')) {
@@ -52,8 +44,8 @@ export default function check() {
   if (key && !read('frontend/README.md').includes(`\`?${key}=1\``)) problems424.push(`frontend/README.md does not name the address key ?${key}=1`);
 
   if (problems424.length) {
-    fail("History's replay lanes check is worded apart from the Devices page's:\n" + problems424.map((p) => `        ${p}`).join('\n'));
+    fail("History's replay lanes check is not drawn from one module:\n" + problems424.map((p) => `        ${p}`).join('\n'));
   } else {
-    pass("History's Overview, its Device tab's picker and its switcher draw the Devices page's Show replay lanes check from one module, under the same address key, and the help and the README name it");
+    pass("History's Overview, its Device tab's picker and its switcher draw the Show replay lanes check from one module, under one address key, and the help and the README name it");
   }
 }

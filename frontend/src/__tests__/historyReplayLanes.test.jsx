@@ -2,7 +2,7 @@
  * History and replay lanes. Overview gains a Replay lanes group after Simulated and before
  * Unassigned, from the devices the Playback gateway serves, and the Device tab's two lists (the
  * picker with no device chosen, and the toolbar's switcher) list the lanes among the machines. All
- * three leave the lanes out until Filters' Show replay lanes is on, as on the Devices page, and offer
+ * three leave the lanes out until Filters' Show replay lanes is on, and offer
  * the check only while a lane exists. A link to a lane's charts turns the check on.
  */
 import React from 'react'

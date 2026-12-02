@@ -312,8 +312,8 @@ function AreaPicker({ areas, search, win }) {
  * for an Administrator or a Shopfloor Manager. The
  * address names the tab, the device and the window: `/history` and `/history/overview` are the
  * Overview, `/history/device` picks a device, and `/history/device/<id>?range=24h` charts one.
- * Replay lanes are left out of Overview and the Device tab's lists until `?replay=1`, the Devices
- * page's key, shows them; a lane's own address sets it, and charts the lane either way.
+ * Replay lanes are left out of Overview and the Device tab's lists until `?replay=1` shows them; a
+ * lane's own address sets it, and charts the lane either way.
  * The Metric tab compares one metric across every device that reports it, `/history/metric` picks the
  * metric and `/history/metric/<name>?area=&cell=&devices=` compares them. The Cell tab compares one metric
  * across the machines of a cell, `/history/cell` picks the cell and `/history/cell/<id>?metric=…` compares
@@ -335,7 +335,7 @@ export function HistoryTab({ showToast, userRole, onSelectDevice, onSelectGatewa
   const areaId = areaIdFrom(segments)
   const [win, setWin] = useTimeWindow({ ranges: HISTORY_RANGES, fallback: DEFAULT_HISTORY_WINDOW, spans: HISTORY_SPANS })
   const [search, setSearch] = useUrlState('search', '')
-  // Replay lanes are out of the Device tab's lists until this is on, as on the Devices page.
+  // Replay lanes are out of the Device tab's lists until this is on, as they are out of Overview.
   const [showLanes, setShowLanes] = useUrlState(REPLAY_LANES_PARAM, false)
   const [loaded, setLoaded] = useState(null)
   const [error, setError] = useState(null)
