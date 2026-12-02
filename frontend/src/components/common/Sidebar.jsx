@@ -41,7 +41,10 @@ export const RAIL_OPEN_DELAY_MS = 150
  * list, the current page's too.
  *
  * `account` is the account control App.jsx renders (its `UserMenu`), placed at the foot above
- * Collapse all tabs.
+ * Collapse all tabs. The page the rail lists at its foot (`foot`, navigation.jsx: Profile) has its
+ * chevron beside the account control, and its tabs open above it, inside the foot, so the account
+ * does not move under the pointer. Its list opens, closes and counts towards Collapse all tabs as a
+ * page's does, and the chevron, like a page's, shows only while the rail is wide.
  */
 export function Sidebar({ tabs, currentTab, onNavigate, hrefFor = id => `/${id}`, mode = 'hover', signals = {}, account = null }) {
   const hover = useHoverIntent(RAIL_OPEN_DELAY_MS)
@@ -65,6 +68,7 @@ export function Sidebar({ tabs, currentTab, onNavigate, hrefFor = id => `/${id}`
 
   const expanded = mode === 'expanded' || (mode === 'hover' && hover.open) || focused
   const groups = groupedNav(tabs)
+  const footPage = tabs.find(t => t.foot && t.pageTabs?.length) || null
 
   const isOpen = (id) => opened.has(id) || (id === currentTab && closedHere !== id)
   const toggle = (id) => {
@@ -79,8 +83,9 @@ export function Sidebar({ tabs, currentTab, onNavigate, hrefFor = id => `/${id}`
     else if (!open && closedHere === id) setClosedHere(null)
   }
 
-  // Collapse all tabs has work only while a page the rail draws has its tabs open.
+  // Collapse all tabs has work only while a page the rail draws has its tabs open, the foot's too.
   const anyOpen = groups.some(g => g.tabs.some(t => t.pageTabs?.length && isOpen(t.id)))
+    || (!!footPage && isOpen(footPage.id))
   const collapseAll = () => {
     if (!anyOpen) return
     setOpened(new Set())
@@ -144,9 +149,29 @@ export function Sidebar({ tabs, currentTab, onNavigate, hrefFor = id => `/${id}`
         ))}
 
         {/* Pinned to the bottom of the rail while the page list scrolls behind it (App.css). The
-            account control comes first, then Collapse all tabs. */}
+            account control and its page's chevron come first, then that page's tabs, which the
+            stylesheet draws above them, then Collapse all tabs: the Tab order. */}
         <div className="sidebar-foot">
-          {account}
+          <div className="sidebar-account-row">
+            {account}
+            {footPage && (
+              <DisclosureButton
+                className="sidebar-disclosure"
+                open={isOpen(footPage.id)}
+                controls={`sidebar-tabs-${footPage.id}`}
+                label={`Show the ${footPage.label} tabs`}
+                onToggle={() => toggle(footPage.id)}
+              />
+            )}
+          </div>
+          {footPage && (
+            <SidebarTabList
+              page={footPage}
+              current={currentTab === footPage.id}
+              currentTabId={currentPageTab}
+              shown={isOpen(footPage.id) && expanded}
+            />
+          )}
 
           {/* Disabled rather than hidden while nothing is open, so the foot never changes height
               under the pointer. aria-disabled keeps it a Tab stop that says why it does nothing. */}
@@ -245,25 +270,36 @@ function SidebarPage({ page, href, current, signal, onNavigate, currentTabId, op
         />
       </div>
 
-      <ul id={listId} className="sidebar-tabs" aria-label={`${page.label} tabs`} hidden={!shown}>
-        {page.pageTabs.map(tab => {
-          const here = current && tab.id === currentTabId
-          const part = onTabs.get(tab.id)
-          return (
-            <li key={tab.id}>
-              <RouteLink
-                to={tabHref(page.id, tab.id)}
-                className={`sidebar-tab${here ? ' active' : ''}${part ? ` sidebar-tab-${part.tone}` : ''}`}
-                aria-current={here ? 'page' : undefined}
-                aria-label={part ? `${tab.label}, ${part.tabNote ?? part.note}` : undefined}
-              >
-                <OverflowText className="sidebar-tab-label">{tab.label}</OverflowText>
-                {part && <span className={`sidebar-tab-count sidebar-tab-count-${part.tone}`} aria-hidden="true">{countText(part.count)}</span>}
-              </RouteLink>
-            </li>
-          )
-        })}
-      </ul>
+      <SidebarTabList page={page} current={current} currentTabId={currentTabId} shown={shown} onTabs={onTabs} />
     </div>
+  )
+}
+
+/**
+ * A page's tabs as the rail lists them, a link each, the current one marked and a signal's part on
+ * the tab it is about (`onTabs`, tab id to part): every page's list, and the foot's. `shown` is
+ * whether the list is on screen; its id is what the page's chevron controls.
+ */
+function SidebarTabList({ page, current, currentTabId, shown, onTabs = new Map() }) {
+  return (
+    <ul id={`sidebar-tabs-${page.id}`} className="sidebar-tabs" aria-label={`${page.label} tabs`} hidden={!shown}>
+      {page.pageTabs.map(tab => {
+        const here = current && tab.id === currentTabId
+        const part = onTabs.get(tab.id)
+        return (
+          <li key={tab.id}>
+            <RouteLink
+              to={tabHref(page.id, tab.id)}
+              className={`sidebar-tab${here ? ' active' : ''}${part ? ` sidebar-tab-${part.tone}` : ''}`}
+              aria-current={here ? 'page' : undefined}
+              aria-label={part ? `${tab.label}, ${part.tabNote ?? part.note}` : undefined}
+            >
+              <OverflowText className="sidebar-tab-label">{tab.label}</OverflowText>
+              {part && <span className={`sidebar-tab-count sidebar-tab-count-${part.tone}`} aria-hidden="true">{countText(part.count)}</span>}
+            </RouteLink>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

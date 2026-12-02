@@ -265,10 +265,11 @@ describe('Merged navigation shell', () => {
       await renderShell()
 
       const foot = sidebar().querySelector('.sidebar-foot')
-      const controls = [...foot.querySelectorAll(':scope > .user-menu, :scope > .sidebar-collapse-all')]
+      const controls = [...foot.querySelectorAll(':scope > .sidebar-account-row > .user-menu, :scope > .sidebar-collapse-all')]
       expect(controls.map(c => c.className)).toEqual(['user-menu', 'sidebar-collapse-all'])
       expect(foot.contains(trigger())).toBe(true)
-      // Not a page entry: Profile is reached through the menu, and the page list stays the pages.
+      // Not a page entry: Profile is reached through the menu, or its tabs' chevron beside it, and
+      // the page list stays the pages.
       expect(trigger()).not.toHaveClass('sidebar-item')
       expect(within(sidebar()).queryByRole('button', { name: /^Profile$/ })).toBeNull()
     })
