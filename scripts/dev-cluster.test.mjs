@@ -2,21 +2,22 @@
 // scripts/dev-cluster.mjs: how a port-forward that does not open says why, what each image's
 // build is given, and the annotation that rolls a rebuilt historian during the upgrade
 //
-// forwardReady() against stand-ins for kubectl (node children that write what kubectl writes), and
-// forwardOnFreePort()'s second attempt, taken only when the port was taken. The forwards themselves
-// need a cluster: `npm run dev:test` and the rehearsals run them. The builds need docker; the order
-// they run in is scripts/lib/build-queue.test.mjs's.
+// forwardReady() against stand-ins for kubectl (node children that write what kubectl writes),
+// forwardOnFreePort()'s second attempt, taken only when the port was taken, and the database relay
+// taking it too. The forwards themselves need a cluster: `npm run dev:test` and the rehearsals run
+// them. The builds need docker; the order they run in is scripts/lib/build-queue.test.mjs's.
 // =================================================================================================
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
   DESCRIBE_ARGS, HISTORIAN_IMAGE_ANNOTATION, IMAGES, IMG_NS, dockerBuildArgs, forwardOnFreePort, forwardReady,
-  historianImageSet,
+  freePort, historianImageSet, openRelay,
 } from './dev-cluster.mjs';
 
 /** A node child standing in for kubectl, running `code`, with both outputs piped as the forwards pipe them. */
@@ -127,6 +128,58 @@ test('a Service with no ready pod, or a forward that never opens, fails on the f
   children.forEach((child) => child.kill());
   assert.equal(children.length, 1);
   assert.match(silent.reason, /^no "Forwarding from" after 0\.3 s/);
+});
+
+/** A stand-in for kubectl that listens on `port` and writes the port to each connection. */
+const listensOn = (port) => `require('node:net').createServer((s) => s.write('${port}\\n'))`
+  + `.listen(${port}, '127.0.0.1', () => process.stdout.write('Forwarding from 127.0.0.1:${port} -> 5432\\n'))`;
+
+/** Connects through the relay on `local`; resolves with the port the stand-in behind it wrote. */
+function reach(local) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect({ host: '127.0.0.1', port: local });
+    socket.setEncoding('utf8');
+    socket.once('data', (line) => resolve({ port: Number(line.trim()), socket }));
+    socket.once('error', reject);
+  });
+}
+
+test('a relay whose first port is taken opens that forward on a second one', async () => {
+  const ports = [];
+  const children = [];
+  const opened = [];
+  let fourth;
+  const fourthStarted = new Promise((resolve) => { fourth = resolve; });
+  const local = await freePort();
+  const relay = await openRelay({ local, service: 'db', remote: 5432, what: 'a stand-in database' }, (port) => {
+    ports.push(port);
+    const child = standIn(ports.length === 1 ? exitsWith(1, TAKEN_LINUX) : listensOn(port));
+    children.push(child);
+    opened.push(new Promise((resolve) => child.stdout.once('data', resolve)));
+    if (ports.length === 4) fourth();
+    return child;
+  });
+  const sockets = [];
+  let timer;
+  try {
+    // The relay keeps three forwards warm: the first one's second attempt comes before any
+    // connection asks for a forward. Bounded, so a relay that never retries fails here and cleans up.
+    const gaveUp = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`the relay started ${ports.length} forward(s) and never a second attempt`)), 20_000);
+    });
+    await Promise.race([fourthStarted.then(() => Promise.all(opened.slice(1, 4))), gaveUp]);
+    // Three connections take the three warm forwards: the second attempt's among them.
+    const reached = await Promise.all([1, 2, 3].map(() => reach(local)));
+    sockets.push(...reached.map((r) => r.socket));
+    const byNumber = (a, b) => a - b;
+    assert.deepEqual(reached.map((r) => r.port).sort(byNumber), ports.slice(1, 4).sort(byNumber));
+    assert.ok(!reached.some((r) => r.port === ports[0]), 'a connection reached the taken port');
+  } finally {
+    clearTimeout(timer);
+    sockets.forEach((socket) => socket.destroy());
+    relay.close();
+    children.forEach((child) => child.kill());
+  }
 });
 
 test('every image that waits for another names one the list builds', () => {
