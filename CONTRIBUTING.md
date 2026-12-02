@@ -187,6 +187,18 @@ sees it.
 [`docs/static-analysis.md`](docs/static-analysis.md) with its allow-list. A finding that is right
 about the code is fixed; one that is not goes in the allow-list with a reason a reviewer can check.
 
+**A pull request opened on GitHub's website starts from
+[the template](.github/pull_request_template.md).** Its first line is `Fixes #`: add the issue's
+number, or write `Part of #N` for one step of a larger issue. A prompt under each heading says what
+goes there, and does not show once the pull request is opened.
+
+- **Summary:** what was wrong and what is true now, in a paragraph.
+- **What changed:** one bullet per change, with the file or function in bold.
+- **Looked for first:** the existing code you found, and whether you used it, extended it or could
+  not.
+- **Verified:** the tests you added, the suites you ran with their counts, and the drift checks. A
+  dashboard change adds its walk on the dev stack.
+
 Getting started with the stack itself — prerequisites, `npm run setup`, and bringing it up on
 k3d or a cluster — is in [`help/site/install.md`](help/site/install.md).
 
