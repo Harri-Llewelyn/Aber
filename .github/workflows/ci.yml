@@ -2328,8 +2328,10 @@ jobs:
       # measured. The stack's own ingestion is scaled to zero meanwhile, and back after: a Request
       # Rebirth is sent by whichever daemon claims it first, and SendCommandTest needs it on HiveMQ.
       # A run that passes takes two to three minutes. The driver starts no test after five (its
-      # RUN_BUDGET_S), and one test at its longest takes about four more.
+      # RUN_BUDGET_S), a second start of one that asked nothing included, and one test at its
+      # longest takes about four more. `retried` is set when a test was started once more.
       - name: Sparkplug Conformance — Eclipse TCK, Host Application Profile
+        id: sparkplug-tck
         timeout-minutes: 12
         run: |
           set -eu
@@ -2354,6 +2356,10 @@ jobs:
             if [ "$status" -ne 0 ]; then
               echo "--- the TCK's broker, last lines"
               grep -v '^\s*at ' /tmp/sparkplug-tck-broker.log | tail -60 || true
+            fi
+            if grep -q '^=== .*, once more$' /tmp/sparkplug-tck-transcript.log 2>/dev/null; then
+              echo "retried=true" >>"$GITHUB_OUTPUT"
+              echo "::warning title=Sparkplug TCK::a test asked nothing and was started once more; the sparkplug-tck-evidence artifact holds the broker's log"
             fi
             docker rm -f sparkplug-tck >/dev/null 2>&1 || true
             kubectl -n $NS scale deployment/ingestion --replicas=1 || true
@@ -2406,7 +2412,23 @@ jobs:
 
           python3 "$TCK" run --broker 127.0.0.1:1884 --host-id AberTCK \
             --api http://127.0.0.1:54321 --apikey "$KEY" --token "$TOKEN" \
-            --log /tmp/sparkplug-tck-ingestion.log -- python3 ingestion/ingestion.py
+            --log /tmp/sparkplug-tck-ingestion.log --transcript /tmp/sparkplug-tck-transcript.log \
+            -- python3 ingestion/ingestion.py
+
+      # What a stalled or failing TCK test needs to be read: HiveMQ's whole log, where the TCK's
+      # extension logs, the driver's transcript of each test, and the instance's output.
+      # test-harness/README.md, "The Sparkplug TCK", says what a stall looks like there.
+      - name: Keep The Sparkplug TCK's Evidence
+        if: (failure() && steps.sparkplug-tck.outcome == 'failure') || steps.sparkplug-tck.outputs.retried == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sparkplug-tck-evidence-${{ github.run_attempt }}
+          path: |
+            /tmp/sparkplug-tck-broker.log
+            /tmp/sparkplug-tck-transcript.log
+            /tmp/sparkplug-tck-ingestion.log
+          retention-days: 30
+          if-no-files-found: ignore
 
       # Through the ingress, not a port-forward: the request crosses Traefik and carries the Realtime
       # tenant hostname. A healthy container behind a misconfigured route would otherwise pass and
@@ -2655,3 +2677,29 @@ jobs:
 
       - name: Run The Static Checks
         run: node scripts/lint-all.mjs --skip=secrets
+
+  # The one check for the main ruleset to require, in place of each job's name. It needs every other
+  # job (drift check 697) and runs whatever they ended, since a skipped required check counts as
+  # passed. Anything but success or skipped fails it, so a job its gate skipped passes, and the
+  # upgrade matrix counts once, whole. docs/testing.md, "CI Passed", says why.
+  ci-passed:
+    name: CI Passed
+    needs: [changes, frontend-build, helm-chart, edge-function-auth-test, k8s-validation, site-install-rehearsal, upgrade-rehearsal, secret-scan, static-analysis]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Every Job Passed Or Was Skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          results = {job: need["result"] for job, need in json.loads(os.environ["NEEDS"]).items()}
+          for job, result in sorted(results.items()):
+              print(f"{job}: {result}")
+          ended = [f"{job} ({result})" for job, result in sorted(results.items()) if result not in ("success", "skipped")]
+          if ended:
+              print(f"::error::not every job passed or was skipped: {', '.join(ended)}")
+              sys.exit(1)
+          PY

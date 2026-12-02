@@ -156,6 +156,25 @@ For example:
 > *This:* "If a setting is missing or wrong, the install stops before anything starts, and the
 > error says what to fix."
 
+## Branch names
+
+**A pull request's branch is named as a sentence** saying what is true once it merges, in lower
+case with hyphens, such as `the-pinned-eslint-takes-cross-spawn-7-1-2`. It is deleted when the
+pull request merges.
+
+**Only a maintenance branch starts with `release-`.** There are two kinds of release branch, and
+they need opposite rules:
+
+- **A maintenance branch** lives as long as a minor version gets patch releases. It is cut from the
+  minor's tag and named `release-X.Y`: `release-1.9` was cut at `v1.9.0`, and `v1.9.1` is on it.
+  It cannot be deleted or force-pushed, and changes only by pull request.
+- **A release pull request's branch** brings a release into `main`: the new version number and the
+  folded notes. It is named as a sentence like any other, such as `aber-1-12-0-is-released`, and is
+  deleted when it merges. The pull request's title is `Release X.Y.Z`.
+
+The *Maintenance branches* ruleset finds maintenance branches by the name `release-*`. A pull
+request's branch named that way would be protected too, and could not be deleted when it merges.
+
 ## Before you open a pull request
 
 Run the suites that cover what you touched — the full inventory, what each one needs, and which
@@ -187,6 +206,18 @@ sees it.
 [`docs/static-analysis.md`](docs/static-analysis.md) with its allow-list. A finding that is right
 about the code is fixed; one that is not goes in the allow-list with a reason a reviewer can check.
 
+**A pull request opened on GitHub's website starts from
+[the template](.github/pull_request_template.md).** Its first line is `Fixes #`: add the issue's
+number, or write `Part of #N` for one step of a larger issue. A prompt under each heading says what
+goes there, and does not show once the pull request is opened.
+
+- **Summary:** what was wrong and what is true now, in a paragraph.
+- **What changed:** one bullet per change, with the file or function in bold.
+- **Looked for first:** the existing code you found, and whether you used it, extended it or could
+  not.
+- **Verified:** the tests you added, the suites you ran with their counts, and the drift checks. A
+  dashboard change adds its walk on the dev stack.
+
 Getting started with the stack itself — prerequisites, `npm run setup`, and bringing it up on
 k3d or a cluster — is in [`help/site/install.md`](help/site/install.md).
 
@@ -199,10 +230,11 @@ k3d or a cluster — is in [`help/site/install.md`](help/site/install.md).
 
 | Document | Covers |
 | :--- | :--- |
-| [`docs/testing.md`](docs/testing.md) | Every suite and what it needs, the seven CI jobs, the release workflow |
+| [`docs/testing.md`](docs/testing.md) | Every suite and what it needs, each CI job and the CI Passed gate, the release workflow |
 | [`docs/static-analysis.md`](docs/static-analysis.md) | The lints and scans, what each judges, how a finding is accepted, and the repository's rules |
 | [`docs/handover.md`](docs/handover.md) | Packaging a hand-off — what to purge before transferring a tree |
 | [`docs/releases.md`](docs/releases.md) | What a release promises — the supported window, the version policy and the deprecation path |
 | [`SECURITY.md`](SECURITY.md) | Reporting a vulnerability privately, and the supported version window |
+| [`ACCESSIBILITY.md`](ACCESSIBILITY.md) | How accessible the dashboard is: what is checked and by what, the known gaps, and reporting a barrier |
 | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Contributor Covenant 2.1 |
 | [`NOTICE.md`](NOTICE.md) | Third-party licences, and what the MIT grant here does and does not cover |

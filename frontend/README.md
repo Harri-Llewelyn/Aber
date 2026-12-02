@@ -754,8 +754,8 @@ a description list, so a screen reader reads the name with the value. Drift chec
 - **Decided by something else:** the field says what decides it. A device whose gateway takes no cell
   follows the gateway, and a Simulated gateway's location is decided by its type.
 - **Fixed for this role.** A proposer's Edit Device Configuration shows the gateway, the schemas and
-  Schema Conformance as static fields, and Edit Gateway the type and the Sparkplug group, each with the
-  sentence `nonProposableFields()` gives. What a proposal can change stays an input. A Settings row for
+  Schema Conformance as static fields, and Edit Gateway the type, each with the sentence
+  `nonProposableFields()` gives. What a proposal can change stays an input. A Settings row for
   anyone but an Administrator shows its value as text, and Actions says who can change it. The
   Notifications tab's rows are the same rows. So is a draft schema for a role that may not manage
   schemas, and a Digital Nameplate for one that may neither edit nor propose; a notice at the top says
@@ -1527,8 +1527,8 @@ Value, Actions), header row and all, so the two read alike.
   in is the account menu, App.jsx's `UserMenu`, which `Sidebar` draws at the rail's pinned foot
   above Collapse all tabs: the session's facts, then the Theme switch and the Sidebar layout switch,
   each a section of its own, then Profile, Report Bug and Sign Out. Each switch is a
-  `SegmentedControl` with `menu` across the whole row: a `role="group"` of `menuitemradio`s, each
-  its icon and its name, the current one checked. Theme holds Light and Dark (a sun, a moon).
+  `SegmentedControl` with `menu` and `fill`, edge to edge across the whole row: a `role="group"` of
+  `menuitemradio`s, each its icon and its name, the current one checked. Theme holds Light and Dark (a sun, a moon).
   Sidebar layout holds Hover, Expanded and Collapsed, the three `SIDEBAR_MODES` in short words so
   they fit the menu; each segment's tooltip is its layout's description, in the shared bubble. Neither
   row has a visible label: the segments' names say what they are, and
@@ -1917,7 +1917,8 @@ apart within its kind, and what each kind's further ids are called.
 - **An arrival opens the group its row is in:** `?entity=`, or a whole id. Closing that group leaves the
   drawer open.
 - **`EntityDrawer` is the same for every kind, and every row opens it.** It reads the row and nothing more,
-  except how many automations apply to a device in service. `entityUrl()` in `routes.js` knows each kind's
+  except how many automations apply to a device in service and which devices are on a replaced schema
+  version. `entityUrl()` in `routes.js` knows each kind's
   own page (`ENTITY_PAGES` in `utils/entityPages.js` is the rail's name for it), and `tabIsVisible()` decides
   whether this reader may open it: an Auditor reads an identity here, and Access Control is an
   Administrator's.
@@ -1932,7 +1933,12 @@ apart within its kind, and what each kind's further ids are called.
     page's status filter to show it. `/api/v1/archives` takes such versions from `entity_directory`'s
     archived rows, the read it makes already, so without that read none is listed. Neither it nor a
     disabled automation is badged (`variantBadge()`): the tab says the one, and the Automations page the
-    other.
+    other. Its Auto-Purge cell is the quiet dash, as its Archived At is: no purge applies, so *Never
+    auto-purged* is left to an archived entity whose timer is off. Its drawer's Devices names the devices in service still on it, a
+    chip each, and past six "and N more" to the Devices page on that version (`devicesForSchemaUrl()`, which
+    the Schema filter keeps, since `/api/v1/schemas` lists every status). The ids are the drawer's one read
+    of `device_schemas` (`api.deviceIdsOnSchema()`); the page's Active rows name those in service and not
+    held. With none the field is left out.
   - **A retired row's is read-only.** It has no page, so it has no actions: the links of *What Survives* are a
     section. Its ids are read from the tombstone the page holds already, as the view's own arm for them
     reads them (`retiredRow()`, mirror check `168`).
@@ -3353,7 +3359,7 @@ that describes a component keeps the detail, and *Not* names what to use instead
 | `HoldToReveal` | Shows a typed password while its button is held | |
 | `RequiredMark` | The asterisk after a required field's label | |
 | `SaveDiscard` | Save and Discard for an unsaved choice, on a page or in a drawer | |
-| `SegmentedControl` | One choice from a few, as one pill of segments | A page's tabs: `TabStrip` |
+| `SegmentedControl` | One choice from a few, as one pill of segments or edge to edge | A page's tabs: `TabStrip` |
 | `SemanticIdField` | A semantic id and its reference type, with the vocabulary search | |
 | `StaticField` | A value nobody can change, where its field would be, with why | A value to copy: `CopyField` |
 
@@ -3448,7 +3454,7 @@ The charts are History's alone so far, under [Used by one page](#used-by-one-pag
 
 | Component | What it is for | Not |
 | :--- | :--- | :--- |
-| `HelpBrowser` | What the help panel shows: its search, contents and pages | |
+| `HelpBrowser` | What the help panel shows: its search, Back and Home, and its pages | |
 | `HelpLink` | A link that opens the help; `OnlineLink` and `RepoLink` leave the dashboard | A link to a page: `RouteLink` |
 | `HelpMarkdown` | Draws one help file | |
 | `HelpPanel` | The help drawer | A page's drawer: `ContextPanel` |
@@ -3686,18 +3692,20 @@ nginx sends the file gzipped (263 kB) and the browser keeps it a year (*Configur
   there is no file to fetch. A suite that reads the trees first awaits `loadHelp()`.
   `__tests__/helpLoading.test.jsx` runs the build's path, with `fetch` answering for the server.
 
-### Contents, Back and search
+### Home, Back and search
 
 The panel opens on the page's help, which follows the page as the person moves between tabs. Over
-it, a search box, **Back** and **Contents**. A view is the page's help, a file at a heading, the
-contents, or the search results (`HelpBrowser.jsx`). Back steps through the panel's own history,
-not the browser's: the panel is not a route. A view Back returns to gets its scroll position back.
-Closing the panel forgets the history, so the top bar's **?** always starts on the page's help.
+it, a search box, then **Back** and **Home**, two equal buttons sharing one row. They are a drawer's
+pair of actions (`.context-buttons`, each a `.context-action`), kept two to a row at every width.
+A view is the page's help, a file at a heading, Home, or the search results (`HelpBrowser.jsx`).
+Back steps through the panel's own history, not the browser's: the panel is not a route. A view
+Back returns to gets its scroll position back. Closing the panel forgets the history, so the top
+bar's **?** always starts on the page's help.
 
-**Contents** draws `help/README.md`'s own tree, after a link to this page's help. A page added to
-that file is in the panel in the same section and order, with nothing else to edit. Help for
-another language (#446) would be another set of files, and the contents and the search follow
-whichever set is loaded.
+**Home** is the panel's start page. It draws `help/README.md`'s own tree, after a link to this
+page's help. A page added to that file is in the panel in the same section and order, with nothing
+else to edit. Help for another language (#446) would be another set of files, and Home and the
+search follow whichever set is loaded.
 
 **Search** covers every heading of every file in `help/`, and every block of prose under one: a
 paragraph, a list item, a table row. `src/help/searchIndex.js` builds the index from the trees the
@@ -3749,7 +3757,7 @@ devices and 2,000 tombstones, the records were in 250 to 310 ms after the last k
   release. A Ctrl, Shift or middle click, and a file the bundle does not carry, follow the href.
 - **From inside a dialog**, by either route: a modal dialog makes the rest of the page inert, so the
   panel could be neither read nor reached. The help opens in a dialog of its own over that one,
-  with the same search, Back and Contents, and closing it returns to the dialog beneath.
+  with the same search, Back and Home, and closing it returns to the dialog beneath.
 
 ### The drawer is `ContextPanel`
 
@@ -3891,7 +3899,7 @@ passes `{ record: false }`, as an alert's toast does.
   the alert pill's (`useEscapeKey`, `useClickOutside`): focus moves into it as it opens, and Escape
   or its close button hands focus back to the bell.
 - **The filter.** Under the heading, sticky with it, a `SegmentedControl` offers All, Info and
-  Warnings in one outlined pill, sharing the panel's width. Each segment shows its icon and its
+  Warnings edge to edge (`fill`), sharing the panel's width. Each segment shows its icon and its
   name. Its count is in its tooltip and its accessible name ("Info, 3"), which starts with the
   visible word, so someone using voice control can say "Info" (WCAG 2.5.3, Label in Name).
   It is back on All each time the panel opens, because opening reads what the list shows: a filter
@@ -3905,9 +3913,18 @@ passes `{ record: false }`, as an alert's toast does.
   radio group pattern); with `menu`, a `role="group"` of `menuitemradio` segments for use inside a
   `role="menu"`, where each is a Tab stop like the menu's other items and Left and Right move without
   choosing. Every segment draws its icon and its `label`; an option's `count` is said after the label
-  in the tooltip and the accessible name. The chosen segment takes a sunken fill (`--bg-base`) and a
-  border, so the choice is not shown by colour alone (WCAG 1.4.1), and its icon takes the option's
-  `tone`. Tooltips are the shared bubble (`common/Tooltip.jsx`): an option's `description`, tied by
+  in the tooltip and the accessible name. Inline in a row (the time window, History's and the Audit
+  Trail's choices, the service token dialog) the segments sit in one outlined pill. With `fill`, as
+  the account menu's two switches and the notification filter set it, there is no outline and no
+  padding round the section: the segments share the pop-up's width equally between the section's
+  rules, each as tall as a menu item (`.user-popover-action`), and the focus ring is drawn inside.
+  In both the chosen segment has no outline of its own: it takes a sunken fill (`--bg-base`; on
+  History's group head, which is `--bg-base` itself, the card's) and a 2px `--accent` bar along its
+  bottom edge, so the choice is not shown by colour alone (WCAG 1.4.1). The bar is a border on
+  `::after`, which forced-colours mode keeps where it drops a fill or a shadow. It clears 3:1 on the
+  fill and on every ground the control sits on, in both themes (WCAG 1.4.11; `themeContrast.test.js`).
+  Its icon takes the option's `tone`. Tooltips are the shared bubble (`common/Tooltip.jsx`): an
+  option's `description`, tied by
   `aria-describedby`, as the Sidebar layout switch's segments are; otherwise the name with its
   count, which the label does not show; and none where the label says it all, as on the theme
   switch.
@@ -3965,18 +3982,18 @@ passes `{ record: false }`, as an alert's toast does.
   suppressed alert toasts neither firing nor resolved. A drawer that schedules, changes or ends a
   window calls `requestAlertsRefresh()`, so this tab reads at once; another tab learns of an early
   end at its next reconcile. The windows table is not in the realtime publication.
-- **A message links to what it is about.** `showToast(msg, type, { to })` takes a destination as
-  text: a path from `routes.js` or a Grafana URL. It is stored with the history entry, so the toast's
-  message and the list's row are both links (`MessageLink` in `common/Toast.jsx`). A path is a
+- **A message links to what it is about, inside the dashboard.** `showToast(msg, type, { to })`
+  takes a destination as text: a path from `routes.js`. It is stored with the history entry, so the
+  toast's message and the list's row are both links (`MessageLink` in `common/Toast.jsx`), each a
   `RouteLink`: a plain click navigates in place, and Ctrl-click or a middle click opens a new tab.
-  A Grafana address opens in a new tab with the external-link icon, and needs the browser to reach
-  `VITE_GRAFANA_URL`; no alert leads there now, since a platform alert opens its Built-in entry. Following a toast's
-  link dismisses it; a plain click on a row's link (or any click on a Grafana one) closes the list.
-  The tooltip names the page and tab (`destinationTitle`). `isSafeDestination` checks `to` as the
-  message comes in and again as the history is read back: one leading `/` (never `//`), or the
-  configured `GRAFANA_URL` followed by `/`, `?` or `#`, and no space, control character or
-  backslash, which browsers strip or read as a slash. Anything else is dropped and the entry stays
-  plain text, so nothing stored can become a `javascript:` or off-site link. This replaced
+  Following a toast's link dismisses it; a plain click on a row's link closes the list. The tooltip
+  names the page and tab (`destinationTitle`). `isSafeDestination` checks `to` as the message comes
+  in and again as the history is read back: one leading `/` (never `//`), and no space, control
+  character or backslash, which browsers strip or read as a slash. Anything else is dropped and the
+  entry stays plain text, so no message, new or stored, leads outside the dashboard: not to another
+  site, not to Grafana, and never as a `javascript:` link (`__tests__/toastLeadsInside.test.jsx`).
+  A platform alert opens its rule's entry on Automations › Built-in, the one place that links to
+  Grafana. This replaced
   `onOpen`/`openTitle`, a function the history could not store; a firing alert's toast used to open
   the pill's list, and the pill no longer takes `open`/`onOpenChange` from `App`.
 - **Every message about a record links to it** (#1019), because the list is read later, from any

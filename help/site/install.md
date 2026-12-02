@@ -229,11 +229,16 @@ certificate ([Running the server, *Install*](running-the-server.md#install) and
 git clone --branch v1.11.0 https://github.com/Harri-Llewelyn/Aber.git && cd Aber
 
 kubectl apply -f deploy/k8s/traefik-config.yaml
-kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.16.2/cert-manager.yaml
+curl -fsSLo cert-manager.yaml https://github.com/cert-manager/cert-manager/releases/download/v1.16.2/cert-manager.yaml
+echo "1d51cdecd442f1f5f89783e9e0169b95d372724da203cc75dd7a5c4e50a10ce6  cert-manager.yaml" | sha256sum -c - && kubectl apply -f cert-manager.yaml
 kubectl -n cert-manager wait --for=condition=Available deployment --all --timeout=300s
 kubectl apply -f deploy/k8s/internal-ca.yaml
 kubectl -n cert-manager wait --for=condition=Ready certificate/aber-ca --timeout=120s
 ```
+
+`sha256sum` checks that the download is the file cert-manager published, and only then is it
+applied. If it prints `FAILED`, or `curl` could not download the file, run the `curl` and
+`sha256sum` lines again.
 
 ### 5. Create the site's passwords
 

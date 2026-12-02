@@ -556,7 +556,7 @@ account, `aber_platform`, so your one Administrator can approve it:
    within about fifteen minutes of the upgrade. A site with more than ten such gateways gets ten every
    fifteen minutes.
 2. Open a gateway's drawer, and its **Health** block. The **Platform** row says which release waits,
-   such as *v1.10.0 waits for approval*. Press those words to open the pull request. A gateway that has
+   such as *v1.11.0 waits for approval*. Press those words to open the pull request. A gateway that has
    reported no health has no such row: choose **Open in the forge**, then **Pull Requests**.
 3. Read what changes, and approve it. The text links what is different between the two releases.
 4. Merge it. The appliance fetches the change within five minutes and converges within the hour. The

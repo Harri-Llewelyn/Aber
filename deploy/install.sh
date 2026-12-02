@@ -16,6 +16,10 @@
 # holds them to Chart.yaml's `version:`, the installer URL in help/site/install.md, and step 4's pin.
 ABER_VERSION=1.11.0
 CERT_MANAGER_VERSION=v1.16.2
+# The SHA-256 of that release's cert-manager.yaml, checked before it is applied. It changes with the
+# version: download the new release's cert-manager.yaml and run sha256sum on it. check-docs-drift
+# holds it to the dev loop's and the help's.
+CERT_MANAGER_SHA256=1d51cdecd442f1f5f89783e9e0169b95d372724da203cc75dd7a5c4e50a10ce6
 
 REPO_URL=https://github.com/Harri-Llewelyn/Aber
 CHART=oci://ghcr.io/harri-llewelyn/aber/aber
@@ -47,6 +51,11 @@ STEPS=10
 # A failed image download is tried this many times, this many seconds apart, before the install stops.
 PULL_TRIES=3
 PULL_PAUSE=10
+# A failed download of cert-manager's manifest is tried this many times before the install stops,
+# waiting this many seconds after the first failure and twice as long after each next one. Each try
+# is cut off after 60 s, so a GitHub that never answers stops the install in about 6 minutes.
+CERT_MANAGER_TRIES=5
+CERT_MANAGER_PAUSE=5
 
 say() { printf '%s\n' "$*"; }
 warn() { printf '\nWARNING: %s\n' "$*" >&2; }
@@ -705,6 +714,49 @@ ca_is_ready() {
   [ "$(kc get clusterissuer aber-ca -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" = True ]
 }
 
+# Downloads cert-manager's manifest to CERT_MANAGER_FILE and stops unless its SHA-256 is the pinned
+# one. A failed download is tried again (CERT_MANAGER_TRIES), each failure saying what GitHub
+# answered. A dry run downloads and checks it too: the file goes to WORK, which the exit removes.
+fetch_cert_manager() {
+  fc_url=https://github.com/cert-manager/cert-manager/releases/download/$CERT_MANAGER_VERSION/cert-manager.yaml
+  CERT_MANAGER_FILE=$WORK/cert-manager.yaml
+  fc_try=1
+  fc_pause=$CERT_MANAGER_PAUSE
+  while :; do
+    printf '  %s ' "downloading cert-manager $CERT_MANAGER_VERSION's manifest..."
+    # No --fail, so the status GitHub answered is printed; a body with any other status than 200 is
+    # neither checked nor applied.
+    fc_exit=0
+    fc_status=$(curl -sSL --connect-timeout 15 --max-time 60 -o "$CERT_MANAGER_FILE" -w '%{http_code}' "$fc_url" 2>"$WORK/curl.log") || fc_exit=$?
+    if [ "$fc_exit" = 0 ] && [ "$fc_status" = 200 ]; then
+      say "done"
+      break
+    fi
+    if [ "$fc_exit" = 0 ]; then
+      fc_why="GitHub answered with HTTP status $fc_status"
+    else
+      fc_why=$(tail -n 1 "$WORK/curl.log")
+      [ -n "$fc_why" ] || fc_why="curl exited with code $fc_exit"
+    fi
+    say "failed: $fc_why"
+    [ "$fc_try" -lt "$CERT_MANAGER_TRIES" ] || die "could not download cert-manager $CERT_MANAGER_VERSION's manifest, after $CERT_MANAGER_TRIES tries. What GitHub answered is above.
+Run the same command again once this machine can reach github.com. Or apply cert-manager by hand,
+as help/site/install.md step 4 does, then run the same command again:
+  curl -fsSLo cert-manager.yaml $fc_url
+  echo \"$CERT_MANAGER_SHA256  cert-manager.yaml\" | sha256sum -c - && kubectl apply -f cert-manager.yaml"
+    fc_try=$((fc_try + 1))
+    say "    trying again in ${fc_pause}s (try $fc_try of $CERT_MANAGER_TRIES)"
+    sleep "$fc_pause"
+    fc_pause=$((fc_pause * 2))
+  done
+  fc_sum=$(sha256sum "$CERT_MANAGER_FILE" | cut -d ' ' -f 1)
+  [ "$fc_sum" = "$CERT_MANAGER_SHA256" ] || die "cert-manager $CERT_MANAGER_VERSION's manifest is not the file that release published, so nothing was applied.
+Its SHA-256 is $fc_sum, and this installer expects $CERT_MANAGER_SHA256.
+Run the same command again. If it stops here again, something on this network changes the download,
+such as a proxy: let github.com's downloads through unchanged."
+  say "  its SHA-256 is the one this installer pins"
+}
+
 prepare_cluster() {
   step "Prepare the cluster: Traefik, cert-manager and the internal CA"
   # Traefik keeps each client's address, so sign-in limits apply per client
@@ -719,8 +771,8 @@ Aber needs the Traefik that k3s installs. 'kubectl -n kube-system get svc traefi
   fi
   # An existing cert-manager is kept, whatever its version: applying this one would replace it.
   if [ "$CLUSTER_UP" = 0 ] || ! kc get namespace cert-manager >/dev/null 2>&1; then
-    run kc apply -f "https://github.com/cert-manager/cert-manager/releases/download/$CERT_MANAGER_VERSION/cert-manager.yaml" ||
-      die "cert-manager $CERT_MANAGER_VERSION did not apply."
+    fetch_cert_manager
+    run kc apply -f "$CERT_MANAGER_FILE" || die "cert-manager $CERT_MANAGER_VERSION did not apply."
   fi
   run kc -n cert-manager wait --for=condition=Available deployment --all --timeout=300s ||
     die "cert-manager did not start within 5 minutes. 'kubectl -n cert-manager get pods' shows why."

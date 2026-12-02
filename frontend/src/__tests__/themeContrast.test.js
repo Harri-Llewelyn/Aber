@@ -118,6 +118,9 @@ describe.each(Object.keys(THEMES))('theme contrast: %s', (themeName) => {
   /** --accent-dim composited onto a ground: the fill .badge-info and .trail-badge-operational paint. */
   const accentDim = (ground) => on('var(--accent-dim)', ground)
 
+  /** The token the chosen segment's bar is drawn in: its border's colour. */
+  const segmentBar = paint('.segmented-option-checked::after', 'border-bottom').match(/var\((--[a-z0-9-]+)\)/)[1]
+
   const cases = [
     // [label, foreground token, background, threshold]
     ['--text-primary on card',       '--text-primary', card,      AA_TEXT],
@@ -251,6 +254,14 @@ describe.each(Object.keys(THEMES))('theme contrast: %s', (themeName) => {
     // its sunken fill. Both the filter and the account menu sit on --bg-card.
     ['segment name',                   tokenIn(paint('.segmented-option', 'color')),            card, AA_TEXT],
     ['chosen segment name',            tokenIn(paint('.segmented-option-checked', 'color')),    on(paint('.segmented-option-checked'), card), AA_TEXT],
+    // The chosen segment's 2px bar, the shape that marks the choice (WCAG 1.4.11): on its own fill,
+    // on the card the pop-ups and toolbars are, on a dialog's surface, and on History's group head,
+    // which is --bg-base and raises its chosen segment to a fill of its own.
+    ['chosen segment bar on its fill',       segmentBar, on(paint('.segmented-option-checked'), card), AA_LARGE],
+    ['chosen segment bar on the card',       segmentBar, card,    AA_LARGE],
+    ['chosen segment bar in a dialog',       segmentBar, surface, AA_LARGE],
+    ['chosen segment bar on a group head',   segmentBar, on(paint('.history-group-head'), base), AA_LARGE],
+    ['chosen segment bar on a group head\'s fill', segmentBar, on(paint('.history-group-head .segmented-option-checked'), base), AA_LARGE],
     // The alert counter's link to History's Alerts tab, 11px in its footer.
     ['alert history link',             tokenIn(paint('.alert-pill-history', 'color')),          card, AA_TEXT],
     // A message that links somewhere, in a toast and in the bell's list, both on --bg-card.

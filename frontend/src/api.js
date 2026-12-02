@@ -2562,6 +2562,17 @@ const apiMethods = {
     return data ?? [];
   },
 
+  /**
+   * The ids of the devices bound to one schema version, each once, from the `device_schemas` view the
+   * device list reads. Archived devices and replay lanes are among them: the caller decides which count.
+   */
+  deviceIdsOnSchema: async (schemaId) => {
+    if (!isUuid(schemaId)) return [];
+    const { data, error } = await supabase.from('device_schemas').select('device_id').eq('schema_id', schemaId);
+    if (error) throw new Error(error.message || 'Could not read the devices on the schema');
+    return [...new Set((data || []).map(row => row.device_id))];
+  },
+
   // -------------------------------------------------------------------------------------------
   // Apps that sign people in with Aber, and who has allowed each (0217). An app is one of the
   // sign-in service's OAuth clients; an approval is a person's consent to one.
@@ -4906,7 +4917,8 @@ const apiMethods = {
       if ('is_simulated' in body) patch.is_simulated = !!body.is_simulated;
       // See the devices patch: emptyToNull so clearing the field stores NULL, not ''.
       if ('description' in body) patch.description = emptyToNull(body.description);
-      // As typed: the column is NOT NULL, and gateways_sparkplug_group_format refuses '' itself.
+      // The dashboard sends none. A gateway keeps the site's group: the database refuses any other in
+      // its own words, and admits the site's. As typed: gateways_sparkplug_group_format refuses ''.
       if ('sparkplug_group' in body) patch.sparkplug_group = body.sparkplug_group ?? '';
       // Same pairing rule as devices: marking a gateway Site-Wide clears its cell. `deployment` says
       // where the connector runs; site-wide is an assertion about where the assets are.

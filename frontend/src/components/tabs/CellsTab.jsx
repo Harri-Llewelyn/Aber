@@ -265,12 +265,13 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
   // serving no devices is not empty.
   const cellIsEmpty = (c) => liveGateways(c).length === 0 && liveDevices(c).length === 0
 
-  // Lifecycle is any of its values; its counts are over what the toggles and the search let through.
+  // Lifecycle is any of its values, and each toggle a facet of one value, so every count is over
+  // what the search and the other filters let through: a toggle's number is the rows pressing it shows.
   const { rows: matchingCells, counts: facetCounts } = applyFacets(cells, [
     { key: 'lifecycle', chosen: lifecycle, values: lifecycleOf },
+    { key: 'attention', chosen: attentionOnly ? [true] : [], values: c => (cellNeedsAttention(c) ? [true] : []) },
+    { key: 'empty', chosen: emptyOnly ? [true] : [], values: c => (cellIsEmpty(c) ? [true] : []) },
   ], (c) => {
-    if (attentionOnly && !cellNeedsAttention(c)) return false
-    if (emptyOnly && !cellIsEmpty(c)) return false
     if (searchQuery) {
       const q = searchQuery.toLowerCase()
       if (!String(c.cell_id).toLowerCase().includes(q) && !c.cell_name.toLowerCase().includes(q)) return false
@@ -292,8 +293,8 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
   // Whether a row has a description, so every row keeps the line one takes.
   const described = filteredCells.some(c => c.description)
 
-  const attentionCount = cells.filter(c => !c.is_archived && cellNeedsAttention(c)).length
-  const emptyCount = cells.filter(c => !c.is_archived && cellIsEmpty(c)).length
+  const attentionCount = facetCounts.attention.get(true) ?? 0
+  const emptyCount = facetCounts.empty.get(true) ?? 0
   const activeFilterCount =
     (searchQuery ? 1 : 0) + (attentionOnly ? 1 : 0) + (emptyOnly ? 1 : 0) + (lifecycleChanged(lifecycle) ? 1 : 0)
 
@@ -380,19 +381,21 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
               width="sm"
             />
 
-            <Tooltip text="Cells containing an offline or stale gateway, or any quarantined device">
+            <Tooltip text="Cells containing an offline or stale gateway, or any quarantined device. Counted among those the other filters show.">
               <button
                 className={`btn btn-sm ${attentionOnly ? 'btn-primary' : 'btn-ghost'}`}
                 onClick={() => setAttentionOnly(v => !v)}
+                aria-pressed={attentionOnly}
               >
                 <IconShieldAlert size={13} /> Needs attention ({attentionCount})
               </button>
             </Tooltip>
 
-            <Tooltip text="Cells with no gateway and no device in service">
+            <Tooltip text="Cells with no gateway and no device in service. Counted among those the other filters show.">
               <button
                 className={`btn btn-sm ${emptyOnly ? 'btn-primary' : 'btn-ghost'}`}
                 onClick={() => setEmptyOnly(v => !v)}
+                aria-pressed={emptyOnly}
               >
                 Empty ({emptyCount})
               </button>

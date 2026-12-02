@@ -82,7 +82,7 @@ describe('a gateway', () => {
   it('says its group mismatch at the top, and nowhere under it', async () => {
     await open(remote({ observed_sparkplug_group: 'Aber' }))
     expect(warnings()).toEqual([
-      'Warning: Publishes under group Aber; registered under AberTest. Set the edge node to publish under AberTest, or change this gateway’s Sparkplug group to Aber in Edit Details.',
+      'Warning: Publishes under group Aber; registered under AberTest. Set the edge node to publish under AberTest.',
     ])
     expect(restOf()).not.toContain('Publishes under group')
     expect(drawer().querySelector('.callout')).toBeNull()

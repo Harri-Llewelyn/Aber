@@ -705,17 +705,13 @@ html, body, #root {
 .user-popover-action > span { flex: 1; min-width: 0; }
 
 /* The Theme section, between the head and the actions and ruled off from both: the Light/Dark
-   switch, a SegmentedControl, across the whole row with its two segments sharing it equally. Its
-   group is named Theme, so the section needs no visible label. */
-.user-popover-theme { padding: 8px 12px; border-bottom: 1px solid var(--border); }
-.user-popover-theme .segmented { display: flex; }
-.user-popover-theme .segmented-option { flex: 1; }
+   switch, a SegmentedControl with `fill`, edge to edge between the head's rule and its own, its two
+   segments sharing the row equally. Its group is named Theme, so the section needs no visible label. */
+.user-popover-theme { border-bottom: 1px solid var(--border); }
 
 /* The Sidebar layout section under it, laid out the same with three segments, its group named
    Sidebar layout. Each segment's tooltip says what its layout does. */
-.user-popover-sidebar { padding: 8px 12px; border-bottom: 1px solid var(--border); }
-.user-popover-sidebar .segmented { display: flex; }
-.user-popover-sidebar .segmented-option { flex: 1; }
+.user-popover-sidebar { border-bottom: 1px solid var(--border); }
 
 .user-popover-action:hover { background: var(--bg-glass); }
 .user-popover-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -3797,8 +3793,7 @@ a.summary-card { text-decoration: none; }
 .toast-msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* A message that links to what it is about (MessageLink in Toast.jsx): the toast's text and a
-   history row's. Accent text, as every link is, underlined on hover and focus; a link to Grafana
-   adds the external-link icon in the same colour. */
+   history row's. Accent text, as every link is, underlined on hover and focus. */
 .toast-link,
 .notif-item-link {
   color: var(--accent-text);
@@ -3811,7 +3806,6 @@ a.summary-card { text-decoration: none; }
 .notif-item-link:focus-visible { text-decoration: underline; }
 .toast-link:focus-visible,
 .notif-item-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
-.message-link-external { margin-left: 4px; vertical-align: -1px; }
 
 /* 24px, the WCAG 2.2 minimum target. Muted until pointed at, so the message leads. */
 .toast-dismiss {
@@ -3851,10 +3845,11 @@ a.summary-card { text-decoration: none; }
 }
 
 /* ===== Segmented control ===== */
-/* One outlined pill holding a few exclusive choices, each an icon and its name
-   (common/SegmentedControl.jsx): the notification filter and the account menu's theme switch. The
-   chosen segment takes a sunken fill and a border, so the choice does not rest on colour alone
-   (WCAG 1.4.1). */
+/* A few exclusive choices, each an icon and its name (common/SegmentedControl.jsx). Inline in a row
+   it is one outlined pill; with `fill` (.segmented-fill) it runs edge to edge. The chosen segment
+   takes a sunken fill and a 2px accent bar along its bottom edge, in place of an outline of its own,
+   so the choice does not rest on colour alone (WCAG 1.4.1). The bar clears 3:1 on the fill and on
+   every ground the control sits on (themeContrast.test.js). */
 .segmented {
   display: inline-flex;
   align-items: center;
@@ -3865,6 +3860,7 @@ a.summary-card { text-decoration: none; }
 }
 
 .segmented-option {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3872,7 +3868,7 @@ a.summary-card { text-decoration: none; }
   min-width: 34px;
   height: 24px;
   padding: 0 10px;
-  border: 1px solid transparent;
+  border: none;
   border-radius: var(--radius-pill);
   background: none;
   color: var(--text-muted);
@@ -3888,9 +3884,26 @@ a.summary-card { text-decoration: none; }
 
 .segmented-option-checked {
   background: var(--bg-base);
-  border-color: var(--border);
   color: var(--text-primary);
 }
+/* The bar: a border, so it shows in forced-colours mode, where a fill or a shadow does not. It takes
+   the segment's radius, so on a pill it follows the curve of the bottom edge. */
+.segmented-option-checked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-bottom: 2px solid var(--accent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Edge to edge (SegmentedControl `fill`): no outline and no inset, the segments sharing the row
+   equally and squared to its rules, each as tall as a menu item (.user-popover-action's padding on
+   the same 12px type). The focus ring is drawn inside, as a menu item's is, since the pop-up clips
+   anything outside. */
+.segmented-fill { display: flex; gap: 0; padding: 0; border: none; border-radius: 0; }
+.segmented-fill .segmented-option { flex: 1 1 0; min-width: 0; height: auto; padding: 9px 8px; border-radius: 0; }
+.segmented-fill .segmented-option:focus-visible { outline-offset: -2px; }
 
 .segmented-icon { display: inline-flex; }
 .segmented-label { white-space: nowrap; }
@@ -5088,11 +5101,9 @@ td > .chip-link { width: fit-content; }
   font-weight: 600;
 }
 
-/* The group filter, a SegmentedControl stretched to the panel's width with its segments evenly
-   spaced. */
-.notif-filter { padding: 0 12px 10px; }
-.notif-filter .segmented { display: flex; }
-.notif-filter .segmented-option { flex: 1; }
+/* The group filter, a SegmentedControl with `fill`, edge to edge between its own rule above and
+   the block's rule below, its segments sharing the panel's width equally. */
+.notif-filter { border-top: 1px solid var(--border); }
 
 .notif-panel-actions { display: flex; align-items: center; gap: 4px; }
 
@@ -6126,7 +6137,7 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 /* Room below the last result for its focus ring, which the scroller would clip. */
 .help-results { padding-bottom: 4px; }
 
-/* The help panel's search box, Back and Contents, kept in view over a long guide. */
+/* The help panel's search box, Back and Home, kept in view over a long guide. */
 .help-toolbar {
   position: sticky;
   top: -10px;
@@ -6140,8 +6151,9 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
   border-bottom: 1px solid var(--border);
 }
 .help-toolbar .search-input, .help-toolbar .search-input.control-lg { width: 100%; }
-.help-toolbar-nav { display: flex; gap: 6px; }
-.help-toolbar-nav .btn-sm { padding: 3px 10px; font-size: 12px; gap: 5px; }
+/* Back and Home are a drawer's pair of buttons (.context-buttons), kept two to a row at every
+   width: each label is one short word, so neither needs the grid's 200px column. */
+.help-toolbar-nav.context-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .help-back-icon { transform: scaleX(-1); }
 .help-view:focus { outline: none; }
 /* Help that did not load: the panel has already inset the view, as a card body has. */
@@ -7271,6 +7283,8 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
    right, and its five segments are tight enough to fit a phone's width on a line of their own. */
 .history-group-head > .segmented { flex-shrink: 0; margin: 3px var(--inset) 3px auto; }
 .history-group-head .segmented-option { min-width: 0; padding: 0 8px; }
+/* The row is --bg-base, the sunken fill's own colour, so the chosen segment is raised to the card's. */
+.history-group-head .segmented-option-checked { background: var(--bg-card); }
 /* The export dialog's first line: the device, the metrics and the window it exports. */
 .telemetry-export-what { margin: 0 0 12px; font-size: 13px; color: var(--text-primary); overflow-wrap: anywhere; }
 /* What the file leaves out or holds beyond the view, under the first line, closer to it than the next field. */
@@ -8884,8 +8898,6 @@ ol.gateway-steps {
 /* GATEWAYS: the list page. */
 .gateway-name-badge { margin-left: 8px; }
 .gateway-cell-warning { color: var(--warning-text); }
-/* The Edit dialog's offer of the group a gateway was last seen publishing under, below the field. */
-.gateway-group-offer { margin-top: 6px; }
 .gateway-withheld { color: var(--warning-text); }
 
 /* METRICS, SCHEMAS, VOCABULARY. The Add Metric form: fields wrap, and each carries its own flex
@@ -8970,8 +8982,6 @@ ol.gateway-steps {
    are: capitals are kept for a state. The Metrics catalogue and the schema dialogs' pickers. */
 .metric-table .table-group-label,
 .metric-picker-group .table-group-label { text-transform: none; letter-spacing: 0; font-size: 13px; }
-
-.schema-change-cell { max-width: 280px; }
 
 /* A group heading in the schema dialogs' metric pickers: the opaque band the tables' group rows use,
    pinned to the top of the list while its own metrics are in view. The label is `.table-group-label`. */

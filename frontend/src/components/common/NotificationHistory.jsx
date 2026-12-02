@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { IconBell, IconX } from './Icons'
-import { GROUP_ICONS, MessageLink, isExternalDestination, spokenPrefix, toastTone } from './Toast'
+import { GROUP_ICONS, MessageLink, spokenPrefix, toastTone } from './Toast'
 import { isPlainClick } from './RouteLink'
 import { SegmentedControl } from './SegmentedControl'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
@@ -105,10 +105,10 @@ export function NotificationHistory({ entries = [], onMarkRead, onClear }) {
     if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
   }
 
-  // A link that leaves this page closes the list: a plain click on a path, or Grafana's new tab.
-  // Ctrl-click and a middle click open a page in a new tab and leave the list where it was.
-  const followed = (to, ev) => {
-    if (isExternalDestination(to) || isPlainClick(ev)) setOpen(false)
+  // A plain click on a link leaves this page, so it closes the list. Ctrl-click and a middle click
+  // open the page in a new tab and leave the list where it was.
+  const followed = (ev) => {
+    if (isPlainClick(ev)) setOpen(false)
   }
 
   // Clear disables itself, so focus goes back to the panel rather than being dropped on the page.
@@ -167,6 +167,7 @@ export function NotificationHistory({ entries = [], onMarkRead, onClear }) {
             {entries.length > 0 && (
               <div className="notif-filter">
                 <SegmentedControl
+                  fill
                   label="Show"
                   value={filter}
                   onChange={setFilter}
@@ -202,7 +203,7 @@ export function NotificationHistory({ entries = [], onMarkRead, onClear }) {
                     <span className="notif-item-icon" aria-hidden="true"><Icon size={14} /></span>
                     <div className="notif-item-body">
                       <div className="notif-item-msg">
-                        {isSafeDestination(e.to) ? <MessageLink to={e.to} className="notif-item-link" onFollow={(ev) => followed(e.to, ev)}>{text}</MessageLink> : text}
+                        {isSafeDestination(e.to) ? <MessageLink to={e.to} className="notif-item-link" onFollow={followed}>{text}</MessageLink> : text}
                       </div>
                       <div className="notif-item-meta">
                         <Tooltip text={when.toLocaleString()}>

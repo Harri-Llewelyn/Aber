@@ -1,9 +1,9 @@
 import { compare, lastDefinition, need, problems, read, SCHEMA } from './lib.mjs';
 
-// 1b. A gateway's Sparkplug group. The Edit Gateway dialog refuses a value before saving it with
-// sparkplugGroupProblem(); the table's CHECK and ingest_record_gateway_group() refuse it in the
-// database. A character only one side refuses is a dialog that blocks a legal group, or one that
-// lets the save fail with a constraint error.
+// 1b. A gateway's Sparkplug group. The API layer words the table's CHECK refusal with
+// sparkplugGroupProblem(); the CHECK and ingest_record_gateway_group() refuse it in the database. A
+// character only one side refuses is a refusal worded as a rule the database does not hold, or one
+// left as the constraint's name.
 export default function check() {
   const js = read('frontend/src/utils/sparkplugId.js');
   const jsChars = need(js, /SPARKPLUG_GROUP_FORBIDDEN\s*=\s*'([^']+)'/, 'SPARKPLUG_GROUP_FORBIDDEN in sparkplugId.js');

@@ -662,7 +662,7 @@ async function rehearse () {
   const nodeAddress = await phase(`cluster ${CLUSTER}`, async () => {
     const address = createCluster()
     await ensureTraefikConfig()
-    ensureCertManager()
+    await ensureCertManager()
     return address
   })
   writeSiteValues(nodeAddress, hardened)

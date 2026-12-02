@@ -90,10 +90,11 @@ decommissioned machine's readings being written. The three message paths ask for
 addresses an edge node. When the pair misses, it looks the node up by `sparkplug_id` alone and
 accepts the row whatever group the message named. `gateways.sparkplug_id` is unique site-wide, so
 the group adds no identity. A mismatch can happen: each gateway's broker role grants
-`spBv1.0/+/+/<sparkplug_id>/#`, so a hand-built flow, an edited `sparkplug_group` or a host-run
-gateway configured by hand can publish under another group. The daemon accepts that traffic and
-logs `SPARKPLUG GROUP MISMATCH` once per node every five minutes, naming the group the message used
-and the group the gateway is registered under. To clear it, change one of the two so they agree.
+`spBv1.0/+/+/<sparkplug_id>/#`, so a hand-built flow or a host-run gateway configured by hand can
+publish under another group. The daemon accepts that traffic and logs `SPARKPLUG GROUP MISMATCH` once
+per node every five minutes, naming the group the message used and the group the gateway is
+registered under. To clear it, set the edge node to publish under the registered group: a gateway
+keeps the site's group (`0358`).
 `test_archived_gateway.py` holds both arms and the wording.
 
 **The group a gateway publishes under is recorded too, so the mismatch shows where an operator
@@ -2813,6 +2814,12 @@ Two groups are not executed, by decision. SendCommand's DCMD assertions (`tck-id
 daemon's one command is the rebirth NCMD. MultipleBroker's
 `tck-id-operational-behavior-host-application-multi-server-timestamp` needs a second broker, and the
 daemon connects to one.
+
+One test is started once more when it asks nothing. EdgeSessionTerminationTest sometimes misses
+its own simulated edge node's birth, and then asks none of its questions: the fault is the TCK's.
+The driver ends a test whose first prompt does not come, and starts it again. A second stall fails
+the step. A test that answered a prompt is never started again, so a fault in this daemon still
+fails at once. The harness README's section says why, and what CI keeps when it happens.
 
 ### Liveness heartbeat
 

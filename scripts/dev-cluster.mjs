@@ -57,7 +57,8 @@ import { spawn, spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import dgram from 'node:dgram'
 import dns from 'node:dns/promises'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -75,6 +76,14 @@ export const IMG_NS = 'ghcr.io/harri-llewelyn/aber'
 // The pin help/site/running-the-server.md installs (TLS, step 0). cert-manager is cluster
 // administration, installed once, not a chart dependency.
 const CERT_MANAGER_VERSION = 'v1.16.2'
+// The SHA-256 of that release's cert-manager.yaml, checked before it is applied. It changes with the
+// version: download the new release's cert-manager.yaml and run sha256sum on it. check-docs-drift
+// holds it to deploy/install.sh's and the help's.
+export const CERT_MANAGER_SHA256 = '1d51cdecd442f1f5f89783e9e0169b95d372724da203cc75dd7a5c4e50a10ce6'
+const CERT_MANAGER_URL = `https://github.com/cert-manager/cert-manager/releases/download/${CERT_MANAGER_VERSION}/cert-manager.yaml`
+// Seconds to wait after each failed download of it before the next: five tries, each cut off after
+// 60 s, so about two minutes when GitHub refuses and about 6 when it never answers.
+export const CERT_MANAGER_WAITS = [5, 10, 20, 40]
 
 // Every image the chart names, tagged exactly as it pulls them: an empty `image.tag` resolves to
 // Chart.appVersion, and any other name means the pod pulls the published image instead of this
@@ -282,15 +291,59 @@ function lbPublishes (port) {
   return capture('docker', ['port', `k3d-${CLUSTER}-serverlb`]).out.split('\n').some(l => l.startsWith(`${port}/tcp`))
 }
 
-export function ensureCertManager () {
+/**
+ * cert-manager's manifest, once its SHA-256 is `sha256`. A failed download is tried again after each
+ * of `waits` (seconds), and each failure is logged with what GitHub answered. Throws with the steps
+ * by hand once every try has failed, and with both sums when the file is not the pinned one.
+ */
+export async function fetchCertManager ({ get = fetch, pause = sleep, log = console.log,
+  sha256 = CERT_MANAGER_SHA256, waits = CERT_MANAGER_WAITS } = {}) {
+  const what = `cert-manager ${CERT_MANAGER_VERSION}'s manifest`
+  const tries = waits.length + 1
+  let manifest
+  for (let attempt = 1; ; attempt++) {
+    let answer
+    try {
+      const res = await get(CERT_MANAGER_URL, { signal: AbortSignal.timeout(60_000) })
+      if (res.ok) manifest = Buffer.from(await res.arrayBuffer())
+      else answer = `GitHub answered with HTTP status ${res.status}`
+    } catch (error) {
+      // fetch's own message is "fetch failed"; the reason (a DNS error, a reset) is its cause.
+      answer = error.cause?.message || error.cause?.code || error.message
+    }
+    if (manifest) break
+    if (attempt === tries) {
+      throw new Error(`could not download ${what}, after ${tries} tries (the last: ${answer}).\n` +
+        '  Run this again once this machine can reach github.com. Or apply cert-manager by hand, as\n' +
+        '  help/site/running-the-server.md (TLS, step 0) does, then run this again:\n' +
+        `    curl -fsSLo cert-manager.yaml ${CERT_MANAGER_URL}\n` +
+        `    echo "${CERT_MANAGER_SHA256}  cert-manager.yaml" | sha256sum -c - && kubectl apply -f cert-manager.yaml`)
+    }
+    const wait = waits[attempt - 1]
+    log(`  ${what} did not download (try ${attempt} of ${tries}): ${answer}; trying again in ${wait} s`)
+    await pause(wait * 1000)
+  }
+  const sum = createHash('sha256').update(manifest).digest('hex')
+  if (sum !== sha256) {
+    throw new Error(`${what} is not the file that release published, so nothing was applied.\n` +
+      `  Its SHA-256 is ${sum}, and CERT_MANAGER_SHA256 is ${sha256}.`)
+  }
+  return manifest
+}
+
+export async function ensureCertManager () {
   step('cert-manager and the internal CA')
   const ready = () => capture('kubectl', ['get', 'clusterissuer', 'aber-ca',
     '-o', 'jsonpath={.status.conditions[?(@.type=="Ready")].status}']).out === 'True'
   if (ready()) { console.log('  ClusterIssuer aber-ca is Ready'); return }
   if (!capture('kubectl', ['get', 'namespace', 'cert-manager']).ok) {
-    must('kubectl', ['apply', '-f',
-      `https://github.com/cert-manager/cert-manager/releases/download/${CERT_MANAGER_VERSION}/cert-manager.yaml`],
-    'cert-manager did not apply')
+    let manifest
+    try { manifest = await fetchCertManager() } catch (error) { die(error.message) }
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'aber-cert-manager-'))
+    const file = path.join(dir, 'cert-manager.yaml')
+    writeFileSync(file, manifest)
+    must('kubectl', ['apply', '-f', file], 'cert-manager did not apply')
+    rmSync(dir, { recursive: true, force: true })
   }
   // The webhook validates every Certificate and ClusterIssuer; applying the CA before it answers
   // fails as `no endpoints available for service "cert-manager-webhook"`.
@@ -708,8 +761,8 @@ export async function forwardOnFreePort (spawnAt, ms) {
 // ports are relayed instead: each host connection gets a forward of its own, opened ahead of
 // time, and a session that ends with a reset takes down only the forward it used. The relay
 // runs on this process's event loop, so whatever runs while it is open must not block that
-// loop: the suites run through `runAsync`, not `run`.
-async function openRelay (f) {
+// loop: the suites run through `runAsync`, not `run`. `spawnAt(port)` starts kubectl.
+export async function openRelay (f, spawnAt = port => spawnForward(f, port)) {
   const WARM = 3
   const ready = []
   const waiting = []
@@ -718,21 +771,24 @@ async function openRelay (f) {
   let closed = false
   const prepare = async () => {
     pending++
-    const port = await freePort()
-    const child = spawnForward(f, port)
-    live.add(child)
-    child.on('exit', () => live.delete(child))
-    const opened = await forwardReady(child)
+    let port
+    const opened = await forwardOnFreePort(at => {
+      port = at
+      const child = spawnAt(at)
+      live.add(child)
+      child.on('exit', () => live.delete(child))
+      return child
+    })
     pending--
     if (!opened.ok || closed) {
       if (!opened.ok && !closed) {
         console.error(`  ${c.red('relay')} a forward for ${f.what} (${port} -> ${f.service}:${f.remote}) did not open: ${opened.reason}`)
       }
-      child.kill()
+      opened.child?.kill()
       while (waiting.length && !pending) waiting.shift()(null)
       return
     }
-    const fw = { child, port }
+    const fw = { child: opened.child, port }
     if (waiting.length) waiting.shift()(fw); else ready.push(fw)
   }
   const fill = () => { while (!closed && ready.length + pending < WARM) prepare() }
@@ -982,7 +1038,7 @@ async function up () {
   if (!flag('no-build')) buildJobsFromEnv()
   ensureCluster()
   await ensureTraefikConfig()
-  if (tls) ensureCertManager()
+  if (tls) await ensureCertManager()
   if (flag('no-build')) {
     assertImagesPresent(version)
   } else {

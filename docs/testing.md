@@ -410,7 +410,7 @@ checks 12 and 17 compare its answers about a seeded plant with the Directory's, 
 subscriptions with what the run publishes, the meaning neither the conformance suite nor the unit
 suite can see.
 
-CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs nine jobs:
+CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs ten jobs:
 
 | Job | Covers |
 | :--- | :--- |
@@ -423,6 +423,7 @@ CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs nine jobs:
 | **upgrade-rehearsal** | `site-rehearsal upgrade` on k3d, twice (`es256`, `hs256`): the last release installed as published, its values completed by the checkout's `setup.mjs`, then `helm upgrade` to the checkout |
 | **secret-scan** | gitleaks over the history of the commit under test and the working tree, on every push (*The secret scans*, below) |
 | **static-analysis** | The other nine checks of [`docs/static-analysis.md`](static-analysis.md), ShellCheck over the shell scripts (`npm run lint:sh`) among them, in pinned containers; skipped with the end-to-end stack on a documentation-only push |
+| **ci-passed** | *CI Passed*: fails when any other job failed or was cancelled, and passes when each passed or was skipped (*CI Passed*, below) |
 
 **k8s-validation and static-analysis sit behind the `changes` gate**: most of the workflow's minutes are
 spent there, and a change that touches only documentation cannot alter what they assert. The gate fails
@@ -430,6 +431,20 @@ open, so a diff range it cannot compute runs them anyway. secret-scan runs on ev
 rehearsals have a gate of their own**: they run when what a site installs changed (the chart, the
 migrations, an image or the sources it is built from, `setup.mjs`, or the rehearsal itself), and on
 every push to main.
+
+**CI Passed** is the one check for the `main` ruleset to require, in place of naming each job. It
+waits for every other job, and runs whatever they ended. A job its gate skipped passes, and a
+failure or a cancellation fails it. Naming jobs one by one fails in three ways:
+
+- A new job is not required until someone adds it to the ruleset.
+- A renamed job leaves every pull request waiting for a check that no longer reports.
+- upgrade-rehearsal is a matrix. When it runs it reports one check per signing mode. When its gate
+  skips it, it reports one check whose name keeps `${{ matrix.signing }}`. Neither name can be
+  required without holding up the pull requests that report the other.
+
+CI Passed reads each job's result whole, the matrix's included. It runs even when a job it needs
+failed: a skipped required check would count as passed. Drift check 697 fails a job missing from
+its `needs:`, and `scripts/ci-passed.test.mjs` runs its step against each kind of result.
 
 The three k3d jobs share their failure dump, [`.github/actions/cluster-diagnostics`](../.github/actions/cluster-diagnostics/action.yml):
 each pod's current log, and for every container that restarted, how its previous run ended (reason,
@@ -684,6 +699,11 @@ against Docker Hub, a member of the set can look outdated when it is exactly the
 pins, so an "upgrade" would move this stack *off* the tested combination. They
 are grouped into one pull request held for approval, as are all major bumps. Kong 3.0 is why:
 it silently switched off every per-service Prometheus metric while leaving the scrape target green.
+
+**cert-manager is pinned by hand**, outside Renovate: `CERT_MANAGER_VERSION` and `CERT_MANAGER_SHA256`
+in `deploy/install.sh` and `scripts/dev-cluster.mjs`. On a bump, download the new release's
+`cert-manager.yaml` and run `sha256sum` on it, then update both files and the help's manual steps.
+Drift check 39 holds them together.
 
 **Renovate is self-hosted**, so no third-party app holds write access to the repository, and it
 needs a `RENOVATE_TOKEN` secret (a PAT with `repo`, or fine-grained with Contents, Pull requests and
