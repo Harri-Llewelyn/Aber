@@ -3448,7 +3448,7 @@ The charts are History's alone so far, under [Used by one page](#used-by-one-pag
 
 | Component | What it is for | Not |
 | :--- | :--- | :--- |
-| `HelpBrowser` | What the help panel shows: its search, contents and pages | |
+| `HelpBrowser` | What the help panel shows: its search, Back and Home, and its pages | |
 | `HelpLink` | A link that opens the help; `OnlineLink` and `RepoLink` leave the dashboard | A link to a page: `RouteLink` |
 | `HelpMarkdown` | Draws one help file | |
 | `HelpPanel` | The help drawer | A page's drawer: `ContextPanel` |
@@ -3686,18 +3686,20 @@ nginx sends the file gzipped (263 kB) and the browser keeps it a year (*Configur
   there is no file to fetch. A suite that reads the trees first awaits `loadHelp()`.
   `__tests__/helpLoading.test.jsx` runs the build's path, with `fetch` answering for the server.
 
-### Contents, Back and search
+### Home, Back and search
 
 The panel opens on the page's help, which follows the page as the person moves between tabs. Over
-it, a search box, **Back** and **Contents**. A view is the page's help, a file at a heading, the
-contents, or the search results (`HelpBrowser.jsx`). Back steps through the panel's own history,
-not the browser's: the panel is not a route. A view Back returns to gets its scroll position back.
-Closing the panel forgets the history, so the top bar's **?** always starts on the page's help.
+it, a search box, then **Back** and **Home**, two equal buttons sharing one row. They are a drawer's
+pair of actions (`.context-buttons`, each a `.context-action`), kept two to a row at every width.
+A view is the page's help, a file at a heading, Home, or the search results (`HelpBrowser.jsx`).
+Back steps through the panel's own history, not the browser's: the panel is not a route. A view
+Back returns to gets its scroll position back. Closing the panel forgets the history, so the top
+bar's **?** always starts on the page's help.
 
-**Contents** draws `help/README.md`'s own tree, after a link to this page's help. A page added to
-that file is in the panel in the same section and order, with nothing else to edit. Help for
-another language (#446) would be another set of files, and the contents and the search follow
-whichever set is loaded.
+**Home** is the panel's start page. It draws `help/README.md`'s own tree, after a link to this
+page's help. A page added to that file is in the panel in the same section and order, with nothing
+else to edit. Help for another language (#446) would be another set of files, and Home and the
+search follow whichever set is loaded.
 
 **Search** covers every heading of every file in `help/`, and every block of prose under one: a
 paragraph, a list item, a table row. `src/help/searchIndex.js` builds the index from the trees the
@@ -3749,7 +3751,7 @@ devices and 2,000 tombstones, the records were in 250 to 310 ms after the last k
   release. A Ctrl, Shift or middle click, and a file the bundle does not carry, follow the href.
 - **From inside a dialog**, by either route: a modal dialog makes the rest of the page inert, so the
   panel could be neither read nor reached. The help opens in a dialog of its own over that one,
-  with the same search, Back and Contents, and closing it returns to the dialog beneath.
+  with the same search, Back and Home, and closing it returns to the dialog beneath.
 
 ### The drawer is `ContextPanel`
 

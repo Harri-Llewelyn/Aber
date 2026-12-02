@@ -2,7 +2,7 @@
  * Help: the corpus the bundle carries, and the drawer. `scripts/check-docs-drift.mjs` reads the
  * directory; these read what the glob and the build-time parse produced, so a `?help` glob that
  * stops matching fails here rather than shipping an empty drawer. The walker's constructs are
- * helpMarkdown.test.jsx's, search helpSearch's, contents and Back helpContents', and the ways in
+ * helpMarkdown.test.jsx's, search helpSearch's, Home and Back helpContents', and the ways in
  * helpLinks'.
  */
 import { describe, it, expect } from 'vitest'
@@ -100,8 +100,8 @@ describe('the help drawer', () => {
 
   it('opens again on the page’s help after it closed somewhere else', () => {
     const { rerender } = render(<HelpPanel open tabId="cells" onClose={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: /Contents/ }))
-    expect(screen.getByText('Contents', { selector: '.context-panel-title *' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }))
+    expect(screen.getByText('Home', { selector: '.context-panel-title *' })).toBeInTheDocument()
     rerender(<HelpPanel open={false} tabId="cells" onClose={() => {}} />)
     rerender(<HelpPanel open tabId="cells" onClose={() => {}} />)
     expect(screen.getByText('Cells', { selector: '.context-panel-title *' })).toBeInTheDocument()

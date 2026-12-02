@@ -15,12 +15,12 @@ import { HELP_RESULT_LIMIT, searchHelp } from '../../help/searchIndex'
  * What the help panel shows, and the panel's own history of it. A view is one of:
  *   { kind: 'page' }                  the help for the page the person is on, following the page
  *   { kind: 'file', file, anchor }    a file of help/, scrolled to a heading
- *   { kind: 'contents' }              help/README.md, after a link to this page's help
+ *   { kind: 'home' }                  the start page: help/README.md, after a link to this page's help
  *   { kind: 'search', query }         the search results
  * Back steps through this history, not the browser's: the panel is not a route.
  */
 export const PAGE_VIEW = { kind: 'page' }
-const CONTENTS_VIEW = { kind: 'contents' }
+const HOME_VIEW = { kind: 'home' }
 
 export function useHelpHistory(first = PAGE_VIEW) {
   const [stack, setStack] = useState(() => [first])
@@ -35,7 +35,7 @@ const viewFile = (view, tabId) => (view.kind === 'page' ? pageHelpFile(tabId) : 
 
 /** The drawer's title for a view: the file's or the page's name, or what the view is. */
 export function viewTitle(view, tabId) {
-  if (view.kind === 'contents') return 'Contents'
+  if (view.kind === 'home') return 'Home'
   if (view.kind === 'search') return 'Search help'
   const file = viewFile(view, tabId)
   const title = helpTitle(file)
@@ -78,10 +78,10 @@ function Results({ query, results, onOpen }) {
   )
 }
 
-function Contents({ tabId, trees }) {
+function Home({ tabId, trees }) {
   const page = pageHelpFile(tabId)
   return (
-    <nav className="help-contents" aria-label="Help contents">
+    <nav className="help-contents" aria-label="Help home">
       {HELP_FILES[page] && (
         <div className="help-prose">
           <h3>This page</h3>
@@ -116,7 +116,7 @@ function NotLoaded({ failed }) {
 }
 
 /**
- * The help panel's contents: a search box, Back and Contents, then the view. The help dialog draws
+ * The help panel's contents: a search box, Back and Home, then the view. The help dialog draws
  * the same thing over a dialog, where the panel cannot be reached. A plain click on a link to a help
  * file is a step in `history`; a heading a view names is scrolled to, and a view Back returns to
  * gets its scroll position back. Opening it loads the trees if they are not in yet.
@@ -173,21 +173,21 @@ export function HelpBrowser({ history, tabId }) {
     <div className="help-browser" onClick={onClick}>
       <div className="help-toolbar">
         <SearchInput value={query} onChange={onSearch} placeholder="Search help…" ariaLabel="Search help" />
-        <div className="help-toolbar-nav">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={back} disabled={!canGoBack}>
+        <div className="help-toolbar-nav context-buttons">
+          <button type="button" className="btn btn-ghost btn-sm context-action" onClick={back} disabled={!canGoBack}>
             <IconChevronRight size={13} className="help-back-icon" />
             Back
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { if (view.kind !== 'contents') leave(CONTENTS_VIEW) }}>
+          <button type="button" className="btn btn-ghost btn-sm context-action" onClick={() => { if (view.kind !== 'home') leave(HOME_VIEW) }}>
             <IconBookOpen size={13} />
-            Contents
+            Home
           </button>
         </div>
       </div>
       <div className="help-view" ref={viewRef} tabIndex={-1}>
         {!trees ? <NotLoaded failed={failed} />
           : view.kind === 'search' ? <Results query={query} results={results} onOpen={leave} />
-            : view.kind === 'contents' ? <Contents tabId={tabId} trees={trees} />
+            : view.kind === 'home' ? <Home tabId={tabId} trees={trees} />
               : HELP_FILES[file] ? <HelpMarkdown tokens={trees[file]} />
                 : (
                   /* A page with no help file fails check-docs-drift, so this is only reachable from a

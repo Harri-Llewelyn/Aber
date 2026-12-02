@@ -6126,7 +6126,7 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 /* Room below the last result for its focus ring, which the scroller would clip. */
 .help-results { padding-bottom: 4px; }
 
-/* The help panel's search box, Back and Contents, kept in view over a long guide. */
+/* The help panel's search box, Back and Home, kept in view over a long guide. */
 .help-toolbar {
   position: sticky;
   top: -10px;
@@ -6140,8 +6140,9 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
   border-bottom: 1px solid var(--border);
 }
 .help-toolbar .search-input, .help-toolbar .search-input.control-lg { width: 100%; }
-.help-toolbar-nav { display: flex; gap: 6px; }
-.help-toolbar-nav .btn-sm { padding: 3px 10px; font-size: 12px; gap: 5px; }
+/* Back and Home are a drawer's pair of buttons (.context-buttons), kept two to a row at every
+   width: each label is one short word, so neither needs the grid's 200px column. */
+.help-toolbar-nav.context-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .help-back-icon { transform: scaleX(-1); }
 .help-view:focus { outline: none; }
 /* Help that did not load: the panel has already inset the view, as a card body has. */

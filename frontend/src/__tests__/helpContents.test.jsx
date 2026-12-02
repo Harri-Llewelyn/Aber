@@ -1,6 +1,6 @@
 /**
- * The help panel's contents view and Back. The contents are help/README.md's own tree, so a page
- * listed there is listed in the panel, in the same order and section. Back steps through the
+ * The help panel's Home view and Back. Home is help/README.md's own tree, so a page listed there is
+ * listed in the panel, in the same order and section. Back steps through the
  * panel's own history: the panel is not a route, so the browser's history never moves.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
@@ -27,15 +27,15 @@ function readmeLinks() {
   return out
 }
 
-const openContents = () => fireEvent.click(screen.getByRole('button', { name: /Contents/ }))
+const openHome = () => fireEvent.click(screen.getByRole('button', { name: 'Home' }))
 
-describe('the contents view', () => {
+describe('the Home view', () => {
   afterEach(() => { delete Element.prototype.scrollIntoView })
 
   it('starts with this page, then lists help/README.md in its own order and sections', () => {
     render(<HelpPanel open tabId="devices" onClose={() => {}} />)
-    openContents()
-    const nav = screen.getByRole('navigation', { name: 'Help contents' })
+    openHome()
+    const nav = screen.getByRole('navigation', { name: 'Help home' })
     const links = within(nav).getAllByRole('link')
     expect(links[0].textContent).toBe('Devices')
     expect(links[0].dataset.help).toBe('pages/devices')
@@ -54,13 +54,13 @@ describe('the contents view', () => {
     expect(sections['pages/site-map']).toBe('Pages')
   })
 
-  it('opens an entry in the panel, and Back returns to the contents, then to the page', () => {
+  it('opens an entry in the panel, and Back returns to Home, then to the page', () => {
     render(<HelpPanel open tabId="devices" onClose={() => {}} />)
     const back = () => screen.getByRole('button', { name: /Back/ })
     expect(back()).toBeDisabled()
-    openContents()
-    expect(screen.getByText('Contents', { selector: '.context-panel-title *' })).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Help contents' })).getByRole('link', { name: 'Build your first machine' }))
+    openHome()
+    expect(screen.getByText('Home', { selector: '.context-panel-title *' })).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Help home' })).getByRole('link', { name: 'Build your first machine' }))
     expect(screen.getByText('Build your first machine', { selector: '.context-panel-title *' })).toBeInTheDocument()
     // The tutorial's tables and commands are drawn, each command with its Copy button.
     expect(document.querySelector('.help-table-wrap table')).not.toBeNull()
@@ -68,7 +68,7 @@ describe('the contents view', () => {
     expect(screen.getAllByRole('button', { name: 'Copy' }).length).toBe(document.querySelectorAll('.help-code pre').length)
 
     fireEvent.click(back())
-    expect(screen.getByText('Contents', { selector: '.context-panel-title *' })).toBeInTheDocument()
+    expect(screen.getByText('Home', { selector: '.context-panel-title *' })).toBeInTheDocument()
     fireEvent.click(back())
     expect(screen.getByText('Devices', { selector: '.context-panel-title *' })).toBeInTheDocument()
     expect(back()).toBeDisabled()
@@ -78,8 +78,8 @@ describe('the contents view', () => {
     const push = vi.spyOn(window.history, 'pushState')
     const length = window.history.length
     render(<HelpPanel open tabId="devices" onClose={() => {}} />)
-    openContents()
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Help contents' })).getByRole('link', { name: 'Glossary' }))
+    openHome()
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Help home' })).getByRole('link', { name: 'Glossary' }))
     fireEvent.click(screen.getByRole('button', { name: /Back/ }))
     expect(push).not.toHaveBeenCalled()
     expect(window.history.length).toBe(length)
@@ -90,8 +90,8 @@ describe('the contents view', () => {
     const scrolled = vi.fn()
     Element.prototype.scrollIntoView = scrolled
     render(<HelpPanel open tabId="devices" onClose={() => {}} />)
-    openContents()
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Help contents' })).getByRole('link', { name: 'Build your first machine' }))
+    openHome()
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Help home' })).getByRole('link', { name: 'Build your first machine' }))
     const glossaryLink = document.querySelector('.help-view a[data-help^="guides/glossary#"]')
     const anchor = glossaryLink.dataset.help.split('#')[1]
     fireEvent.click(glossaryLink)
