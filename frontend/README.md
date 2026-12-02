@@ -3965,18 +3965,18 @@ passes `{ record: false }`, as an alert's toast does.
   suppressed alert toasts neither firing nor resolved. A drawer that schedules, changes or ends a
   window calls `requestAlertsRefresh()`, so this tab reads at once; another tab learns of an early
   end at its next reconcile. The windows table is not in the realtime publication.
-- **A message links to what it is about.** `showToast(msg, type, { to })` takes a destination as
-  text: a path from `routes.js` or a Grafana URL. It is stored with the history entry, so the toast's
-  message and the list's row are both links (`MessageLink` in `common/Toast.jsx`). A path is a
+- **A message links to what it is about, inside the dashboard.** `showToast(msg, type, { to })`
+  takes a destination as text: a path from `routes.js`. It is stored with the history entry, so the
+  toast's message and the list's row are both links (`MessageLink` in `common/Toast.jsx`), each a
   `RouteLink`: a plain click navigates in place, and Ctrl-click or a middle click opens a new tab.
-  A Grafana address opens in a new tab with the external-link icon, and needs the browser to reach
-  `VITE_GRAFANA_URL`; no alert leads there now, since a platform alert opens its Built-in entry. Following a toast's
-  link dismisses it; a plain click on a row's link (or any click on a Grafana one) closes the list.
-  The tooltip names the page and tab (`destinationTitle`). `isSafeDestination` checks `to` as the
-  message comes in and again as the history is read back: one leading `/` (never `//`), or the
-  configured `GRAFANA_URL` followed by `/`, `?` or `#`, and no space, control character or
-  backslash, which browsers strip or read as a slash. Anything else is dropped and the entry stays
-  plain text, so nothing stored can become a `javascript:` or off-site link. This replaced
+  Following a toast's link dismisses it; a plain click on a row's link closes the list. The tooltip
+  names the page and tab (`destinationTitle`). `isSafeDestination` checks `to` as the message comes
+  in and again as the history is read back: one leading `/` (never `//`), and no space, control
+  character or backslash, which browsers strip or read as a slash. Anything else is dropped and the
+  entry stays plain text, so no message, new or stored, leads outside the dashboard: not to another
+  site, not to Grafana, and never as a `javascript:` link (`__tests__/toastLeadsInside.test.jsx`).
+  A platform alert opens its rule's entry on Automations › Built-in, the one place that links to
+  Grafana. This replaced
   `onOpen`/`openTitle`, a function the history could not store; a firing alert's toast used to open
   the pill's list, and the pill no longer takes `open`/`onOpenChange` from `App`.
 - **Every message about a record links to it** (#1019), because the list is read later, from any

@@ -93,8 +93,8 @@ describe('where a platform alert leads', () => {
 /**
  * A source scan, because the failure is somebody adding a link to Grafana for an alert: the one place
  * that builds such an address is the Built-in tab: the rule's drawer (its View in Grafana) and the
- * notice for a uid no built-in rule has, besides constants.js, which defines the function. The words "Open in Grafana" are left to Toast.jsx, which words any message
- * whose destination is outside the app; no alert produces one now.
+ * notice for a uid no built-in rule has, besides constants.js, which defines the function. No
+ * message leads outside the dashboard, so nothing words "Open in Grafana".
  */
 describe('nothing else builds a Grafana address for a platform alert', () => {
   const SRC = path.resolve(__dirname, '..')
@@ -124,9 +124,9 @@ describe('nothing else builds a Grafana address for a platform alert', () => {
     expect(writers).toEqual(['constants.js'])
   })
 
-  it('words "Open in Grafana" only where a message\'s outside destination is worded', () => {
+  it('words "Open in Grafana" nowhere', () => {
     const wording = files.filter(([, text]) => /Open in Grafana/.test(text)).map(([f]) => f)
-    expect(wording).toEqual(['components/common/Toast.jsx'])
+    expect(wording).toEqual([])
   })
 
   it('has the drawer say View in Grafana, and the notice offer it only while Grafana evaluates the built-ins', () => {

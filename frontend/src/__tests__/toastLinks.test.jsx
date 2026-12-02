@@ -4,15 +4,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ToastStack, destinationTitle } from '../components/common/Toast'
 import { NotificationHistory } from '../components/common/NotificationHistory'
 import { useToast, readStoredHistory, isSafeDestination, HISTORY_STORAGE_KEY } from '../hooks/useToast'
-import { GRAFANA_URL, grafanaAlertUrl } from '../constants'
 import { tabUrl, unmappedMetricsUrl } from '../routes'
 
 /**
  * A message links to what it is about. What is pinned: `showToast(..., { to })` takes a path from
- * routes.js or a Grafana URL and nothing else, on the way in and again on the way out of storage;
- * the toast and its history row become links, in-app ones through RouteLink and Grafana in a new
- * tab; following a toast's link dismisses it; a plain click on a row's link closes the list; and
- * the quarantine and export messages carry their destinations.
+ * routes.js and nothing else, on the way in and again on the way out of storage; the toast and its
+ * history row become links through RouteLink; following a toast's link dismisses it; a plain click
+ * on a row's link closes the list; and the quarantine and export messages carry their destinations.
  */
 
 let hook
@@ -35,10 +33,7 @@ describe('isSafeDestination', () => {
   it.each([
     '/devices/quarantine',
     '/metrics?unmapped=1',
-    '/devices?search=dev123',
-    grafanaAlertUrl({ alert_name: 'Spindle Overtemperature' }),
-    `${GRAFANA_URL}/alerting/list`,
-    GRAFANA_URL
+    '/devices?search=dev123'
   ])('takes %s', (to) => {
     expect(isSafeDestination(to)).toBe(true)
   })
@@ -51,7 +46,6 @@ describe('isSafeDestination', () => {
     ['a tab the browser strips', '/\t/evil.example'],
     ['a newline', '/devices\n'],
     ['another site', 'https://evil.example/alerting'],
-    ['a host that only starts with Grafana\'s', `${GRAFANA_URL}.evil.example/x`],
     ['a relative path', 'devices'],
     ['an empty string', ''],
     ['a number', 42],
@@ -90,12 +84,9 @@ describe('showToast with a destination', () => {
 describe('the stored destination, read back', () => {
   const store = (entries) => window.sessionStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(entries))
 
-  it('keeps an in-app path and a Grafana URL', () => {
-    store([
-      { id: 2, msg: 'Spindle Overtemperature', type: 'error', group: 'warning', to: grafanaAlertUrl({ alert_name: 'Spindle Overtemperature' }), at: 2 },
-      { id: 1, msg: 'New device', type: 'info', to: '/devices/quarantine', at: 1 }
-    ])
-    expect(readStoredHistory().map(e => e.to)).toEqual([grafanaAlertUrl({ alert_name: 'Spindle Overtemperature' }), '/devices/quarantine'])
+  it('keeps an in-app path', () => {
+    store([{ id: 1, msg: 'New device', type: 'info', to: '/devices/quarantine', at: 1 }])
+    expect(readStoredHistory().map(e => e.to)).toEqual(['/devices/quarantine'])
   })
 
   it('drops one that fails the check, and keeps the entry as plain text', () => {
@@ -138,27 +129,15 @@ describe('a toast with a destination', () => {
     expect(window.location.pathname).toBe('/site-map')
   })
 
-  it('opens Grafana in a new tab, marked as leaving the dashboard', () => {
-    render(<Harness />)
-    act(() => { hook.showToast('Belt Slip', 'warning', { group: 'alert', to: grafanaAlertUrl({ alert_name: 'Belt Slip' }), record: false }) })
-    const link = screen.getByRole('link', { name: /Belt Slip/ })
-    expect(link).toHaveAttribute('target', '_blank')
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(link).toHaveAccessibleName(/opens Grafana in a new tab/)
-    expect(link.querySelector('.message-link-external')).toBeTruthy()
-  })
-
   it('names the page and the tab it goes to', () => {
     expect(destinationTitle('/devices/quarantine')).toBe('Go to Devices › Quarantine')
     expect(destinationTitle('/metrics?unmapped=1')).toBe('Go to Metrics')
     expect(destinationTitle('/cold-storage')).toBe('Go to Cold Storage')
-    expect(destinationTitle(grafanaAlertUrl({ alert_name: 'x' }))).toBe('Open in Grafana, in a new tab')
   })
 })
 
 describe('a history row with a destination', () => {
   const rows = [
-    { id: 2, msg: 'Spindle Overtemperature', type: 'error', group: 'warning', to: grafanaAlertUrl({ alert_name: 'Spindle Overtemperature' }), at: Date.now(), read: true, count: 1 },
     { id: 1, msg: 'New device', type: 'info', group: 'info', to: '/devices/quarantine', at: Date.now(), read: true, count: 1 }
   ]
   const openList = () => {
@@ -181,15 +160,6 @@ describe('a history row with a destination', () => {
     fireEvent.click(within(panel).getByRole('link', { name: /New device/ }), { ctrlKey: true })
     expect(window.location.pathname).toBe('/site-map')
     expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeInTheDocument()
-  })
-
-  it('opens a Grafana rule in a new tab and closes the list', () => {
-    const panel = openList()
-    const link = within(panel).getByRole('link', { name: /Spindle Overtemperature/ })
-    expect(link).toHaveAttribute('href', grafanaAlertUrl({ alert_name: 'Spindle Overtemperature' }))
-    expect(link).toHaveAttribute('target', '_blank')
-    fireEvent.click(link)
-    expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull()
   })
 })
 
