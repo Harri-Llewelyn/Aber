@@ -662,7 +662,8 @@ instead.
 - **A held act is greyed.** `ActionButton` adds `btn-disabled` whenever it is disabled and not
   pending, as it does for `permitted={false}`. A pending one keeps `btn-loading`, which stays
   legible. A `.btn` with the `disabled` attribute alone takes the same greyed look from `App.css`,
-  unless it is `btn-loading`.
+  unless it is `btn-loading`. Pointing at a greyed button changes nothing: no variant takes its
+  hover colour.
 
 Two kinds of dialog explain themselves another way:
 
@@ -3700,8 +3701,9 @@ it, a search box, then **Back** and **Home**, two equal buttons sharing one row.
 pair of actions (`.context-buttons`, each a `.context-action`), kept two to a row at every width.
 A view is the page's help, a file at a heading, Home, or the search results (`HelpBrowser.jsx`).
 Back steps through the panel's own history, not the browser's: the panel is not a route. A view
-Back returns to gets its scroll position back. On the first view Back is greyed, and its tooltip
-says "Nothing to go back to yet". Closing the panel forgets the history, so the top
+Back returns to gets its scroll position back. On the first view Back is greyed and
+`aria-disabled`, as the Audit Trail drawer's step buttons are, so its tooltip, "Nothing to go back to
+yet", shows to the pointer and the keyboard. Closing the panel forgets the history, so the top
 bar's **?** always starts on the page's help.
 
 **Home** is the panel's start page. It draws `help/README.md`'s own tree, after a link to this

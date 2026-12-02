@@ -1,7 +1,8 @@
 /**
  * A `.btn` that cannot be pressed looks it. The `disabled` attribute alone takes the greyed look
  * `.btn-disabled` gives (App.css), except on a pending button, which keeps `btn-loading` and stays
- * legible. The help panel's Back is one: disabled on the first view, with its reason as its tooltip.
+ * legible. The help panel's Back on the first view takes the look too, `aria-disabled` so that it
+ * keeps its Tab stop and its tooltip can say why.
  * frontend/README.md, "A held act is greyed".
  */
 import React from 'react'
@@ -58,6 +59,28 @@ describe('a disabled .btn', () => {
     expect(cursor).toBe('wait')
   })
 
+  // jsdom has no pointer, so the hover rules are read from the stylesheet: each variant whose hover
+  // changes a colour is given its resting colour back while it is greyed.
+  it('changes nothing when pointed at: each variant keeps its resting colours', () => {
+    const css = sheet.textContent
+    const rule = (selector) => {
+      // The rule whose selector is the whole line, not one ending in it.
+      const at = css.indexOf(`\n${selector} {`)
+      expect(at, selector).toBeGreaterThanOrEqual(0)
+      return css.slice(at, css.indexOf('}', at))
+    }
+    const value = (body, prop) => body.match(new RegExp(`(?:^|[\\s{;])${prop}:\\s*([^;]+);`))?.[1].trim()
+    const greyed = (variant) => rule(`${variant}:is(.btn-disabled, :disabled:not(.btn-loading)):hover`)
+    for (const [variant, props] of [['.btn-ghost', ['color', 'border-color']], ['.btn-icon', ['color', 'background']], ['.btn-danger.btn-danger-reveal', ['color', 'background']]]) {
+      const rest = rule(variant)
+      for (const prop of props) {
+        const resting = value(rest, prop) ?? value(rest, 'border')?.split(' ').slice(2).join(' ')
+        expect(value(greyed(variant), prop), `${variant} ${prop}`).toBe(resting)
+      }
+    }
+    expect(value(greyed('.btn-danger'), 'background')).toBe(value(rule('.btn-danger'), 'background'))
+  })
+
   it('leaves an enabled one as it was', () => {
     render(<button type="button" className="btn btn-ghost">Home</button>)
     expect(look(screen.getByRole('button'))).toEqual({ opacity: '1', cursor: 'pointer', filter: 'none' })
@@ -69,22 +92,38 @@ describe("the help panel's Back", () => {
 
   it('is greyed on the first view, and its tooltip says why', () => {
     render(<HelpPanel open tabId="devices" onClose={() => {}} />)
-    expect(back()).toBeDisabled()
+    expect(back()).toHaveAttribute('aria-disabled', 'true')
+    // Not `disabled`: React drops the pointer's arrival on a disabled button, and it takes no focus,
+    // so its tooltip would never show.
+    expect(back()).not.toHaveAttribute('disabled')
     expect(look(back())).toEqual(GREYED)
     expect(back()).toHaveAccessibleDescription('Nothing to go back to yet')
     // Home beside it can always be pressed.
     expect(look(screen.getByRole('button', { name: 'Home' })).opacity).toBe('1')
   })
 
+  it('shows its tooltip to the keyboard and the pointer, and a press does nothing', async () => {
+    render(<HelpPanel open tabId="devices" onClose={() => {}} />)
+    fireEvent.focus(back())
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Nothing to go back to yet')
+    fireEvent.blur(back())
+    fireEvent.mouseEnter(back())
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Nothing to go back to yet')
+
+    fireEvent.click(back())
+    expect(screen.getByText('Devices', { selector: '.context-panel-title *' })).toBeInTheDocument()
+    expect(back()).toHaveAttribute('aria-disabled', 'true')
+  })
+
   it('looks pressable, with no tooltip, once there is a view to go back to', () => {
     render(<HelpPanel open tabId="devices" onClose={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Home' }))
-    expect(back()).toBeEnabled()
+    expect(back()).not.toHaveAttribute('aria-disabled')
     expect(look(back()).opacity).toBe('1')
     expect(back()).not.toHaveAccessibleDescription()
 
     fireEvent.click(back())
-    expect(back()).toBeDisabled()
+    expect(back()).toHaveAttribute('aria-disabled', 'true')
     expect(back()).toHaveAccessibleDescription('Nothing to go back to yet')
   })
 })
