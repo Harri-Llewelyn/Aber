@@ -2815,6 +2815,12 @@ daemon's one command is the rebirth NCMD. MultipleBroker's
 `tck-id-operational-behavior-host-application-multi-server-timestamp` needs a second broker, and the
 daemon connects to one.
 
+One test is started once more when it asks nothing. EdgeSessionTerminationTest sometimes misses
+its own simulated edge node's birth, and then asks none of its questions: the fault is the TCK's.
+The driver ends a test whose first prompt does not come, and starts it again. A second stall fails
+the step. A test that answered a prompt is never started again, so a fault in this daemon still
+fails at once. The harness README's section says why, and what CI keeps when it happens.
+
 ### Liveness heartbeat
 
 `INGESTION_HEALTH_FILE` (unset by default, which is a no-op) makes the daemon touch that file every
