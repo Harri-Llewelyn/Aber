@@ -122,7 +122,7 @@ describe('SegmentedControl as a radio group', () => {
     expect(dark.querySelector('.segmented-icon')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('marks the choice with a class that fills and borders it, and gives a segment its tone', () => {
+  it('marks the choice with a class that fills it and bars it, and gives a segment its tone', () => {
     render(<Controlled initial="warning" />)
     expect(radio('Warnings, 1')).toHaveClass('segmented-option', 'segmented-option-checked', 'signal-tone-warning')
     expect(radio('All, 4')).not.toHaveClass('segmented-option-checked')
@@ -179,15 +179,15 @@ describe('the stylesheet', () => {
     expect(rule('.segmented-option')).toMatch(/gap:\s*5px/)
   })
 
-  it('stretches the filter and the theme switch across their rows, sharing them equally', () => {
-    for (const row of ['.notif-filter', '.user-popover-theme']) {
-      expect(rule(`${row} .segmented`)).toMatch(/display:\s*flex/)
-      expect(rule(`${row} .segmented-option`)).toMatch(/flex:\s*1/)
-    }
+  it('stretches a filling switch across its row, sharing it equally', () => {
+    expect(rule('.segmented-fill')).toMatch(/display:\s*flex/)
+    expect(rule('.segmented-fill .segmented-option')).toMatch(/flex:\s*1 1 0/)
   })
 
-  it('gives the theme section no indent for a label it no longer has', () => {
-    expect(rule('.user-popover-theme')).toMatch(/padding:\s*8px 12px;/)
+  it('gives the filter\'s, the theme\'s and the sidebar layout\'s sections no padding, so the switch runs edge to edge', () => {
+    for (const section of ['.notif-filter', '.user-popover-theme', '.user-popover-sidebar']) {
+      expect(rule(section)).not.toMatch(/padding/)
+    }
   })
 
   it('rules the theme section off from the actions under it', () => {

@@ -430,7 +430,7 @@ function UserMenu({
               setting as Profile > Appearance. The menu stays open on it, since its result is
               visible behind the menu, and closes on the actions below. */}
           <div className="user-popover-theme">
-            <SegmentedControl menu label="Theme" value={theme} onChange={onChangeTheme} options={THEME_SEGMENTS} />
+            <SegmentedControl menu fill label="Theme" value={theme} onChange={onChangeTheme} options={THEME_SEGMENTS} />
           </div>
 
           {/* The rail's three behaviours, the same setting as Profile > Appearance, under the theme
@@ -439,6 +439,7 @@ function UserMenu({
           <div className="user-popover-sidebar">
             <SegmentedControl
               menu
+              fill
               label="Sidebar layout"
               value={layout.id}
               onChange={onChangeSidebarMode}
