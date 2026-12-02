@@ -35,23 +35,24 @@ email, which goes to the people in the roles you choose.
 
 **To set up the webhook** (an Administrator):
 
-1. Select **Set up the webhook** at the right of the toolbar.
+1. Select **Set Up the Webhook** at the right of the toolbar.
 2. Type the address the receiver gave you. It is stored in the vault and never shown again.
 3. Under **Allowed Hosts**, list the address's host, such as `hooks.example.net`. The dialog offers
    to add it for you.
 4. Select **Save Webhook**.
-5. Select **Issue signing key**, then **Issue Key**. Copy the key into the receiver: it is shown
+5. Select **Issue Signing Key**, then **Issue Key**. Copy the key into the receiver: it is shown
    once.
-6. Select **Send a test**. A toast says how it went, and the delivery log gets a row.
+6. Select **Send a Test**. A toast says how it went. Select the toast to open **Delivery Log** at the
+   test's row.
 
 **To set up email** (an Administrator):
 
 1. Check the page does not say that email cannot be sent yet. If it does, your site has no mail
    relay. The person who runs Aber sets one in the deployment, the same one that sends password
    resets.
-2. Select **Set up email** at the right of the toolbar.
+2. Select **Set Up Email** at the right of the toolbar.
 3. Tick the roles to tell, then select **Save Email**. Nobody is emailed until you tick one.
-4. Select **Email a test**. It sends one message to your own address, and a toast says how it went.
+4. Select **Email a Test**. It sends one message to your own address, and a toast says how it went.
 
 Everyone with a ticked role who has an email address on their account is emailed. The lowest severity
 emailed is a row of the table below, **Lowest severity emailed**. A message is sent when an alert
@@ -74,11 +75,12 @@ Administrator.
 - **No alert about a machine identity's token is sent to the webhook.** Only an Administrator can see
   those, and the webhook's readers are not known.
 - **Each message is signed** with the signing key, so the receiver can check it came from this site.
-  **Rotate signing key** makes a new one, and the old one stops working at once. Give the receiver the
+  **Rotate Signing Key** makes a new one, and the old one stops working at once. Give the receiver the
   new key straight away.
 
-**The delivery log** lists the newest 50 messages, newest first, for every role. Each row says when
-it was queued, what it was about and what became of it:
+**Delivery Log**, at the right of the toolbar, opens the newest 50 messages, newest first, for every
+role. It reads them again every 30 seconds while it is open. Each row says when it was queued, what
+it was about and what became of it:
 
 - **Sent**: the receiver accepted it. For an email, it says how many people the mail relay took it
   for. The log never shows an address.
@@ -89,8 +91,16 @@ it was queued, what it was about and what became of it:
 - **Last error** says why a post or an email failed, such as an answer that was not a success, a
   redirect, a host that is not allowed, or a mail relay that refused it. It never shows an address.
 
-Only an Administrator sees the toolbar and the webhook's allowed hosts. Every role sees who is
-emailed, the lowest severities, the reminder interval and the log.
+**The button warns** while any of the newest 50 failed. It turns amber, with a triangle and the
+number failed, such as **Delivery Log (2)**. Point at it to read how many in words.
+
+**To sort the log**, select the heading of **Time**, **Event**, **Channel** or **Outcome**. Select it
+again to reverse the order, and a third time for newest first. Outcome puts **Failed** first. A sort
+orders the newest 50 only. In a narrow window the Event, Channel and Attempts columns are hidden, and
+each alert shows its event and channel under it.
+
+Only an Administrator sees the toolbar's other buttons and the webhook's allowed hosts. Every role
+sees **Delivery Log**, who is emailed, the lowest severities and the reminder interval.
 
 ## What the states mean
 

@@ -492,6 +492,7 @@ a lead under them. `dialogFooters.test.js` and drift check 612 read every dialog
 | New, Add, Register | `IconPlus` |
 | Upload | `IconUpload` |
 | Export | `IconDownload` |
+| Delivery Log, a viewer of a log | `IconClipboardList` |
 
 ### A dialog keeps its buttons in view
 
@@ -1445,8 +1446,8 @@ writes the key when the dialog saves, before archiving is switched on, and names
 
 A settings row holds a string, a number, a boolean or JSON, and the webhook needs more:
 `NotificationsPanel` (`components/tabs/NotificationsPanel.jsx`) wraps the category's table, which
-keeps its header row, with a toolbar above it and the delivery log below it. The toolbar is an
-Administrator's, as every change on Settings is; anyone else is told whose it is and reads the log.
+keeps its header row, with a toolbar above it. The toolbar is an Administrator's, as every change on
+Settings is; anyone else is told whose it is. Its last button, **Delivery Log**, is every role's.
 
 - **`WebhookModal`** holds the address, a `CredentialField` as the destination dialogs' keys are, and
   the allowed hosts, so `notifications.webhook_allowed_hosts` is left out of the table
@@ -1454,18 +1455,29 @@ Administrator's, as every change on Settings is; anyone else is told whose it is
   address, and an address whose host is not listed is said while it is typed.
 - **`SigningKeyModal`** shows the key once, as `ServiceTokenModal` shows a machine identity's token:
   asked first, revealed with a copy button, gone on close. Rotating says the old key stops at once.
-- **Send a test** queues the message through `queue_test_notification()`, since the dispatcher is
+- **Send a Test** queues the message through `queue_test_notification()`, since the dispatcher is
   never reachable from a browser, and reads its log row each second until it has left `pending`.
-- **The delivery log** polls every 30 seconds, as Backups does. Each outcome is a word in its badge,
-  and a long subject or error is cut and slides on hover (`OverflowText`).
+  Its toast links to the log at that row (`deliveryLogUrl(id)`).
+- **The delivery log is a dialog**, `DeliveryLogModal`, not a section under the table: it is not a
+  setting, and it was the longest thing on the tab. Its address is `?log=1`, and `&delivery=<id>`
+  highlights a row as `?setting=` highlights a setting (`setting-row-found`). The tab reads the log
+  once as it opens and after each test, for the button's count; the dialog reads it every 30 seconds
+  while open, as Backups polls. It sorts by Time, Event, Channel and Outcome in the browser
+  (`useLocalSortableRows`), as the token inventory does: a sort orders the newest 50 only.
+- **Delivery Log warns while messages are failing**, as Change Webhook and Change Email warn while
+  nothing can be sent: `btn-warning`, the number among the newest 50 whose state is `dead`, and a
+  tooltip that says so. Each outcome in the dialog is a word in its badge, and a long subject or
+  error is cut and slides on hover (`OverflowText`). The table fits the dialog (`table-fit`): below
+  700px Event, Channel and Attempts give way, and the Alert cell takes the event and the channel as
+  a second line in every row.
 - **`notifications.webhook_min_severity`** is a choice in its row, from `SETTING_OPTIONS`
   (`utils/notifications.js`), which mirror check 58 holds to the database's guard.
-- **Email has the webhook's layout.** The toolbar adds **Set up email** (a warning while no role is
-  told or the site has no relay, **Change email** after) and **Email a test**. **`EmailModal`** ticks
+- **Email has the webhook's layout.** The toolbar adds **Set Up Email** (a warning while no role is
+  told or the site has no relay, **Change Email** after) and **Email a Test**. **`EmailModal`** ticks
   the roles told, in the dashboard's order (`PERSON_ROLES`), and saves
   `notifications.email_roles`, which is left out of the table (`EMAIL_DIALOG_KEYS`) as the hosts are.
   A save that changes no role sends nothing. `notifications.email_min_severity` is a choice in its row.
-  **Email a test** queues `queue_test_email_notification()` and toasts how it went, in the
+  **Email a Test** queues `queue_test_email_notification()` and toasts how it went, in the
   dispatcher's words.
 - **Every role reads who is emailed.** A line under the toolbar names the roles told, or says nobody is
   yet, and a warning above it says in words when the site cannot send: the relay and the sender are

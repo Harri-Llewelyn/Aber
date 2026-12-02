@@ -1,5 +1,5 @@
 /**
- * Settings › Notifications: the delivery log's Alert and Last error cells cut their words to one line,
+ * Settings › Notifications: the delivery log dialog's Alert and Last error cells cut their words to one line,
  * and their tooltip carries the whole of them. The tooltip repeats the words, so it does not describe
  * the cell as well: a screen reader hears them once.
  */
@@ -46,7 +46,8 @@ describe('the delivery log\'s cut cells', () => {
     ['Last error', 'The receiver answered 503.'],
   ])('%s shows its whole text in a tooltip that does not describe the words it repeats', async (_, text) => {
     await act(async () => { render(<SettingsTab showToast={vi.fn()} readOnly />) })
-    const table = (await screen.findByText('Delivery log')).closest('section').querySelector('table')
+    fireEvent.click(await screen.findByRole('button', { name: 'Delivery Log' }))
+    const table = await within(screen.getByRole('dialog', { name: 'Delivery Log' })).findByRole('table')
     const cut = within(table).getByText(text).closest('.notification-log-cut')
     expect(cut).not.toHaveAttribute('aria-describedby')
     expect(cut).toHaveAccessibleDescription('')

@@ -29,6 +29,7 @@ const TABLES = {
   },
   'components/common/SiteVocabularyPanel.jsx': { sortable: 1 },
   'components/modals/AssetConfigModal.jsx': { sortable: 2 },
+  'components/modals/DeliveryLogModal.jsx': { sortable: 1 },
   'components/modals/StartPlaybackModal.jsx': {
     sortable: 0,
     fixed: ['A form: each device in the capture, in the capture\'s order, mapped onto a target device.']
@@ -81,10 +82,6 @@ const TABLES = {
   'components/tabs/HistoryTab.jsx': { sortable: 4 },
   'components/tabs/MachineIdentityDrawer.jsx': { sortable: 1 },
   'components/tabs/MetricsTab.jsx': { sortable: 4 },
-  'components/tabs/NotificationsPanel.jsx': {
-    sortable: 0,
-    fixed: ['The delivery log: the newest 50 messages, newest first, as the server returns them up to a limit: a sort in the browser would sort only the rows on screen.']
-  },
   'components/tabs/PeopleSection.jsx': { sortable: 1 },
   'components/tabs/ProfileTab.jsx': {
     sortable: 0,
