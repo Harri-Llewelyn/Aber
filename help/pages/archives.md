@@ -69,7 +69,7 @@ The **Archived** tab lists the areas, cells, gateways and devices taken out of s
 
 Taking something out of service has two steps. Archiving is the step you can undo. The record, its history and its identifiers are all kept, but nothing that reads the live plant counts it any more. Deleting is the second step, and this page is the only place it happens.
 
-Select a row to open its panel. It shows what an active entity's panel does, and when the entity was archived. Its actions are:
+Select a row to open its panel. It shows what an active entity's panel does. The panel of an entity someone archived also says when. A replaced schema version's panel says why instead, as below. Its actions are:
 
 - **Restore** puts an entity back into service with the identifiers it already had. That is why Aber archives things rather than deleting them. A machine back from a rebuild returns as itself, and everything that ever pointed at it still works. A device's replay lanes come back with it. A device archived while it was held in Quarantine goes back to the Quarantine tab.
 - **View in** and the name of a page opens the entity on that page, with the page's lifecycle filter on **Archived**. **View in Audit Trail** opens its history, for a role that may read it.
@@ -86,7 +86,7 @@ Select a row to open its panel. It shows what an active entity's panel does, and
 
 Archiving an area changes nothing beneath it. Its cells stay filed in it, and every topic under its name keeps that name. The Site Map leaves it off unless archived areas are shown there. Only deleting an area takes its cells out of it.
 
-**A schema version under Schema Versions** was archived when a newer version of its schema was published. Nobody archived it here, so it has no **Restore**, no **Permanent Delete** and no auto-purge: its panel says so. Its **Archived At** and **Auto-Purge** read **—**. It stays as the record of what that version said. **View in Schemas** opens it on the Schemas page, with the archived versions shown.
+**A schema version under Schema Versions** was archived when a newer version of its schema was published. Nobody archived it here, so it has no **Restore**, no **Permanent Delete** and no auto-purge: its panel says so. In the table, its **Archived At** and **Auto-Purge** read **—**. It stays as the record of what that version said. **View in Schemas** opens it on the Schemas page, with the archived versions shown.
 
 Its panel's **Devices** lists the devices in service still on that version. Each opens on the Devices page. Quarantined, archived and replay-lane devices are not listed. Past six, **and N more** opens the Devices page on every device still on that version. With none, the panel has no **Devices**.
 
