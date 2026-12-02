@@ -184,7 +184,7 @@ why the rest stand. Repeat that run after a change to a hot path rather than tru
 
 GitHub refuses a change to `main`, to a maintenance branch or to a release tag that breaks these
 rules. Three rulesets hold them, under *Settings → Rules → Rulesets*, with a few settings beside
-them. Each rule is followed by its reason.
+them. Where a rule is a choice, its reason follows it.
 
 **The `main` ruleset** covers the default branch:
 
