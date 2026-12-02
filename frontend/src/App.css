@@ -2720,19 +2720,33 @@ td.row-actions, th.row-actions {
 
 .btn-sm { padding: 6px 12px; font-size: 13px; }
 
-/* A button that cannot go ahead: not permitted, or held until a form is complete. ActionButton adds
-   it whenever it is disabled and not pending; the `disabled` attribute alone changes nothing here. */
-.btn-disabled {
+/* A button that cannot go ahead: not permitted, held by other work, or with nothing to act on yet.
+   ActionButton adds `.btn-disabled` whenever it is disabled and not pending. A `.btn` with the
+   `disabled` attribute alone looks the same, except a pending one (`.btn-loading`), which has to
+   stay legible. */
+.btn-disabled,
+.btn:disabled:not(.btn-loading) {
   opacity: 0.45 !important;
   cursor: not-allowed !important;
   filter: grayscale(0.9) !important;
   box-shadow: none !important;
   transform: none !important;
 }
-.btn-disabled:hover {
+.btn-disabled:hover,
+.btn:disabled:not(.btn-loading):hover {
   filter: grayscale(0.9) !important;
   box-shadow: none !important;
   transform: none !important;
+}
+/* Pointing at one changes nothing: the variants whose hover changes a colour keep their resting
+   ones. Primary and warning change only what the rule above takes away. */
+.btn-ghost:is(.btn-disabled, :disabled:not(.btn-loading)):hover { color: var(--text-primary); border-color: var(--border); }
+.btn-icon:is(.btn-disabled, :disabled:not(.btn-loading)):hover { color: var(--text-muted); background: transparent; }
+.btn-danger:is(.btn-disabled, :disabled:not(.btn-loading)):hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.btn-danger.btn-danger-reveal:is(.btn-disabled, :disabled:not(.btn-loading)):hover {
+  background: var(--bg-glass);
+  color: var(--text-muted);
+  border-color: var(--border);
 }
 
 /* Button pending state: a button whose action is in flight. Not `.btn-disabled`, which means it

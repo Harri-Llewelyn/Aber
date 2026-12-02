@@ -145,7 +145,7 @@ describe('DeviceNameplateModal', () => {
 
   it('offers one primary control, and it says what it will actually do', async () => {
     // The footer never lies and is never dead: a disabled Save is right for a temporary refusal,
-    // but for a permanent one the label is swapped, since nothing styles `.btn:disabled`.
+    // but for a permanent one the label is swapped for what this person can do.
     respond({ stored: { device_id: 'dev-123' } });
     render(<DeviceNameplateModal asset={asset} canManage={false} canPropose onClose={vi.fn()} />);
     await waitFor(() => expect(screen.getByRole('button', { name: /propose a change/i })).toBeInTheDocument());
