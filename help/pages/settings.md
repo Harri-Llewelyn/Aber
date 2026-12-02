@@ -90,13 +90,14 @@ it was about and what became of it:
   acknowledged first, or no one was left to email.
 - **Last error** says why a post or an email failed, such as an answer that was not a success, a
   redirect, a host that is not allowed, or a mail relay that refused it. It never shows an address.
-- **The button warns** while any of the newest 50 failed. It turns amber, with a triangle and the
-  number failed, such as **Delivery Log (2)**. Point at it to read how many in words.
-- **To sort the log**, select the heading of **Time**, **Event**, **Channel** or **Outcome**. Select
-  it again to reverse the order, and a third time for newest first. Outcome puts **Failed** first. A
-  sort orders the newest 50 only.
-- **In a narrow window** the Event, Channel and Attempts columns are hidden. Each alert then shows
-  its event and channel under it.
+
+**The button warns** while any of the newest 50 failed. It turns amber, with a triangle and the
+number failed, such as **Delivery Log (2)**. Point at it to read how many in words.
+
+**To sort the log**, select the heading of **Time**, **Event**, **Channel** or **Outcome**. Select it
+again to reverse the order, and a third time for newest first. Outcome puts **Failed** first. A sort
+orders the newest 50 only. In a narrow window the Event, Channel and Attempts columns are hidden, and
+each alert shows its event and channel under it.
 
 Only an Administrator sees the toolbar's other buttons and the webhook's allowed hosts. Every role
 sees **Delivery Log**, who is emailed, the lowest severities and the reminder interval.
