@@ -602,6 +602,9 @@ nothing. CI's failing run of 2026-12-01
 ([46680219758](https://github.com/Harri-Llewelyn/Aber/actions/runs/46680219758)) shows the timing.
 Its summary holds the three monitor results set late in checking a DBIRTH, and none of those set
 early. So the TCK reset its monitor, as it does on registering a test, midway through that DBIRTH.
+The race is not reported to the Eclipse Sparkplug TCK. When the driver moves to a later TCK
+release, check whether EdgeSessionTerminationTest still births its edge node in its constructor:
+if it no longer does, the retry below has nothing left to catch.
 
 **CI keeps the evidence.** When a test fails or is started once more, the step uploads the
 `sparkplug-tck-evidence` artifact. It holds HiveMQ's whole log, the instance's output, and the
