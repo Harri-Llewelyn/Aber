@@ -92,7 +92,8 @@ compatible with Factory+ in [three ways](docs/architecture.md#relationship-to-ac
 ## Contributing
 
 Contributions are welcome. Start with [`CONTRIBUTING.md`](CONTRIBUTING.md). To report a security
-problem, follow [`SECURITY.md`](SECURITY.md). Everyone taking part follows the
+problem, follow [`SECURITY.md`](SECURITY.md). [`ACCESSIBILITY.md`](ACCESSIBILITY.md) says how
+accessible the dashboard is, and how to report a barrier. Everyone taking part follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Licence
