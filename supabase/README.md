@@ -8101,6 +8101,8 @@ After both rows are locked, and before anything is written:
 | the one that would be deleted | it is not in Quarantine, or it was registered before it was held |
 | the one that would be kept | it is archived, is in Quarantine itself, or has sent its first birth |
 
+Since `0362` the one that would be kept is refused first when it is a replay lane.
+
 Each is `raise_exception` with a sentence a person reads. The `approve-quarantine` function answers that
 code with the sentence itself, as a 409. It does the same for a place that is archived, by how that sentence
 ends. Every other failure of the RPC still answers a fixed sentence, because a driver's message names tables
