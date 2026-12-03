@@ -503,6 +503,16 @@ whose list should take the leftover height passes `fill` and marks that child `m
 schema editor's metric list does. A fixed `max-height` on a list inside a dialog is a guess at the
 window and is not needed any more.
 
+**A dialog keeps a margin from the window's edge** at every width: the page's `--gutter`, the same
+on both sides. A step wider than the window narrows to the window less that margin, so at 600 wide
+the `wide` step is 576px. `full` sets its own margin.
+
+**A table in the body keeps its header row in view** while its rows scroll, with its sort buttons.
+`.modal-body thead tr` is sticky at the top of the body, so every dialog with a table gets it: the
+Delivery Log, Device Configuration Parameters and Play Back Capture's devices. The table's
+`.table-wrap` does not scroll inside the body, since a wrap that did would hold the header to itself.
+A table that scrolls inside itself (`.table-scroll`, or a `modal-fill`) pins to its own scroller.
+
 The header row holds the title and the controls: a dialog's `headerActions`, then the close button.
 The title takes the rest of the row and wraps inside its own column, with `overflow-wrap: anywhere`
 for a file name that has no break. It is never cut with an ellipsis, since the end of a file name

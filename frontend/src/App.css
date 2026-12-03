@@ -2858,7 +2858,9 @@ main:focus { outline: none; }
   border: 1px solid var(--border-hover);
   border-radius: var(--radius);
   padding: 28px;
-  width: 100%;
+  /* The page's gutter on each side at every width, so a step wider than the window still reads as
+     a dialog over the page. `full` sets its own width and margin. */
+  width: calc(100% - 2 * var(--gutter));
   max-width: 480px;
   box-shadow: var(--shadow);
   animation: slideUp 0.2s ease;
@@ -2877,6 +2879,18 @@ main:focus { outline: none; }
   min-height: 0;
   overflow-y: auto;
 }
+
+/* A table in a dialog's body keeps its header row in view while its rows scroll under it. The body
+   is the table's scroller, so the table's wrap does not scroll: a wrap that did would hold the pin
+   to itself. A wrap that scrolls inside itself (`.table-scroll`, a `.modal-fill`) keeps its own.
+   The header is opaque (`thead th`); its hairline is a shadow, as `.table-scroll`'s is. */
+.modal-body .table-wrap:not(.table-scroll, .modal-fill) { overflow: visible; }
+.modal-body thead tr {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.modal-body thead th { box-shadow: inset 0 -1px 0 var(--border); }
 
 /* `<Modal fill>`: the body lays its children out as a column, and the one marked `.modal-fill` takes
    what is left. Every other child keeps its own height. */
