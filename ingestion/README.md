@@ -834,7 +834,10 @@ violations), `birth_captured`, `uses_aliases`, the topic count, the observed rat
 `device_ids` and `edge_node_ids` — those last two so the playback dialog can offer one dropdown per
 captured device without pulling up to 100 MiB into a browser to populate a select. The metric names
 leave out Sparkplug plumbing (`bdSeq`, `Node Control/*`, `Device Control/*`) and the identity
-metrics, which are not the machine's. `stop_reason` (`duration`, `operator`, `message_cap`,
+metrics, which are not the machine's. `node_metric_names` repeats those an edge node published about
+itself, in an `NBIRTH`, `NDATA` or `NDEATH`, capped the same way, so the page lists a gateway's own
+metrics apart from its devices' whatever made the gateway. A capture stored before the list has none,
+and the page falls back to the names Aber's appliance publishes. `stop_reason` (`duration`, `operator`, `message_cap`,
 `size_cap`, `restart`), `duration_ms` and `requested_seconds` say whether the recording ran the
 window it was asked for or a cap or a restart cut it short, which the panel shows. A capture
 recorded before them falls back to reading the file, which is slower and correct. The browser fills
