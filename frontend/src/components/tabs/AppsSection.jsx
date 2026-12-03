@@ -293,7 +293,7 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
                       <div className="fit-name-line"><OverflowText>{appLabel(a.client_name)}</OverflowText></div>
                       {a.client_name && appLabel(a.client_name) !== a.client_name
                         ? <OverflowText className="cell-meta">{a.client_name}</OverflowText>
-                        : renamed && <div className="cell-meta">{' '}</div>}
+                        : renamed && <div className="cell-meta">{'\u00a0'}</div>}
                     </td>
                     <td>
                       {/* How, then when, on one line: the drawer has both whole. */}

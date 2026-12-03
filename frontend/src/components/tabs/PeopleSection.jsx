@@ -573,7 +573,7 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
                       </div>
                       {p.display_name && p.email
                         ? <OverflowText className="person-name-email">{p.email}</OverflowText>
-                        : named && <div className="cell-meta">{' '}</div>}
+                        : named && <div className="cell-meta">{'\u00a0'}</div>}
                     </td>
                     <td>
                       {/* Changed from the drawer, through Change Role, which asks first. */}

@@ -674,7 +674,7 @@ const ArchivedRow = memo(function ArchivedRow({ row, selected, onSelect, notify,
           <Tooltip text={`A bundle of this device was taken ${formatDateTime(latestExport.taken_at)} and is kept beside the cold tier`}>
             <div className="cell-meta"><OverflowText>Exported {formatDate(latestExport.taken_at)}</OverflowText></div>
           </Tooltip>
-        ) : exported && <div className="cell-meta">{' '}</div>}
+        ) : exported && <div className="cell-meta">{'\u00a0'}</div>}
       </td>
       <td className="fit-id fit-520"><CopyableId value={row.id} label="uuid" onNotify={notify} /></td>
       <td className="cell-meta fit-700"><div className="cut-line"><OverflowText>{formatDateTime(row.archived_at)}</OverflowText></div></td>

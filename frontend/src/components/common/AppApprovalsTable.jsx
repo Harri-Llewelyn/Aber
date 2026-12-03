@@ -43,7 +43,7 @@ export function AppApprovalsTable({ rows, onRevoke, first, className = '' }) {
                 </div>
                 {r.detail
                   ? <OverflowText className="cell-meta">{r.detail}</OverflowText>
-                  : detailed && <div className="cell-meta">{' '}</div>}
+                  : detailed && <div className="cell-meta">{'\u00a0'}</div>}
               </td>
               <td className="cell-meta">
                 <div className="cut-line">
