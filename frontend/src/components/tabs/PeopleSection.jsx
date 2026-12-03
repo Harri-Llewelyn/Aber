@@ -17,6 +17,7 @@ import { RouteLink } from '../common/RouteLink'
 import { SearchInput } from '../common/SearchInput'
 import { SessionsTable } from '../common/SessionsTable'
 import { useUrlList, useUrlState } from '../../hooks/useUrlState'
+import { useArrivalSelection } from '../../hooks/useArrivalSelection'
 import { FilterDropdown } from '../common/FilterChecklist'
 import { applyFacets } from '../../utils/listFilters'
 import { useSortableRows } from '../../hooks/useTableSort'
@@ -145,6 +146,11 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
   useEffect(() => {
     if (selected && openPerson !== personKey(selected)) setOpenPerson(personKey(selected))
   }, [selected, openPerson, setOpenPerson])
+  // A link to a removed person shows the removed, so their row is in view beside the drawer, whether
+  // or not the link said so. Once for each arrival: Show removed turned off afterwards stays off.
+  useArrivalSelection(openPerson, people, (p, value) => personFor([p], value) === p, (p) => {
+    if (accessRemoved(p)) setShowRemoved(true)
+  })
 
   const load = useCallback(() => {
     api.listPeople()

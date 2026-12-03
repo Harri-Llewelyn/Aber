@@ -1316,7 +1316,9 @@ The **People** tab (`components/tabs/PeopleSection.jsx`) is offered only when `A
 status and last sign-in; a click or Enter opens the person's drawer, in the address as
 `?person=<user id>`, which holds every action. `personUrl()` writes the id and no search: People
 checks `person` against everyone it lists, filtered or not, and the id survives a change of address.
-A link from before, `?person=<email>`, opens whoever has that address now, matched without case,
+When the id names a person whose access is removed, the arrival (`useArrivalSelection`) turns Show
+removed on, so their row is in view beside the drawer; a caller such as the Approvals drawer, which
+cannot know, leaves `personUrl()`'s `removed` off. A link from before, `?person=<email>`, opens whoever has that address now, matched without case,
 and the address is rewritten to the id with replace. The drawer's View in Audit Trail is the Audit
 Trail with `?changed_by=<user id>` (`changesByUrl()`), offered when `App.jsx`'s `hasPermission`
 grants `audit_trail:read`, as the other drawers' is. The drawer

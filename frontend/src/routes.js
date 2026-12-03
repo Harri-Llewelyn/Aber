@@ -174,8 +174,8 @@ export const backupUrl = (runId = '') => pageUrl('backups', { run: runId })
 
 /**
  * One person on Access Control › People with their drawer open, by their user id, which survives a
- * change of address. People opens it whatever its filters show; a removed person is shown with the
- * removed.
+ * change of address. People opens it whatever its filters show, and shows the removed when the id
+ * names a removed person, so a caller that cannot know may leave `removed` off.
  */
 export const personUrl = (userId, removed = false) =>
   pageUrl('access-control', { removed, person: userId }, 'people')
