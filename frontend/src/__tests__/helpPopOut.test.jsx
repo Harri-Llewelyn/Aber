@@ -186,7 +186,7 @@ describe('pressing Pop out', () => {
     fireEvent.click(popOut())
     expect(onCloseHelp).not.toHaveBeenCalled()
     expect(help()).toHaveClass('context-panel-open')
-    expect(showToast).toHaveBeenCalledWith(HELP_WINDOW_BLOCKED, 'warning')
+    expect(showToast).toHaveBeenCalledWith(HELP_WINDOW_BLOCKED, 'error')
     expect(HELP_WINDOW_BLOCKED).toMatch(/^The browser blocked the help window\./)
   })
 

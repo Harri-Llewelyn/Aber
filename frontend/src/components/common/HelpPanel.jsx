@@ -73,7 +73,7 @@ export function HelpPanel({ open, tabId, onClose, onOpen, showToast }) {
 
   const popOut = () => {
     if (popOutHelp(history, tabId)) onClose()
-    else showToast?.(HELP_WINDOW_BLOCKED, 'warning')
+    else showToast?.(HELP_WINDOW_BLOCKED, 'error')
   }
 
   /* The drawer stays mounted (ContextPanel needs the width transition) but its contents do not: the

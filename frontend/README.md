@@ -3903,7 +3903,7 @@ choice, `aber_help_expanded`, as it is drawn.
   wide, Expand's width at 1440px, as tall as the screen, at its right-hand edge. The person can
   resize it, and the guides' tables get the width they are given. On a phone the browser opens a
   tab instead.
-- **A blocked pop-up leaves the panel open**, with a toast: *The browser blocked the help window*.
+- **A blocked pop-up leaves the panel open**, with an error toast: *The browser blocked the help window*.
   `window.open` is not given `noopener`, because its handle is how a block is seen (null, or a
   window already closed). Both pages are this origin's, so `Cross-Origin-Opener-Policy:
   same-origin` lets the handle work (`nginx.conf`).
