@@ -101,7 +101,7 @@ function LogRow({ entry, showToast, selected, onSelect }) {
       }}
     >
       <td className="cell-log-time mono">{time}</td>
-      <td className="fit-520"><LevelCell level={entry.level} /></td>
+      <td className="fit-520"><div className="badge-line"><LevelCell level={entry.level} /></div></td>
       <td>
         <div className="cut-line">
           <OverflowText className="log-line">

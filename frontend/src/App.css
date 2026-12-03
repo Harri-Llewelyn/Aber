@@ -2045,6 +2045,9 @@ table td.fit-name { max-width: 0; }
    text, read aloud, and its tooltip says what it means; a shape and a word, never a colour alone. */
 @container table (width < 520px) {
   table .fit-name { width: 33%; }
+  /* A row's button with an icon (Generate, Bundle, Delete) is its icon, where a row opens no drawer
+     to send it to. Its word is still its name, read aloud, and its tooltip says what it does. */
+  .table-fit td.row-actions .btn-sm:has(> svg) { font-size: 0; gap: 0; }
   .fit-name-line > .badge { padding: 2px 5px; margin-left: 4px; }
   .fit-name-line > .badge:has(> svg) { font-size: 0; letter-spacing: 0; gap: 0; }
   .fit-name-line > .derived-tag { font-size: 0; letter-spacing: 0; }
@@ -2057,6 +2060,8 @@ table td.fit-name { max-width: 0; }
 /* A row's button (End, Revoke, Delete) takes no more height than a line of text, so a row with one is
    no taller than a row without: it reaches into the cell's padding instead. */
 .table-fit td.row-actions .btn-sm { margin-block: -4px; }
+/* Words in a row's Actions in place of a button (Restore to issue) end where a button would. */
+.table-fit td.row-actions > .cut-line { justify-content: end; }
 /* Two badges side by side (a broker account's state and its connection) stay on one line. */
 .table-fit .badge-pair { flex-wrap: nowrap; }
 /* A line of badges in a chip column (a machine identity's Holds) is a line of text high, as

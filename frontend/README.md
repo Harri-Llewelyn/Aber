@@ -4249,7 +4249,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     | Access Control | Apps | its drawer | App, Registered, People | | | | Sends people back to | Type | |
     | Access Control | Broker credentials | nothing | Gateway, Credential | | | | Type | Broker | MQTT username |
     | Access Control | Machine identities | its drawer | Identity, Holds, Tokens | | | | Reaches | | Principal ID |
-    | Access Control | Broker accounts | nothing | MQTT username, Broker | | | | Roles | | Purpose |
+    | Access Control | Broker accounts | nothing | MQTT username, Broker | | | | Roles | | Purpose, Actions |
     | Access Control | Broker roles | its drawer | Role, Access, Purpose | | | | | | Rules |
     | History | Alerts | nothing | Alert, Subject, Started | | | Duration | Acknowledged | Severity | Ended |
     | Automations | Built-in | its drawer | Alert, Severity, State | Evaluated by | Group | Hold | Subject | | Fires when |

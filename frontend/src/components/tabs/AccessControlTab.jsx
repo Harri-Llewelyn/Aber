@@ -657,7 +657,7 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                               </button>
                             </Tooltip>
                           )}
-                          {!action && <span className="cell-meta">Restore to issue</span>}
+                          {!action && <div className="cut-line cell-meta"><OverflowText>Restore to issue</OverflowText></div>}
                         </td>
                       </tr>
                     )
@@ -830,7 +830,9 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
           ) : (
             <div className="table-wrap">
               {/* Fits its card: a row opens no drawer, so Roles goes first at a narrow card, then
-                  Purpose, which Broker roles says role by role (App.css). */}
+                  Purpose, which Broker roles says role by role, and below 520px Delete, which only a
+                  read-only account has: a 342px card has room for the account and its state alone
+                  (App.css). */}
               <table className="table-fit">
                 <thead>
                   <tr>
@@ -838,7 +840,7 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                     <SortHeader sort={accountSort} column="roles" className="fit-880">Roles</SortHeader>
                     <SortHeader sort={accountSort} column="purpose" className="fit-520">Purpose</SortHeader>
                     <SortHeader sort={accountSort} column="broker">Broker</SortHeader>
-                    <th className="row-actions">Actions</th>
+                    <th className="row-actions fit-520">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -870,7 +872,7 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                       <td>{brokerBadge(brokerState(c, true), brokerConnections(c, true))}</td>
                       {/* Delete only for a read-only account: a gateway's is revoked, and Aber's own
                           are the chart's. The credential service refuses any other name too. */}
-                      <td className="row-actions">
+                      <td className="row-actions fit-520">
                         {isSubscriberAccount(c.username) && (
                           <Tooltip text="Delete this read-only account. Anything connected as it is disconnected at once.">
                             <button

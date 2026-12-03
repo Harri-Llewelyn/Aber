@@ -170,7 +170,7 @@ A system outside Aber that only reads the broker can have an account of its own.
 - **It cannot publish.** The broker drops anything it sends. It is a plain MQTT reader, not a Sparkplug Host Application. It sends no STATE, and cannot ask an edge node to rebirth.
 - The account holds the **subscriber** role and nothing else. Its username is `sub` and 21 more letters and digits. If someone adds a second role to it by hand, Aber takes it away when the broker next starts.
 - Its row on **Broker accounts** shows its name, what it is for, and whether anything is connected as it.
-- **Delete** is on the row of a read-only account, and on no other. A dialog asks first, naming the account. Select **Delete Account** to delete it.
+- **Delete** is on the row of a read-only account, and on no other. A dialog asks first, naming the account. Select **Delete Account** to delete it. On a very narrow window the row has no room for it: close the sidebar, or widen the window, to reach it.
 - Deleting it disconnects anything connected as it, at once, and the password stops working. To give the system access again, create a new account.
 - Creating and deleting an account are each recorded in the Audit Trail, under **Broker accounts**. The record names the account and who acted. It never holds the password.
 - An account made by hand, on a site without the dashboard, is listed too, with no **Delete**. `mosquitto/README.md` says how to make and remove one.
