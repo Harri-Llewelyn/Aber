@@ -7244,7 +7244,10 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
 .alert-history-ack { display: flex; flex-direction: column; min-width: 0; max-width: 22rem; }
 .alert-history-title { font-weight: 500; color: var(--text-primary); }
 .alert-history-subject { display: inline-flex; min-width: 0; max-width: 14rem; }
+/* When it started stays whole, as the column the table is read by. */
 .alert-history-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Suppressed follows the alert's name on its line, apart from it. */
+.alert-history-table .fit-name-line > .alert-pill-ack-words { margin-left: 8px; }
 .alert-history-ack-who { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--text-primary); }
 .alert-history-ack-who svg { flex-shrink: 0; color: var(--success-text); }
 /* What the device page shows under its toolbar; its width sets the text charts' buckets. It is the

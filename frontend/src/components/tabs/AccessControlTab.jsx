@@ -723,7 +723,8 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
             ) : (
             <div className="table-wrap">
               {/* Fits its card: the drawer holds every fact in full, so each cell is one line, and
-                  Reaches and the Principal ID go at a narrow card (App.css). */}
+                  Reaches, the Principal ID and the tokens go at a narrow card, where Holds needs the
+                  room for a badge and its "and N more" (App.css). */}
               <table className="table-fit">
                 <thead>
                   <tr>
@@ -735,7 +736,7 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                     <SortHeader sort={identitySort} column="reaches" className="fit-880">Reaches</SortHeader>
                     {/* What is outstanding, not when it was last minted (tokenStatus()): a re-mint
                         adds a live credential rather than replacing one. */}
-                    <SortHeader sort={identitySort} column="tokens" title="Long-lived tokens signed for this identity that have not yet expired">
+                    <SortHeader sort={identitySort} column="tokens" className="fit-520" title="Long-lived tokens signed for this identity that have not yet expired">
                       Tokens
                     </SortHeader>
                   </tr>
@@ -786,7 +787,7 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                         </td>
                         {/* What is outstanding; the drawer lists every token recorded. A dash when
                             none is recorded, which the drawer says is not the same as none existing. */}
-                        <td className={status.rows.length > 0 ? 'identity-tokens-count' : 'cell-meta'}>
+                        <td className={status.rows.length > 0 ? 'identity-tokens-count fit-520' : 'cell-meta fit-520'}>
                           {status.rows.length > 0 ? `${status.outstanding} active` : NO_VALUE}
                         </td>
                       </tr>

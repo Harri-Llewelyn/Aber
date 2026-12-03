@@ -320,7 +320,7 @@ export function HistoryAlerts({ devices, win, setWin, every, setEvery, userRole,
                       <AlertCell row={r} twoLines={twoLines} />
                       <td className="fit-700"><Badge tone={severityOf(r.severity).tone} size="sm">{severityOf(r.severity).label}</Badge></td>
                       <td><div className="cut-line"><SubjectCell subject={r.subject} onSelectDevice={onSelectDevice} onSelectGateway={onSelectGateway} /></div></td>
-                      <td className="alert-history-time"><div className="cut-line"><OverflowText>{formatDateTime(r.starts_at)}</OverflowText></div></td>
+                      <td className="alert-history-time">{formatDateTime(r.starts_at)}</td>
                       <td className="alert-history-time fit-520"><EndedCell row={r} /></td>
                       <td className="alert-history-time fit-1100"><div className="cut-line"><OverflowText>{lengthText(r, reading.at)}</OverflowText></div></td>
                       <td className="fit-880"><div className="cut-line"><AcknowledgedCell row={r} /></div></td>

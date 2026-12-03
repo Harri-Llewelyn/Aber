@@ -110,9 +110,10 @@ describe.each(LED_BY_A_TIME.map(key => [key]))('%s', (key) => {
  * chip or a chip line, each one line; or a class App.css holds on one line (NO_WRAP).
  */
 const ONE_LINE = '.overflow-text, .badge, button, .copyable-id, .tag-list-line'
-/** Classes whose words App.css keeps on one line, whole: a log line's time, a built-in rule's state, a purge date. */
+/** Classes whose words App.css keeps on one line, whole: a log line's time, a built-in rule's state, a purge date, when an alert started. */
 const NO_WRAP = {
   '.cell-log-time': '.table-logs .cell-log-time {', '.built-in-state-cell': '.built-in-state-cell {', '.cell-purge-date': '.cell-purge-date {',
+  '.alert-history-time': '.alert-history-time {',
 }
 
 /** Every word in a cell other than the name is on one line: in ONE_LINE or NO_WRAP, or a single word. */

@@ -738,9 +738,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   }
 
   /**
-   * A device's Status cell, one line of badges so a row is no taller for an alert or a finding: its
-   * lifecycle state, or ARCHIVED, then its alert and its findings, as many whole as the column has
-   * room for, and "and N more" opening the device's drawer, which says each. The Registered and
+   * A device's Status cell, one line of badges so a row is no taller for an alert or a finding: a
+   * firing or acknowledged alert first, then its lifecycle state, or ARCHIVED, and its findings, as many
+   * whole as the column has room for, and "and N more" opening the device's drawer, which says each. The Registered and
    * Replay tables draw it, resolved by utils/deviceStatus.js, so the cell, the drawer and the Site
    * Map chip agree. `lane`: the row is a replay lane's, whose drawer is on the Replay tab.
    */
@@ -780,8 +780,9 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
               </Badge>
             ),
           },
-          // The alert sits beside the lifecycle state, not instead of it, as on the Gateways page.
-          alerting && { key: 'alert', label: alert.alert_name, chip: <AlertBadge alert={alert} /> },
+          // The alert sits beside the lifecycle state, not instead of it, and goes first: at a 342px
+          // card the line has room for one badge and "and N more", and the alert is the exception.
+          alerting && { key: 'alert', label: alert.alert_name, chip: <AlertBadge alert={alert} />, priority: true },
           // The findings follow the state and the alert: they are facts about the device's data,
           // not about the connection.
           ...findingTags,
