@@ -2005,41 +2005,11 @@ tbody tr.table-group-foot:hover { background: none; }
   color: var(--text-muted);
 }
 
-/* Entities' three tables, whose first two columns are one grid: a long semantic id is cut in its own cell and
-   never widens the table, and the tabs' shared columns line up. The widths are the first row's, which fixed
-   layout reads; the rest share what is left. The scroller keeps the scrollbar's room whether or not a tab
-   needs it, and holds the rows' sr-only words, which would otherwise lengthen the page. */
-.table-wrap:has(> .table-entities) { position: relative; scrollbar-gutter: stable; container: entities / inline-size; }
-.table-entities { table-layout: fixed; }
-.table-entities th:nth-child(-n + 2) { width: 28%; }
-.table-entities-retired th:nth-child(5) { width: 17%; }
-.table-entities td { overflow-wrap: anywhere; }
+/* Entities' three tables fit their card as a list page's do (`.table-fit`): the name takes its quarter
+   and the UUID its fifth on every tab, so the columns the tabs share line up. The scroller keeps the
+   scrollbar's room whether or not a tab needs it, and the sr-only words of its rows. */
+.table-wrap:has(> .table-entities) { scrollbar-gutter: stable; }
 .entity-second-ids { display: block; min-width: 0; font-size: 12px; color: var(--text-muted); }
-/* A narrow window, or a drawer beside the table: closer cells, and each table its own widths. */
-@container entities (max-width: 760px) {
-  .table-entities tr:not(.table-group-row) > :is(th, td) { padding-left: 8px; padding-right: 8px; }
-  .table-entities th { letter-spacing: 0; }
-  .table-entities td > .badge { padding: 2px 5px; letter-spacing: 0; }
-  .table-entities-archived th:nth-child(1) { width: 25%; }
-  .table-entities-archived th:nth-child(2) { width: 19%; }
-  .table-entities-archived th:nth-child(3) { width: 20%; }
-  .table-entities-retired th:nth-child(1) { width: 24%; }
-  .table-entities-retired th:nth-child(2) { width: 19%; }
-  .table-entities-retired th:nth-child(3) { width: 19%; }
-  .table-entities-retired th:nth-child(5) { width: 23%; }
-}
-/* Narrower still, the UUID goes to the drawer, as a list page's does below 520px: it would show a few
-   characters, and the columns left need its room for their headers and badges. */
-@container entities (max-width: 519px) {
-  /* Kept in the grid at no width: a group row spans every column. */
-  .table-entities tr:not(.table-group-row) > :nth-child(2) { visibility: hidden; width: 0; padding: 0; overflow: hidden; }
-  .table-entities th:nth-child(1) { width: 34%; }
-  .table-entities-archived th:nth-child(1) { width: 30%; }
-  .table-entities-archived th:nth-child(3) { width: 26%; }
-  .table-entities-retired th:nth-child(1) { width: 28%; }
-  .table-entities-retired th:nth-child(3) { width: 22%; }
-  .table-entities-retired th:nth-child(5) { width: 32%; }
-}
 
 /* A list page's table fits its card at every width (`.table-fit`), by a query on its scroller, so a drawer
    opening or the rail closing is a narrower card. A column marked `fit-N` needs a card of N px: below
@@ -2047,9 +2017,8 @@ tbody tr.table-group-foot:hover { background: none; }
    keeps the column in its grid at no width and no height instead: a column taken out would leave the
    span a phantom one, which takes the room. The chevron moves to the last column shown, and a hidden cell
    gives back the padding a wider step gave it for the chevron (40px) or the sort arrow (16px), or its
-   column would stay a blank strip in the grid. Text breaks anywhere rather than widen its column, a name after its
-   separators first (breakAfterSeparators). An id column (`fit-id`) takes its share of the card and cuts
-   its CopyableId to it. Below 880px the cells close up, and below 520px a table with no group rows wraps
+   column would stay a blank strip in the grid. Text breaks anywhere rather than widen its column. An id
+   column (`fit-id`) takes its share of the card and cuts its CopyableId to it. Below 880px the cells close up, and below 520px a table with no group rows wraps
    its header labels. The steps are the cards a 1920, 1366 and 600px window give, rail open or closed,
    drawer open or closed (frontend/README.md, Table and Row Conventions). */
 .table-wrap:has(> .table-fit) { position: relative; container: table / inline-size; }

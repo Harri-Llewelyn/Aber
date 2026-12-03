@@ -113,11 +113,11 @@ describe('the rules the groups are laid out by', () => {
   })
 
   it('give the Entities page\'s tabs the same widths for the columns they share, scrollbar or none', () => {
-    expect(ruleOf('.table-entities')).toContain('table-layout: fixed')
-    expect(ruleOf('.table-entities th:nth-child(-n + 2)')).toMatch(/width: [0-9]+%/)
+    // Each tab's Name and UUID take the shares a list page's name and id take (fit-name, fit-id).
+    expect(APP_CSS).toContain('\ntable .fit-name { width: 25%; }')
+    expect(APP_CSS).toContain('\n.table-fit .fit-id { width: 20%; }')
+    expect(ruleOf('.table-wrap:has(> .table-entities)')).toContain('scrollbar-gutter: stable')
     // The scroller also holds the rows' screen-reader words, or they lengthen the page.
-    const scroller = ruleOf('.table-wrap:has(> .table-entities)')
-    expect(scroller).toContain('scrollbar-gutter: stable')
-    expect(scroller).toContain('position: relative')
+    expect(ruleOf('.table-wrap:has(> .table-fit)')).toContain('position: relative')
   })
 })

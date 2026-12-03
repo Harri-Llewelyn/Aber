@@ -17,8 +17,6 @@ const RULE_IN_README = '**A label that could be a link is one**';
 const LOOKUP = /\b[A-Za-z_$][\w$]*\.(?:find|get)\([^()]*(?:\([^()]*\)[^()]*)?\)\s*\?\.\s*[a-z]+_name\b/g;
 // A map from id to name: `gatewayName.get(...)`, `names.get(...)`.
 const NAME_MAP = /\b(?:[a-z][A-Za-z]*Names?|names)\.get\(/g;
-// What may wrap a printed name and still print it: the line-breaking helper.
-const PRINTS = /\bbreakAfterSeparators\(\s*$/;
 
 /** A source without its comments, each left as blank lines so a line number still holds. */
 const code = (src) => src
@@ -69,9 +67,9 @@ export default function check() {
       for (const pattern of [LOOKUP, NAME_MAP]) {
         for (const m of body.matchAll(pattern)) {
           if (!inChildExpression(src, start, start + m.index)) continue;
-          // An argument to a call, other than the line-breaking helper's, is used, not printed.
+          // An argument to a call is used, not printed.
           const before = body.slice(0, m.index);
-          if (/(,|[\w$]\()\s*$/.test(before) && !PRINTS.test(before)) continue;
+          if (/(,|[\w$]\()\s*$/.test(before)) continue;
           const line = src.slice(0, start + m.index).split('\n').length;
           problems647.push(`${file}:${line} prints a record it looks up (${m[0].replace(/\s+/g, ' ').slice(0, 60)}) as a table cell's text: draw it as a <RecordChip>`);
         }

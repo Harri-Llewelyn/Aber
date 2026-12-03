@@ -4211,13 +4211,11 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     flagged chip, cut, and its "and N more".
   - **Text never widens its column**: a name is cut to its share and any other text to the room left,
     so no word breaks inside itself. Anything else a cell draws breaks anywhere rather than widen it.
-    The Entities tables, which keep their own query, still break a name after its separators
-    (`breakAfterSeparators()` in `utils/format.js`). Below 880px the cells close up to 8px, and below
-    520px a table with no group rows wraps its header labels.
+    Below 880px the cells close up to 8px, and below 520px a table with no group rows wraps its header
+    labels.
   - **A table with a grid of its own** (the Metrics tables' colgroup) hides its `<col>` with the
     column and narrows the columns left in the same steps (`.metric-col-*`), so its tabs still line up.
-    When Description goes, the name takes what it left. The Entities tables keep their own query
-    (`@container entities`), and below 520px they too send the UUID to the drawer.
+    When Description goes, the name takes what it left.
   - **A table with group rows** (Metric Catalog, Entities) keeps a hidden column in its grid at no
     width, out of sight, rather than taking it out: a group row spans every column, and a column taken
     out leaves the span a phantom one at the end, which takes the room the others should have. A cell
