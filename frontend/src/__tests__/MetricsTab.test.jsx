@@ -373,12 +373,12 @@ describe('Deprecated Metrics tab', () => {
 
     selectMetric(deprecatedTable(), 'temperature')
     const restore = drawerButton('Restore')
-    expect(restore.disabled).toBe(true)
+    expect(restore.getAttribute('aria-disabled')).toBe('true')
     expect(tooltipOf(restore)).toBe(requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE))
     await waitForCatalog()
     selectMetric(catalogTable(), 'Axes/DISPLACEMENT')
     const deprecate = drawerButton('Deprecate')
-    expect(deprecate.disabled).toBe(true)
+    expect(deprecate.getAttribute('aria-disabled')).toBe('true')
     expect(tooltipOf(deprecate)).toBe(requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE))
   })
 
@@ -523,7 +523,7 @@ describe('Edit Metric — correcting a semantic id', () => {
 
     selectMetric(catalogTable(), 'Controller/EXECUTION')
     const edit = drawerButton('Edit')
-    expect(edit.disabled).toBe(true)
+    expect(edit.getAttribute('aria-disabled')).toBe('true')
     expect(tooltipOf(edit)).toBe(requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE))
     fireEvent.click(edit)
     expect(document.querySelector('.modal')).toBeNull()
@@ -1184,7 +1184,7 @@ describe('Metric Catalog — Add Metric dialog', () => {
     render(<MetricsTab showToast={vi.fn()} hasPermission={() => false} />)
     await waitForCatalog()
 
-    expect(addButton().disabled).toBe(true)
+    expect(addButton().getAttribute('aria-disabled')).toBe('true')
     expect(addButton()).toHaveAccessibleDescription(requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE))
     fireEvent.click(addButton())
     expect(screen.queryByRole('dialog')).toBeNull()

@@ -145,7 +145,7 @@ describe("the Metrics page's drawer: View in History", () => {
   it('is shown to a reader who holds no permission at all, whose Deprecate is off', async () => {
     const panel = await openDrawer({ name: 'Spindle/LOAD', hasPermission: () => false })
     expect(panel.getByRole('link', { name: /View in History/ })).toHaveAttribute('href', '/history/metric/Spindle%2FLOAD')
-    expect(panel.getByRole('button', { name: 'Deprecate' })).toBeDisabled()
+    expect(panel.getByRole('button', { name: 'Deprecate' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('opens the History page on that metric when it is followed', async () => {

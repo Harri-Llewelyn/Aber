@@ -98,7 +98,7 @@ describe('EntitiesTab Component', () => {
     await openRow('Assembly Line 1')
 
     const restoreBtn = screen.getByRole('button', { name: /Restore/i })
-    expect(restoreBtn).toBeDisabled()
+    expect(restoreBtn).toHaveAttribute('aria-disabled', 'true')
   })
 })
 
@@ -185,7 +185,7 @@ describe('EntitiesTab permanent delete', () => {
   it('is gated on the same permission as restore', async () => {
     await showArchives(() => false)
 
-    expect(purgeButton()).toBeDisabled()
+    expect(purgeButton()).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(purgeButton())
     expect(screen.queryByText(/cannot be restored/i)).not.toBeInTheDocument()
   })
@@ -215,7 +215,7 @@ describe('permanent delete asks for the name back', () => {
     fireEvent.click(purgeButton())
 
     const confirm = await screen.findByRole('button', { name: /^Permanently Delete / })
-    expect(confirm).toBeDisabled()
+    expect(confirm).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('stays disabled for a near miss', async () => {
@@ -226,7 +226,7 @@ describe('permanent delete asks for the name back', () => {
     fireEvent.change(await screen.findByLabelText(/Type the .* to confirm/i),
       { target: { value: 'Assembly Line 2' } })
 
-    expect(await screen.findByRole('button', { name: /^Permanently Delete / })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: /^Permanently Delete / })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('stays disabled for the right name in the wrong case', async () => {
@@ -236,7 +236,7 @@ describe('permanent delete asks for the name back', () => {
     fireEvent.change(await screen.findByLabelText(/Type the .* to confirm/i),
       { target: { value: 'assembly line 1' } })
 
-    expect(await screen.findByRole('button', { name: /^Permanently Delete / })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: /^Permanently Delete / })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('accepts the name with stray whitespace, which is what a copy-paste brings', async () => {
@@ -366,7 +366,7 @@ describe('EntitiesTab restore asks first', () => {
   it('is gated on the same permission as delete', async () => {
     await showArchives(() => false)
 
-    expect(restoreButton()).toBeDisabled()
+    expect(restoreButton()).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(restoreButton())
     expect(screen.queryByText(/Restore the cell/i)).not.toBeInTheDocument()
   })
@@ -642,7 +642,7 @@ describe('EntitiesTab exports a device before it goes', () => {
     render(<EntitiesTab showToast={vi.fn()} hasPermission={() => false} />)
     await openRow('CNC_01')
 
-    expect(screen.getByRole('button', { name: /Export Bundle/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Export Bundle/i })).toHaveAttribute('aria-disabled', 'true')
   })
 })
 

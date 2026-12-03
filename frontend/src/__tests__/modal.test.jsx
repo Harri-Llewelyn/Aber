@@ -273,9 +273,9 @@ describe('ConfirmModal on the shell', () => {
       const act = screen.getByRole('button', { name: 'Delete' })
       const field = screen.getByLabelText(/Type the schema name to confirm/)
 
-      expect(act).toBeDisabled()
+      expect(act).toHaveAttribute('aria-disabled', 'true')
       fireEvent.change(field, { target: { value: 'PRESS_LINE_1' } })
-      expect(act).toBeDisabled()
+      expect(act).toHaveAttribute('aria-disabled', 'true')
       fireEvent.change(field, { target: { value: '  press_line_1 ' } })
       expect(act).toBeEnabled()
 

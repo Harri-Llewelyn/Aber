@@ -78,7 +78,7 @@ describe('Metrics: further semantic ids in the catalog and the drawer', () => {
     expect(list).toHaveTextContent(TEMPLATE_ID)
     expect(within(list).queryAllByRole('button')).toHaveLength(0)
     expect(within(list).queryAllByRole('textbox')).toHaveLength(0)
-    expect(panel.getByRole('button', { name: 'Edit' }).disabled).toBe(true)
+    expect(panel.getByRole('button', { name: 'Edit' }).getAttribute('aria-disabled')).toBe('true')
   })
 
   it('leaves the row out of the drawer for a metric with none', async () => {

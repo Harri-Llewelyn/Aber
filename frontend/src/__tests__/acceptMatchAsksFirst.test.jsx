@@ -163,7 +163,7 @@ describe('approving as a new device, beside it', () => {
     let finish
     show({ onApprove: vi.fn(() => new Promise((resolve) => { finish = resolve })) })
     fireEvent.click(within(approval()).getByRole('button', { name: /Approve & Onboard/ }))
-    expect(within(approval()).getByRole('button', { name: 'Accept Match' })).toBeDisabled()
+    expect(within(approval()).getByRole('button', { name: 'Accept Match' })).toHaveAttribute('aria-disabled', 'true')
     await act(async () => { finish() })
     expect(within(approval()).getByRole('button', { name: 'Accept Match' })).toBeEnabled()
   })

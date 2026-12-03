@@ -321,7 +321,7 @@ describe('paging past what the row cap carries', () => {
     expect(screen.getByText(/One scale for every device on this page/)).toBeInTheDocument()
     const pager = screen.getByRole('navigation', { name: 'Pages of devices' })
     expect(within(pager).getByText('Page 1 of 3')).toBeInTheDocument()
-    expect(within(pager).getByRole('button', { name: /Previous/ })).toBeDisabled()
+    expect(within(pager).getByRole('button', { name: /Previous/ })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('goes to the next page, in the address, and reads the next devices', async () => {

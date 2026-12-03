@@ -207,7 +207,7 @@ describe('the Templates tab with the site\'s templates', () => {
   it('offers Add Template to an Administrator, and greys it with who may for anyone else', async () => {
     await open({ hasPermission: () => false })
     const add = within(cardEl()).getByRole('button', { name: /Add Template/ })
-    expect(add.disabled).toBe(true)
+    expect(add.getAttribute('aria-disabled')).toBe('true')
     expect(tooltipOf(add)).toMatch(/^Requires/)
   })
 

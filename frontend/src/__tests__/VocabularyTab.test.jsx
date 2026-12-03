@@ -539,7 +539,7 @@ describe('Vocabulary page — Expand all / Collapse all', () => {
     await ready()
 
     fireEvent.change(screen.getByLabelText('Search the MTConnect vocabulary'), { target: { value: 'zzz' } })
-    expect(allButton().disabled).toBe(true)
+    expect(allButton().getAttribute('aria-disabled')).toBe('true')
   })
 })
 

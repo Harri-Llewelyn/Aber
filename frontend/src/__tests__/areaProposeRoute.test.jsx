@@ -113,7 +113,7 @@ describe('proposing a change to an area', () => {
     openPanel()
     const edit = actionButtons().find(b => b.textContent.trim() === 'Edit Details')
     expect(edit).toBeTruthy()
-    expect(edit).toBeDisabled()
+    expect(edit).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('files a patch of what moved, in the areas lane', async () => {
@@ -167,6 +167,6 @@ describe('proposing a change to an area', () => {
     /* `proposable_columns` is about columns of a row that exists; there is no lane for creating
        one, and New Area stays an Administrator's button. */
     await show(asOperator)
-    expect(screen.getByRole('button', { name: /New Area/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /New Area/i })).toHaveAttribute('aria-disabled', 'true')
   })
 })

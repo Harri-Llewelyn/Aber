@@ -230,7 +230,7 @@ describe('Uncatalogued tab: Catalogue', () => {
 
     expect(document.querySelector('.card thead th.row-actions')).toBeNull()
     const button = catalogueButton('Hydraulic/PRESSURE')
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(button)).toBe(requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE))
   })
 
@@ -314,7 +314,7 @@ describe('Uncatalogued tab: Catalogue', () => {
     await openTab()
 
     const button = catalogueButton('Motor Speed')
-    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(tooltipOf(button)).toMatch(/cannot hold this name.*Remove: space.*Rename it on the devices/)
   })
 

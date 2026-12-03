@@ -267,7 +267,7 @@ describe('the Templates tab', () => {
   it('greys it for a role that may not build a schema, and says why', async () => {
     render(<VocabularyTab hasPermission={() => false} showToast={vi.fn()} onUseEntry={vi.fn()} />)
     const [button] = await screen.findAllByRole('button', { name: /Build Schema/ })
-    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(tooltipOf(button)).toBe(requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE))
     expect(screen.queryByRole('link', { name: /Build Schema/ })).toBeNull()
   })

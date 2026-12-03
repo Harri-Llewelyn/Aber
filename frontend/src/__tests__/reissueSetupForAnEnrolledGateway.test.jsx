@@ -90,7 +90,7 @@ describe('an enrolled Remote gateway that is not online', () => {
 
     const dialog = await screen.findByRole('dialog')
     expect(dialog.textContent).toMatch(/revokes the broker credential its appliance is holding/)
-    expect(within(dialog).getByRole('button', { name: /Issue & Download/ })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: /Issue & Download/ })).toHaveAttribute('aria-disabled', 'true')
     expect(api.downloadGatewayBundle).not.toHaveBeenCalled()
 
     fireEvent.change(within(dialog).getByLabelText(/Type Production_Flow to confirm/), { target: { value: 'production_flow' } })

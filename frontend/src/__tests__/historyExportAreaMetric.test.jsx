@@ -235,7 +235,7 @@ describe("exporting an area's metric", () => {
     }
     for (const role of ['Operator', 'Auditor', null]) {
       await open(undefined, { userRole: role })
-      expect(exportButton()).toBeDisabled()
+      expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
       expect(exportButton()).toHaveClass('btn-disabled')
       expect(exportButton()).toHaveAccessibleDescription(DENIED)
       fireEvent.click(exportButton())
@@ -249,7 +249,7 @@ describe("exporting an area's metric", () => {
 
   it('says it is off before anything is asked when the window is over the limit', async () => {
     await open('/history/area/a1?metric=Spindle%2FLOAD&range=30d')
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('An export can cover at most 14 days, set on Settings › History. This window is 30 days.')
     fireEvent.click(exportButton())
     expect(screen.queryByRole('dialog', { name: /Export Readings/ })).toBeNull()
@@ -258,7 +258,7 @@ describe("exporting an area's metric", () => {
 
   it('says it is off before anything is asked when the machines are more than one export names', async () => {
     await visit('/history/area/a1?metric=Spindle%2FLOAD', { list: crowd(1001) })
-    await waitFor(() => expect(exportButton()).toBeDisabled())
+    await waitFor(() => expect(exportButton()).toHaveAttribute('aria-disabled', 'true'))
     expect(exportButton()).toHaveAccessibleDescription('An export names at most 1,000 devices, and this selection has 1,001.')
     fireEvent.click(exportButton())
     expect(screen.queryByRole('dialog', { name: /Export Readings/ })).toBeNull()
@@ -279,7 +279,7 @@ describe("exporting an area's metric", () => {
   it('is off for a text or flag metric, which has no mean or total to draw, and points to the Cell tab', async () => {
     await visit('/history/area/a1?metric=Controller%2FEXECUTION')
     await screen.findAllByText(/A mean or a total needs a number/)
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('Controller/EXECUTION is text or a flag, so this tab draws no mean or total of it and has nothing to export. The Cell tab exports it.')
   })
 
@@ -300,7 +300,7 @@ describe("exporting an area's metric", () => {
   it('is off for an area with no machine in service, which has no metric to export', async () => {
     await visit('/history/area/a1?metric=Spindle%2FLOAD', { list: [] })
     await screen.findByText(/The machines in this area have declared no metrics/)
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('This area has no metric to export.')
     fireEvent.click(exportButton())
     expect(screen.queryByRole('dialog', { name: /Export Readings/ })).toBeNull()
@@ -412,7 +412,7 @@ describe('exporting a metric across devices', () => {
     }
     for (const role of ['Operator', 'Auditor', null]) {
       await open(undefined, { userRole: role })
-      expect(exportButton()).toBeDisabled()
+      expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
       expect(exportButton()).toHaveClass('btn-disabled')
       expect(exportButton()).toHaveAccessibleDescription(DENIED)
       fireEvent.click(exportButton())
@@ -426,7 +426,7 @@ describe('exporting a metric across devices', () => {
 
   it('says it is off before anything is asked when the window is over the limit', async () => {
     await open('/history/metric/Spindle%2FLOAD?range=30d')
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('An export can cover at most 14 days, set on Settings › History. This window is 30 days.')
     fireEvent.click(exportButton())
     expect(screen.queryByRole('dialog', { name: /Export Readings/ })).toBeNull()
@@ -435,7 +435,7 @@ describe('exporting a metric across devices', () => {
 
   it('says it is off before anything is asked when the devices are more than one export names', async () => {
     await open('/history/metric/Spindle%2FLOAD', { list: crowd(1001) })
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('An export names at most 1,000 devices, and this selection has 1,001.')
     fireEvent.click(exportButton())
     expect(screen.queryByRole('dialog', { name: /Export Readings/ })).toBeNull()
@@ -462,12 +462,12 @@ describe('exporting a metric across devices', () => {
   it('is off where the filters leave no device, and where no device reports the metric', async () => {
     await visit('/history/metric/Spindle%2FLOAD?area=a1&cell=c5')
     await screen.findAllByText(/No device that reports Spindle\/LOAD is in the area, cell or devices chosen/)
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('No device that reports Spindle/LOAD is in the area, cell or devices chosen, so there is nothing to export.')
     cleanup()
     await visit('/history/metric/No%2FSuchMetric')
     await screen.findByText('No device in service reports No/SuchMetric.')
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('No device in service reports No/SuchMetric, so there is nothing to export.')
   })
 

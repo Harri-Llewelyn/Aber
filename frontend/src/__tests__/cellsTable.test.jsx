@@ -330,7 +330,7 @@ describe('the row and its drawer', () => {
     await waitFor(() => expect(panel()).toBeTruthy())
 
     const archive = within(panel()).getByRole('button', { name: /Archive Cell/ })
-    expect(archive).toBeDisabled()
+    expect(archive).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(archive)).toBe(
       'This cell holds 2 devices and 1 gateway. Move them to another cell, or delete them, then archive the cell.'
     )

@@ -134,7 +134,7 @@ describe('gateway row actions', () => {
     await show([gateway({ deployment: 'remote', status: 'PENDING_ENROLLMENT' })])
     const rebirth = openPanel().getByText('Request Rebirth').closest('button')
 
-    expect(rebirth.disabled).toBe(true)
+    expect(rebirth.getAttribute('aria-disabled')).toBe('true')
     expect(tooltipOf(rebirth)).toMatch(/once this gateway has published/)
   })
 
@@ -259,8 +259,8 @@ describe('gateway row actions', () => {
     await show([gateway()], () => false)
 
     const panel = openPanel()
-    expect(panel.getByText('Edit Details').closest('button').disabled).toBe(true)
-    expect(panel.getByText(/Archive Gateway/i).closest('button').disabled).toBe(true)
+    expect(panel.getByText('Edit Details').closest('button').getAttribute('aria-disabled')).toBe('true')
+    expect(panel.getByText(/Archive Gateway/i).closest('button').getAttribute('aria-disabled')).toBe('true')
     // The hint names the roles that can, from the same table the grants come from.
     expect(tooltipOf(panel.getByText(/Archive Gateway/i).closest('button'))).toBe('Requires Administrator or Shopfloor Manager')
     // The audit trace is withdrawn, not disabled: the nav hides its page from this reader.
@@ -455,7 +455,7 @@ describe('the Gateways list', () => {
   it('names the roles that may register a gateway on a denied button', async () => {
     await open([live()], () => false)
     const button = screen.getByRole('button', { name: /New Gateway/ })
-    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
     expect(button).toHaveAccessibleDescription('Requires Administrator or Shopfloor Manager')
   })
 

@@ -941,7 +941,7 @@ describe('AreasTab files cells into areas', () => {
 
   it('withholds the drag and the actions from somebody who may not manage cells', async () => {
     await renderAreas({ hasPermission: () => false })
-    expect(screen.getByRole('button', { name: /New Area/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /New Area/ })).toHaveAttribute('aria-disabled', 'true')
     await dropCell('cell-4', rowFor('Press Hall'))
     expect(filingDialog()).toBeNull()
     expect(api.put).not.toHaveBeenCalled()
@@ -1012,7 +1012,7 @@ describe('AreasTab is the house list card', () => {
 
     cleanup()
     render(<AreasTab showToast={vi.fn()} hasPermission={() => false} onSelectCell={vi.fn()} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: /New Area/ })).toBeDisabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: /New Area/ })).toHaveAttribute('aria-disabled', 'true'))
     expect(screen.getByRole('button', { name: /New Area/ })).toHaveAccessibleDescription(expect.stringMatching(/^Requires /))
     expect(screen.getByRole('button', { name: /New Area/ })).not.toHaveAccessibleDescription(/Admin permissions/)
   })
