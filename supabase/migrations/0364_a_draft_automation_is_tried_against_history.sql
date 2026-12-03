@@ -692,6 +692,7 @@ BEGIN
     RAISE EXCEPTION 'Only a Shopfloor Manager or an Administrator may try an automation against history.'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
+  PERFORM public.require_mfa();
   IF p_from IS NULL OR p_to IS NULL OR p_to <= p_from THEN
     RAISE EXCEPTION 'backtest_automation: p_to (%) must be after p_from (%)', p_to, p_from
       USING ERRCODE = 'invalid_parameter_value';
@@ -708,7 +709,7 @@ BEGIN
   END IF;
   v_minutes := (extract(epoch FROM v_last - v_first) / 60)::bigint + 1;
 
-  -- The save's own check: the second factor, and every reason the draft is refused for.
+  -- The save's own check: every reason the draft is refused for.
   v_checked := public.apply_automations(p_doc, true);
   SELECT coalesce(jsonb_agg(r), '[]'::jsonb) INTO v_reasons
     FROM jsonb_array_elements(v_checked) c, jsonb_array_elements(coalesce(c -> 'reasons', '[]'::jsonb)) r;

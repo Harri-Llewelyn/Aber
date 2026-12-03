@@ -82,6 +82,7 @@ export function TryAgainstHistoryModal({ text, subject = null, onChecked, onClos
       icon={<IconChartLine size={18} />}
       size="wide"
       lead="Judges what the editor holds at every minute of the window, as the evaluator would have. Nothing is saved, and nothing is sent."
+      error={phase === 'failed' ? error : null}
       onClose={onClose}
       dismiss="Close"
     >
@@ -102,7 +103,6 @@ export function TryAgainstHistoryModal({ text, subject = null, onChecked, onClos
         </ul>
       )}
       {!unread && phase === 'trying' && <p className="apply-note" role="status">Trying it against history…</p>}
-      {phase === 'failed' && <p className="apply-note apply-note-problem" role="alert">{error}</p>}
       {phase === 'refused' && (
         <>
           <p className="apply-summary" role="status">It cannot be tried yet. Fix the lines named below first.</p>

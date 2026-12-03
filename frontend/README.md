@@ -3052,6 +3052,18 @@ page's help is `help/pages/automations.md`.
   the act and the count (**Save 1 Automation**, **Apply 3 Automations**) and applies the same document with
   `false`, all or nothing. An upload is the same dialog with the file as its first step, in a drop zone,
   and never deletes. The dialog toasts the success itself, because it makes the call.
+- **Try Against History** sits before Save and opens `TryAgainstHistoryModal`, a `wide` viewer with no act
+  of its own. It parses the editor's text, saved or not, and calls `backtest_automation()` (`0364`) over the
+  last 7 days, or the last 24 hours or 30 days from a `SegmentedControl` of the time control's rolling
+  ranges (`utils/automationBacktest.js`): `TimeWindowControl`'s popover is drawn in `<body>`, which an open
+  dialog makes inert. It says how often the draft would have fired, what only some results have (short
+  occurrences, one still firing, nothing read), the near misses apart and what a minute hides; then a
+  table of each device when it watches more than one, of each occurrence and of each near miss, a row
+  each one line high with the device opening its page. A refusal is listed with its lines and handed to
+  `onChecked`, which marks the editor as Save's does. History's chart is not drawn: it has no threshold
+  line, and a draft watches many devices. Writers alone press it, as the database's check is the save's.
+- **A refusal is marked without an edit.** `forceLinting()` runs only a lint already due, so the editor
+  says a change of its refusals with an effect its linter's `needsRefresh` answers, and then forces it.
 - **The text is rendered, never kept.** `renderAutomationsYaml()` puts each automation's keys in
   the order a file reads best (the database's jsonb has its own), leaves an empty `description` out, and
   writes a comment beside each device id from the document's `devices`. The page says in one line

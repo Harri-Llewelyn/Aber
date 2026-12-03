@@ -47,6 +47,32 @@ Saving under a new `id:` makes a new automation. The old one stays as it was.
 
 If the dialog lists a refusal, nothing is saved. Each reason names its line. Close the dialog, fix those lines, and save again. The editor marks the same lines.
 
+## Try it against history
+
+Before you save, see how often an automation would have fired.
+
+1. Open the automation, or write a new one. What the editor holds is tried, saved or not.
+2. Select **Try Against History**. A dialog judges the automation against past readings. It starts with the last 7 days.
+3. To look further back, select **Last 30 days**. **Last 24 hours** looks at one day.
+
+Nothing is saved or sent, and the Audit Trail records nothing. An Administrator or a Shopfloor Manager can use it, as they can save.
+
+The dialog says:
+
+- **How often it would have fired**, on how many devices, and for how long in all.
+- **Short occurrences**: an alert that would have ended within 2 minutes. Many of them mean the limit sits too close to the usual reading. The alert would fire and clear again and again.
+- **Near misses**, counted apart. A breach that ended before its `for` was up is one. So is a reading that crossed the limit and came back inside one minute.
+- **Each device**, the noisiest first, when the automation watches more than one.
+- **Each occurrence and each near miss**: the device, the metric, how long it lasted and the value it crossed with.
+
+Things to know:
+
+- **It judges each minute, as Aber does.** It reads each minute's last reading. A crossing inside one minute is only a near miss, because no alert would see it.
+- **It reads the minutes the historian keeps**, 180 days by default.
+- **A big automation over a long window is refused.** The reason says how many devices, or how long a window, would fit. Try fewer devices or a shorter window.
+- **Some automations cannot be tried yet**: a threshold on a derived metric, and one with conditions. The dialog says which line.
+- **A refusal names its line**, and the editor marks it, as for **Save**. Nothing was tried.
+
 ## The file
 
 An automation file is a list. This one has one automation:
@@ -93,7 +119,7 @@ A file from another site needs its device ids changed first. Each site's devices
 Select a name in the list. The page shows:
 
 - **The editor**, with the automation as YAML. A comment beside each device id names the device and where it is.
-- **Disable** or **Enable**, **Export**, **View in Audit Trail**, **Delete** and **Save**, in the row above the editor. **Delete** asks you to type the automation's name. Deleting an automation resolves the alerts it raised.
+- **Disable** or **Enable**, **Export**, **View in Audit Trail**, **Delete**, **Try Against History** and **Save**, in the row above the editor. **Delete** asks you to type the automation's name. Deleting an automation resolves the alerts it raised.
 - **View in Audit Trail** is there for anyone who may open the Audit Trail. It shows who created, changed, enabled, disabled or deleted this automation, and when.
 - **Recent firings**: the latest times it raised an alert, newest first. Each row shows the device, the metric, how long it fired, and the labels and values it carried.
 
