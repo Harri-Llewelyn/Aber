@@ -1988,9 +1988,11 @@ tbody tr.table-group-foot:hover { background: none; }
 /* The auto-purge date on an archived row: a plain date. Within a week of the purge it takes the
    danger colour and a warning icon beside it, so colour is not the only signal. */
 .cell-purge-date {
-  /* Holds its sr-only words, which would otherwise widen the page from inside a scrolled table. */
+  /* Holds its sr-only words, which would otherwise widen the page from inside a scrolled table. A date
+     stays on one line. */
   position: relative;
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 4px;
 }
@@ -2049,6 +2051,14 @@ table td.fit-name { max-width: 0; }
    text's whole width and gives way to nothing, so the column takes what room the card has, the text is
    cut to it, and the table never widens for it. */
 .cut-line { display: grid; grid-template-columns: minmax(0, max-content); min-width: 0; }
+/* A row's button (End, Revoke, Delete) takes no more height than a line of text, so a row with one is
+   no taller than a row without: it reaches into the cell's padding instead. */
+.table-fit td.row-actions .btn-sm { margin-block: -4px; }
+/* Two badges side by side (a broker account's state and its connection) stay on one line. */
+.table-fit .badge-pair { flex-wrap: nowrap; }
+/* A line of badges in a chip column (a machine identity's Holds) is a line of text high, as
+   `.badge-line` is: a badge's border makes it a little taller than the text. */
+.tag-list-shown:has(> .badge) { height: 1lh; }
 .table-fit tr.row-selectable > td:not(:last-child)::after {
   content: var(--fit-chevron, none);
   position: absolute;
@@ -9163,6 +9173,9 @@ ol.gateway-steps {
    tabs/BuiltInAlertDrawer.jsx). New colours here would have to pass themeContrast.test.js; none are. */
 .built-in-state,
 .built-in-subtitle { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+/* In the table the state is one line, whole: the column it stays in gives way to nothing. */
+.built-in-state-cell { white-space: nowrap; }
+.built-in-state-cell .built-in-state { flex-wrap: nowrap; }
 .built-in-queries { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .built-in-query { min-width: 0; }
 .built-in-query-label { margin-bottom: 2px; font-size: 11px; color: var(--text-muted); }

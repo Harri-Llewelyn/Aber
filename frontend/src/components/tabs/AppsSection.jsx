@@ -309,7 +309,9 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
                       <div className="cut-line"><OverflowText>{(a.redirect_uris || []).join(', ') || NO_VALUE}</OverflowText></div>
                     </td>
                     <td className="fit-700">
-                      <Tooltip text={type.detail}><span>{type.label}</span></Tooltip>
+                      <div className="cut-line">
+                        <Tooltip text={type.detail}><span><OverflowText>{type.label}</OverflowText></span></Tooltip>
+                      </div>
                     </td>
                     <td>{a.people_allowing ?? 0}</td>
                   </tr>

@@ -4202,8 +4202,12 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     lock, Derived) stays whole, no taller than the text (`.fit-name-line`), after the name's four
     letters; under 520px a tag with an icon (Archived) is its icon and Derived its letter, the
     word still its text and its tooltip saying what it means. Any other text is one line,
-    cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`);
-    badges beside a status are one line (`.badge-line`). A cell takes two lines only where it takes
+    cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`),
+    a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`).
+    The Devices tables' Status is such a line of badges, its state first: at a 342px card a state, an
+    alert and both findings are wider than the room the name leaves, so "and N more" opens the device's
+    drawer, which says each. A row's button (End, Revoke, Delete) takes no more height than a line of
+    text, so a row with one is no taller than a row without. A cell takes two lines only where it takes
     them in every row: a time's date then its time, Gateways' status then its heartbeat, a Backups
     run's When and Status, a stored capture. A second line that some rows have (a description, a
     warning, why an export failed) is kept, empty, in every row while any row has one. Gateways goes
@@ -4221,10 +4225,48 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     out leaves the span a phantom one at the end, which takes the room the others should have. A cell
     kept so gives back the padding a wider step gave it for the chevron or the sort arrow, or its column
     would stay a blank strip.
-  - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below: its header and
-    every cell of a column carry the same step, and the steps are App.css's.
-    `tableRowsAreOneHeight.test.jsx` holds each one's name cell to `fit-name`, cut to one line. Whether a table fits, and whether its rows are one height, is measured in a
-    browser; jsdom lays nothing out.
+  - **The tables outside the list pages that read as lists follow the rule too** (#1803): Entities,
+    Approvals, Access Control's six, History's Alerts, Built-in alerts, and Profile's Sessions, Allowed
+    Apps and MFA, which People's and Apps' drawers draw too (`SessionsTable`, `AppApprovalsTable`).
+    Each takes `table-fit`, a name in `fit-name`, every other text one line, and the steps in the
+    table here. Where a row opens a drawer, a column goes to it; where a row opens nothing, only what
+    another place also says, or what the row's other cells say another way, goes at a narrow card. A
+    broker credential's issue date is in its badge's tooltip, and Built-in alerts send their columns to
+    the drawer by the card's width, as a list page does, rather than dropping five whenever it is open.
+    System › Logs is a row per line, its time whole and its message's first line cut, with how many
+    lines follow; the row opens the line's drawer, with the whole message as written and Copy Line.
+
+    | Where | Table | Row opens | Stays | Hidden below 1400 | 1280 | 1100 | 880 | 700 | 520 |
+    | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+    | Entities | Active | its drawer | Name, Second IDs | | | | | | UUID |
+    | Entities | Archived | its drawer | Name, Auto-Purge | | | | | Archived At | UUID |
+    | Entities | Retired | its drawer | Name, Retired At | | | | By | Historian ID | UUID |
+    | Approvals | proposals | its drawer | Subject, Status, When | | | | Change | Field(s) changed | |
+    | Access Control | People | its drawer | Person, Role, Status | | | | | Last signed in | |
+    | Access Control | Apps | its drawer | App, Registered, People | | | | Sends people back to | Type | |
+    | Access Control | Broker credentials | nothing | Gateway, Credential | | | | Type | Broker | MQTT username |
+    | Access Control | Machine identities | its drawer | Identity, Holds, Tokens | | | | Reaches | | Principal ID |
+    | Access Control | Broker accounts | nothing | MQTT username, Broker | | | | Roles | | Purpose |
+    | Access Control | Broker roles | its drawer | Role, Access, Purpose | | | | | | Rules |
+    | History | Alerts | nothing | Alert, Subject, Started | | | Duration | Acknowledged | Severity | Ended |
+    | Automations | Built-in | its drawer | Alert, Severity, State | Evaluated by | Group | Hold | Subject | | Fires when |
+    | Profile | Sessions | nothing | Where, Last active | | | | | | Started |
+    | Profile | Allowed Apps | nothing | App, Allowed, Can read | | | | | | |
+    | Profile | MFA | nothing | Name, Added | | | | | | |
+    | System | Logs | its drawer | Time, Message | | | | | | Level, Copy |
+
+  - **A key-value table keeps its two-line values**: a drawer's field table, such as a proposal's
+    Field, Now and Proposed in its Approvals drawer or a change in the Audit Trail's, and a dialog's
+    preview of one record, such as a device's configuration. Its rows are the record's fields, not a
+    list. Settings' and Profile's settings tables are forms, a field and what it does a row, and stack
+    below 1000px. An automation's own page keeps its tables until a drawer replaces it (#1727). A
+    machine identity's tokens, in its drawer, were one line each already.
+  - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below, and each table
+    outside the list pages to the table above: its header and every cell of a column carry the same
+    step, and the steps are App.css's. `tableRowsAreOneHeight.test.jsx` holds each one's name cell to
+    `fit-name`, cut to one line, and every other text in a table outside the list pages to one line.
+    Whether a table fits, and whether its rows are one height, is measured in a browser; jsdom lays
+    nothing out.
 
   | Page | Table | Stays | Hidden below 1400 | 1280 | 1100 | 880 | 700 | 520 |
   | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

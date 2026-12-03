@@ -111,7 +111,7 @@ function LogRow({ entry, showToast, selected, onSelect }) {
           </OverflowText>
         </div>
       </td>
-      <td className="row-actions"><CopyLine line={entry.line} time={time} showToast={showToast} /></td>
+      <td className="row-actions fit-520"><CopyLine line={entry.line} time={time} showToast={showToast} /></td>
     </tr>
   )
 }
@@ -322,14 +322,14 @@ export function SystemLogs({ showToast, drawerHost = null }) {
         />
       ) : (
         <div className="table-wrap">
-          {/* Fits its card: Level goes below 520px, and the line's drawer has it (App.css). */}
+          {/* Fits its card: Level and the copy button go below 520px, and the line's drawer has both (App.css). */}
           <table className="table-fit table-logs">
             <thead>
               <tr>
                 <th>Time</th>
                 <th className="fit-520">Level</th>
                 <th>Message</th>
-                <th className="row-actions"><span className="sr-only">Copy</span></th>
+                <th className="row-actions fit-520"><span className="sr-only">Copy</span></th>
               </tr>
             </thead>
             <tbody>

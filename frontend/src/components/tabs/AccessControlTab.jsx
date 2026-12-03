@@ -576,7 +576,7 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                     <SortHeader sort={credentialSort} column="type" className="fit-880" title={"Remote: an appliance on the plant network. Third-party: an edge node Aber does not manage. Host: inside this stack. Simulated: generated readings. Playback: republished captures."}>Type</SortHeader>
                     <SortHeader sort={credentialSort} column="username" className="fit-id fit-520" title="The username the gateway authenticates to the broker as.">MQTT username</SortHeader>
                     <SortHeader sort={credentialSort} column="credential" title="What the platform issued and recorded, from the database">Credential</SortHeader>
-                    <SortHeader sort={credentialSort} column="broker" className="fit-520" title="What the broker holds right now, and whether anything is connected as it, read live from its Dynamic Security plugin">Broker</SortHeader>
+                    <SortHeader sort={credentialSort} column="broker" className="fit-700" title="What the broker holds right now, and whether anything is connected as it, read live from its Dynamic Security plugin">Broker</SortHeader>
                     <th className="row-actions">Actions</th>
                   </tr>
                 </thead>
@@ -608,25 +608,22 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                         </td>
                         <td>
                           {/* The badge carries the explanation as its tooltip, so the meaning is
-                              reachable from the row without the legend having to be on screen. When
-                              it was issued follows it on its line, cut to the room left. */}
-                          <div className="badge-line">
-                            <Badge
-                              size="sm"
-                              tone={credentialStateTone(state)}
-                              title={credentialStateExplanation(state, g)}
-                            >
-                              {credentialStateLabel(state)}
-                            </Badge>
-                            {(g.issued_at || g.enrolled_at) && state !== CREDENTIAL_STATES.REVOKED && (
-                              <span className="cut-line cell-meta"><OverflowText>{formatDateTime(g.issued_at || g.enrolled_at)}</OverflowText></span>
-                            )}
-                          </div>
+                              reachable from the row without the legend having to be on screen, and
+                              when it was issued, which the row has no room to say beside it. */}
+                          <Badge
+                            size="sm"
+                            tone={credentialStateTone(state)}
+                            title={credentialStateExplanation(state, g)
+                              + ((g.issued_at || g.enrolled_at) && state !== CREDENTIAL_STATES.REVOKED
+                                ? ` Issued ${formatDateTime(g.issued_at || g.enrolled_at)}.` : '')}
+                          >
+                            {credentialStateLabel(state)}
+                          </Badge>
                         </td>
                         {/* The live broker state beside the recorded one. The pair is the point: a
                             gateway can read No platform record and Active (issued on the host), or
                             Issued and Disabled (revoked at the broker since). */}
-                        <td className="fit-520">{brokerBadge(
+                        <td className="fit-700">{brokerBadge(
                           brokerState(clientsByUsername.get(g.sparkplug_id), !!inventory),
                           brokerConnections(clientsByUsername.get(g.sparkplug_id), !!inventory)
                         )}</td>
@@ -944,7 +941,7 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                           {writes ? 'CAN PUBLISH' : 'READ ONLY'}
                         </Badge>
                       </td>
-                      <td className="fit-520">{live ? allowed.length : <span className="cell-meta">Not read</span>}</td>
+                      <td className="fit-520">{live ? allowed.length : <div className="cut-line cell-meta"><OverflowText>Not read</OverflowText></div>}</td>
                       <td className="cell-meta"><div className="cut-line"><OverflowText>{entry.purpose}</OverflowText></div></td>
                     </tr>
                   )

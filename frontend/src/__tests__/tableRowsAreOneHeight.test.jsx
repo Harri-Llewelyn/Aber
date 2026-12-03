@@ -5,13 +5,15 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HistoryTab } from '../components/tabs/HistoryTab'
 import { LED_BY_A_TIME, NAMED_BY, PAGES, primeListReads, readmeRows, tableOf } from '../test/listTables'
+import { outsideRows, outsideTableOf, primeOutsideReads } from './tablesOutsideTheLists'
 
 /**
  * Every row of a table is one height, at every card width (frontend/README.md, Table and Row
  * Conventions). jsdom measures no row, so what is held here is what the height is built from: each list
  * table's name column is `fit-name`, its share of the card, and every row's name is one line, cut and
  * sliding (OverflowText), with what follows it whole on that line; a table led by a time gives every
- * row's time the same lines. The heights themselves are measured in a browser.
+ * row's time the same lines. The tables outside the list pages that read as lists are held too, every
+ * other text in their cells one line as well. The heights themselves are measured in a browser.
  */
 
 vi.mock('../api', async () => {
@@ -27,6 +29,7 @@ vi.mock('../api', async () => {
       backupOffsiteDestination: vi.fn(), historianBackupState: vi.fn(), platformBackupState: vi.fn(),
       listColdStorage: vi.fn(), coldArchiveBacklog: vi.fn(), rawTelemetryWindow: vi.fn(), archiveCredentialIsSet: vi.fn(),
       enrolmentReadiness: vi.fn(), gatewayHoldsBrokerCredential: vi.fn(),
+      ...Object.fromEntries((await vi.importActual('./outsideReads.js')).OUTSIDE_READS.map(name => [name, vi.fn()])),
     },
   }
 })
@@ -99,6 +102,62 @@ describe.each(LED_BY_A_TIME.map(key => [key]))('%s', (key) => {
     const shapes = bodyRows(table).map(tr => [...tr.children[0].children].map(el => el.tagName).join(' '))
     expect(shapes.length).toBeGreaterThan(0)
     expect(new Set(shapes).size).toBe(1)
+  })
+})
+
+/**
+ * What keeps a cell's words to one line: an OverflowText, cut and sliding; a badge, a button, an id
+ * chip or a chip line, each one line; or a class App.css holds on one line (NO_WRAP).
+ */
+const ONE_LINE = '.overflow-text, .badge, button, .copyable-id, .tag-list-line'
+/** Classes whose words App.css keeps on one line, whole: a log line's time, a built-in rule's state, a purge date. */
+const NO_WRAP = {
+  '.cell-log-time': '.table-logs .cell-log-time {', '.built-in-state-cell': '.built-in-state-cell {', '.cell-purge-date': '.cell-purge-date {',
+}
+
+/** Every word in a cell other than the name is on one line: in ONE_LINE or NO_WRAP, or a single word. */
+function expectOneLineCells(table, key, nameIndex) {
+  const keep = [ONE_LINE, ...Object.keys(NO_WRAP)].join(', ')
+  for (const tr of bodyRows(table)) {
+    ;[...tr.children].forEach((td, i) => {
+      if (i === nameIndex) return
+      const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const words = node.textContent.trim()
+        if (!/\s/.test(words)) continue
+        expect(node.parentElement.closest(keep), `${key}: "${words}" may wrap`).toBeTruthy()
+      }
+    })
+  }
+}
+
+describe('the tables outside the list pages', () => {
+  beforeEach(primeOutsideReads)
+  const OUTSIDE = outsideRows(README)
+
+  it('keep a log line\'s time and a built-in rule\'s state whole, on one line', () => {
+    for (const rule of Object.values(NO_WRAP)) expect(APP_CSS.slice(APP_CSS.indexOf(`\n${rule}`)).split('}')[0]).toContain('white-space: nowrap')
+  })
+
+  it.each(OUTSIDE.map(r => [r.key, r]))('%s names each row in one line, cut and sliding, and keeps every other text to one line', async (key, row) => {
+    const table = await outsideTableOf(key)
+    const heads = [...table.querySelector('thead tr').children]
+    const rows = bodyRows(table)
+    expect(rows.length).toBeGreaterThan(0)
+    // A log line is led by its time, kept whole; its message is cut and slides.
+    const nameHead = key === 'System Logs'
+      ? heads.find(th => labelOf(th) === 'Message')
+      : heads.find(th => labelOf(th) === row.stays[0])
+    const at = heads.indexOf(nameHead)
+    for (const tr of rows) {
+      if (key === 'System Logs') {
+        expect(tr.children[at].querySelector('.cut-line > .overflow-text'), `${key}: the message is not cut to one line`).toBeTruthy()
+      } else {
+        expect(nameHead, `${key}: the name's header`).toHaveClass('fit-name')
+        expectCutName(tr.children[at], key)
+      }
+    }
+    expectOneLineCells(table, key, key === 'System Logs' ? -1 : at)
   })
 })
 

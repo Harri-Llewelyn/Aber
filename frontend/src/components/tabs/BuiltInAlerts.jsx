@@ -180,7 +180,7 @@ export function BuiltInAlerts({ head, showToast }) {
                         </div>
                       </td>
                       <td className="cell-meta fit-1400"><div className="cut-line"><OverflowText>{EVALUATOR_WORDS[e.evaluator] ?? e.evaluator}</OverflowText></div></td>
-                      <td><BuiltInStateBadge rule={e} state={e.state} /></td>
+                      <td className="built-in-state-cell"><BuiltInStateBadge rule={e} state={e.state} /></td>
                     </tr>
                   ))}
                 </tbody>
