@@ -448,11 +448,11 @@ describe('for a role that may not write', () => {
     expect(editorView().state.readOnly).toBe(false)
   })
 
-  it('orders the toolbar: the way back, then Disable, Export, Delete, and Save last, each filled', async () => {
+  it('orders the toolbar: the way back, then Disable, Export, Delete, Try Against History, and Save last, each filled', async () => {
     await show()
     expect(document.querySelector('.filter-bar').firstElementChild).toHaveTextContent('Automations')
     const actions = [...document.querySelectorAll('.filter-bar-actions button')].map(b => b.textContent.trim())
-    expect(actions).toEqual(['Disable', 'Export', 'Delete', 'Save'])
+    expect(actions).toEqual(['Disable', 'Export', 'Delete', 'Try Against History', 'Save'])
     for (const b of document.querySelectorAll('.filter-bar-actions button')) expect(b).toHaveClass('btn-primary')
   })
 })

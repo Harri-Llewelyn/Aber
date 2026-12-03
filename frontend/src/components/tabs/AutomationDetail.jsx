@@ -14,7 +14,8 @@ import { RouteLink } from '../common/RouteLink'
 import { AutomationEditor } from '../common/AutomationEditor'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { ApplyAutomationsModal } from '../modals/ApplyAutomationsModal'
-import { IconCheck, IconChevronLeft, IconDownload, IconHistory, IconTrash, IconZap } from '../common/Icons'
+import { TryAgainstHistoryModal } from '../modals/TryAgainstHistoryModal'
+import { IconChartLine, IconCheck, IconChevronLeft, IconDownload, IconHistory, IconTrash, IconZap } from '../common/Icons'
 import { renderAutomationsYaml } from '../../utils/automationYaml'
 import { buildFacts } from '../../utils/automationEditorHelp'
 import { historyDevices } from '../../utils/history'
@@ -49,6 +50,7 @@ export function AutomationDetail({ automationKey, showToast, canWrite, hasPermis
   const [alerts, setAlerts] = useState({ active: [], history: [] })
   const [refusals, setRefusals] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [trying, setTrying] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [toggling, setToggling] = useState(false)
   const baseText = useRef('')
@@ -234,6 +236,15 @@ export function AutomationDetail({ automationKey, showToast, canWrite, hasPermis
             className="btn btn-primary btn-sm"
             permitted={canWrite}
             deniedTitle={AUTOMATION_WRITE_TITLE}
+            title="See when what the editor holds would have fired over a past window. Nothing is saved"
+            onClick={() => setTrying(true)}
+          >
+            <IconChartLine size={13} aria-hidden="true" /> Try Against History
+          </ActionButton>
+          <ActionButton
+            className="btn btn-primary btn-sm"
+            permitted={canWrite}
+            deniedTitle={AUTOMATION_WRITE_TITLE}
             disabled={!isNew && !dirty}
             title={!isNew && !dirty ? 'Nothing has changed since this was read' : 'Check the YAML, and see what saving it would do, before anything is written'}
             onClick={() => setSaving(true)}
@@ -331,6 +342,14 @@ export function AutomationDetail({ automationKey, showToast, canWrite, hasPermis
           onChecked={setRefusals}
           onApplied={applied}
           onClose={() => setSaving(false)}
+        />
+      )}
+      {trying && (
+        <TryAgainstHistoryModal
+          text={text}
+          subject={isNew ? null : alias}
+          onChecked={setRefusals}
+          onClose={() => setTrying(false)}
         />
       )}
       {deleting && (
