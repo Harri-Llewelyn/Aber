@@ -5646,6 +5646,24 @@ td > .chip-link { width: fit-content; }
   gap: 6px;
 }
 
+/* A breadcrumb trail (Breadcrumb.jsx), in its host's type: one line, never wrapped. The crumbs
+   before the last keep their width; the last shrinks, cut, and slides (OverflowText). Its links are
+   accent text, underlined on hover and focus only. */
+.breadcrumb { min-width: 0; max-width: 100%; }
+.breadcrumb-list {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+.breadcrumb-item { display: flex; align-items: baseline; flex: none; }
+.breadcrumb-item-here, .breadcrumb-here { flex: 0 1 auto; min-width: 0; }
+.breadcrumb-separator { margin: 0 5px; }
+.breadcrumb-link { color: var(--accent-text); text-decoration: none; text-underline-offset: 2px; }
+.breadcrumb-link:hover,
+.breadcrumb-link:focus-visible { text-decoration: underline; }
+
 /* Its icon is 16px: 4px in from the 1px border, so a 24-unit glyph's strokes start and end on whole
    pixels at 100% zoom. An odd size centres on a half pixel and draws one edge heavier. */
 .context-panel-close,
@@ -6175,6 +6193,9 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
   border-bottom: 1px solid var(--border);
 }
 .help-toolbar .search-input, .help-toolbar .search-input.control-lg { width: 100%; }
+/* The help dialog's breadcrumb, over its search box: the panel's subtitle line, which a dialog has
+   no place for. */
+.help-toolbar-trail { font-size: 11px; color: var(--text-muted); }
 /* Back and Home are a drawer's pair of buttons (.context-buttons), kept two to a row at every
    width: each label is one short word, so neither needs the grid's 200px column. */
 .help-toolbar-nav.context-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }

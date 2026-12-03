@@ -7,7 +7,8 @@ import { OverflowText } from './OverflowText'
 import { Callout } from './Callout'
 import { LoadingState } from './LoadingState'
 import { Tooltip } from './Tooltip'
-import { CONTENTS_FILE, HELP_FILES, helpCorpusState, helpTitle, loadHelp, pageHelpFile } from '../../help'
+import { Breadcrumb } from './Breadcrumb'
+import { CONTENTS_FILE, HELP_FILES, THIS_PAGE_SECTION, helpCorpusState, helpSection, helpTitle, loadHelp, pageHelpFile } from '../../help'
 import { useHelpCorpus } from '../../hooks/useHelpCorpus'
 import { helpTarget } from '../../help/openHelp'
 import { HELP_RESULT_LIMIT, searchHelp } from '../../help/searchIndex'
@@ -101,6 +102,29 @@ export function viewTitle(view, tabId) {
   return title === file ? 'Help' : title
 }
 
+/**
+ * Where the view sits in help, as a breadcrumb (Breadcrumb.jsx): Home, the view's section, then the
+ * view. The section is the document's place (helpSection), however it was reached; Back keeps the
+ * way taken. Home opens Home, and a section opens Home at its heading. Each crumb's address is the
+ * help window's, for a new tab.
+ */
+export function HelpTrail({ history, tabId }) {
+  const { view, leave } = history
+  const home = { label: 'Home', to: helpUrl(), onSelect: () => leave(HOME_VIEW) }
+  if (view.kind === 'home') return <Breadcrumb items={[{ label: 'Home' }]} />
+  if (view.kind === 'search') return <Breadcrumb items={[home, { label: 'Search help' }]} />
+  const section = helpSection(viewFile(view, tabId), tabId)
+  return (
+    <Breadcrumb
+      items={[
+        home,
+        ...(section ? [{ label: section.title, to: helpUrl('', section.heading), onSelect: () => leave({ kind: 'home', anchor: section.heading }) }] : []),
+        { label: viewTitle(view, tabId) },
+      ]}
+    />
+  )
+}
+
 /** The element that scrolls the browser: the panel's body, the help dialog's, or the help window's. */
 const SCROLLER = '.context-panel-body, .modal-body, .help-window-body'
 
@@ -143,7 +167,7 @@ function Home({ tabId, trees }) {
     <nav className="help-contents" aria-label="Help home">
       {HELP_FILES[page] && (
         <div className="help-prose">
-          <h3>This page</h3>
+          <h3 id={`help-${THIS_PAGE_SECTION.heading}`} data-heading={THIS_PAGE_SECTION.heading}>{THIS_PAGE_SECTION.title}</h3>
           <ul><li><HelpLink to={page}>{helpTitle(page)}</HelpLink></li></ul>
         </div>
       )}
@@ -178,9 +202,10 @@ function NotLoaded({ failed }) {
  * The help panel's contents: a search box, Back and Home, then the view. The help dialog draws
  * the same thing over a dialog, where the panel cannot be reached. A plain click on a link to a help
  * file is a step in `history`; a heading a view names is scrolled to, and a view Back returns to
- * gets its scroll position back. Opening it loads the trees if they are not in yet.
+ * gets its scroll position back. Opening it loads the trees if they are not in yet. `trail` draws the
+ * breadcrumb over the search box, for a host with no subtitle line to hold it (the help dialog).
  */
-export function HelpBrowser({ history, tabId }) {
+export function HelpBrowser({ history, tabId, trail = false }) {
   const { view, canGoBack, leave, replace, back, placeOf, scroller } = history
   const viewRef = useRef(null)
   const { trees, failed } = useHelpCorpus()
@@ -228,6 +253,7 @@ export function HelpBrowser({ history, tabId }) {
     // on a focused link is a click too.
     <div className="help-browser" onClick={onClick}>
       <div className="help-toolbar">
+        {trail && <div className="help-toolbar-trail"><HelpTrail history={history} tabId={tabId} /></div>}
         <SearchInput value={query} onChange={onSearch} placeholder="Search help…" ariaLabel="Search help" />
         <div className="help-toolbar-nav context-buttons">
           {/* On the first view Back is `aria-disabled`, not `disabled`, as the Audit Trail drawer's

@@ -3519,6 +3519,7 @@ The charts are History's alone so far, under [Used by one page](#used-by-one-pag
 
 | Component | What it is for | Not |
 | :--- | :--- | :--- |
+| `Breadcrumb` | Where the thing on view sits, from the top down, on one line | The way taken: Back |
 | `CardHeading` | A page's icon, title and one sentence, stated once | |
 | `DisclosureButton` | The chevron that shows or hides a list of links under the link it follows | A group of rows: `GroupHeading` |
 | `GlobalSearch` | The top bar's search: pages, settings, help and records | One list's search: `SearchInput` |
@@ -3762,6 +3763,29 @@ bar's **?** always starts on the page's help.
 page's help. A page added to that file is in the panel in the same section and order, with nothing
 else to edit. Help for another language (#446) would be another set of files, and Home and the
 search follow whichever set is loaded.
+
+**A breadcrumb says where a document sits**
+([#1832](https://github.com/Harri-Llewelyn/Aber/issues/1832)). It takes the panel's subtitle line,
+under the title, which stays the document's name: *Home › Site › Installing Aber*.
+
+- **The trail is the document's place, not the path taken.** It is the same however the document was
+  reached, and Back keeps the way taken. `helpSection()` (`src/help/index.js`) names the place. A
+  page's own help is under *This page* while the person is on that page. Any other file is under its
+  folder's section, *Site*, *Guides* or *Pages* (`src/help/sections.js`). Drift check 741 holds each
+  folder to a section, and each section to a `##` heading of `help/README.md`.
+- **Home opens Home, and a section opens Home at its heading.** A section is a heading on Home, not a
+  page of its own. On Home the trail is *Home* alone, and on the search results *Home › Search help*.
+- **The last crumb is the document**, as plain text with `aria-current="page"`. Each crumb before it
+  is a link, with the help window's address as its `href`, so Ctrl-click opens it in a new tab.
+- **One line at every width.** The crumbs before the last keep their width. The last is cut and
+  slides, as cut text does (`OverflowText`), and the title above it names it whole.
+- **A breadcrumb to assistive technology:** a `nav` labelled *Breadcrumb* round an ordered list. The
+  `›` between crumbs is hidden from a screen reader.
+- **The help window draws it under its title, and the help dialog over its search box**, having no
+  subtitle line. The **Home** button stays beside Back. It is a large target that never moves, where
+  the crumb is small text.
+- **`Breadcrumb`** (`components/common/Breadcrumb.jsx`) is shared, the dashboard's first, so a later
+  trail reuses it.
 
 **Search** covers every heading of every file in `help/`, and every block of prose under one: a
 paragraph, a list item, a table row. `src/help/searchIndex.js` builds the index from the trees the

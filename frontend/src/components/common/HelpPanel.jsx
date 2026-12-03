@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ContextPanel } from './ContextPanel'
-import { HelpBrowser, PAGE_VIEW, headingInView, plainClick, useHelpHistory, viewAddress, viewTitle } from './HelpBrowser'
+import { HelpBrowser, HelpTrail, PAGE_VIEW, headingInView, plainClick, useHelpHistory, viewAddress, viewTitle } from './HelpBrowser'
 import { Modal, topDialog } from './Modal'
 import { IconHelp, IconPopOut } from './Icons'
 import { Tooltip } from './Tooltip'
@@ -84,8 +84,8 @@ export function HelpPanel({ open, tabId, onClose, onOpen, showToast }) {
       <ContextPanel
         open={open}
         title={open ? viewTitle(history.view, tabId) : ''}
-        /* The subtitle says what kind of thing the panel is showing; the title is what it shows. */
-        subtitle="Documentation and Guide"
+        /* The title is the document; the subtitle line says where in help it sits. */
+        subtitle={open ? <HelpTrail history={history} tabId={tabId} /> : null}
         subject="help"
         className="context-panel-app"
         headerActions={open ? <PopOutButton className="context-panel-pop-out" size={16} onClick={popOut} /> : null}
@@ -143,7 +143,7 @@ function HelpDialog({ target, tabId, onClose }) {
       headerActions={<PopOutButton className="btn btn-ghost btn-icon" size={15} onClick={popOut} />}
       error={blocked ? HELP_WINDOW_BLOCKED : null}
     >
-      <HelpBrowser history={history} tabId={tabId} />
+      <HelpBrowser history={history} tabId={tabId} trail />
     </Modal>
   )
 }

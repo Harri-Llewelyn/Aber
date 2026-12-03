@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect } from 'react'
-import { HelpBrowser, addressView, headingInView, useHelpHistory, viewAddress, viewTitle } from './components/common/HelpBrowser'
+import { HelpBrowser, HelpTrail, addressView, headingInView, useHelpHistory, viewAddress, viewTitle } from './components/common/HelpBrowser'
 import { OverflowText } from './components/common/OverflowText'
 import { Tooltip } from './components/common/Tooltip'
 import { useFollowedTheme } from './hooks/useTheme'
@@ -16,10 +16,11 @@ const shownAddress = () => `${window.location.pathname}${window.location.search}
  * so it stays readable after a sign-out in the dashboard. The help is bundled, and is the
  * repository's public documentation.
  *
- * It draws the panel's HelpBrowser, so search, Back, Home and links work as they do there. Its
- * address follows the view and the heading at the top of it, so a reload keeps the place; its title
- * names the view, so the taskbar does. Its theme follows the dashboard's (useFollowedTheme). It has
- * no page of the dashboard, so a page's help is a file here and Home has no This page.
+ * It draws the panel's HelpBrowser and breadcrumb, so search, Back, Home and links work as they do
+ * there. Its address follows the view and the heading at the top of it, so a reload keeps the place;
+ * its title names the view, so the taskbar does. Its theme follows the dashboard's
+ * (useFollowedTheme). It has no page of the dashboard, so a page's help is a file here, under Pages,
+ * and Home has no This page.
  */
 export function HelpWindow() {
   useFollowedTheme()
@@ -60,7 +61,7 @@ export function HelpWindow() {
           <Tooltip text={title} describe={false}>
             <h1 className="context-panel-title"><OverflowText>{title}</OverflowText></h1>
           </Tooltip>
-          <div className="context-panel-subtitle">Documentation and Guide</div>
+          <div className="context-panel-subtitle"><HelpTrail history={history} tabId={null} /></div>
         </div>
       </header>
       <main className="help-window-body">
