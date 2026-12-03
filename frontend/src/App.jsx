@@ -502,9 +502,9 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
    * a reload. A page that renders the drill-down as a link uses the same address for its href.
    *
    * `purged` is a tombstone's hand-over: the entity is gone from the live tables, so the Audit
-   * Trail shows deleted entities rather than hiding every row of it.
+   * Trail shows deleted entities rather than hiding every row of it. `event` opens one of its rows.
    */
-  const viewTrailFor = (id, type, purged = false) => navigate(trailUrl(id, type, purged))
+  const viewTrailFor = (id, type, purged = false, event = '') => navigate(trailUrl(id, type, purged, event))
   const showDevice  = (id) => navigate(deviceUrl(id))
   const showGateway = (id) => navigate(gatewayUrl(id))
   const showCell    = (id) => navigate(cellUrl(id))
@@ -799,7 +799,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
               onOpenSubject={openProposalSubject}
               /* The proposal's subject, not the proposal: the page names its kind and whether it
                  was deleted, as the Entities page does. */
-              onViewTrail={t => viewTrailFor(t.id, t.type, t.purged)} />}
+              onViewTrail={t => viewTrailFor(t.id, t.type, t.purged, t.event)} />}
             {/* Re-checked because routing can put `tab` on a value the nav never offered.
                 `userRole` is passed on because the page distinguishes read-only Auditor from the
                 roles that can record. */}

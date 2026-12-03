@@ -79,14 +79,15 @@ export const siteMapAreaUrl = (id) => pageUrl('site-map', { area: id })
 /**
  * One entity's history. A device's trail includes its nameplate and schema rows, which carry the
  * device's id, so a device sets no kind: the id in the search selects every row keyed by it.
- * `deleted` shows entities no live table holds, for a tombstone's hand-over.
+ * `deleted` shows entities no live table holds, for a tombstone's hand-over. `event` opens one of
+ * its rows in the drawer, by the row's id: an approval's, from its proposal.
  */
 export const trailKindFilter = (type) => {
   const kind = ENTITY_KIND_BY_TABLE[type] || String(type || '').toUpperCase()
   return kind === 'DEVICE' ? '' : kind
 }
-export const trailUrl = (id, type = '', deleted = false) =>
-  pageUrl('audit-trail', { search: id, type: trailKindFilter(type), deleted })
+export const trailUrl = (id, type = '', deleted = false, event = '') =>
+  pageUrl('audit-trail', { search: id, type: trailKindFilter(type), deleted, event })
 
 /** One Audit Trail event with its drawer open, by the id its row has: an export's, in a toast. */
 export const auditEventUrl = (eventId) => pageUrl('audit-trail', { event: eventId })

@@ -397,7 +397,8 @@ describe('the decider is named by the address they had when they decided', () =>
     expect(api.displayNamesFor).toHaveBeenCalledWith(expect.arrayContaining([OPERATOR_ID, ADMIN_ID]))
   })
 
-  it('leaves the id for a role that may not read the accounts, and does not ask', async () => {
+  it('leaves the id for a role that may not read the accounts, with no name answered, and does not ask', async () => {
+    api.displayNamesFor.mockResolvedValue(new Map())
     mockLoad([decided({ decided_by_email: null })])
     renderTab({ userRole: 'Shopfloor_Manager', currentUserId: MANAGER_ID })
     showDecided()
@@ -518,11 +519,11 @@ describe('following an approval into the Audit Trail', () => {
 
     const link = screen.getByRole('link', { name: /view in audit trail/i })
     // A link, so it opens in a new tab with Ctrl-click; the address is the trail's own.
-    expect(link).toHaveAttribute('href', '/audit-trail?search=dev-1')
+    expect(link).toHaveAttribute('href', '/audit-trail?search=dev-1&event=4321')
     fireEvent.click(link)
     // THE TARGET, NOT THE PROPOSAL. What a reader wants after an approval is the machine's history
     // with the approval in it, beside everything else that happened to it.
-    expect(onViewTrail).toHaveBeenCalledWith({ id: 'dev-1', type: 'DEVICE', purged: false })
+    expect(onViewTrail).toHaveBeenCalledWith({ id: 'dev-1', type: 'DEVICE', purged: false, event: 4321 })
   })
 
   /* `audit_trail_page()` compares `entity_type` exactly, and the approval row is filed under the
@@ -543,9 +544,9 @@ describe('following an approval into the Audit Trail', () => {
     await selectRow()
 
     const link = screen.getByRole('link', { name: /view in audit trail/i })
-    expect(link).toHaveAttribute('href', `/audit-trail?search=${lane}-1&type=${encodeURIComponent(kind)}`)
+    expect(link).toHaveAttribute('href', `/audit-trail?search=${lane}-1&type=${encodeURIComponent(kind)}&event=4321`)
     fireEvent.click(link)
-    expect(onViewTrail).toHaveBeenCalledWith({ id: `${lane}-1`, type: kind, purged: false })
+    expect(onViewTrail).toHaveBeenCalledWith({ id: `${lane}-1`, type: kind, purged: false, event: 4321 })
   })
 
   it('maps every lane to the kind whose filter asks for that lane', () => {
@@ -567,9 +568,9 @@ describe('following an approval into the Audit Trail', () => {
     await selectRow()
 
     const link = screen.getByRole('link', { name: /view in audit trail/i })
-    expect(link).toHaveAttribute('href', '/audit-trail?search=cell-gone&type=CELL&deleted=1')
+    expect(link).toHaveAttribute('href', '/audit-trail?search=cell-gone&type=CELL&deleted=1&event=4321')
     fireEvent.click(link)
-    expect(onViewTrail).toHaveBeenCalledWith({ id: 'cell-gone', type: 'CELL', purged: true })
+    expect(onViewTrail).toHaveBeenCalledWith({ id: 'cell-gone', type: 'CELL', purged: true, event: 4321 })
   })
 
   it('does not offer it on a rejection, which changed nothing', async () => {

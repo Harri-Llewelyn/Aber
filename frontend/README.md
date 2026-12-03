@@ -1034,7 +1034,12 @@ draws that order, so no page chooses its own.
   (`personUrl`, which opens a removed person too) or › Machine identities (`identityUrl`, by the
   principal id), for a viewer the rail shows Access Control to (`tabIsVisible`). For anyone else
   the name is text. The id's `CopyableId` chip sits beside the name, since a link and a copy cannot
-  share one click.
+  share one click. In the Approvals drawer, Proposed by and the decider (`ActorLabel`) are a
+  `RecordChip` to the person's drawer on People (`personUrl`) or the identity's on Machine
+  identities (`machineIdentityUrl`), "you" to your own, under the same test. A person's chip is their
+  name, with the address stamped from their token under it, since a name alone is anyone's to type.
+  Its Audit Trail row is a `copyable` field, and View in Audit Trail sets `?event=` to it
+  (`trailUrl`'s `event`), so the trail opens on that row.
 - **An entity's own page is one action away** (`entityUrl`). The Audit Trail's drawer and its List
   view's Entity chip ask one rule, `trailRecordLink()` in `utils/entityPages.js`, so the two always
   agree. A record opens on its own page (`ENTITY_PAGES`, every kind with one) while it still exists and
