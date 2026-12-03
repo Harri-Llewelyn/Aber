@@ -568,7 +568,7 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
           ) : (
             <div className="table-wrap">
               {/* Fits its card: a row opens no drawer, so Type goes first at a narrow card, which
-                  the Gateways page also says, then the username and the broker's side (App.css). */}
+                  the Gateways page also says, then the broker's side and the username (App.css). */}
               <table className="table-fit">
                 <thead>
                   <tr>
