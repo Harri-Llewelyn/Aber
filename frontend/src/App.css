@@ -7230,11 +7230,11 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
 .history-device-place { font-size: 11px; color: var(--text-muted); }
 .history-device-none { padding: 6px 8px; font-size: 12px; color: var(--text-muted); }
 .history-picker-badge { margin-left: 8px; }
-/* The Alerts tab's table. A name, a summary, a subject or a note is one line, cut and sliding on
-   hover (OverflowText), so a cell never pushes the row wider than the card. */
+/* The Alerts tab's table, which fits its card (`table-fit`). A name, a summary, a subject or a note is
+   one line, cut and sliding on hover (OverflowText), so a cell never pushes the row wider than the card.
+   Who acknowledged it and why are two lines with no gap, as the name and its summary are. */
 .alert-history-table td { vertical-align: top; }
-.alert-history-name,
-.alert-history-ack { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 22rem; }
+.alert-history-ack { display: flex; flex-direction: column; min-width: 0; max-width: 22rem; }
 .alert-history-title { font-weight: 500; color: var(--text-primary); }
 .alert-history-subject { display: inline-flex; min-width: 0; max-width: 14rem; }
 .alert-history-time { white-space: nowrap; font-variant-numeric: tabular-nums; }

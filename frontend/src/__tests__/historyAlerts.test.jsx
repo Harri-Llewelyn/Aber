@@ -140,7 +140,8 @@ describe('the Alerts tab', () => {
     expect(firing).toEqual(['Coolant LowLoad over 110 %', 'Critical', 'Lathe 3', '2 Nov 2026, 11:00', 'Firing', '1 h so far', '—'])
     expect(replaced.slice(3, 6)).toEqual(['2 Nov 2026, 10:30', '2 Nov 2026, 10:50 (fired again)', '20 min'])
     expect(gateway.slice(1, 3)).toEqual(['Info', 'Line 4 edge'])
-    expect(gateway[6]).toBe(' op@aber.localPlanned work · 2 Nov 2026, 09:45belt change')
+    // Who, then why, when and the note on one line under it.
+    expect(gateway[6]).toBe(' op@aber.localPlanned work · 2 Nov 2026, 09:45 · belt change')
     expect(platform.slice(2, 6)).toEqual(['Platform-wide', '1 Nov 2026, 20:00', '2 Nov 2026, 08:00', '12 h'])
     expect(screen.getByText('4 alerts in this window, 1 still firing')).toBeInTheDocument()
   })
@@ -148,7 +149,7 @@ describe('the Alerts tab', () => {
   it('says why a replaced occurrence ended when the next began', async () => {
     await visit('/history/alerts')
     const [, replaced] = await bodyRows()
-    expect(tooltipOf(within(replaced).getByText(/fired again/).parentElement)).toMatch(/No resolve arrived for this occurrence/)
+    expect(tooltipOf(within(replaced).getByText(/fired again/).closest('[tabindex]'))).toMatch(/No resolve arrived for this occurrence/)
   })
 
   it('marks an occurrence a suppression window covered, after its name, with no "until"', async () => {

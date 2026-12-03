@@ -62,7 +62,7 @@ const show = async ({ role = 'Shopfloor_Manager', url = '/automations/built-in' 
   await act(async () => { render(<AutomationsTab showToast={vi.fn()} userRole={role} hasPermission={() => true} />) })
 }
 
-const row = (uid) => screen.getByText(uid, { selector: '.cell-meta' }).closest('tr')
+const row = (uid) => screen.getByText(uid, { selector: '.cell-meta > .overflow-text-inner' }).closest('tr')
 const cells = (uid) => [...row(uid).querySelectorAll('td')].map(td => td.textContent)
 
 beforeEach(() => {
@@ -207,15 +207,20 @@ describe('the Built-in tab', () => {
     expect(window.location.search).toBe('')
   })
 
-  it('drops the columns the drawer repeats while it is open, so the table fits beside it, and brings them back', async () => {
+  /* The card the drawer leaves is what sends a column to it, as on a list page: its step is read from
+     the card in a browser, so here each column's step is held. */
+  it('sends the columns the drawer repeats to it at a narrower card, and keeps the alert, its severity and its state', async () => {
     await show({ url: `/automations/built-in?rule=${STALE}` })
     await screen.findByRole('complementary', { name: 'Gateway Stale alert rule' })
-    const heads = () => [...document.querySelectorAll('thead th')].map(th => th.textContent)
-    expect(heads()).toEqual(['Alert', 'Severity', 'State'])
-    // The state stays, which is what a person flicking between rules reads.
-    expect(row('aber-backup-stale').querySelectorAll('td')).toHaveLength(3)
-    fireEvent.click(screen.getByRole('button', { name: 'Close rule' }))
-    expect(heads()).toEqual(['Alert', 'Group', 'Severity', 'Subject', 'Hold', 'Fires when', 'Evaluated by', 'State'])
+    expect(document.querySelector('table')).toHaveClass('table-fit')
+    const heads = [...document.querySelectorAll('thead th')]
+    const stepOf = (el) => [...el.classList].find(c => /^fit-\d+$/.test(c)) ?? null
+    expect(heads.map(th => [th.textContent, stepOf(th)])).toEqual([
+      ['Alert', null], ['Group', 'fit-1280'], ['Severity', null], ['Subject', 'fit-880'], ['Hold', 'fit-1100'],
+      ['Fires when', 'fit-520'], ['Evaluated by', 'fit-1400'], ['State', null],
+    ])
+    // Every cell carries its column's step.
+    expect([...row('aber-backup-stale').querySelectorAll('td')].map(stepOf)).toEqual(heads.map(stepOf))
   })
 
   it('opens the drawer a link names, and says when the uid is a rule this release does not ship', async () => {
