@@ -2038,10 +2038,13 @@ table td.fit-name { max-width: 0; }
 .fit-name-line > * { flex: none; }
 /* The name keeps four letters, as a chip keeps them, before what follows it. */
 .fit-name-line > :first-child { flex: 0 1 auto; min-width: 4ch; }
-/* Under 520px a quarter of the card has no room for a name's four letters and a whole tag: a tag with
-   an icon (Archived) is its icon and Derived is its letter. The word is still the tag's
+/* Under 520px the name takes a third of the card: a quarter of a 342px card showed six to eight letters
+   of it, and a third shows more while a chip column beside it still shows a chip. Wider, that column
+   would fall back to its count. The share still has no room for a name's four letters and a whole tag:
+   a tag with an icon (Archived) is its icon and Derived is its letter. The word is still the tag's
    text, read aloud, and its tooltip says what it means; a shape and a word, never a colour alone. */
 @container table (width < 520px) {
+  table .fit-name { width: 33%; }
   .fit-name-line > .badge { padding: 2px 5px; margin-left: 4px; }
   .fit-name-line > .badge:has(> svg) { font-size: 0; letter-spacing: 0; gap: 0; }
   .fit-name-line > .derived-tag { font-size: 0; letter-spacing: 0; }

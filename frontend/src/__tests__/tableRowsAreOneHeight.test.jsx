@@ -202,8 +202,9 @@ describe('History\'s pickers', () => {
 })
 
 describe('App.css', () => {
-  it('gives the name a quarter of the card and cuts it there, a line high whatever badge follows it', () => {
+  it('gives the name a quarter of the card, a third below 520px, and cuts it there, a line high whatever badge follows it', () => {
     expect(APP_CSS).toContain('table .fit-name { width: 25%; }')
+    expect(APP_CSS.slice(APP_CSS.indexOf('@container table (width < 520px) {'))).toMatch(/^[^}]*table \.fit-name \{ width: 33%; \}/)
     expect(APP_CSS).toContain('table td.fit-name { max-width: 0; }')
     expect(APP_CSS).toMatch(/\.fit-name-line \{[^}]*height: 1lh;/)
   })

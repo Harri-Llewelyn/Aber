@@ -4197,7 +4197,10 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     have the whole of it. Below 520px an id goes to the drawer too: a cut id would show three
     characters.
   - **Every row of a table is one height, at every card width** (#1770). The name column (`fit-name`)
-    takes a quarter of the card. The name and its description are a line each, cut with an ellipsis
+    takes a quarter of the card, and a third below 520px: at a 342px card a quarter showed six to eight
+    letters of a name, a third shows eleven to thirteen, and a chip column beside it still has room for
+    a chip and its "and N more", where two fifths left it the count alone (#1803). The name and its
+    description are a line each, cut with an ellipsis
     that slides on hover or focus (`OverflowText`), and what follows the name on its line (Archived, a
     lock, Derived) stays whole, no taller than the text (`.fit-name-line`), after the name's four
     letters; under 520px a tag with an icon (Archived) is its icon and Derived its letter, the
