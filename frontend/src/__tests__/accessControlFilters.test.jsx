@@ -76,7 +76,7 @@ const renderPage = () =>
   render(<AccessControlTab showToast={vi.fn()} userRole="Administrator" currentUserId={ME} />)
 
 /** The emails the People table lists, in order. */
-const listed = () => [...document.querySelectorAll('tbody tr td:first-child span:first-child')].map(s => s.textContent)
+const listed = () => [...document.querySelectorAll('tbody tr td:first-child .person-name')].map(s => s.textContent)
 const query = () => Object.fromEntries(new URLSearchParams(window.location.search))
 
 describe('People', () => {

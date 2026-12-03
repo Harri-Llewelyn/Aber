@@ -135,13 +135,14 @@ describe('the People tab', () => {
     await showRemoved()
     const removed = await row('removed@site.test')
     expect(within(removed).getByText('Access removed')).toBeInTheDocument()
-    expect(within(removed).getByText('Shopfloor Manager when restored')).toBeInTheDocument()
+    expect(within(removed).getByText('· Shopfloor Manager when restored')).toBeInTheDocument()
     expect(within(await row('me@site.test')).getByText('YOU')).toBeInTheDocument()
     // The role is text on the row; Change Role in the drawer changes it.
     const operator = await row('operator@site.test')
     expect(operator.cells[1]).toHaveTextContent(/^Operator$/)
     expect(within(operator).queryByRole('combobox')).toBeNull()
-    expect(removed.cells[1]).toHaveTextContent(/^No roleShopfloor Manager when restored$/)
+    // On the role's one line, after it.
+    expect(removed.cells[1]).toHaveTextContent(/^No role · Shopfloor Manager when restored$/)
   })
 
   it('disables your own role and access, saying why', async () => {
@@ -223,7 +224,7 @@ describe('People: sorting by a column (#801)', () => {
   const at = (url) => window.history.replaceState(null, '', url)
   const address = () => window.location.pathname + window.location.search
   /** The email on each row, in the order shown. */
-  const emails = () => screen.getAllByRole('row').slice(1).map(r => r.cells[0].firstElementChild.textContent)
+  const emails = () => screen.getAllByRole('row').slice(1).map(r => r.cells[0].querySelector('.person-name').textContent)
   const sortBy = (label) => fireEvent.click(screen.getByRole('button', { name: label }))
 
   beforeEach(() => { api.listPeople.mockResolvedValue(SORTABLE) })
@@ -358,7 +359,8 @@ describe('display names', () => {
     expect(cell).toHaveTextContent('Owain Operator')
     // Both in view, name first: two people can share a name, and anyone can type any name.
     expect(cell.textContent.indexOf('Owain Operator')).toBeLessThan(cell.textContent.indexOf('operator@site.test'))
-    expect((await row('invited@site.test')).cells[0].textContent).toBe('invited@site.test')
+    // The second line is kept, empty, while another row has one.
+    expect((await row('invited@site.test')).cells[0].textContent.trim()).toBe('invited@site.test')
   })
 
   it('is matched by the search as well as the email', async () => {
