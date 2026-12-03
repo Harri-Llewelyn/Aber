@@ -63,8 +63,9 @@ The Logs tab shows the newest lines one service wrote to its log, newest first. 
 - **The Service list follows the time window.** For a day, a week or a custom range, it lists the services that wrote a line in it. For a rolling window it lists those that wrote in the last 7 days, so it does not shrink at 15 minutes. If the service you picked wrote nothing in a new window, the tab keeps it and says so.
 - **Time** is when the service wrote the line, in your time zone, to the thousandth of a second.
 - **Level** is how serious the service said the line is. Only lines written as JSON, a structured format, name a level. The ingestion and playback services write JSON. A line in any other format shows **none**, and appears only under **Any level**.
-- **Message** is the line. For a JSON line it is the message alone, with the fields **reason**, **device** and **edge_node** under it when the line has them. A traceback stays under its message, as one entry.
-- **The copy button** copies the line exactly as the service wrote it.
+- **Message** is the line, on one row. For a JSON line it is the message alone, then the fields **reason**, **device** and **edge_node** when the line has them. A traceback shows its first line and how many lines follow it.
+- **Select a line** to open it in a drawer. The drawer shows the whole message as written, a traceback included, and its fields. Below a narrow width, the drawer also has the line's **level**.
+- **The copy button** copies the line exactly as the service wrote it. **Copy Line** in the drawer does the same.
 - At most 500 lines are shown. When there are more in the window, the tab says so above the table. Choose a shorter window, or type a filter, to reach older lines.
 - A window covers at most 7 days, so the time window has no **Month**, **Year** or **All time**. A custom range longer than that is refused in the range box, which says why. The window stays as it was. The time window otherwise works as it does on the Audit Trail: see [Moving through time](audit-trail.md#moving-through-time).
 - The address holds the window, so a link to the tab opens the same lines.

@@ -575,6 +575,8 @@ export function SystemTab({ showToast, userRole = null, rolePending = false }) {
   // change drops it, and a service gone from the list leaves the address.
   const [serviceId, setServiceId] = useUrlState('service', '', { allowed: loading ? null : services.map(s => s.service_uuid) })
   const selected = group?.rows.find(s => s.service_uuid === serviceId) || null
+  // Where Logs draws a line's drawer: beside the card, as a service's is.
+  const [logDrawerHost, setLogDrawerHost] = useState(null)
 
   return (
     <div className="page-layout page-fill">
@@ -613,7 +615,7 @@ export function SystemTab({ showToast, userRole = null, rolePending = false }) {
                 search box or type picker. The path a reading takes is the tab that says what is
                 flowing along it. Logs has a toolbar of its own. */}
             {active.id === SYSTEM_LOGS_TAB.id ? (
-              <SystemLogs showToast={showToast} />
+              <SystemLogs showToast={showToast} drawerHost={logDrawerHost} />
             ) : (<>
               {active.id === 'ingestion' && (
                 <SystemFigures grafanaOpen={grafanaReachable(services, viewerOnHost)} />
@@ -625,6 +627,8 @@ export function SystemTab({ showToast, userRole = null, rolePending = false }) {
       </div>
 
       <ServiceDrawer service={selected} onClose={() => setServiceId('')} onNotify={showToast} />
+      {/* A box of its own would be a third column; `contents` makes the drawer a flex item of the row. */}
+      <div ref={setLogDrawerHost} style={{ display: 'contents' }} />
     </div>
   )
 }

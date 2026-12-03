@@ -2379,45 +2379,34 @@ td.row-actions, th.row-actions {
 .refresh-split-every:has(select:focus-visible) { outline: 2px solid var(--accent-contrast); outline-offset: -3px; }
 .refresh-split-every select:focus-visible { outline: none; }
 
-/* System › Logs: time, level, message and a copy button. The message takes what the other three
-   leave and wraps anywhere, since a line is one long token as often as a sentence. */
-.table-logs {
-  table-layout: fixed;
-  min-width: 760px;
-}
-.table-logs th:nth-child(1) { width: 210px; }  /* Time */
-.table-logs th:nth-child(2) { width: 100px; }  /* Level */
-.table-logs th:nth-child(4) { width: 60px; }   /* Copy */
-.table-logs th { padding: 9px 16px; }
-.table-logs td {
-  padding: 8px 16px;
-  font-size: 13px;
-  vertical-align: top;
-}
+/* System › Logs: time, level, message and a copy button, a row one line high, which fits its card
+   (`table-fit`). The time stays whole, and the message takes what the other three leave: its first
+   line, how many follow, then its fields, cut and sliding. The line's drawer has the whole of it. */
 .table-logs .cell-log-time { font-size: 12px; white-space: nowrap; }
+.log-line { font-size: 12px; }
+.log-line .log-message { font-family: var(--font-mono); color: var(--text-primary); }
+.log-more { color: var(--text-muted); }
+.log-line .log-field { margin-left: 12px; color: var(--text-muted); }
 
-/* As written, line breaks kept: a traceback is one entry, and scrolls inside its cell. */
-.log-message {
+/* The line's drawer: as written, line breaks kept, so a traceback reads as one entry. */
+.log-message-whole {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 16em;
-  overflow: auto;
 }
 
-/* A JSON line's named fields (reason, device, edge_node), under its message. */
+/* The drawer's named fields (reason, device, edge_node), each its key and its value. */
 .log-fields {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 12px;
-  margin-top: 4px;
   font-size: 12px;
   color: var(--text-muted);
 }
-/* A device id or a reason is one long token: it breaks anywhere rather than widen the column. */
-.log-field { overflow-wrap: anywhere; }
+/* A device id or a reason is one long token: it breaks anywhere rather than widen the drawer. */
+.log-fields .log-field { overflow-wrap: anywhere; }
 .log-field-key { color: var(--text-dim); }
 
 /* What a read left out, and what the level filter cannot see, under the toolbar. */
