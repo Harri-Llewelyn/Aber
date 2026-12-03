@@ -4232,8 +4232,8 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     Approvals, Access Control's six, History's Alerts, Built-in alerts, and Profile's Sessions, Allowed
     Apps and MFA, which People's and Apps' drawers draw too (`SessionsTable`, `AppApprovalsTable`).
     Each takes `table-fit`, a name in `fit-name`, every other text one line, and the steps in the
-    table here. Where a row opens a drawer, a column goes to it; where a row opens nothing, only what
-    another place also says, or what the row's other cells say another way, goes at a narrow card. A
+    table here. Where a row opens a drawer, a column goes to it; where a row opens nothing, the name and
+    what the row is for stay, and the rest go at a narrow card, what another place also says first. A
     broker credential's issue date is in its badge's tooltip, and Built-in alerts send their columns to
     the drawer by the card's width, as a list page does, rather than dropping five whenever it is open.
     System › Logs is a row per line, its time whole and its message's first line cut, with how many

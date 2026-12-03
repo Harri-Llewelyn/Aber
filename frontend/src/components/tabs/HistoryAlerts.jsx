@@ -298,9 +298,9 @@ export function HistoryAlerts({ devices, win, setWin, every, setEvery, userRole,
             <EmptyState icon={<IconAlertTriangle size={36} />} message={`No alert in this window matches "${search.trim()}".`} />
           ) : (
             <div className="table-wrap alert-history-table">
-              {/* Fits its card: a row opens no drawer, so what the row says another way goes first at
-                  a narrow card: Duration, then who acknowledged it, the severity and when it ended
-                  (App.css). */}
+              {/* Fits its card: a row opens no drawer, so the alert, its subject and when it started
+                  stay, and the rest go at a narrow card: Duration first, which Started and Ended
+                  give, then who acknowledged it, the severity and when it ended (App.css). */}
               <table className="table-fit">
                 <caption className="sr-only">The alerts that fired in this window, newest first</caption>
                 <thead>
