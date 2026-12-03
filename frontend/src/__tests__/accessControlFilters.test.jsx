@@ -196,7 +196,7 @@ describe('Broker credentials', () => {
     renderPage()
     await screen.findByText('Line 1 Press')
   }
-  const names = () => [...document.querySelectorAll('tbody tr td:first-child > div:first-child')].map(d => d.textContent)
+  const names = () => [...document.querySelectorAll('tbody tr td:first-child .overflow-text')].map(d => d.textContent)
 
   it('searches by gateway name and by MQTT username', async () => {
     await openCredentials()

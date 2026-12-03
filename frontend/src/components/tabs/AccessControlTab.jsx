@@ -11,7 +11,7 @@ import { ServicePrincipalRevocationModal } from '../modals/ServicePrincipalRevoc
 import { ServicePrincipalCreateModal } from '../modals/ServicePrincipalCreateModal'
 import { ServicePrincipalDescribeModal } from '../modals/ServicePrincipalDescribeModal'
 import { PeopleSection } from './PeopleSection'
-import { IdentityHolds, MachineIdentityDrawer, withdrawnNote } from './MachineIdentityDrawer'
+import { MachineIdentityDrawer, identityHoldsTags } from './MachineIdentityDrawer'
 import { AppsSection } from './AppsSection'
 import {
   IconArchive, IconBot, IconDownload, IconLock, IconPlus, IconRadio,
@@ -23,7 +23,9 @@ import { ClearFilters } from '../common/ClearFilters'
 import { EmptyState } from '../common/EmptyState'
 import { HelpLink } from '../common/HelpLink'
 import { LoadingState } from '../common/LoadingState'
+import { OverflowText } from '../common/OverflowText'
 import { SearchInput } from '../common/SearchInput'
+import { TagList } from '../common/TagList'
 import { TabStrip } from '../common/TabStrip'
 import { useUrlList, useUrlState, useUrlTab } from '../../hooks/useUrlState'
 import { FilterDropdown } from '../common/FilterChecklist'
@@ -36,7 +38,7 @@ import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
 import { RecordChip } from '../common/RecordChip'
 import { RouteLink } from '../common/RouteLink'
-import { brokerCredentialUrl, tabUrl } from '../../routes'
+import { brokerCredentialUrl, machineIdentityUrl, tabUrl } from '../../routes'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { NO_VALUE, formatDateTime } from '../../utils/format'
 import {
@@ -565,14 +567,16 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
             />
           ) : (
             <div className="table-wrap">
-              <table>
+              {/* Fits its card: a row opens no drawer, so Type goes first at a narrow card, which
+                  the Gateways page also says, then the username and the broker's side (App.css). */}
+              <table className="table-fit">
                 <thead>
                   <tr>
-                    <SortHeader sort={credentialSort} column="gateway">Gateway</SortHeader>
-                    <SortHeader sort={credentialSort} column="type" title={"Remote: an appliance on the plant network. Third-party: an edge node Aber does not manage. Host: inside this stack. Simulated: generated readings. Playback: republished captures."}>Type</SortHeader>
-                    <SortHeader sort={credentialSort} column="username" title="The username the gateway authenticates to the broker as.">MQTT username</SortHeader>
+                    <SortHeader sort={credentialSort} column="gateway" className="fit-name">Gateway</SortHeader>
+                    <SortHeader sort={credentialSort} column="type" className="fit-880" title={"Remote: an appliance on the plant network. Third-party: an edge node Aber does not manage. Host: inside this stack. Simulated: generated readings. Playback: republished captures."}>Type</SortHeader>
+                    <SortHeader sort={credentialSort} column="username" className="fit-id fit-520" title="The username the gateway authenticates to the broker as.">MQTT username</SortHeader>
                     <SortHeader sort={credentialSort} column="credential" title="What the platform issued and recorded, from the database">Credential</SortHeader>
-                    <SortHeader sort={credentialSort} column="broker" title="What the broker holds right now, and whether anything is connected as it, read live from its Dynamic Security plugin">Broker</SortHeader>
+                    <SortHeader sort={credentialSort} column="broker" className="fit-520" title="What the broker holds right now, and whether anything is connected as it, read live from its Dynamic Security plugin">Broker</SortHeader>
                     <th className="row-actions">Actions</th>
                   </tr>
                 </thead>
@@ -582,11 +586,13 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                     const action = credentialAction(g)
                     return (
                       <tr key={g.id} className={g.is_archived ? 'row-archived' : undefined}>
-                        <td>
-                          <div>{g.name}</div>
-                          {g.is_archived && <ArchivedBadge size="sm" />}
+                        <td className="fit-name">
+                          <div className="fit-name-line">
+                            <OverflowText>{g.name}</OverflowText>
+                            {g.is_archived && <ArchivedBadge size="sm" className="badge-follow" />}
+                          </div>
                         </td>
-                        <td>
+                        <td className="fit-880">
                           {/* The same four words as the Gateways and Capture pages, from the same
                               helper: a simulator and a playback gateway hold a credential for
                               different reasons. */}
@@ -597,27 +603,30 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                         {/* The username is the wire identity, retyped into a broker node's
                             credential pair. Click-to-copy, because a transcription error is a
                             gateway whose every publish is silently dropped by the ACL. */}
-                        <td>
+                        <td className="fit-id fit-520">
                           <CopyableId value={g.sparkplug_id} label="MQTT username" onNotify={showToast} />
                         </td>
                         <td>
                           {/* The badge carries the explanation as its tooltip, so the meaning is
-                              reachable from the row without the legend having to be on screen. */}
-                          <Badge
-                            size="sm"
-                            tone={credentialStateTone(state)}
-                            title={credentialStateExplanation(state, g)}
-                          >
-                            {credentialStateLabel(state)}
-                          </Badge>
-                          {(g.issued_at || g.enrolled_at) && state !== CREDENTIAL_STATES.REVOKED && (
-                            <div className="cell-meta">{formatDateTime(g.issued_at || g.enrolled_at)}</div>
-                          )}
+                              reachable from the row without the legend having to be on screen. When
+                              it was issued follows it on its line, cut to the room left. */}
+                          <div className="badge-line">
+                            <Badge
+                              size="sm"
+                              tone={credentialStateTone(state)}
+                              title={credentialStateExplanation(state, g)}
+                            >
+                              {credentialStateLabel(state)}
+                            </Badge>
+                            {(g.issued_at || g.enrolled_at) && state !== CREDENTIAL_STATES.REVOKED && (
+                              <span className="cut-line cell-meta"><OverflowText>{formatDateTime(g.issued_at || g.enrolled_at)}</OverflowText></span>
+                            )}
+                          </div>
                         </td>
                         {/* The live broker state beside the recorded one. The pair is the point: a
                             gateway can read No platform record and Active (issued on the host), or
                             Issued and Disabled (revoked at the broker since). */}
-                        <td>{brokerBadge(
+                        <td className="fit-520">{brokerBadge(
                           brokerState(clientsByUsername.get(g.sparkplug_id), !!inventory),
                           brokerConnections(clientsByUsername.get(g.sparkplug_id), !!inventory)
                         )}</td>
@@ -716,15 +725,17 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
               />
             ) : (
             <div className="table-wrap">
-              <table>
+              {/* Fits its card: the drawer holds every fact in full, so each cell is one line, and
+                  Reaches and the Principal ID go at a narrow card (App.css). */}
+              <table className="table-fit">
                 <thead>
                   <tr>
-                    <SortHeader sort={identitySort} column="identity">Identity</SortHeader>
+                    <SortHeader sort={identitySort} column="identity" className="fit-name">Identity</SortHeader>
                     {/* Its own column, as the Schemas page treats a UUID: it is the value a JWT's
                         `sub` claim has to equal. */}
-                    <SortHeader sort={identitySort} column="principal_id" title="The subject a token for this identity must name.">Principal ID</SortHeader>
+                    <SortHeader sort={identitySort} column="principal_id" className="fit-id fit-520" title="The subject a token for this identity must name.">Principal ID</SortHeader>
                     <SortHeader sort={identitySort} column="holds">Holds</SortHeader>
-                    <SortHeader sort={identitySort} column="reaches">Reaches</SortHeader>
+                    <SortHeader sort={identitySort} column="reaches" className="fit-880">Reaches</SortHeader>
                     {/* What is outstanding, not when it was last minted (tokenStatus()): a re-mint
                         adds a live credential rather than replacing one. */}
                     <SortHeader sort={identitySort} column="tokens" title="Long-lived tokens signed for this identity that have not yet expired">
@@ -757,19 +768,24 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                         }}
                         tabIndex={0}
                       >
-                        <td><strong>{meta.name}</strong></td>
-                        <td>
+                        <td className="fit-name">
+                          <div className="fit-name-line"><OverflowText><strong>{meta.name}</strong></OverflowText></div>
+                        </td>
+                        <td className="fit-id fit-520">
                           <CopyableId value={p.principal_id} label="principal id" onNotify={showToast} />
                         </td>
                         <td>
-                          {/* A withdrawal beside the grants: it is a fact about the identity, and
-                              outranks its tokens. */}
-                          <IdentityHolds principal={p}>
-                            {revocation && <Badge size="sm" tone="danger" title={withdrawnNote(revocation)}>WITHDRAWN</Badge>}
-                          </IdentityHolds>
+                          {/* One line of what it holds, a withdrawal first: it is a fact about the
+                              identity, and outranks its grants. The rest open the drawer, which lists
+                              them all. */}
+                          <TagList
+                            line
+                            tags={identityHoldsTags(p, revocation)}
+                            more={{ to: machineIdentityUrl(p.principal_id, !!revocation), title: `Open ${meta.name}'s details, which list all it holds`, onNavigate: () => setOpenIdentity(p.principal_id) }}
+                          />
                         </td>
-                        <td className="cell-meta" style={{ maxWidth: '40ch' }}>
-                          {permissionReach(p.permissions)}
+                        <td className="cell-meta fit-880">
+                          <div className="cut-line"><OverflowText>{permissionReach(p.permissions)}</OverflowText></div>
                         </td>
                         {/* What is outstanding; the drawer lists every token recorded. A dash when
                             none is recorded, which the drawer says is not the same as none existing. */}
@@ -816,12 +832,14 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
             />
           ) : (
             <div className="table-wrap">
-              <table>
+              {/* Fits its card: a row opens no drawer, so Roles goes first at a narrow card, then
+                  Purpose, which Broker roles says role by role (App.css). */}
+              <table className="table-fit">
                 <thead>
                   <tr>
-                    <SortHeader sort={accountSort} column="username">MQTT username</SortHeader>
-                    <SortHeader sort={accountSort} column="roles">Roles</SortHeader>
-                    <SortHeader sort={accountSort} column="purpose">Purpose</SortHeader>
+                    <SortHeader sort={accountSort} column="username" className="fit-name">MQTT username</SortHeader>
+                    <SortHeader sort={accountSort} column="roles" className="fit-880">Roles</SortHeader>
+                    <SortHeader sort={accountSort} column="purpose" className="fit-520">Purpose</SortHeader>
                     <SortHeader sort={accountSort} column="broker">Broker</SortHeader>
                     <th className="row-actions">Actions</th>
                   </tr>
@@ -829,22 +847,28 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                 <tbody>
                   {accountRows.map(c => (
                     <tr key={c.username}>
-                      <td>
-                        <CopyableId value={c.username} label="MQTT username" onNotify={showToast} />
-                        {c.noGateway && (
-                          <Badge
-                            size="sm"
-                            className="badge-follow"
-                            title="No gateway claims this account and nothing declares it. scripts/revoke-orphaned-broker-accounts.mjs lists and disables such accounts; it never deletes one."
-                          >
-                            No gateway
-                          </Badge>
-                        )}
+                      <td className="fit-name">
+                        <div className="fit-name-line">
+                          <CopyableId value={c.username} label="MQTT username" onNotify={showToast} />
+                          {c.noGateway && (
+                            <Badge
+                              size="sm"
+                              className="badge-follow"
+                              title="No gateway claims this account and nothing declares it. scripts/revoke-orphaned-broker-accounts.mjs lists and disables such accounts; it never deletes one."
+                            >
+                              No gateway
+                            </Badge>
+                          )}
+                        </div>
                       </td>
-                      <td className="mono cell-meta">{(c.roles || []).join(', ') || '—'}</td>
-                      <td className="cell-meta" style={{ maxWidth: '46ch' }}>
-                        {c.name && <strong>{c.name}. </strong>}
-                        {accountPurpose(c)}
+                      <td className="mono cell-meta fit-880"><div className="cut-line"><OverflowText>{(c.roles || []).join(', ') || NO_VALUE}</OverflowText></div></td>
+                      <td className="cell-meta fit-520">
+                        <div className="cut-line">
+                          <OverflowText>
+                            {c.name && <strong>{c.name}. </strong>}
+                            {accountPurpose(c)}
+                          </OverflowText>
+                        </div>
                       </td>
                       <td>{brokerBadge(brokerState(c, true), brokerConnections(c, true))}</td>
                       {/* Delete only for a read-only account: a gateway's is revoked, and Aber's own
@@ -880,12 +904,13 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
             </div>
           )}
           <div className="table-wrap">
-            <table>
+            {/* Fits its card: Rules goes at a narrow card, and the role's drawer has them (App.css). */}
+            <table className="table-fit">
               <thead>
                 <tr>
-                  <SortHeader sort={roleSort} column="role">Role</SortHeader>
+                  <SortHeader sort={roleSort} column="role" className="fit-name">Role</SortHeader>
                   <SortHeader sort={roleSort} column="access">Access</SortHeader>
-                  <SortHeader sort={roleSort} column="rules" title="How many rules the broker reports for the role; open the role to read them">Rules</SortHeader>
+                  <SortHeader sort={roleSort} column="rules" className="fit-520" title="How many rules the broker reports for the role; open the role to read them">Rules</SortHeader>
                   <SortHeader sort={roleSort} column="purpose">Purpose</SortHeader>
                 </tr>
               </thead>
@@ -911,14 +936,16 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                   } : {}
                   return (
                     <tr key={entry.rolename} {...opens}>
-                      <td className="mono">{entry.rolename}</td>
+                      <td className="fit-name mono">
+                        <div className="fit-name-line"><OverflowText>{entry.rolename}</OverflowText></div>
+                      </td>
                       <td>
                         <Badge size="sm" tone={writes ? 'pending' : 'success'}>
                           {writes ? 'CAN PUBLISH' : 'READ ONLY'}
                         </Badge>
                       </td>
-                      <td>{live ? allowed.length : <span className="cell-meta">Not read</span>}</td>
-                      <td className="cell-meta" style={{ maxWidth: '46ch' }}>{entry.purpose}</td>
+                      <td className="fit-520">{live ? allowed.length : <span className="cell-meta">Not read</span>}</td>
+                      <td className="cell-meta"><div className="cut-line"><OverflowText>{entry.purpose}</OverflowText></div></td>
                     </tr>
                   )
                 })}
