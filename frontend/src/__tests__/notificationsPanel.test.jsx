@@ -153,7 +153,7 @@ describe('for an Administrator', () => {
     const setUp = within(toolbar()).getByRole('button', { name: /Set Up the Webhook/ })
     expect(setUp).toHaveClass('btn-warning')
     expect(setUp).toHaveAccessibleDescription('Nothing is sent: the webhook has no address.')
-    expect(within(toolbar()).getByRole('button', { name: /Send a Test/ })).toBeDisabled()
+    expect(within(toolbar()).getByRole('button', { name: /Send a Test/ })).toHaveAttribute('aria-disabled', 'true')
     // Greyed out as every refused action is, not only inert.
     expect(within(toolbar()).getByRole('button', { name: /Send a Test/ })).toHaveClass('btn-disabled')
     expect(within(toolbar()).getByRole('button', { name: /Issue Signing Key/ })).toBeEnabled()
@@ -291,7 +291,7 @@ describe('email', () => {
     await show()
     const status = await screen.findByTestId('email-status')
     expect(status).toHaveTextContent('Email cannot be sent yet. No mail relay is set up')
-    expect(within(toolbar()).getByRole('button', { name: /Email a Test/ })).toBeDisabled()
+    expect(within(toolbar()).getByRole('button', { name: /Email a Test/ })).toHaveAttribute('aria-disabled', 'true')
     expect(within(toolbar()).getByRole('button', { name: /Email a Test/ })).toHaveClass('btn-disabled')
     const change = within(toolbar()).getByRole('button', { name: /Change Email/ })
     expect(change).toHaveClass('btn-warning')

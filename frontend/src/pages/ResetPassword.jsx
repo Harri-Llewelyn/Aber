@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { useTheme } from '../hooks/useTheme'
 import { AuthShell } from '../components/auth/AuthShell'
+import { ActionButton } from '../components/common/ActionButton'
 import { HoldToReveal } from '../components/common/HoldToReveal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { MIN_PASSWORD_LENGTH } from '../utils/passwords'
@@ -88,14 +89,15 @@ export function ResetPasswordScreen({ email, onDone }) {
           />
         </div>
 
-        <button
+        <ActionButton
           type="submit"
           className="btn btn-primary"
-          disabled={saving}
-          style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none', cursor: 'pointer' }}
+          pending={saving}
+          pendingLabel="Saving…"
+          style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none' }}
         >
-          {saving ? 'Saving…' : 'Set password and continue'}
-        </button>
+          Set password and continue
+        </ActionButton>
       </form>
     </AuthShell>
   )

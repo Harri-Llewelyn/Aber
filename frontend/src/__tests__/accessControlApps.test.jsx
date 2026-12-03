@@ -183,7 +183,7 @@ describe("an app's drawer", () => {
   it("refuses to remove Aber's own, and says why", async () => {
     renderApps()
     const drawer = await openDrawer('Grafana')
-    expect(drawer.getByRole('button', { name: /Remove App/ })).toBeDisabled()
+    expect(drawer.getByRole('button', { name: /Remove App/ })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it("revokes one person's approval after asking, then reads the lists again", async () => {

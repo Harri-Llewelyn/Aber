@@ -330,12 +330,12 @@ describe("Capture's Play a File…", () => {
     await choose(capturedBy('gwy12', 'a.json'))
     await subject()
     const name = () => within(dialog()).getByLabelText('Type the gateway name to confirm')
-    expect(within(dialog()).getByRole('button', { name: 'Replace and Upload' })).toBeDisabled()
+    expect(within(dialog()).getByRole('button', { name: 'Replace and Upload' })).toHaveAttribute('aria-disabled', 'true')
     fireEvent.change(name(), { target: { value: 'Line 1 Gateway' } })
     expect(within(dialog()).getByRole('button', { name: 'Replace and Upload' })).toBeEnabled()
     await choose(capturedBy('gwy12', 'b.json'))
     await waitFor(() => expect(name()).toHaveValue(''))
-    expect(within(dialog()).getByRole('button', { name: 'Replace and Upload' })).toBeDisabled()
+    expect(within(dialog()).getByRole('button', { name: 'Replace and Upload' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('loses nothing to a cancelled picker, and keeps what it holds when another is refused', async () => {

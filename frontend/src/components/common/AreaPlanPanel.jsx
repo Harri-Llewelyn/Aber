@@ -8,6 +8,7 @@ import { ConfirmModal } from '../modals/ConfirmModal'
 import { ExpandablePlanPreview } from './AreaPlanPreview'
 import { IconDownload, IconUpload, IconTrash, IconRotateCcw, IconRotateCw } from './Icons'
 import { areaUrl, siteMapAreaUrl } from '../../routes'
+import { ActionButton } from './ActionButton'
 import { Tooltip } from './Tooltip'
 import { SaveDiscard } from './SaveDiscard'
 import { DropZone, useFilePicker } from './DropZone'
@@ -196,16 +197,14 @@ export function AreaPlanPanel({ area, cells, canManage, showToast, onChanged }) 
                 <>
                   {replace.picker}
                   {/* Held while a turn is unsaved, so a replacement is never taken with a turn nobody saved. */}
-                  <Tooltip text={turnUnsaved ? TURN_UNSAVED : null}>
-                    <button className={`btn btn-ghost btn-sm context-action${turnUnsaved ? ' btn-disabled' : ''}`} disabled={busy || turnUnsaved} onClick={replace.open}>
-                      <IconUpload size={13} /> Replace Plan
-                    </button>
-                  </Tooltip>
-                  <Tooltip text={turnUnsaved ? TURN_UNSAVED : 'The area keeps the default outline'}>
-                    <button className={`btn btn-ghost btn-sm context-action${turnUnsaved ? ' btn-disabled' : ''}`} disabled={busy || turnUnsaved} onClick={() => setConfirm(true)}>
-                      <IconTrash size={13} /> Remove Plan
-                    </button>
-                  </Tooltip>
+                  <ActionButton className="btn btn-ghost btn-sm context-action" disabled={busy || turnUnsaved}
+                    title={turnUnsaved ? TURN_UNSAVED : null} onClick={replace.open}>
+                    <IconUpload size={13} /> Replace Plan
+                  </ActionButton>
+                  <ActionButton className="btn btn-ghost btn-sm context-action" disabled={busy || turnUnsaved}
+                    title={turnUnsaved ? TURN_UNSAVED : 'The area keeps the default outline'} onClick={() => setConfirm(true)}>
+                    <IconTrash size={13} /> Remove Plan
+                  </ActionButton>
                 </>
               )}
             </div>

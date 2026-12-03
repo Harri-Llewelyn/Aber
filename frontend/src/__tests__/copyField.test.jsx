@@ -93,8 +93,12 @@ describe('CopyField', () => {
     render(<CopyField id="host" label="Broker Address" value={undefined} warning="It could not be read." />)
     expect(screen.getByLabelText('Broker Address')).toHaveTextContent('—')
     expect(screen.getByLabelText('Broker Address')).toHaveAccessibleDescription('It could not be read.')
-    expect(button('Copy broker address')).toBeDisabled()
+    // Held, not disabled: it keeps its Tab stop and its tooltip, and a press copies nothing.
+    expect(button('Copy broker address')).toHaveAttribute('aria-disabled', 'true')
+    expect(button('Copy broker address')).not.toBeDisabled()
     expect(button('Copy broker address')).toHaveClass('btn-disabled')
+    await press('Copy broker address')
+    expect(written).toEqual([])
   })
 
   it('says a refused copy under its own value, until that value is copied', async () => {

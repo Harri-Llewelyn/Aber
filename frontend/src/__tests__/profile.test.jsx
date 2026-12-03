@@ -129,7 +129,7 @@ describe('Account', () => {
   it('disables it for a machine identity, saying why', () => {
     renderProfile({ email: null, passwordBlocked: 'Machine identities have no password to change.' })
     const button = within(row('Password')).getByRole('button', { name: /change password/i })
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription('Machine identities have no password to change.')
   })
 })
@@ -620,8 +620,12 @@ describe('Display name', () => {
     const onSaveDisplayName = vi.fn()
     renderProfile({ displayName: null, onSaveDisplayName })
     fireEvent.change(nameBox(), { target: { value: 'N'.repeat(81) } })
-    expect(within(row('Display name')).getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(row('Display name')).toHaveTextContent('A display name is 80 characters at most.')
+    // Save stays pressable: the press sends nothing and goes to the field the sentence is under.
+    const save = within(row('Display name')).getByRole('button', { name: 'Save' })
+    expect(save).not.toBeDisabled()
+    fireEvent.click(save)
+    expect(nameBox()).toHaveFocus()
     expect(onSaveDisplayName).not.toHaveBeenCalled()
   })
 

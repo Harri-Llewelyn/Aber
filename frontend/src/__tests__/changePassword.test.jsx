@@ -198,7 +198,7 @@ describe('the Profile page', () => {
     window.history.pushState({}, '', '/')
     signIn({ id: 'machine-1', email: null, app_metadata: {} })
     const button = await openProfile()
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription(expect.stringMatching(/no password/))
   })
 })

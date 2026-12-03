@@ -5,6 +5,7 @@ import { SegmentedControl } from './SegmentedControl'
 import { Tooltip } from './Tooltip'
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconZoomIn, IconZoomOut } from './Icons'
 import { useClockTick } from '../../hooks/useClockTick'
+import { useFormCheck } from '../../hooks/useFormCheck'
 import {
   ALL_TIME, JUMPS, SPANS, SPAN_IDS, TIME_PRESETS, canStep, canZoomIn, canZoomOut, chooseSpan, holdsNow,
   jumpTo, localMinute, overLimit, parseDay, parseLocal, rollingWindow, sameWindow, stepNames, stepWindow,
@@ -39,6 +40,8 @@ function WindowButton({ name, tip = name, off, reason, onStep, children }) {
 /**
  * The popover's three groups: Jump to, Rolling and Custom range. `onChoose` takes the new window.
  * Under a `limit`, a rolling range or a custom one over it is refused here and the window stays.
+ * Jump and Show range are never disabled: a press with no day, or with a range that cannot be shown,
+ * says why under the fields (useFormCheck) and goes to the field.
  */
 function WindowChoices({ value, ranges, allTime, spans, now, limit, onChoose }) {
   const id = useId()
@@ -56,6 +59,17 @@ function WindowChoices({ value, ranges, allTime, spans, now, limit, onChoose }) 
   const customOver = rangeOk && overLimit({ kind: 'custom', from, to }, limit, now)
   const reason = limit?.reason
   const customError = edited && customOver ? reason : null
+  const dayCheck = useFormCheck({ day: { id: `${id}-day`, missing: !parseDay(day) && 'Choose a day to jump to' } })
+  // One message for the two boxes. Over the limit it shows as typed, once a box is edited.
+  const rangeCheck = useFormCheck({
+    range: {
+      id: parseLocal(from) ? `${id}-to` : `${id}-from`,
+      missing: !parseLocal(from) || !parseLocal(to) ? 'Set both ends of the range'
+        : !rangeOk ? 'Set the end after the start'
+          : customOver && reason,
+      wrong: customError,
+    },
+  })
 
   const option = (win, text, key) => {
     const chosen = sameWindow(win, value)
@@ -101,14 +115,18 @@ function WindowChoices({ value, ranges, allTime, spans, now, limit, onChoose }) 
         </div>
         <form
           className="time-window-row"
-          onSubmit={(e) => { e.preventDefault(); if (parseDay(day)) onChoose(jumpTo(value, day, now, spans)) }}
+          onSubmit={(e) => { e.preventDefault(); dayCheck.press(() => onChoose(jumpTo(value, day, now, spans))) }}
         >
           <label className="time-window-field">
             <span>Another day</span>
-            <input type="date" className="form-control" value={day} onChange={e => setDay(e.target.value)} />
+            <input
+              id={`${id}-day`} type="date" className="form-control" value={day} onChange={e => setDay(e.target.value)}
+              {...fieldErrorProps(dayCheck.errors.day, `${id}-day-error`)}
+            />
           </label>
-          <button type="submit" className="btn btn-sm btn-ghost" disabled={!parseDay(day)}>Jump</button>
+          <button type="submit" className="btn btn-sm btn-ghost">Jump</button>
         </form>
+        <FieldError id={`${id}-day-error`} error={dayCheck.errors.day} />
       </div>
 
       <div className="time-window-group" role="group" aria-labelledby={`${id}-rolling`}>
@@ -125,22 +143,22 @@ function WindowChoices({ value, ranges, allTime, spans, now, limit, onChoose }) 
         <div className="form-label" id={`${id}-custom`}>Custom range</div>
         <form
           className="time-window-group"
-          onSubmit={(e) => { e.preventDefault(); if (rangeOk && !customOver) onChoose({ kind: 'custom', from, to }) }}
+          onSubmit={(e) => { e.preventDefault(); rangeCheck.press(() => onChoose({ kind: 'custom', from, to })) }}
         >
           <label className="time-window-field">
             <span>From</span>
             <Tooltip text="In local time.">
-              <input type="datetime-local" className="form-control" value={from} onChange={e => { setFrom(e.target.value); setEdited(true) }} {...fieldErrorProps(customError, `${id}-custom-error`)} />
+              <input id={`${id}-from`} type="datetime-local" className="form-control" value={from} onChange={e => { setFrom(e.target.value); setEdited(true) }} {...fieldErrorProps(rangeCheck.errors.range, `${id}-custom-error`)} />
             </Tooltip>
           </label>
           <label className="time-window-field">
             <span>To</span>
             <Tooltip text="In local time. The range stops at the start of this minute.">
-              <input type="datetime-local" className="form-control" value={to} onChange={e => { setTo(e.target.value); setEdited(true) }} {...fieldErrorProps(customError, `${id}-custom-error`)} />
+              <input id={`${id}-to`} type="datetime-local" className="form-control" value={to} onChange={e => { setTo(e.target.value); setEdited(true) }} {...fieldErrorProps(rangeCheck.errors.range, `${id}-custom-error`)} />
             </Tooltip>
           </label>
-          <FieldError id={`${id}-custom-error`} error={customError} />
-          <button type="submit" className="btn btn-sm btn-primary" disabled={!rangeOk || customOver}>Show range</button>
+          <FieldError id={`${id}-custom-error`} error={rangeCheck.errors.range} />
+          <button type="submit" className="btn btn-sm btn-primary">Show range</button>
         </form>
       </div>
     </>

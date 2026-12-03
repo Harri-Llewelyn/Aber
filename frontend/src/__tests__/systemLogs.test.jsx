@@ -460,7 +460,7 @@ describe('a read covers at most 7 days, and the time control says so', () => {
     type('2026-10-20T00:00', '2026-11-02T00:00')
 
     expect(within(choices()).getByRole('alert')).toHaveTextContent(LOG_LIMIT.reason)
-    expect(show()).toBeDisabled()
+    expect(show()).not.toBeDisabled()
     fireEvent.submit(show().closest('form'))
     expect(query()).toEqual({})
     expect(reads()).toHaveLength(1)

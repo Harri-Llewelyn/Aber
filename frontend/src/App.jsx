@@ -22,6 +22,7 @@ import { AuthShell } from './components/auth/AuthShell'
 import { SecondFactorScreen } from './components/auth/SecondFactorChallenge'
 import { useSecondFactorDue } from './hooks/useSecondFactorDue'
 import { HoldToReveal } from './components/common/HoldToReveal'
+import { ActionButton } from './components/common/ActionButton'
 import { ResetPasswordScreen } from './pages/ResetPassword'
 import { describeResetError } from './utils/authErrors'
 import { useClickOutside } from './hooks/useClickOutside'
@@ -246,14 +247,15 @@ function AuthScreen({ onLoginSuccess, notice, noticeTone = 'warning' }) {
             </div>
           </div>
 
-          <button
+          <ActionButton
             type="submit"
             className="btn btn-primary"
-            disabled={loading}
-            style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none', cursor: 'pointer' }}
+            pending={loading}
+            pendingLabel="Authenticating..."
+            style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none' }}
           >
-            {loading ? 'Authenticating...' : 'Sign In'}
-          </button>
+            Sign In
+          </ActionButton>
         </form>
       ) : resetSent ? (
         // The same sentence whether or not the address exists, so the form cannot be used to
@@ -278,14 +280,15 @@ function AuthScreen({ onLoginSuccess, notice, noticeTone = 'warning' }) {
               required
             />
           </div>
-          <button
+          <ActionButton
             type="submit"
             className="btn btn-primary"
-            disabled={loading}
-            style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none', cursor: 'pointer' }}
+            pending={loading}
+            pendingLabel="Sending…"
+            style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none' }}
           >
-            {loading ? 'Sending…' : 'Send reset link'}
-          </button>
+            Send reset link
+          </ActionButton>
         </form>
       )}
 
