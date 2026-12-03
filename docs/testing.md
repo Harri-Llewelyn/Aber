@@ -3,6 +3,12 @@
 ```bash
 # Frontend — 3,600+ tests
 cd frontend && npm test
+# A component test can run axe-core over what it rendered: `await expectNoAxeViolations(baseElement,
+# 'Modal')`, from src/test/axe.js. It reads the names, roles, labels and ARIA in the markup. Colour
+# contrast is off, since jsdom computes no colours (themeContrast.test.js holds contrast), and so are
+# the page's landmarks, since a component is not a page. A violation not fixed yet is named in its
+# KNOWN_VIOLATIONS. sharedComponentsAxe.test.jsx calls it for each shared component. It is not an
+# audit: it cannot say whether a page makes sense to someone using a screen reader.
 
 # ---------------------------------------------------------------------------------------------
 # EVERY Python suite, by LANE. This is what CI runs and what you should reach for.
@@ -39,7 +45,8 @@ node scripts/run-python-suites.mjs --list
 # (kubectl's exit and stderr, or no "Forwarding from" in time), against stand-ins for kubectl, and
 # the second attempt the rehearsals' Traefik forward makes only on a port another socket took. And
 # the ESLint rule that fails on a `title` on an HTML element in the dashboard, the browser's
-# tooltip, against a fixture and its allow-list, and the pinned ESLint those tests load installing
+# tooltip, against a fixture and its allow-list, and jsx-a11y's rules, each an error unless it is one of
+# the warn rules, and the pinned ESLint those tests load installing
 # once, though `node --test` loads them in parallel processes, a lock whose process has gone taken
 # over and one still held named. And
 # `scripts/mint-api-token.mjs` against a stand-in for its recording call: it records before it

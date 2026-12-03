@@ -38,6 +38,15 @@ review keeps, not a check.
   a control's tooltip at once. `sidebar.test.jsx` and `tooltipWrapper.test.jsx` hold both. See
   [*The rail opens when the pointer rests on it*](frontend/README.md#the-rail-opens-when-the-pointer-rests-on-it)
   and [*Tooltips*](frontend/README.md#tooltips).
+- **The markup names, labels and roles what it draws.** `npm run lint:js` runs
+  `eslint-plugin-jsx-a11y`'s recommended rules over `frontend/src`. They fail an image with no alt
+  text, a link with no content, a role with a required attribute missing, and an ARIA attribute its
+  role does not take. Seven rules the dashboard still breaks only warn for now: see *Known gaps*.
+  `jsx-a11y.test.mjs` holds which rules are on. And `sharedComponentsAxe.test.jsx` runs axe-core over
+  each shared component a page builds on, such as the dialog, the drawer and the tab strip, as it
+  renders. Both read the markup. Neither can tell whether a page makes sense to someone using a
+  screen reader, so neither is an audit. See [`docs/static-analysis.md`](docs/static-analysis.md)
+  and [`docs/testing.md`](docs/testing.md).
 - **No browser tooltips.** A `title` tooltip never shows to a keyboard or on a touch screen, and
   screen readers read it unevenly. `npm run lint:js` fails a `title` on an HTML element in
   `frontend/src`, and `browser-tooltip.test.mjs` fails a file that turns the rule off. See
@@ -81,8 +90,9 @@ review keeps, not a check.
 
 ## Known gaps
 
-- **Nothing checks accessibility automatically beyond contrast and the `title` rule.** There is no
-  `eslint-plugin-jsx-a11y` in the lint, and no axe in the component tests
+- **Seven of jsx-a11y's rules only warn, and only the shared components run axe.** The dashboard
+  still breaks those rules, for example with a focusable element that has no role, or a label tied
+  to no field. No page's own test runs axe yet
   ([#1813](https://github.com/Harri-Llewelyn/Aber/issues/1813)).
 - **No review against WCAG 2.2 AA as a whole, and no screen-reader walkthrough on record**
   ([#1828](https://github.com/Harri-Llewelyn/Aber/issues/1828)).

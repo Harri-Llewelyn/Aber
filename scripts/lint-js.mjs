@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * ESLint over the frontend, the scripts and the appliance's Node code, with the configuration in
- * scripts/lint/eslint.config.mjs. Errors fail; warnings (react-hooks/exhaustive-deps) are reported.
+ * scripts/lint/eslint.config.mjs. Errors fail; warnings (react-hooks/exhaustive-deps, and the jsx-a11y
+ * rules the dashboard still breaks) are reported.
  *
  *   node scripts/lint-js.mjs [--fix]
  *
