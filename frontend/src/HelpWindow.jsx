@@ -25,10 +25,18 @@ const shownAddress = () => `${window.location.pathname}${window.location.search}
 export function HelpWindow() {
   useFollowedTheme()
   const history = useHelpHistory(addressView(window.location))
-  const { view, scroller } = history
+  const { view, scroller, leave } = history
   const title = viewTitle(view, null)
 
   useEffect(() => { document.title = `${title} · ${HELP_WINDOW_TITLE}` }, [title])
+
+  // A second Pop out at another heading of the same file moves only the address's #heading, which
+  // the browser does without reloading: that is a step to the view the address names.
+  useEffect(() => {
+    const onHashChange = () => leave(addressView(window.location))
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [leave])
 
   // The address names the view and the heading at its top: set once HelpBrowser has scrolled a new
   // view (a child's effects run first), then on each scroll, at most once a frame. Until the view

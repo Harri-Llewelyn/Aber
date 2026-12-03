@@ -3925,12 +3925,15 @@ Home.
   the Supabase client, which restores the session as it loads. So the window loads no App, and
   starts no session restore, realtime channel or query. It stays readable after a sign-out in the
   dashboard. Help is bundled and is the repository's public documentation, so it needs no session.
-  A root whose chunk cannot be loaded offers Reload ([below](#a-page-whose-file-has-gone-offers-reload)).
+  A root whose chunk cannot be loaded offers Reload, as
+  [a page whose file has gone](#a-page-whose-file-has-gone-offers-reload) does.
 - **It draws the panel's `HelpBrowser`**, so search, Back, Home and links work as they do in the
   panel. It has no page of the dashboard, so Home has no *This page* section. Under the panel's header
   band, its own body scrolls, with the panel's insets.
 - **The address keeps the place.** It follows the view, and the heading at the top of it as the reader
   scrolls, by `history.replaceState`: Back is help's own button, and a reload opens the same place.
+  A second Pop out at another heading of the same file changes only the `#heading`, which the browser
+  does without a reload, so the window takes a `hashchange` as a step to that heading.
 - **Its title is the view's, then "Aber help"**, as *Installing Aber · Aber help*, so the taskbar
   tells it from the dashboard.
 - **It follows the dashboard's theme.** `useFollowedTheme()` (`hooks/useTheme.js`) paints

@@ -1,7 +1,7 @@
 /**
- * The help window: help alone, the root main.jsx draws for a `/help` address in place of the App.
- * It restores no session, draws the panel's browser, keeps its place in its address, names the view
- * in its title, and follows the dashboard's theme.
+ * The help window: help alone, the root main.jsx draws for a `/help` address in place of the App
+ * (helpWindowRoot.test.jsx). It restores no session, draws the panel's browser, keeps its place in its
+ * address, names the view in its title, and follows the dashboard's theme.
  */
 import React from 'react'
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -12,19 +12,8 @@ import { helpSearchUrl, helpUrl, isHelpAddress } from '../routes'
 import { loadHelp } from '../help'
 import { THEME_KEY } from '../hooks/useTheme'
 
-// What the window must never load: the App, and through it the client that restores the session.
-const reached = vi.hoisted(() => ({ app: false, session: false, appGone: false }))
-const theApp = vi.hoisted(() => () => {
-  reached.app = true
-  return { default: () => null }
-})
-vi.mock('../App.jsx', theApp)
-// Vitest wraps a factory's error, so the one Vite would report cannot be the one the import throws:
-// here a root that could not be loaded is the case where the App's file has gone.
-vi.mock('../utils/chunkLoadErrors', async (original) => ({
-  ...(await original()),
-  isChunkLoadError: () => reached.appGone,
-}))
+// What the window must never load: the client that restores the session.
+const reached = vi.hoisted(() => ({ session: false }))
 vi.mock('../lib/supabaseClient', () => {
   reached.session = true
   return { supabase: {}, SUPABASE_URL: 'http://api.test', SUPABASE_GATEWAY_KEY: 'not-a-real-key' }
@@ -40,7 +29,6 @@ const scrolledTo = () => Element.prototype.scrollIntoView.mock.contexts.map((el)
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
   localStorage.clear()
-  reached.app = false
   reached.session = false
 })
 afterEach(() => {
@@ -78,48 +66,6 @@ describe('the help window’s addresses', () => {
     expect(addressView({ pathname: '/help/site/not-a-page', search: '', hash: '' })).toEqual({ kind: 'home', anchor: null })
     expect(addressView({ pathname: '/help/%E0%A4%A', search: '', hash: '#%' })).toEqual({ kind: 'home', anchor: '%' })
     expect(addressView({ pathname: '/help/', search: '', hash: '' })).toEqual({ kind: 'home', anchor: null })
-  })
-})
-
-describe('main.jsx', () => {
-  const boot = async (address) => {
-    at(address)
-    document.body.innerHTML = '<div id="root"></div>'
-    vi.resetModules()
-    // main.jsx renders as a module does, outside the test renderer's act().
-    globalThis.IS_REACT_ACT_ENVIRONMENT = false
-    try {
-      await import('../main.jsx')
-    } finally {
-      globalThis.IS_REACT_ACT_ENVIRONMENT = true
-    }
-  }
-  afterEach(() => { document.body.innerHTML = '' })
-
-  it('draws the help window for a /help address, and never loads the App or the session', async () => {
-    await boot('/help/guides/glossary')
-    await waitFor(() => expect(document.querySelector('.help-window h1')).toHaveTextContent('Glossary'))
-    expect(reached.app).toBe(false)
-    expect(reached.session).toBe(false)
-  })
-
-  it('draws the App for any other address', async () => {
-    await boot('/devices')
-    await waitFor(() => expect(reached.app).toBe(true))
-    expect(document.querySelector('.help-window')).toBeNull()
-  })
-
-  it('offers Reload where the root could not be loaded', async () => {
-    reached.appGone = true
-    vi.doMock('../App.jsx', () => { throw new Error('Failed to fetch dynamically imported module') })
-    try {
-      await boot('/devices')
-      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Aber could not be loaded.'))
-      expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
-    } finally {
-      reached.appGone = false
-      vi.doMock('../App.jsx', theApp)
-    }
   })
 })
 
@@ -173,6 +119,17 @@ describe('the help window', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(shown()).toBe('/help/guides/glossary')
     expect(window.history.length).toBe(length)
+  })
+
+  it('moves to the heading a second Pop out names in the same file, which reloads nothing', async () => {
+    at('/help/site/install')
+    render(<HelpWindow />)
+    window.location.hash = '#accounts'
+    await waitFor(() => expect(scrolledTo()).toContain('accounts'))
+    expect(heading()).toBe('Installing Aber')
+    // A step Back returns from.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(shown()).toBe('/help/site/install')
   })
 
   it('keeps the heading at the top of the view in its address as the reader scrolls', async () => {
