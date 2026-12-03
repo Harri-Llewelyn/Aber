@@ -8178,27 +8178,22 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .second-factor-code { letter-spacing: 0.2em; }
 
 /* A person's sessions in their People drawer: the Security tab's table, narrowed to the drawer.
-   Headers and cells wrap rather than scroll, and the outer columns line up with the fields. */
-.person-sessions-table th,
-.person-sessions-table td { padding: 8px 6px; font-size: 12px; }
+   Headers wrap rather than scroll, and the outer columns line up with the fields. Each selector is
+   as specific as the closer cells `.table-fit` gives a narrow card, and later, so it holds. */
+.person-sessions-table tr > :is(th, td) { padding: 8px 6px; font-size: 12px; }
 .person-sessions-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
-.person-sessions-table th:first-child,
-.person-sessions-table td:first-child { padding-left: 0; }
-.person-sessions-table th:last-child,
-.person-sessions-table td:last-child { padding-right: 0; }
+.person-sessions-table tr > :is(th, td):first-child { padding-left: 0; }
+.person-sessions-table tr > :is(th, td):last-child { padding-right: 0; }
 
 /* The people who allow an app, in its drawer on Access Control › Apps, and a machine identity's
    tokens, in its drawer on Machine identities: the same narrowing. */
-.app-approvals-table th,
-.app-approvals-table td,
+.app-approvals-table tr > :is(th, td),
 .identity-tokens-table th,
 .identity-tokens-table td { padding: 8px 6px; font-size: 12px; }
 .app-approvals-table th,
 .identity-tokens-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
-.app-approvals-table th:first-child,
-.app-approvals-table td:first-child { padding-left: 0; }
-.app-approvals-table th:last-child,
-.app-approvals-table td:last-child { padding-right: 0; }
+.app-approvals-table tr > :is(th, td):first-child { padding-left: 0; }
+.app-approvals-table tr > :is(th, td):last-child { padding-right: 0; }
 
 /* A table in a drawer section, edge to edge (`table-bleed` on its `.table-wrap`): its header band and
    row rules reach the drawer's sides over the body's padding, and its outer cells take that padding
@@ -8207,8 +8202,8 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .context-panel-body .table-bleed :is(th, td):first-child { padding-left: var(--inset-tight); }
 .context-panel-body .table-bleed :is(th, td):last-child { padding-right: var(--inset-tight); }
 
-/* A machine identity, in its row and its drawer: what it holds, a badge each. Its drawer's tokens,
-   under the sentence that gives the date that matters. A token's cells stay on one line: the four
+/* A machine identity's drawer: what it holds, a badge each, where its row has one line of them. Its
+   tokens, under the sentence that gives the date that matters. A token's cells stay on one line: the four
    columns fit the drawer at its narrowest (336px inside the overlay), so every row is one height. */
 .identity-holds { display: flex; gap: 5px; flex-wrap: wrap; }
 .identity-tokens-count { white-space: nowrap; }

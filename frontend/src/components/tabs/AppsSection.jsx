@@ -181,7 +181,9 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
               <AppApprovalsTable
                 rows={list.rows.map(r => ({
                   key: r.user_id,
-                  label: <PersonName name={r.display_name} email={r.email} id={r.user_id} stacked />,
+                  // The name, then the email under it: two people can share a name.
+                  label: <PersonName name={r.display_name} email={r.display_name ? null : r.email} id={r.user_id} />,
+                  detail: r.display_name && r.email ? r.email : null,
                   description: personOf(r),
                   granted_at: r.granted_at,
                   scopes: r.scopes,
