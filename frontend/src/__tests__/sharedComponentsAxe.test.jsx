@@ -10,12 +10,14 @@ import { describe, it, expect, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import { ActionButton } from '../components/common/ActionButton'
 import { AlertKey } from '../components/common/AlertKey'
+import { ApplyResults } from '../components/common/ApplyResults'
 import { ArchivedBadge, Badge } from '../components/common/Badge'
 import { Callout } from '../components/common/Callout'
 import { CardHeading } from '../components/common/CardHeading'
 import { ClearFilters } from '../components/common/ClearFilters'
 import { ContextPanel } from '../components/common/ContextPanel'
 import { CopyField } from '../components/common/CopyField'
+import { CredentialField, useCredential } from '../components/common/CredentialField'
 import CopyableId from '../components/common/CopyableId'
 import { DerivedTag } from '../components/common/DerivedTag'
 import { DisclosureButton } from '../components/common/DisclosureButton'
@@ -32,6 +34,7 @@ import { HelpTip } from '../components/common/HelpTip'
 import { HoldToReveal } from '../components/common/HoldToReveal'
 import { IconRefreshCw } from '../components/common/Icons'
 import { ListFoot } from '../components/common/ListFoot'
+import { LocationPicker } from '../components/common/LocationPicker'
 import { LoadingState } from '../components/common/LoadingState'
 import { Modal } from '../components/common/Modal'
 import { NotObserved } from '../components/common/NotObserved'
@@ -56,6 +59,7 @@ import { TipButton } from '../components/common/TipButton'
 import { Tooltip } from '../components/common/Tooltip'
 import { TypedGate, useTypedGate } from '../components/common/TypedGate'
 import { HISTORY_REFRESH_EVERY } from '../utils/history'
+import { parseAutomationsYaml } from '../utils/automationYaml'
 import { ALL_TIME, TIME_PRESETS } from '../utils/timeWindow'
 
 const noop = () => {}
@@ -64,6 +68,11 @@ const sort = { column: 'name', descending: false, toggle: noop }
 function Window() {
   const [win, setWin] = useState(ALL_TIME)
   return <TimeWindowControl value={win} onChange={setWin} ranges={TIME_PRESETS} allTime />
+}
+
+function Credential() {
+  const credential = useCredential({ stored: true, write: async () => {}, label: 'the secret access key' })
+  return <CredentialField id="key" credential={credential} consequence="If the new one is wrong, the next copy fails." />
 }
 
 function Gate() {
@@ -96,6 +105,14 @@ const CASES = {
     </>
   ),
   AlertKey: () => <AlertKey count={2} to="/alerts" />,
+  ApplyResults: () => (
+    <ApplyResults parsed={parseAutomationsYaml('- name: A/RATE\n  kind: counter_rate\n')} label="What each would become"
+      nameOf={r => r.name} noteOf={() => null}
+      results={[
+        { index: 1, name: 'A/OTHER', status: 'unchanged', reasons: [], changes: [], before: {}, after: {} },
+        { index: 0, name: 'A/RATE', status: 'changed', reasons: [], changes: ['description'], before: { description: 'Parts an hour' }, after: { description: null } },
+      ]} />
+  ),
   Badge: () => <><Badge tone="warning">NO BIRTH</Badge><ArchivedBadge /></>,
   Callout: () => <Callout tone="warning" title="Nothing recorded">The device sent nothing during the window.</Callout>,
   CardHeading: () => <CardHeading title="Devices" description="Every device admitted to Aber." />,
@@ -107,6 +124,7 @@ const CASES = {
   ),
   CopyField: () => <CopyField id="url" label="Broker URL" value="mqtts://broker.aber.local:8883" hint="The gateway connects here." />,
   CopyableId: () => <CopyableId value="gwy120000000000400080000" label="Sparkplug ID" />,
+  CredentialField: Credential,
   DerivedTag: () => <DerivedTag />,
   DisclosureButton: () => (
     <>
@@ -146,6 +164,11 @@ const CASES = {
   HoldToReveal: () => <HoldToReveal revealed={false} onChange={noop} />,
   ListFoot: () => <ListFoot shown={30} total={120} onMore={noop} noun="device" />,
   LoadingState: () => <LoadingState label="Loading devices" />,
+  LocationPicker: () => (
+    <LocationPicker idPrefix="t" form={{ location_scope: 'cell', area_id: '', cell_id: '' }} onChange={noop}
+      areas={[{ area_id: 'area-a', area_name: 'North Shop' }]}
+      cells={[{ cell_id: 'cell-1', cell_name: 'Bay 1', area_id: 'area-a' }]} />
+  ),
   Modal: () => <Modal title="Rename Area" onClose={noop}><p>The area keeps its cells.</p></Modal>,
   NotObserved: () => <NotObserved />,
   OverflowText: () => <OverflowText>A name long enough to be cut at a narrow width</OverflowText>,
