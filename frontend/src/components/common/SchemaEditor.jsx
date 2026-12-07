@@ -136,12 +136,14 @@ export function schemaFields(idPrefix, { form, catalog, takesRange, derived, nam
  * @param {React.ReactNode} [above] Drawn over the metric list, and `below` under it.
  * @param {{ offered: object[], counts?: React.ReactNode }} [derived] The derived metrics on offer
  * (schemaDerived()), and what is drawn after their count.
- * @param {{ options?: object[], chosen: object|null, onChoose?: Function, optional?: boolean, note?: React.ReactNode }}
+ * @param {{ options?: object[], chosen: object|null, onChoose?: Function, optional?: boolean, note?: React.ReactNode,
+ * move?: { label: string, checked: boolean, onChange: Function } }}
  * [template] A schema built from a submodel template: `options` are the templates to choose from (templateList()),
  * and without them the template is shown as text; `chosen` is schemaTemplate()'s. Its semantic id is the
  * template's, shown as text, a metric's row says which element it fills, and Template Elements lists those
  * nothing fills. `optional` offers No Template too, as a draft does, and `note` says under the field what a
- * change of template does before it is saved.
+ * change of template does before it is saved. `move` follows it, a box to tick: a draft built from an earlier
+ * release of its template moves to the release the template is at.
  * @param {React.ReactNode} [children] Drawn beside the derived metrics: each is a closed `<details>`, so the
  * two share a line until one is opened.
  */
@@ -252,6 +254,12 @@ export function SchemaEditor({
               ))}
             </select>
             {template.note && <p className="form-hint" id={id('template-note')} role="status">{template.note}</p>}
+            {template.move && (
+              <label className="schema-editor-release">
+                <input type="checkbox" checked={template.move.checked} onChange={e => template.move.onChange(e.target.checked)} />
+                {template.move.label}
+              </label>
+            )}
             <FieldError id={id('template-error')} error={errors.template} />
           </div>
         ) : (

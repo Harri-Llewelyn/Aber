@@ -43,7 +43,7 @@ import { modelledMetrics, schemaIdsForDevice } from '../../utils/deviceTags'
 import { isDeviceInService } from '../../utils/inService'
 import { isShadowDevice } from '../../utils/fleetCounts'
 import { deviceChipProps } from '../../utils/deviceStatus'
-import { templateList } from '../../utils/idtaTemplates'
+import { templateList, versionRelease } from '../../utils/idtaTemplates'
 
 /**
  * The devices a schema's count counts: those in service, quarantined ones aside. So the count is
@@ -99,6 +99,8 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
   // The rows of the submodel templates, and Build Schema from Template: null shut, '' open with none
   // chosen, or the id of the template it opened with.
   const [templateElements, setTemplateElements] = useState([])
+  // The earlier releases of the site's templates (0371): a version built from one reads its checks there.
+  const [templateReleases, setTemplateReleases] = useState([])
   const [templateBuilder, setTemplateBuilder] = useState(null)
   const [arrivingTemplate, setArrivingTemplate] = useUrlState('template')
   // `selectedId` is the row whose drawer is open, an id rather than the object because the list
@@ -131,13 +133,14 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
       // The catalog feeds the schema builder and the detail dialog's metric picker. Devices are for
       // the per-schema counts. The templates' rows are for a schema built from one; without them such a
       // schema still opens, with its template named by id.
-      const [sch, cat, dev, tpl] = await Promise.all([
+      const [sch, cat, dev, tpl, rel] = await Promise.all([
         api.get('/api/v1/schemas'),
         api.get('/api/v1/metric-catalog'),
         api.get('/api/v1/devices'),
         api.get('/api/v1/idta-template-elements').catch(() => []),
+        api.get('/api/v1/site-template-releases').catch(() => []),
       ])
-      setSchemas(sch); setCatalog(cat); setDevices(dev); setTemplateElements(tpl || [])
+      setSchemas(sch); setCatalog(cat); setDevices(dev); setTemplateElements(tpl || []); setTemplateReleases(rel || [])
     } finally { setLoaded(true) }
   }, [])
 
@@ -268,15 +271,19 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
     if (canManageSchema) setTemplateBuilder(arrivingTemplate)
     setArrivingTemplate('')
   }, [loaded, arrivingTemplate, canManageSchema, setArrivingTemplate])
-  const templateOf = (sc) => (sc?.template_id ? templateList(templateElements).find(t => t.id === sc.template_id) : null)
+  // A version built from an earlier release of a site's template is named by that release.
+  const templateOf = (sc) => (sc?.template_id
+    ? (versionRelease(sc, templateElements, templateReleases) ?? templateList(templateElements).find(t => t.id === sc.template_id))
+    : null)
 
   /**
-   * Narrows the registry by name, UUID and change description. The UUID is not a column: the
-   * drawer shows it first, and a schema arrives from a log line as a UUID more often than as a name.
+   * Narrows the registry by name, UUID, change description and the template a version is built from. The
+   * UUID is not a column: the drawer shows it first, and a schema arrives from a log line as a UUID more
+   * often than as a name. The template's id arrives from the Templates tab, for the versions built from it.
    */
   const schemaSearchTerm = schemaSearch.trim().toLowerCase()
   const matchesSchemaSearch = (s) =>
-    !schemaSearchTerm || [s.schema_name, s.schema_uuid, s.change_description]
+    !schemaSearchTerm || [s.schema_name, s.schema_uuid, s.change_description, s.template_id]
       .some(field => String(field || '').toLowerCase().includes(schemaSearchTerm))
 
   // Status and Metric are each any of their values, and combine; each value's count is over what the
@@ -369,7 +376,7 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
             <SearchInput
               value={schemaSearch}
               onChange={setSchemaSearch}
-              placeholder="Search name, UUID or change description…"
+              placeholder="Search name, UUID, change description or template…"
               ariaLabel="Search the schema registry"
             />
 
@@ -569,6 +576,7 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
           schemas={schemas}
           catalog={catalog}
           templates={templateElements}
+          releases={templateReleases}
           deviceCount={attachedTo(detailSchema.schema_uuid).length}
           canManage={canManageSchema}
           showToast={showToast}

@@ -140,13 +140,13 @@ describe('Add Template', () => {
     expect(modal.querySelector('.site-import-facts').textContent).toMatch(/3 elements, 2 at the top/)
   })
 
-  it('says at once that the site holds the template already, in the database\'s words, and adds nothing', async () => {
+  it('says at once that the site holds this release of the template already, in the database\'s words, and adds nothing', async () => {
     const { modal } = dialog()
     drop(modal, robotEnvironment())
     await within(modal).findByText(ROBOT)
     fireEvent.click(within(modal).getByRole('button', { name: 'Add Template' }))
-    // Beside the file, and as the problem the button names.
-    expect(await within(modal).findAllByText('This site already added this template, as Robot Arm 1.0 (on 2026-11-30). Remove it first to add another release of it.'))
+    // Beside the version, and as the problem the button names. A later release is added (siteTemplateReleases.test.jsx).
+    expect(await within(modal).findAllByText('This site holds this release of the template already, as Robot Arm 1.0 (added on 2026-11-30). A later release has another version.'))
       .toHaveLength(2)
     expect(api.addSiteTemplate).not.toHaveBeenCalled()
   })
