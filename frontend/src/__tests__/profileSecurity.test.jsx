@@ -309,7 +309,7 @@ describe('Sign Out of All Other Sessions', () => {
     api.listMySessions.mockResolvedValue([THIS])
     renderSessions()
     await loaded()
-    expect(button()).toBeDisabled()
+    expect(button()).toHaveAttribute('aria-disabled', 'true')
     expect(button()).toHaveAccessibleDescription('You have no other sessions.')
   })
 })

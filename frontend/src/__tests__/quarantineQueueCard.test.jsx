@@ -181,7 +181,7 @@ describe('the Quarantine tab', () => {
     fireEvent.click(tab(/^Quarantine/))
 
     const button = within(card()).getByRole('button', { name: 'Approve & Onboard' })
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(button)).toMatch(/^Requires /)
     expect(tooltipOf(button)).not.toMatch(/Admin permissions/)
   })

@@ -10,6 +10,7 @@ import { EmptyState } from '../common/EmptyState'
 import { HelpTip } from '../common/HelpTip'
 import { IconGlobe, IconHistory, IconPlus, IconShieldAlert, IconTrash } from '../common/Icons'
 import { LoadingState } from '../common/LoadingState'
+import { OverflowText } from '../common/OverflowText'
 import { PersonName } from '../common/PersonName'
 import { SearchInput } from '../common/SearchInput'
 import { ColumnHeader, SortHeader } from '../common/SortHeader'
@@ -20,7 +21,7 @@ import { SUPABASE_URL } from '../../config'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useSortableRows } from '../../hooks/useTableSort'
 import { appUrl, tabUrl, trailUrl } from '../../routes'
-import { formatDateTime, plural } from '../../utils/format'
+import { NO_VALUE, formatDateTime, plural } from '../../utils/format'
 import {
   OUTSIDE_APP_REACH, appLabel, appRegistration, clientTypeLabel, removeQuestion, revokeQuestion, siteDomainOf,
 } from '../../utils/apps'
@@ -94,6 +95,8 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
     || [a.client_name, appLabel(a.client_name), ...(a.redirect_uris || [])]
       .some(v => String(v || '').toLowerCase().includes(query))), [apps, query])
   const [shown, sort] = useSortableRows(matching, APP_SORT)
+  // Whether any row shown says the name it registered with under the one it goes by.
+  const renamed = shown.some(a => a.client_name && appLabel(a.client_name) !== a.client_name)
 
   // Run from the act's dialog, which shows a refusal and stays open. Read again either way.
   const confirmAct = useCallback(async () => {
@@ -178,7 +181,9 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
               <AppApprovalsTable
                 rows={list.rows.map(r => ({
                   key: r.user_id,
-                  label: <PersonName name={r.display_name} email={r.email} id={r.user_id} stacked />,
+                  // The name, then the email under it: two people can share a name.
+                  label: <PersonName name={r.display_name} email={r.display_name ? null : r.email} id={r.user_id} />,
+                  detail: r.display_name && r.email ? r.email : null,
                   description: personOf(r),
                   granted_at: r.granted_at,
                   scopes: r.scopes,
@@ -252,13 +257,14 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
         />
       ) : (
         <div className="table-wrap">
-          <table>
+          {/* Fits its card: the addresses go first, then Type, and the drawer has both (App.css). */}
+          <table className="table-fit">
             <thead>
               <tr>
-                <SortHeader sort={sort} column="app">App</SortHeader>
+                <SortHeader sort={sort} column="app" className="fit-name">App</SortHeader>
                 <SortHeader sort={sort} column="registered" title="How the app was registered, and when.">Registered</SortHeader>
-                <ColumnHeader title="Where the sign-in service may send a person back to after they sign in.">Sends people back to</ColumnHeader>
-                <SortHeader sort={sort} column="type" title="Confidential: it holds a secret, on a server. Public: it holds none.">Type</SortHeader>
+                <ColumnHeader className="fit-880" title="Where the sign-in service may send a person back to after they sign in.">Sends people back to</ColumnHeader>
+                <SortHeader sort={sort} column="type" className="fit-700" title="Confidential: it holds a secret, on a server. Public: it holds none.">Type</SortHeader>
                 <SortHeader sort={sort} column="people" title="How many people have allowed it to sign them in.">People</SortHeader>
               </tr>
             </thead>
@@ -280,23 +286,32 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
                     }}
                     tabIndex={0}
                   >
-                    <td>
-                      <div>{appLabel(a.client_name)}</div>
-                      {a.client_name && appLabel(a.client_name) !== a.client_name && (
-                        <div className="cell-meta">{a.client_name}</div>
-                      )}
+                    <td className="fit-name">
+                      {/* The name it goes by, and under it the name it registered with where that
+                          differs, a line each, cut and sliding; the second line is kept, empty, while
+                          any row has one. */}
+                      <div className="fit-name-line"><OverflowText>{appLabel(a.client_name)}</OverflowText></div>
+                      {a.client_name && appLabel(a.client_name) !== a.client_name
+                        ? <OverflowText className="cell-meta">{a.client_name}</OverflowText>
+                        : renamed && <div className="cell-meta">{'\u00a0'}</div>}
                     </td>
                     <td>
-                      <Badge size="sm" tone={a.part_of_stack ? 'info' : undefined} title={registration.detail}>
-                        {registration.label}
-                      </Badge>
-                      <div className="cell-meta">{formatDateTime(a.created_at)}</div>
+                      {/* How, then when, on one line: the drawer has both whole. */}
+                      <div className="badge-line">
+                        <Badge size="sm" tone={a.part_of_stack ? 'info' : undefined} title={registration.detail}>
+                          {registration.label}
+                        </Badge>
+                        <span className="cut-line cell-meta"><OverflowText>{formatDateTime(a.created_at)}</OverflowText></span>
+                      </div>
                     </td>
-                    <td className="mono cell-meta" style={{ maxWidth: '40ch', overflowWrap: 'anywhere' }}>
-                      {(a.redirect_uris || []).map(uri => <div key={uri}>{uri}</div>)}
+                    {/* One line, the addresses in turn; the drawer lists each on a line of its own. */}
+                    <td className="mono cell-meta fit-880">
+                      <div className="cut-line"><OverflowText>{(a.redirect_uris || []).join(', ') || NO_VALUE}</OverflowText></div>
                     </td>
-                    <td>
-                      <Tooltip text={type.detail}><span>{type.label}</span></Tooltip>
+                    <td className="fit-700">
+                      <div className="cut-line">
+                        <Tooltip text={type.detail}><span><OverflowText>{type.label}</OverflowText></span></Tooltip>
+                      </div>
                     </td>
                     <td>{a.people_allowing ?? 0}</td>
                   </tr>

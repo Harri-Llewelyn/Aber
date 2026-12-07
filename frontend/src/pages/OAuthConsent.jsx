@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { supabase, SUPABASE_URL } from '../lib/supabaseClient'
 import { api } from '../api'
 import { SecondFactorChallenge } from '../components/auth/SecondFactorChallenge'
+import { ActionButton } from '../components/common/ActionButton'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { MFA_TAB_URL } from '../hooks/useToast'
 import { isMfaRequired, secondFactorDue } from '../utils/secondFactor'
@@ -193,9 +194,9 @@ export function OAuthConsent() {
         Requested scope: <span className="mono">{scope || 'openid'}</span>
       </p>
       <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
-        <button className="btn btn-primary" disabled={submitting} onClick={() => decide('approve')}>
-          {submitting ? 'Working…' : 'Approve'}
-        </button>
+        <ActionButton className="btn btn-primary" pending={submitting} pendingLabel="Working…" onClick={() => decide('approve')}>
+          Approve
+        </ActionButton>
         <button className="btn btn-ghost" disabled={submitting} onClick={() => decide('deny')}>
           Deny
         </button>

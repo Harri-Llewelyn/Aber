@@ -111,7 +111,7 @@ export function NotificationHistory({ entries = [], onMarkRead, onClear }) {
     if (isPlainClick(ev)) setOpen(false)
   }
 
-  // Clear disables itself, so focus goes back to the panel rather than being dropped on the page.
+  // Clear is held once the list is empty, so focus goes back to the panel, which says it is.
   const clear = () => {
     onClear?.()
     panelRef.current?.focus()
@@ -149,10 +149,16 @@ export function NotificationHistory({ entries = [], onMarkRead, onClear }) {
             <div className="notif-panel-head">
               <span>Notifications</span>
               <div className="notif-panel-actions">
-                <Tooltip text={filter === 'all'
-                  ? 'Empty this list. The toasts on screen stay.'
-                  : `Empty the whole list, not only the ${chosen.noun} shown. The toasts on screen stay.`}>
-                  <button type="button" className="notif-clear" onClick={clear} disabled={entries.length === 0}>
+                {/* Held while the list is empty: aria-disabled, so it keeps its Tab stop and its tooltip. */}
+                <Tooltip text={entries.length === 0 ? 'The list is already empty.'
+                  : filter === 'all' ? 'Empty this list. The toasts on screen stay.'
+                    : `Empty the whole list, not only the ${chosen.noun} shown. The toasts on screen stay.`}>
+                  <button
+                    type="button"
+                    className="notif-clear"
+                    onClick={() => { if (entries.length > 0) clear() }}
+                    aria-disabled={entries.length === 0 || undefined}
+                  >
                     Clear
                   </button>
                 </Tooltip>

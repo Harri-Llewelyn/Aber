@@ -136,7 +136,8 @@ describe('the Apps tab', () => {
     expect(within(grafana).getByText('2')).toBeInTheDocument()
     const reports = await row('Shift Reports')
     expect(within(reports).getByText('Added by an Administrator')).toBeInTheDocument()
-    expect(within(reports).getByText('https://reports.test/cb2')).toBeInTheDocument()
+    // Its addresses in turn, on the row's one line; the drawer lists each.
+    expect(within(reports).getByText(/, https:\/\/reports\.test\/cb2$/)).toBeInTheDocument()
   })
 
   it('finds an app by name or by an address it sends people back to', async () => {
@@ -183,7 +184,7 @@ describe("an app's drawer", () => {
   it("refuses to remove Aber's own, and says why", async () => {
     renderApps()
     const drawer = await openDrawer('Grafana')
-    expect(drawer.getByRole('button', { name: /Remove App/ })).toBeDisabled()
+    expect(drawer.getByRole('button', { name: /Remove App/ })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it("revokes one person's approval after asking, then reads the lists again", async () => {

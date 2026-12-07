@@ -427,8 +427,8 @@ describe('what each role may do', () => {
     await show({ role: 'Operator', archives: [ARCHIVED_CELL], url: '/entities/archived' })
     await openRow('Old bay')
     expect(holds('Operator')(PERMISSION_UUIDS.ARCHIVE_MANAGE)).toBe(false)
-    expect(drawer().getByRole('button', { name: /Restore/ })).toBeDisabled()
-    expect(drawer().getByRole('button', { name: /Permanent Delete/ })).toBeDisabled()
+    expect(drawer().getByRole('button', { name: /Restore/ })).toHaveAttribute('aria-disabled', 'true')
+    expect(drawer().getByRole('button', { name: /Permanent Delete/ })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('tells a role the tombstones are not for who they are for, rather than that there are none', async () => {

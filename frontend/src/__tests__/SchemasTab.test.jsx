@@ -338,7 +338,7 @@ describe('Schema actions', () => {
     renderTab(() => false)
     await waitForRegistry()
 
-    expect(screen.getByRole('button', { name: /Build Schema from Catalog/ }).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: /Build Schema from Catalog/ }).getAttribute('aria-disabled')).toBe('true')
   })
 })
 

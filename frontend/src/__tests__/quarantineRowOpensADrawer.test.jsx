@@ -179,7 +179,7 @@ describe('its drawer', () => {
     await openQueue([queued()], (id) => id !== PERMISSION_UUIDS.QUARANTINE_REJECT)
     fireEvent.click(rowOf('Unknown_Robot'))
     const reject = (await drawer()).getByRole('button', { name: /Reject/ })
-    expect(reject).toBeDisabled()
+    expect(reject).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(reject)).toMatch(/Administrator|Manager/)
   })
 

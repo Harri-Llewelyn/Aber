@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
-import { proposalSubjectUrl, proposalUrl, trailUrl } from '../../routes'
+import { machineIdentityUrl, personUrl, proposalSubjectUrl, proposalUrl, trailUrl } from '../../routes'
 import { api } from '../../api'
 import { POLL_INTERVAL_MS, ENTITY_KIND_BY_TABLE } from '../../constants'
 import { usePolling } from '../../hooks/usePolling'
@@ -10,14 +10,16 @@ import { CardHeading } from '../common/CardHeading'
 import { TabStrip } from '../common/TabStrip'
 import { useUrlList, useUrlState, useUrlTab } from '../../hooks/useUrlState'
 import { FilterDropdown } from '../common/FilterChecklist'
-import { APPROVALS_TABS } from '../../navigation'
+import { APPROVALS_TABS, TABS, tabIsVisible } from '../../navigation'
 import { useSortableRows } from '../../hooks/useTableSort'
 import { severityRank } from '../../utils/tableSort'
 import { Badge } from '../common/Badge'
+import { OverflowText } from '../common/OverflowText'
 import { SearchInput } from '../common/SearchInput'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
 import { PersonName } from '../common/PersonName'
+import { RecordChip } from '../common/RecordChip'
 import { ClearFilters } from '../common/ClearFilters'
 import { LoadingState } from '../common/LoadingState'
 import { EmptyState } from '../common/EmptyState'
@@ -200,17 +202,41 @@ function ProposalStatus({ status }) {
 }
 
 /**
- * The proposer. `proposed_by_email` is stamped from the signed access token on INSERT, so it is
- * evidence rather than a typed name, and it stays beside the person's display name (`name`, read
- * live through display_names_for()), since anyone can type any name. A machine identity has no
+ * Who filed or decided a proposal. `email` is stamped from the signed access token (`*_by_email`),
+ * so it is evidence rather than a typed name, and it stays beside the person's display name (`name`,
+ * read live through display_names_for()), since anyone can type any name. A machine identity has no
  * email; `machineName` is the name an Administrator gave it, from `list_proposer_names()`. The
  * uuid is the fallback for a principal with neither.
+ *
+ * `linked`, for a viewer who may open Access Control, draws a person, a machine identity and "you"
+ * as a chip to their drawer there. The uuid stays text: nothing says which list holds it.
  */
-export function ActorLabel({ id, email, name, machineName, currentUserId }) {
+export function ActorLabel({ id, email, name, machineName, currentUserId, linked = false }) {
   if (!id) return <span className="context-field-empty">—</span>
-  if (id === currentUserId) return <strong>you</strong>
-  if (email) return <Tooltip text={id}><span><PersonName name={name} email={email} /></span></Tooltip>
+  if (id === currentUserId) {
+    return linked
+      ? <RecordChip kind="user_roles" to={personUrl(id)} name="you" title="Open your own row on Access Control › People" />
+      : <strong>you</strong>
+  }
+  // A machine identity cannot hold a display name, so a name alone is a person's.
+  if (email || (name && !machineName)) {
+    if (!linked) return <Tooltip text={id}><span><PersonName name={name} email={email} /></span></Tooltip>
+    return (
+      <>
+        <RecordChip kind="user_roles" to={personUrl(id)} name={name || email}
+                    title={`Open ${name || email} on Access Control › People`} />
+        {name && email && <div className="person-name-email">{email}</div>}
+      </>
+    )
+  }
   if (machineName) {
+    if (linked) {
+      return (
+        <RecordChip kind="service_principals" to={machineIdentityUrl(id)} name={machineName}
+                    flag={{ text: 'machine', tone: 'muted' }}
+                    title={`Open ${machineName} on Access Control › Machine identities`} />
+      )
+    }
     return (
       <Tooltip text={`A machine identity, ${id}`}>
         <span>{machineName} <span className="badge badge-neutral">machine</span></span>
@@ -380,14 +406,15 @@ function ProposalTable({ rows, selectedId, onSelect, loading, filtered, emptyMes
   }
   return (
     <div className="table-wrap">
-      <table>
+      {/* Fits its card: Change goes first, then the fields, and the drawer has both (App.css). */}
+      <table className="table-fit">
         <thead>
           {/* The drawer names the proposer. Status and time are two columns because they are two
               facts. */}
           <tr>
-            <SortHeader sort={sort} column="subject" title="The device, area, cell or gateway this proposal is about">Subject</SortHeader>
-            <SortHeader sort={sort} column="change">Change</SortHeader>
-            <SortHeader sort={sort} column="fields">Field(s) changed</SortHeader>
+            <SortHeader sort={sort} column="subject" className="fit-name" title="The device, area, cell or gateway this proposal is about">Subject</SortHeader>
+            <SortHeader sort={sort} column="change" className="fit-880">Change</SortHeader>
+            <SortHeader sort={sort} column="fields" className="fit-700">Field(s) changed</SortHeader>
             <SortHeader sort={sort} column="status">Status</SortHeader>
             <SortHeader sort={sort} column="when" title="When it was decided, or when it was filed while it is still open">When</SortHeader>
           </tr>
@@ -410,20 +437,22 @@ function ProposalTable({ rows, selectedId, onSelect, loading, filtered, emptyMes
                   onSelect(p.id)
                 }}
               >
-                <td>
-                  <strong>{p.target_label}</strong>
-                  {p.target_missing && (
-                    <Badge tone="warning" size="sm" className="badge-follow"
-                           title="The target of this proposal no longer exists, so approving it will fail rather than recreate anything.">
-                      MISSING
-                    </Badge>
-                  )}
+                <td className="fit-name">
+                  <div className="fit-name-line">
+                    <OverflowText><strong>{p.target_label}</strong></OverflowText>
+                    {p.target_missing && (
+                      <Badge tone="warning" size="sm" className="badge-follow"
+                             title="The target of this proposal no longer exists, so approving it will fail rather than recreate anything.">
+                        MISSING
+                      </Badge>
+                    )}
+                  </div>
                 </td>
-                <td><Badge size="sm">{kind?.label || p.entity_type}</Badge></td>
-                <td className="cell-meta">{summary}</td>
+                <td className="fit-880"><Badge size="sm">{kind?.label || p.entity_type}</Badge></td>
+                <td className="cell-meta fit-700"><div className="cut-line"><OverflowText>{summary}</OverflowText></div></td>
                 <td><ProposalStatus status={p.status} /></td>
                 <Tooltip text={formatDateTime(p.decided_at || p.proposed_at)}>
-                  <td className="cell-meta">{formatRelative(p.decided_at || p.proposed_at)}</td>
+                  <td className="cell-meta"><div className="cut-line"><OverflowText>{formatRelative(p.decided_at || p.proposed_at)}</OverflowText></div></td>
                 </Tooltip>
               </tr>
             )
@@ -545,6 +574,12 @@ export function ApprovalsTab({
   // that may read the accounts (list_user_accounts(): Administrator, Auditor). Read once, when one
   // is on the page; anyone else sees the id, as before.
   const mayReadAccounts = userRole === 'Administrator' || userRole === 'Auditor'
+  // Whether the drawer's proposer and decider open on Access Control: whether the rail lets this
+  // role open it.
+  const canOpenAccessControl = useMemo(() => {
+    const page = TABS.find(t => t.id === 'access-control')
+    return Boolean(page) && tabIsVisible(page, () => true, userRole)
+  }, [userRole])
   const needsCurrentAddress = useMemo(() => proposals.some(p => p.decided_by && !p.decided_by_email), [proposals])
   const [currentAddresses, setCurrentAddresses] = useState(() => new Map())
   useEffect(() => {
@@ -684,15 +719,17 @@ export function ApprovalsTab({
     // else.
     ...(selected.applied_trail_id && onViewTrail ? [{
       label: 'View in Audit Trail', primary: true, icon: <IconHistory size={13} />,
-      title: 'The audit row this approval wrote, naming both the proposer and the approver',
+      title: 'Open the audit row this approval wrote, naming both the proposer and the approver, among the subject\'s other changes',
       // Filtered to the subject's own kind: `audit_trail_page()` compares `entity_type` exactly,
       // and the approval row is filed under that kind's table. A deleted subject's rows are hidden
-      // by default, so the trail is asked to show them.
-      to: trailUrl(selected.entity_id, ENTITY_KIND_BY_TABLE[selected.entity_type] || '', Boolean(selected.target_missing)),
+      // by default, so the trail is asked to show them. `event` opens the approval's row.
+      to: trailUrl(selected.entity_id, ENTITY_KIND_BY_TABLE[selected.entity_type] || '', Boolean(selected.target_missing),
+        selected.applied_trail_id),
       onClick: () => onViewTrail({
         id: selected.entity_id,
         type: ENTITY_KIND_BY_TABLE[selected.entity_type] || '',
-        purged: Boolean(selected.target_missing)
+        purged: Boolean(selected.target_missing),
+        event: selected.applied_trail_id
       })
     }] : []),
     ...(mine && selected.status === 'open' ? [
@@ -802,7 +839,7 @@ export function ApprovalsTab({
             value: <ActorLabel id={selected.proposed_by} email={selected.proposed_by_email}
                                name={personNames.get(selected.proposed_by)}
                                machineName={selected.proposed_by_machine_name}
-                               currentUserId={currentUserId} />,
+                               currentUserId={currentUserId} linked={canOpenAccessControl} />,
             help: selected.proposed_by_email || !selected.proposed_by_machine_name
               ? 'Taken from the signed access token when the proposal was filed, not from a form.'
               : 'The name an Administrator gave this machine identity on the Access Control page.'
@@ -822,7 +859,7 @@ export function ApprovalsTab({
                             name={personNames.get(selected.decided_by)}
                             machineName={selected.decided_by === selected.proposed_by
                               ? selected.proposed_by_machine_name : null}
-                            currentUserId={currentUserId} />
+                            currentUserId={currentUserId} linked={canOpenAccessControl} />
               : 'the expiry timer, which is not a person',
             help: !selected.decided_by ? undefined
               : selected.decided_by_email
@@ -844,7 +881,8 @@ export function ApprovalsTab({
             label: 'Audit Trail row',
             value: String(selected.applied_trail_id),
             mono: true,
-            help: 'The audit row this approval wrote, naming both the proposer and the approver.'
+            copyable: true,
+            help: 'The audit row this approval wrote, naming both the proposer and the approver. View in Audit Trail opens it.'
           }] : [])
         ] : []}
         beforeActions={selected && (

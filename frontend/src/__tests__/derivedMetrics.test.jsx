@@ -180,7 +180,7 @@ describe('the Derived tab', () => {
     await waitFor(() => expect(queryTabLink('Derived')).toBeTruthy())
     fireEvent.click(queryTabLink('Derived'))
     const add = await screen.findByRole('button', { name: /Add Derived Metric/ })
-    expect(add.disabled).toBe(true)
+    expect(add.getAttribute('aria-disabled')).toBe('true')
     expect(add).toHaveAccessibleDescription(requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE))
     fireEvent.click(add)
     expect(screen.queryByRole('dialog')).toBeNull()

@@ -246,7 +246,7 @@ describe('downloading an area plan', () => {
   it('is not held while a turn is unsaved, since the file is as it was uploaded', () => {
     showPlan()
     fireEvent.click(screen.getByRole('button', { name: 'Turn Right' }))
-    expect(screen.getByRole('button', { name: 'Replace Plan' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Replace Plan' })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: 'Download Plan' })).toBeEnabled()
   })
 

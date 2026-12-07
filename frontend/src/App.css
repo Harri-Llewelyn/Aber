@@ -1988,9 +1988,11 @@ tbody tr.table-group-foot:hover { background: none; }
 /* The auto-purge date on an archived row: a plain date. Within a week of the purge it takes the
    danger colour and a warning icon beside it, so colour is not the only signal. */
 .cell-purge-date {
-  /* Holds its sr-only words, which would otherwise widen the page from inside a scrolled table. */
+  /* Holds its sr-only words, which would otherwise widen the page from inside a scrolled table. A date
+     stays on one line. */
   position: relative;
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 4px;
 }
@@ -2005,41 +2007,11 @@ tbody tr.table-group-foot:hover { background: none; }
   color: var(--text-muted);
 }
 
-/* Entities' three tables, whose first two columns are one grid: a long semantic id is cut in its own cell and
-   never widens the table, and the tabs' shared columns line up. The widths are the first row's, which fixed
-   layout reads; the rest share what is left. The scroller keeps the scrollbar's room whether or not a tab
-   needs it, and holds the rows' sr-only words, which would otherwise lengthen the page. */
-.table-wrap:has(> .table-entities) { position: relative; scrollbar-gutter: stable; container: entities / inline-size; }
-.table-entities { table-layout: fixed; }
-.table-entities th:nth-child(-n + 2) { width: 28%; }
-.table-entities-retired th:nth-child(5) { width: 17%; }
-.table-entities td { overflow-wrap: anywhere; }
+/* Entities' three tables fit their card as a list page's do (`.table-fit`): the name takes its quarter
+   and the UUID its fifth on every tab, so the columns the tabs share line up. The scroller keeps the
+   scrollbar's room whether or not a tab needs it, and the sr-only words of its rows. */
+.table-wrap:has(> .table-entities) { scrollbar-gutter: stable; }
 .entity-second-ids { display: block; min-width: 0; font-size: 12px; color: var(--text-muted); }
-/* A narrow window, or a drawer beside the table: closer cells, and each table its own widths. */
-@container entities (max-width: 760px) {
-  .table-entities tr:not(.table-group-row) > :is(th, td) { padding-left: 8px; padding-right: 8px; }
-  .table-entities th { letter-spacing: 0; }
-  .table-entities td > .badge { padding: 2px 5px; letter-spacing: 0; }
-  .table-entities-archived th:nth-child(1) { width: 25%; }
-  .table-entities-archived th:nth-child(2) { width: 19%; }
-  .table-entities-archived th:nth-child(3) { width: 20%; }
-  .table-entities-retired th:nth-child(1) { width: 24%; }
-  .table-entities-retired th:nth-child(2) { width: 19%; }
-  .table-entities-retired th:nth-child(3) { width: 19%; }
-  .table-entities-retired th:nth-child(5) { width: 23%; }
-}
-/* Narrower still, the UUID goes to the drawer, as a list page's does below 520px: it would show a few
-   characters, and the columns left need its room for their headers and badges. */
-@container entities (max-width: 519px) {
-  /* Kept in the grid at no width: a group row spans every column. */
-  .table-entities tr:not(.table-group-row) > :nth-child(2) { visibility: hidden; width: 0; padding: 0; overflow: hidden; }
-  .table-entities th:nth-child(1) { width: 34%; }
-  .table-entities-archived th:nth-child(1) { width: 30%; }
-  .table-entities-archived th:nth-child(3) { width: 26%; }
-  .table-entities-retired th:nth-child(1) { width: 28%; }
-  .table-entities-retired th:nth-child(3) { width: 22%; }
-  .table-entities-retired th:nth-child(5) { width: 32%; }
-}
 
 /* A list page's table fits its card at every width (`.table-fit`), by a query on its scroller, so a drawer
    opening or the rail closing is a narrower card. A column marked `fit-N` needs a card of N px: below
@@ -2047,9 +2019,8 @@ tbody tr.table-group-foot:hover { background: none; }
    keeps the column in its grid at no width and no height instead: a column taken out would leave the
    span a phantom one, which takes the room. The chevron moves to the last column shown, and a hidden cell
    gives back the padding a wider step gave it for the chevron (40px) or the sort arrow (16px), or its
-   column would stay a blank strip in the grid. Text breaks anywhere rather than widen its column, a name after its
-   separators first (breakAfterSeparators). An id column (`fit-id`) takes its share of the card and cuts
-   its CopyableId to it. Below 880px the cells close up, and below 520px a table with no group rows wraps
+   column would stay a blank strip in the grid. Text breaks anywhere rather than widen its column. An id
+   column (`fit-id`) takes its share of the card and cuts its CopyableId to it. Below 880px the cells close up, and below 520px a table with no group rows wraps
    its header labels. The steps are the cards a 1920, 1366 and 600px window give, rail open or closed,
    drawer open or closed (frontend/README.md, Table and Row Conventions). */
 .table-wrap:has(> .table-fit) { position: relative; container: table / inline-size; }
@@ -2067,10 +2038,16 @@ table td.fit-name { max-width: 0; }
 .fit-name-line > * { flex: none; }
 /* The name keeps four letters, as a chip keeps them, before what follows it. */
 .fit-name-line > :first-child { flex: 0 1 auto; min-width: 4ch; }
-/* Under 520px a quarter of the card has no room for a name's four letters and a whole tag: a tag with
-   an icon (Archived) is its icon and Derived is its letter. The word is still the tag's
+/* Under 520px the name takes a third of the card: a quarter of a 342px card showed six to eight letters
+   of it, and a third shows more while a chip column beside it still shows a chip. Wider, that column
+   would fall back to its count. The share still has no room for a name's four letters and a whole tag:
+   a tag with an icon (Archived) is its icon and Derived is its letter. The word is still the tag's
    text, read aloud, and its tooltip says what it means; a shape and a word, never a colour alone. */
 @container table (width < 520px) {
+  table .fit-name { width: 33%; }
+  /* A row's button with an icon (Generate, Bundle, Delete) is its icon, where a row opens no drawer
+     to send it to. Its word is still its name, read aloud, and its tooltip says what it does. */
+  .table-fit td.row-actions .btn-sm:has(> svg) { font-size: 0; gap: 0; }
   .fit-name-line > .badge { padding: 2px 5px; margin-left: 4px; }
   .fit-name-line > .badge:has(> svg) { font-size: 0; letter-spacing: 0; gap: 0; }
   .fit-name-line > .derived-tag { font-size: 0; letter-spacing: 0; }
@@ -2080,6 +2057,16 @@ table td.fit-name { max-width: 0; }
    text's whole width and gives way to nothing, so the column takes what room the card has, the text is
    cut to it, and the table never widens for it. */
 .cut-line { display: grid; grid-template-columns: minmax(0, max-content); min-width: 0; }
+/* A row's button (End, Revoke, Delete) takes no more height than a line of text, so a row with one is
+   no taller than a row without: it reaches into the cell's padding instead. */
+.table-fit td.row-actions .btn-sm { margin-block: -4px; }
+/* Words in a row's Actions in place of a button (Restore to issue) end where a button would. */
+.table-fit td.row-actions > .cut-line { justify-content: end; }
+/* Two badges side by side (a broker account's state and its connection) stay on one line. */
+.table-fit .badge-pair { flex-wrap: nowrap; }
+/* A line of badges in a chip column (a machine identity's Holds) is a line of text high, as
+   `.badge-line` is: a badge's border makes it a little taller than the text. */
+.tag-list-shown:has(> .badge) { height: 1lh; }
 .table-fit tr.row-selectable > td:not(:last-child)::after {
   content: var(--fit-chevron, none);
   position: absolute;
@@ -2147,10 +2134,11 @@ table td.fit-name { max-width: 0; }
 /* Automations' Watches takes a share of the card, and its words are cut to that. */
 .table-automations .automation-summary { width: 35%; }
 .table-automations td.automation-summary { max-width: 0; }
-/* The System page's badges close up below 880px, as the Entities tables' do, and below 700px a
-   header may take two lines, so the five columns left fit a 600px window's card. */
+/* The System page's and the Entities tables' badges close up below 880px, with the cells, and below
+   700px a System header may take two lines, so the five columns left fit a 600px window's card. */
 @container table (max-width: 879px) {
   .table-system td .badge { padding: 2px 5px; letter-spacing: 0; }
+  .table-entities td > .badge { padding: 2px 5px; letter-spacing: 0; }
 }
 @container table (max-width: 699px) {
   .table-system th { white-space: normal; }
@@ -2410,45 +2398,34 @@ td.row-actions, th.row-actions {
 .refresh-split-every:has(select:focus-visible) { outline: 2px solid var(--accent-contrast); outline-offset: -3px; }
 .refresh-split-every select:focus-visible { outline: none; }
 
-/* System › Logs: time, level, message and a copy button. The message takes what the other three
-   leave and wraps anywhere, since a line is one long token as often as a sentence. */
-.table-logs {
-  table-layout: fixed;
-  min-width: 760px;
-}
-.table-logs th:nth-child(1) { width: 210px; }  /* Time */
-.table-logs th:nth-child(2) { width: 100px; }  /* Level */
-.table-logs th:nth-child(4) { width: 60px; }   /* Copy */
-.table-logs th { padding: 9px 16px; }
-.table-logs td {
-  padding: 8px 16px;
-  font-size: 13px;
-  vertical-align: top;
-}
+/* System › Logs: time, level, message and a copy button, a row one line high, which fits its card
+   (`table-fit`). The time stays whole, and the message takes what the other three leave: its first
+   line, how many follow, then its fields, cut and sliding. The line's drawer has the whole of it. */
 .table-logs .cell-log-time { font-size: 12px; white-space: nowrap; }
+.log-line { font-size: 12px; }
+.log-line .log-message { font-family: var(--font-mono); color: var(--text-primary); }
+.log-more { color: var(--text-muted); }
+.log-line .log-field { margin-left: 12px; color: var(--text-muted); }
 
-/* As written, line breaks kept: a traceback is one entry, and scrolls inside its cell. */
-.log-message {
+/* The line's drawer: as written, line breaks kept, so a traceback reads as one entry. */
+.log-message-whole {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 16em;
-  overflow: auto;
 }
 
-/* A JSON line's named fields (reason, device, edge_node), under its message. */
+/* The drawer's named fields (reason, device, edge_node), each its key and its value. */
 .log-fields {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 12px;
-  margin-top: 4px;
   font-size: 12px;
   color: var(--text-muted);
 }
-/* A device id or a reason is one long token: it breaks anywhere rather than widen the column. */
-.log-field { overflow-wrap: anywhere; }
+/* A device id or a reason is one long token: it breaks anywhere rather than widen the drawer. */
+.log-fields .log-field { overflow-wrap: anywhere; }
 .log-field-key { color: var(--text-dim); }
 
 /* What a read left out, and what the level filter cannot see, under the toolbar. */
@@ -2858,7 +2835,9 @@ main:focus { outline: none; }
   border: 1px solid var(--border-hover);
   border-radius: var(--radius);
   padding: 28px;
-  width: 100%;
+  /* The page's gutter on each side at every width, so a step wider than the window still reads as
+     a dialog over the page. `full` sets its own width and margin. */
+  width: calc(100% - 2 * var(--gutter));
   max-width: 480px;
   box-shadow: var(--shadow);
   animation: slideUp 0.2s ease;
@@ -2877,6 +2856,18 @@ main:focus { outline: none; }
   min-height: 0;
   overflow-y: auto;
 }
+
+/* A table in a dialog's body keeps its header row in view while its rows scroll under it. The body
+   is the table's scroller, so the table's wrap does not scroll: a wrap that did would hold the pin
+   to itself. A wrap that scrolls inside itself (`.table-scroll`, a `.modal-fill`) keeps its own.
+   The header is opaque (`thead th`); its hairline is a shadow, as `.table-scroll`'s is. */
+.modal-body .table-wrap:not(.table-scroll, .modal-fill) { overflow: visible; }
+.modal-body thead tr {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.modal-body thead th { box-shadow: inset 0 -1px 0 var(--border); }
 
 /* `<Modal fill>`: the body lays its children out as a column, and the one marked `.modal-fill` takes
    what is left. Every other child keeps its own height. */
@@ -5135,8 +5126,8 @@ td > .chip-link { width: fit-content; }
   transition: var(--transition);
 }
 
-.notif-clear:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
-.notif-clear:disabled { opacity: 0.5; cursor: default; }
+.notif-clear:hover:not([aria-disabled="true"]) { color: var(--accent); border-color: var(--accent); }
+.notif-clear[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 
 .notif-close {
   display: inline-flex;
@@ -5552,10 +5543,9 @@ td > .chip-link { width: fit-content; }
    :root block, not the themed one: themeContrast.test.js scrapes every token out of the themed
    block and compares it against the light theme, and a layout length there would read as a missing
    token. clamp() rather than a fixed width, so the drawer's tables get room on a wide monitor
-   without the drawer dominating the page. The expanded width is the help drawer's alone. */
+   without the drawer dominating the page. */
 :root {
   --context-panel-width: clamp(320px, 28vw, 560px);
-  --context-panel-width-expanded: 50vw;
 }
 
 .context-panel {
@@ -5647,10 +5637,28 @@ td > .chip-link { width: fit-content; }
   gap: 6px;
 }
 
+/* A breadcrumb trail (Breadcrumb.jsx), in its host's type: one line, never wrapped. The crumbs
+   before the last keep their width; the last shrinks, cut, and slides (OverflowText). Its links are
+   accent text, underlined on hover and focus only. */
+.breadcrumb { min-width: 0; max-width: 100%; }
+.breadcrumb-list {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+.breadcrumb-item { display: flex; align-items: baseline; flex: none; }
+.breadcrumb-item-here, .breadcrumb-here { flex: 0 1 auto; min-width: 0; }
+.breadcrumb-separator { margin: 0 5px; }
+.breadcrumb-link { color: var(--accent-text); text-decoration: none; text-underline-offset: 2px; }
+.breadcrumb-link:hover,
+.breadcrumb-link:focus-visible { text-decoration: underline; }
+
 /* Its icon is 16px: 4px in from the 1px border, so a 24-unit glyph's strokes start and end on whole
    pixels at 100% zoom. An odd size centres on a half pixel and draws one edge heavier. */
 .context-panel-close,
-.context-panel-expand {
+.context-panel-pop-out {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -5668,11 +5676,11 @@ td > .chip-link { width: fit-content; }
 
 .context-panel-close:hover { color: var(--danger-text); border-color: var(--danger); }
 .context-panel-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* Help's Expand, beside the X. Its auto margin takes the header's free space, so the two stay
+/* Help's Pop out, beside the X. Its auto margin takes the header's free space, so the two stay
    together on the right. */
-.context-panel-expand { margin-left: auto; }
-.context-panel-expand:hover { color: var(--accent-text); border-color: var(--accent); }
-.context-panel-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.context-panel-pop-out { margin-left: auto; }
+.context-panel-pop-out:hover { color: var(--accent-text); border-color: var(--accent); }
+.context-panel-pop-out:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Scrolls independently of the page, so a device with twenty metadata rows does not make the panel
    taller than the viewport. With actions, their band is the foot and carries the bottom padding: a
@@ -5996,11 +6004,6 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
   transition: width 0.25s ease;
 }
 
-/* Expanded, help takes half the window for a guide's tables and commands, and the page narrows
-   beside it as it does when the drawer opens. On help's <aside> only, which no page's drawer is
-   inside, so theirs keep their width. */
-.context-panel-app.context-panel-expanded { --context-panel-width: var(--context-panel-width-expanded); }
-
 /* No rule above the prose. `.context-panel-extras` is separated from the fields it normally
    follows; in this panel it is the only thing in the body, and a border at the very top
    of a drawer reads as a heading someone forgot to write. */
@@ -6146,6 +6149,22 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 
 /* The help panel's contents: the search bar, then whichever view it shows. */
 .help-browser { display: flex; flex-direction: column; }
+
+/* The help window (HelpWindow.jsx): the panel's header band and body at the window's size, on the
+   panel's surface. The body scrolls under the header, with the panel's insets, so the toolbar's
+   sticky offset and a heading's scroll margin hold here too. */
+.help-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg-surface);
+}
+.help-window-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px var(--inset-tight) 12px;
+}
 /* This page's link, then help/README.md: a gap between the two, each ending without one. */
 .help-contents > .help-prose + .help-prose { margin-top: 12px; }
 /* Room below the last result for its focus ring, which the scroller would clip. */
@@ -6165,6 +6184,9 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
   border-bottom: 1px solid var(--border);
 }
 .help-toolbar .search-input, .help-toolbar .search-input.control-lg { width: 100%; }
+/* The help dialog's breadcrumb, over its search box: the panel's subtitle line, which a dialog has
+   no place for. */
+.help-toolbar-trail { font-size: 11px; color: var(--text-muted); }
 /* Back and Home are a drawer's pair of buttons (.context-buttons), kept two to a row at every
    width: each label is one short word, so neither needs the grid's 200px column. */
 .help-toolbar-nav.context-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -6233,8 +6255,6 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
     border-radius: 0;
     border-right: none;
   }
-  /* Expanded, the help overlay takes the whole width. */
-  .context-panel-app.context-panel-expanded.context-panel-open { width: 100%; }
 }
 
 /* One drawer at a time below 1440px, where two would squeeze the page (frontend/README.md has the
@@ -6245,9 +6265,6 @@ tr.row-selectable:focus-visible { outline: 2px solid var(--accent); outline-offs
 @media (max-width: 1439px) {
   .app-body:has(> .context-panel-app.context-panel-open) > .content .context-panel-open { display: none; }
 }
-/* Expanded help hides a page's drawer the same way at every width: beside half the window, two
-   drawers would leave the page no room. */
-.app-body:has(> .context-panel-app.context-panel-expanded.context-panel-open) > .content .context-panel-open { display: none; }
 
 /* A table inside a modal. Auto layout gives the one variable-length column the leftovers and
    overflows sideways; fixed layout plus a `<colgroup>` declares the proportions and fits the
@@ -7261,14 +7278,17 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
 .history-device-place { font-size: 11px; color: var(--text-muted); }
 .history-device-none { padding: 6px 8px; font-size: 12px; color: var(--text-muted); }
 .history-picker-badge { margin-left: 8px; }
-/* The Alerts tab's table. A name, a summary, a subject or a note is one line, cut and sliding on
-   hover (OverflowText), so a cell never pushes the row wider than the card. */
+/* The Alerts tab's table, which fits its card (`table-fit`). A name, a summary, a subject or a note is
+   one line, cut and sliding on hover (OverflowText), so a cell never pushes the row wider than the card.
+   Who acknowledged it and why are two lines with no gap, as the name and its summary are. */
 .alert-history-table td { vertical-align: top; }
-.alert-history-name,
-.alert-history-ack { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 22rem; }
+.alert-history-ack { display: flex; flex-direction: column; min-width: 0; max-width: 22rem; }
 .alert-history-title { font-weight: 500; color: var(--text-primary); }
 .alert-history-subject { display: inline-flex; min-width: 0; max-width: 14rem; }
+/* When it started stays whole, as the column the table is read by. */
 .alert-history-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Suppressed follows the alert's name on its line, apart from it. */
+.alert-history-table .fit-name-line > .alert-pill-ack-words { margin-left: 8px; }
 .alert-history-ack-who { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--text-primary); }
 .alert-history-ack-who svg { flex-shrink: 0; color: var(--success-text); }
 /* What the device page shows under its toolbar; its width sets the text charts' buckets. It is the
@@ -8209,27 +8229,22 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .second-factor-code { letter-spacing: 0.2em; }
 
 /* A person's sessions in their People drawer: the Security tab's table, narrowed to the drawer.
-   Headers and cells wrap rather than scroll, and the outer columns line up with the fields. */
-.person-sessions-table th,
-.person-sessions-table td { padding: 8px 6px; font-size: 12px; }
+   Headers wrap rather than scroll, and the outer columns line up with the fields. Each selector is
+   as specific as the closer cells `.table-fit` gives a narrow card, and later, so it holds. */
+.person-sessions-table tr > :is(th, td) { padding: 8px 6px; font-size: 12px; }
 .person-sessions-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
-.person-sessions-table th:first-child,
-.person-sessions-table td:first-child { padding-left: 0; }
-.person-sessions-table th:last-child,
-.person-sessions-table td:last-child { padding-right: 0; }
+.person-sessions-table tr > :is(th, td):first-child { padding-left: 0; }
+.person-sessions-table tr > :is(th, td):last-child { padding-right: 0; }
 
 /* The people who allow an app, in its drawer on Access Control › Apps, and a machine identity's
    tokens, in its drawer on Machine identities: the same narrowing. */
-.app-approvals-table th,
-.app-approvals-table td,
+.app-approvals-table tr > :is(th, td),
 .identity-tokens-table th,
 .identity-tokens-table td { padding: 8px 6px; font-size: 12px; }
 .app-approvals-table th,
 .identity-tokens-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
-.app-approvals-table th:first-child,
-.app-approvals-table td:first-child { padding-left: 0; }
-.app-approvals-table th:last-child,
-.app-approvals-table td:last-child { padding-right: 0; }
+.app-approvals-table tr > :is(th, td):first-child { padding-left: 0; }
+.app-approvals-table tr > :is(th, td):last-child { padding-right: 0; }
 
 /* A table in a drawer section, edge to edge (`table-bleed` on its `.table-wrap`): its header band and
    row rules reach the drawer's sides over the body's padding, and its outer cells take that padding
@@ -8238,8 +8253,8 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .context-panel-body .table-bleed :is(th, td):first-child { padding-left: var(--inset-tight); }
 .context-panel-body .table-bleed :is(th, td):last-child { padding-right: var(--inset-tight); }
 
-/* A machine identity, in its row and its drawer: what it holds, a badge each. Its drawer's tokens,
-   under the sentence that gives the date that matters. A token's cells stay on one line: the four
+/* A machine identity's drawer: what it holds, a badge each, where its row has one line of them. Its
+   tokens, under the sentence that gives the date that matters. A token's cells stay on one line: the four
    columns fit the drawer at its narrowest (336px inside the overlay), so every row is one height. */
 .identity-holds { display: flex; gap: 5px; flex-wrap: wrap; }
 .identity-tokens-count { white-space: nowrap; }
@@ -9183,6 +9198,11 @@ ol.gateway-steps {
 .automation-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .automation-section-title { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .automation-pairs { max-width: 260px; font-size: 12px; color: var(--text-muted); }
+/* Try Against History: the window's switch above the result, and the result's sentences and tables. */
+.backtest-window { display: flex; margin-bottom: 12px; }
+.backtest-result { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* A start or a length is one line, as the Alerts tab's times are, so every row is one height. */
+.backtest-result td.cell-meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .apply-summary { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .apply-note { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
@@ -9210,6 +9230,9 @@ ol.gateway-steps {
    tabs/BuiltInAlertDrawer.jsx). New colours here would have to pass themeContrast.test.js; none are. */
 .built-in-state,
 .built-in-subtitle { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+/* In the table the state is one line, whole: the column it stays in gives way to nothing. */
+.built-in-state-cell { white-space: nowrap; }
+.built-in-state-cell .built-in-state { flex-wrap: nowrap; }
 .built-in-queries { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .built-in-query { min-width: 0; }
 .built-in-query-label { margin-bottom: 2px; font-size: 11px; color: var(--text-muted); }

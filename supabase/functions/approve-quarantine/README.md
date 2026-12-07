@@ -22,7 +22,7 @@ The body may carry `cell_id`, `area_id` and `location_scope` (`gateway`, `cell`,
 A body with `merge_into_device_id` merges the quarantined device into that one and deletes the quarantined row. The RPC locks both rows, then refuses a merge it should not make. The answer is `409`, and `error` is the RPC's own sentence, which the dashboard shows as it is worded:
 
 * `device_id` is not in Quarantine, or was registered before it was held (`requarantined_at`).
-* `merge_into_device_id` is archived, is in Quarantine itself, or has sent its first birth.
+* `merge_into_device_id` is a replay lane, is archived, is in Quarantine itself, or has sent its first birth.
 
 ## Refusals
 

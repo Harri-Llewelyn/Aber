@@ -135,23 +135,24 @@ describe('the People tab', () => {
     await showRemoved()
     const removed = await row('removed@site.test')
     expect(within(removed).getByText('Access removed')).toBeInTheDocument()
-    expect(within(removed).getByText('Shopfloor Manager when restored')).toBeInTheDocument()
+    expect(within(removed).getByText('· Shopfloor Manager when restored')).toBeInTheDocument()
     expect(within(await row('me@site.test')).getByText('YOU')).toBeInTheDocument()
     // The role is text on the row; Change Role in the drawer changes it.
     const operator = await row('operator@site.test')
     expect(operator.cells[1]).toHaveTextContent(/^Operator$/)
     expect(within(operator).queryByRole('combobox')).toBeNull()
-    expect(removed.cells[1]).toHaveTextContent(/^No roleShopfloor Manager when restored$/)
+    // On the role's one line, after it.
+    expect(removed.cells[1]).toHaveTextContent(/^No role · Shopfloor Manager when restored$/)
   })
 
   it('disables your own role and access, saying why', async () => {
     renderPeople()
     const mine = await openDrawer('me@site.test')
     const role = mine.getByRole('button', { name: 'Change Role' })
-    expect(role).toBeDisabled()
+    expect(role).toHaveAttribute('aria-disabled', 'true')
     expect(role).toHaveAccessibleDescription('You cannot change your own role. Ask another Administrator.')
     const remove = mine.getByRole('button', { name: 'Remove Access' })
-    expect(remove).toBeDisabled()
+    expect(remove).toHaveAttribute('aria-disabled', 'true')
     expect(remove).toHaveAccessibleDescription('You cannot remove your own access. Ask another Administrator.')
     fireEvent.click(remove)
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -183,7 +184,7 @@ describe('the People tab', () => {
     const toast = renderPeople()
     await showRemoved()
     const drawer = await openDrawer('removed@site.test')
-    expect(drawer.getByRole('button', { name: 'Change Role' })).toBeDisabled()
+    expect(drawer.getByRole('button', { name: 'Change Role' })).toHaveAttribute('aria-disabled', 'true')
     expect(drawer.queryByRole('button', { name: 'Remove Access' })).toBeNull()
     fireEvent.click(drawer.getByRole('button', { name: 'Restore Access' }))
 
@@ -223,7 +224,7 @@ describe('People: sorting by a column (#801)', () => {
   const at = (url) => window.history.replaceState(null, '', url)
   const address = () => window.location.pathname + window.location.search
   /** The email on each row, in the order shown. */
-  const emails = () => screen.getAllByRole('row').slice(1).map(r => r.cells[0].firstElementChild.textContent)
+  const emails = () => screen.getAllByRole('row').slice(1).map(r => r.cells[0].querySelector('.person-name').textContent)
   const sortBy = (label) => fireEvent.click(screen.getByRole('button', { name: label }))
 
   beforeEach(() => { api.listPeople.mockResolvedValue(SORTABLE) })
@@ -358,7 +359,8 @@ describe('display names', () => {
     expect(cell).toHaveTextContent('Owain Operator')
     // Both in view, name first: two people can share a name, and anyone can type any name.
     expect(cell.textContent.indexOf('Owain Operator')).toBeLessThan(cell.textContent.indexOf('operator@site.test'))
-    expect((await row('invited@site.test')).cells[0].textContent).toBe('invited@site.test')
+    // The second line is kept, empty, while another row has one.
+    expect((await row('invited@site.test')).cells[0].textContent.trim()).toBe('invited@site.test')
   })
 
   it('is matched by the search as well as the email', async () => {
@@ -484,7 +486,7 @@ describe('setting a new password', () => {
     expect(mine.getByRole('link', { name: /View in Profile/ })).toHaveAttribute('href', '/profile')
     await showRemoved()
     const removed = (await openDrawer('removed@site.test')).getByRole('button', { name: 'Set New Password' })
-    expect(removed).toBeDisabled()
+    expect(removed).toHaveAttribute('aria-disabled', 'true')
     expect(removed).toHaveAccessibleDescription(expect.stringMatching(/Restore it first/))
   })
 
@@ -636,14 +638,14 @@ describe('a person\'s drawer', () => {
     expect(screen.getByRole('complementary', { name: 'me@site.test person' })).toHaveTextContent('YOU')
     expect(mine.getByRole('button', { name: 'Change Name' })).toBeEnabled()
     const email = mine.getByRole('button', { name: 'Change Email' })
-    expect(email).toBeDisabled()
+    expect(email).toHaveAttribute('aria-disabled', 'true')
     expect(email).toHaveAccessibleDescription('You cannot change your own email address. Ask another Administrator.')
-    expect(mine.getByRole('button', { name: 'Change Role' })).toBeDisabled()
+    expect(mine.getByRole('button', { name: 'Change Role' })).toHaveAttribute('aria-disabled', 'true')
     const end = mine.getByRole('button', { name: 'End Sessions' })
-    expect(end).toBeDisabled()
+    expect(end).toHaveAttribute('aria-disabled', 'true')
     expect(end).toHaveAccessibleDescription(
       'You cannot end your own sessions here. Use Sign Out of All Other Sessions on your Profile page\'s Sessions tab.')
-    expect(mine.getByRole('button', { name: 'Remove Access' })).toBeDisabled()
+    expect(mine.getByRole('button', { name: 'Remove Access' })).toHaveAttribute('aria-disabled', 'true')
     expect(mine.getByRole('link', { name: /View in Profile/ })).toHaveAttribute('href', '/profile')
   })
 
@@ -654,9 +656,9 @@ describe('a person\'s drawer', () => {
     expect(drawer.getByRole('button', { name: 'Restore Access' })).toBeEnabled()
     expect(drawer.getByRole('button', { name: 'End Sessions' })).toBeEnabled()
     const email = drawer.getByRole('button', { name: 'Change Email' })
-    expect(email).toBeDisabled()
+    expect(email).toHaveAttribute('aria-disabled', 'true')
     expect(email).toHaveAccessibleDescription(expect.stringMatching(/Restore it first/))
-    expect(drawer.getByRole('button', { name: 'Change Role' })).toBeDisabled()
+    expect(drawer.getByRole('button', { name: 'Change Role' })).toHaveAttribute('aria-disabled', 'true')
     expect(drawer.queryByRole('button', { name: 'Remove Access' })).toBeNull()
   })
 
@@ -1051,18 +1053,18 @@ describe('changing a person\'s role', () => {
       : p)))
     renderPeople()
     const last = (await openDrawer('second@site.test')).getByRole('button', { name: 'Change Role' })
-    expect(last).toBeDisabled()
+    expect(last).toHaveAttribute('aria-disabled', 'true')
     expect(last).toHaveAccessibleDescription('The only Administrator who can sign in. Make someone else an Administrator first.')
     fireEvent.click(last)
     expect(screen.queryByRole('dialog')).toBeNull()
 
     await showRemoved()
     const removed = (await openDrawer('removed@site.test')).getByRole('button', { name: 'Change Role' })
-    expect(removed).toBeDisabled()
+    expect(removed).toHaveAttribute('aria-disabled', 'true')
     expect(removed).toHaveAccessibleDescription('Their access is removed. Restore it first, then change their role.')
 
     const mine = (await openDrawer('me@site.test')).getByRole('button', { name: 'Change Role' })
-    expect(mine).toBeDisabled()
+    expect(mine).toHaveAttribute('aria-disabled', 'true')
     expect(mine).toHaveAccessibleDescription('You cannot change your own role. Ask another Administrator.')
     expect(api.setPersonRole).not.toHaveBeenCalled()
   })

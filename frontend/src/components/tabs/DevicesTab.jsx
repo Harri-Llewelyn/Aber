@@ -1,9 +1,9 @@
-import { alertIndex, alertForDevice, statusSortRank } from '../../utils/alertSubjects'
+import { alertIndex, alertForDevice, alertState, statusSortRank } from '../../utils/alertSubjects'
 import { AlertBadge } from '../common/AlertBadge'
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { RouteLink } from '../common/RouteLink'
 import { RecordChip } from '../common/RecordChip'
-import { approvalsForUrl, areaUrl, automationsForEntityUrl, cellUrl, deviceHistoryUrl, deviceUrl, gatewayUrl, heldDeviceUrl, metricUrl, schemaRejectionsUrl, schemaUrl, trailUrl } from '../../routes'
+import { approvalsForUrl, areaUrl, automationsForEntityUrl, cellUrl, deviceHistoryUrl, deviceUrl, gatewayUrl, heldDeviceUrl, metricUrl, replayLaneUrl, schemaRejectionsUrl, schemaUrl, trailUrl } from '../../routes'
 import { supabase } from '../../lib/supabaseClient'
 import { api } from '../../api'
 import { trackRequest } from '../../lib/apiActivity'
@@ -738,40 +738,56 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
   }
 
   /**
-   * A device's Status cell, one line of badges so a row is no taller for an alert or a finding: its
-   * lifecycle state, or ARCHIVED, then its alert and its findings. The Registered and Replay tables
-   * draw it, resolved by utils/deviceStatus.js, so the cell, the drawer and the Site Map chip agree.
+   * A device's Status cell, one line of badges so a row is no taller for an alert or a finding: a
+   * firing or acknowledged alert first, then its lifecycle state, or ARCHIVED, and its findings, as many
+   * whole as the column has room for, and "and N more" opening the device's drawer, which says each. The Registered and
+   * Replay tables draw it, resolved by utils/deviceStatus.js, so the cell, the drawer and the Site
+   * Map chip agree. `lane`: the row is a replay lane's, whose drawer is on the Replay tab.
    */
-  const statusCell = (a) => {
-    const findingBadges = findingsFor(a).map(finding => findingBadge(a, finding))
+  const statusCell = (a, { lane = false } = {}) => {
+    const findingTags = findingsFor(a).map(finding => ({ key: finding.tag, label: finding.tag, chip: findingBadge(a, finding) }))
+    const more = {
+      to: lane ? replayLaneUrl(a.asset_id) : deviceUrl(a.asset_id, a.is_archived),
+      title: `Open ${a.asset_name}'s details, which say its state, its alert and its findings`,
+      onNavigate: () => setSelectedId(a.asset_id),
+    }
     if (a.is_archived) {
-      return (
-        <div className="badge-line">
-          <ArchivedBadge size="sm" />
-          {findingBadges}
-        </div>
-      )
+      return <TagList line more={more} tags={[{ key: 'state', label: 'ARCHIVED', chip: <ArchivedBadge size="sm" /> }, ...findingTags]} />
     }
     const badge = deviceStatusBadge(a)
+    const alert = alertFor(a)
+    // AlertBadge draws an alert firing or acknowledged, and nothing for one a window suppressed.
+    const alerting = ['alert', 'acknowledged'].includes(alertState(alert))
     return (
-      <div className="badge-line">
-        {/* The triangle replaces the dot only once the wait is overdue: a device registered a
-            minute ago is not a fault. */}
-        <Badge
-          tone={badge.tone}
-          size="sm"
-          dot={!badge.overdue}
-          icon={badge.overdue ? <IconAlertTriangle size={11} /> : undefined}
-          title={badge.title}
-        >
-          {badge.label}
-        </Badge>
-        {/* The alert sits beside the lifecycle state, not instead of it, as on the Gateways page. */}
-        <AlertBadge alert={alertFor(a)} />
-        {/* The findings follow the state and the alert: they are facts about the device's data,
-            not about the connection. */}
-        {findingBadges}
-      </div>
+      <TagList
+        line
+        more={more}
+        tags={[
+          {
+            key: 'state',
+            label: badge.label,
+            // The triangle replaces the dot only once the wait is overdue: a device registered a
+            // minute ago is not a fault.
+            chip: (
+              <Badge
+                tone={badge.tone}
+                size="sm"
+                dot={!badge.overdue}
+                icon={badge.overdue ? <IconAlertTriangle size={11} /> : undefined}
+                title={badge.title}
+              >
+                {badge.label}
+              </Badge>
+            ),
+          },
+          // The alert sits beside the lifecycle state, not instead of it, and goes first: at a 342px
+          // card the line has room for one badge and "and N more", and the alert is the exception.
+          alerting && { key: 'alert', label: alert.alert_name, chip: <AlertBadge alert={alert} />, priority: true },
+          // The findings follow the state and the alert: they are facts about the device's data,
+          // not about the connection.
+          ...findingTags,
+        ]}
+      />
     )
   }
 
@@ -1582,7 +1598,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                           ? <RecordChip {...deviceChipProps(machine, alertFor(machine))} />
                           : <span className="cell-meta">{NO_VALUE}</span>}
                       </td>
-                      <td>{statusCell(a)}</td>
+                      <td>{statusCell(a, { lane: true })}</td>
                     </tr>
                   )
                 })}

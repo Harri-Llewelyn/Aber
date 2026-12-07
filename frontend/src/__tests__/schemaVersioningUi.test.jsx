@@ -169,7 +169,7 @@ describe('Registry — read-only protections and status badges', () => {
 
     panelFor('Robot_Arm_Schema')
     const button = getByTooltip(requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE), document.querySelector('.context-panel'))
-    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
   })
 
   it('disables Create Version while a draft is already open, naming the draft', async () => {
@@ -181,7 +181,7 @@ describe('Registry — read-only protections and status badges', () => {
     const button = getByTooltip(
       'A draft (Robot_Arm_Schema_v2) already exists — publish or discard it first', document.querySelector('.context-panel')
     )
-    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
   })
 })
 

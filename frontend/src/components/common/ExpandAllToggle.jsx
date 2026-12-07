@@ -1,6 +1,6 @@
 import React from 'react'
+import { ActionButton } from './ActionButton'
 import { IconChevronDown, IconChevronUp } from './Icons'
-import { Tooltip } from './Tooltip'
 
 /**
  * One button that opens or closes every collapsible section or group of a list. It reads
@@ -15,23 +15,23 @@ import { Tooltip } from './Tooltip'
  * @param {Function} onExpandAll Opens every section.
  * @param {Function} onCollapseAll Closes every section, those a search opened included.
  * @param {string} [noun] What the list calls its sections, plural, for the tooltip.
- * @param {boolean} [disabled] True when there is nothing to open, such as an empty search.
+ * @param {boolean} [disabled] True when there is nothing to open, such as an empty search. The button is
+ * then held, and its tooltip says so (ActionButton).
  *
  *   <ExpandAllToggle anyOpen={groups.some(g => isOpen(g.key))} noun="groups"
  *     onExpandAll={() => setOpen(groups, true)} onCollapseAll={() => setOpen(groups, false)} />
  */
 export function ExpandAllToggle({ anyOpen, onExpandAll, onCollapseAll, noun = 'sections', disabled = false }) {
   return (
-    <Tooltip text={anyOpen ? `Close all the ${noun}` : `Open all the ${noun}`}>
-      <button
-        type="button"
-        className={`btn btn-ghost btn-sm${disabled ? ' btn-disabled' : ''}`}
-        onClick={anyOpen ? onCollapseAll : onExpandAll}
-        disabled={disabled}
-      >
-        {anyOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
-        {anyOpen ? 'Collapse all' : 'Expand all'}
-      </button>
-    </Tooltip>
+    <ActionButton
+      type="button"
+      className="btn btn-ghost btn-sm"
+      onClick={anyOpen ? onCollapseAll : onExpandAll}
+      disabled={disabled}
+      title={disabled ? `No ${noun} are shown, so there is nothing to open` : anyOpen ? `Close all the ${noun}` : `Open all the ${noun}`}
+    >
+      {anyOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+      {anyOpen ? 'Collapse all' : 'Expand all'}
+    </ActionButton>
   )
 }

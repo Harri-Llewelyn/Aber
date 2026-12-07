@@ -167,7 +167,11 @@ describe('the popover', () => {
     show()
     fireEvent.click(words())
     const jump = within(choices()).getByRole('button', { name: 'Jump' })
-    expect(jump).toBeDisabled()
+    // Pressable with no day: the press asks for one under the field, and the window stays.
+    expect(jump).not.toBeDisabled()
+    fireEvent.click(jump)
+    expect(within(choices()).getByRole('alert')).toHaveTextContent('Choose a day to jump to')
+    expect(window.location.search).toBe('')
     fireEvent.change(within(choices()).getByLabelText('Another day'), { target: { value: '2026-03-29' } })
     fireEvent.click(jump)
 
@@ -536,7 +540,7 @@ describe('a page with a limit', () => {
 
       type('2026-10-20T00:00', '2026-11-02T00:00')
       expect(within(custom()).getByRole('alert')).toHaveTextContent(REASON)
-      expect(show()).toBeDisabled()
+      expect(show()).not.toBeDisabled()
       fireEvent.click(show())
       fireEvent.submit(show().closest('form'))
       expect(window.location.search).toBe('?span=day&at=2026-11-02')
@@ -561,8 +565,10 @@ describe('a page with a limit', () => {
       fireEvent.click(words())
       expect(within(choices()).getByLabelText('From')).toHaveValue('2026-11-01T00:00')
       expect(within(custom()).queryByRole('alert')).toBeNull()
-      // It is the window shown, so it is still over: Show range waits for an edit.
-      expect(show()).toBeDisabled()
+      // It is the window shown, and still over: a press says so, and the window stays.
+      fireEvent.click(show())
+      expect(within(custom()).getByRole('alert')).toHaveTextContent(REASON)
+      expect(window.location.search).toBe('?span=month&at=2026-11-02')
     })
 
     it('waits for both ends, as it did, before it says anything about the length', () => {
@@ -570,7 +576,9 @@ describe('a page with a limit', () => {
       fireEvent.click(words())
       type('2026-10-01T00:00', '')
       expect(within(custom()).queryByRole('alert')).toBeNull()
-      expect(show()).toBeDisabled()
+      // A press asks for the other end, not about the length.
+      fireEvent.click(show())
+      expect(within(custom()).getByRole('alert')).toHaveTextContent('Set both ends of the range')
     })
   })
 

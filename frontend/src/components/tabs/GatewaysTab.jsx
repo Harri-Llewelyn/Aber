@@ -908,11 +908,11 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                              : (
                                // Under the status, its heartbeat's age, quiet unless it has gone
                                // stale: two lines in every row. The alert sits beside the status, not
-                               // instead of it, as on Devices.
+                               // instead of it, and goes first, as on Devices: it is the exception.
                                <div className="badge-col">
                                  <div className="badge-line">
-                                   <StatusBadge status={liveStatus} size="sm" />
                                    <AlertBadge alert={alertOf(g)} />
+                                   <StatusBadge status={liveStatus} size="sm" />
                                  </div>
                                  <Tooltip text={g.last_heartbeat ? new Date(g.last_heartbeat).toLocaleString() : null}>
                                    <span className={`cell-meta${liveStatus === 'STALE' ? ' gateway-cell-warning' : ''}`}>

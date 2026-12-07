@@ -39,16 +39,21 @@ const ALL_ASSETS = Object.freeze([])
 const tolerated = (load) => load.then(rows => rows || [], () => [])
 
 /**
- * The Alert cell: the alert's name, and the summary its writer gave under it. Marks about the
- * occurrence itself go here, after the name.
+ * The Alert cell: the alert's name, and the summary its writer gave under it, a line each. Marks about
+ * the occurrence itself follow the name on its line. `twoLines`: some row of the table has a second
+ * line, so this one keeps it, empty if it has no summary.
  */
-function AlertCell({ row }) {
+function AlertCell({ row, twoLines }) {
   return (
-    <div className="alert-history-name">
-      <OverflowText className="alert-history-title">{row.alert_name}</OverflowText>
-      {row.suppression_window_id && <SuppressedMark />}
-      {row.summary && <OverflowText className="cell-meta">{row.summary}</OverflowText>}
-    </div>
+    <td className="fit-name">
+      <div className="fit-name-line">
+        <OverflowText className="alert-history-title">{row.alert_name}</OverflowText>
+        {row.suppression_window_id && <SuppressedMark />}
+      </div>
+      {row.summary
+        ? <OverflowText className="cell-meta">{row.summary}</OverflowText>
+        : twoLines && <div className="cell-meta">{'\u00a0'}</div>}
+    </td>
   )
 }
 
@@ -95,7 +100,7 @@ function SubjectCell({ subject, onSelectDevice, onSelectGateway }) {
       </RouteLink>
     )
   }
-  return <span className="cell-meta">{subject.name}</span>
+  return <OverflowText className="cell-meta">{subject.name}</OverflowText>
 }
 
 /**
@@ -107,18 +112,18 @@ function EndedCell({ row }) {
   if (row.replaced) {
     return (
       <Tooltip text="No resolve arrived for this occurrence. The same alert fired again at this time, and the next occurrence carries on.">
-        <span tabIndex={0}>
-          {formatDateTime(row.ended_at)} <span className="cell-meta">(fired again)</span>
+        <span tabIndex={0} className="cut-line">
+          <OverflowText>{formatDateTime(row.ended_at)} <span className="cell-meta">(fired again)</span></OverflowText>
         </span>
       </Tooltip>
     )
   }
-  return <span>{formatDateTime(row.ended_at)}</span>
+  return <div className="cut-line"><OverflowText>{formatDateTime(row.ended_at)}</OverflowText></div>
 }
 
 /**
- * The Acknowledged cell: who, with a tick, then why and when, then their note; a dash for nobody.
- * The name is their display name with the email as its tooltip, or the email alone.
+ * The Acknowledged cell: who, with a tick, then why, when and their note on a second line, each cut;
+ * a dash for nobody. The name is their display name with the email as its tooltip, or the email alone.
  */
 function AcknowledgedCell({ row }) {
   if (!row.acknowledged_at) return <span className="cell-meta">—</span>
@@ -130,8 +135,10 @@ function AcknowledgedCell({ row }) {
           <PersonName name={row.acknowledged_by_name} email={row.acknowledged_by_email} emailOnHover fallback="someone" />
         </OverflowText>
       </span>
-      <span className="cell-meta">{reasonLabel(row.acknowledgement_reason)} · {formatDateTime(row.acknowledged_at)}</span>
-      {row.acknowledgement_note && <OverflowText className="cell-meta">{row.acknowledgement_note}</OverflowText>}
+      <OverflowText className="cell-meta">
+        {reasonLabel(row.acknowledgement_reason)} · {formatDateTime(row.acknowledged_at)}
+        {row.acknowledgement_note && ` · ${row.acknowledgement_note}`}
+      </OverflowText>
     </div>
   )
 }
@@ -218,6 +225,8 @@ export function HistoryAlerts({ devices, win, setWin, every, setEvery, userRole,
   )
   const matching = useMemo(() => rows.filter(r => occurrenceMatches(r, r.subject, search)), [rows, search])
   const [shown, sort] = useSortableRows(matching, ALERT_SORT)
+  // A summary or an acknowledgement is a second line: while any row shown has one, every row keeps it.
+  const twoLines = shown.some(r => r.summary || r.acknowledged_at)
 
   const filterCount = [!sameWindow(win, DEFAULT_HISTORY_WINDOW), assets.length > 0].filter(Boolean).length
   const clear = () => { setWin(DEFAULT_HISTORY_WINDOW); setAssets(ALL_ASSETS) }
@@ -289,29 +298,32 @@ export function HistoryAlerts({ devices, win, setWin, every, setEvery, userRole,
             <EmptyState icon={<IconAlertTriangle size={36} />} message={`No alert in this window matches "${search.trim()}".`} />
           ) : (
             <div className="table-wrap alert-history-table">
-              <table>
+              {/* Fits its card: a row opens no drawer, so the alert, its subject and when it started
+                  stay, and the rest go at a narrow card: Duration first, which Started and Ended
+                  give, then who acknowledged it, the severity and when it ended (App.css). */}
+              <table className="table-fit">
                 <caption className="sr-only">The alerts that fired in this window, newest first</caption>
                 <thead>
                   <tr>
-                    <SortHeader sort={sort} column="alert" title="The alert's name, with the summary it was raised with">Alert</SortHeader>
-                    <SortHeader sort={sort} column="severity" title="How serious its rule says it is">Severity</SortHeader>
+                    <SortHeader sort={sort} column="alert" className="fit-name" title="The alert's name, with the summary it was raised with">Alert</SortHeader>
+                    <SortHeader sort={sort} column="severity" className="fit-700" title="How serious its rule says it is">Severity</SortHeader>
                     <SortHeader sort={sort} column="subject" title="The device or gateway it was about. Select it to open its drawer.">Subject</SortHeader>
                     <SortHeader sort={sort} column="started" title="When it started firing">Started</SortHeader>
-                    <SortHeader sort={sort} column="ended" title="When it stopped firing, or Firing while it still is">Ended</SortHeader>
-                    <SortHeader sort={sort} column="length" title="How long it fired, so far while it still is">Duration</SortHeader>
-                    <SortHeader sort={sort} column="acknowledged" title="Who acknowledged it, why and when, and their note">Acknowledged</SortHeader>
+                    <SortHeader sort={sort} column="ended" className="fit-520" title="When it stopped firing, or Firing while it still is">Ended</SortHeader>
+                    <SortHeader sort={sort} column="length" className="fit-1100" title="How long it fired, so far while it still is">Duration</SortHeader>
+                    <SortHeader sort={sort} column="acknowledged" className="fit-880" title="Who acknowledged it, why and when, and their note">Acknowledged</SortHeader>
                   </tr>
                 </thead>
                 <tbody>
                   {shown.map(r => (
                     <tr key={r.id}>
-                      <td><AlertCell row={r} /></td>
-                      <td><Badge tone={severityOf(r.severity).tone} size="sm">{severityOf(r.severity).label}</Badge></td>
-                      <td><SubjectCell subject={r.subject} onSelectDevice={onSelectDevice} onSelectGateway={onSelectGateway} /></td>
+                      <AlertCell row={r} twoLines={twoLines} />
+                      <td className="fit-700"><Badge tone={severityOf(r.severity).tone} size="sm">{severityOf(r.severity).label}</Badge></td>
+                      <td><div className="cut-line"><SubjectCell subject={r.subject} onSelectDevice={onSelectDevice} onSelectGateway={onSelectGateway} /></div></td>
                       <td className="alert-history-time">{formatDateTime(r.starts_at)}</td>
-                      <td className="alert-history-time"><EndedCell row={r} /></td>
-                      <td className="alert-history-time">{lengthText(r, reading.at)}</td>
-                      <td><AcknowledgedCell row={r} /></td>
+                      <td className="alert-history-time fit-520"><EndedCell row={r} /></td>
+                      <td className="alert-history-time fit-1100"><div className="cut-line"><OverflowText>{lengthText(r, reading.at)}</OverflowText></div></td>
+                      <td className="fit-880"><div className="cut-line"><AcknowledgedCell row={r} /></div></td>
                     </tr>
                   ))}
                 </tbody>

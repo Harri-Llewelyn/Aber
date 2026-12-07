@@ -22,6 +22,7 @@ import { AuthShell } from './components/auth/AuthShell'
 import { SecondFactorScreen } from './components/auth/SecondFactorChallenge'
 import { useSecondFactorDue } from './hooks/useSecondFactorDue'
 import { HoldToReveal } from './components/common/HoldToReveal'
+import { ActionButton } from './components/common/ActionButton'
 import { ResetPasswordScreen } from './pages/ResetPassword'
 import { describeResetError } from './utils/authErrors'
 import { useClickOutside } from './hooks/useClickOutside'
@@ -85,7 +86,6 @@ import { Tooltip } from './components/common/Tooltip'
 import { AccountAvatar } from './components/common/AccountAvatar'
 import { HelpPanel } from './components/common/HelpPanel'
 import { HelpDrawerContext } from './components/common/ContextPanel'
-import { useHelpExpanded } from './hooks/useHelpExpanded'
 import { usePlatformAlerts } from './hooks/usePlatformAlerts'
 import { useDesktopAlerts } from './hooks/useDesktopAlerts'
 import { alertOpener } from './utils/desktopNotifications'
@@ -246,14 +246,15 @@ function AuthScreen({ onLoginSuccess, notice, noticeTone = 'warning' }) {
             </div>
           </div>
 
-          <button
+          <ActionButton
             type="submit"
             className="btn btn-primary"
-            disabled={loading}
-            style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none', cursor: 'pointer' }}
+            pending={loading}
+            pendingLabel="Authenticating..."
+            style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none' }}
           >
-            {loading ? 'Authenticating...' : 'Sign In'}
-          </button>
+            Sign In
+          </ActionButton>
         </form>
       ) : resetSent ? (
         // The same sentence whether or not the address exists, so the form cannot be used to
@@ -278,14 +279,15 @@ function AuthScreen({ onLoginSuccess, notice, noticeTone = 'warning' }) {
               required
             />
           </div>
-          <button
+          <ActionButton
             type="submit"
             className="btn btn-primary"
-            disabled={loading}
-            style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none', cursor: 'pointer' }}
+            pending={loading}
+            pendingLabel="Sending…"
+            style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none' }}
           >
-            {loading ? 'Sending…' : 'Send reset link'}
-          </button>
+            Send reset link
+          </ActionButton>
         </form>
       )}
 
@@ -491,8 +493,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
   const [showHelp, setShowHelp] = useState(false)
   const closeHelp = useCallback(() => setShowHelp(false), [])
   const openHelp = useCallback(() => setShowHelp(true), [])
-  const { expanded: helpExpanded, setExpanded: setHelpExpanded } = useHelpExpanded()
-  const helpDrawer = useMemo(() => ({ close: closeHelp, expanded: helpExpanded }), [closeHelp, helpExpanded])
+  const helpDrawer = useMemo(() => ({ close: closeHelp }), [closeHelp])
 
   const { tab, setTab, handleNavClick } = useAppRouting()
 
@@ -502,9 +503,9 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
    * a reload. A page that renders the drill-down as a link uses the same address for its href.
    *
    * `purged` is a tombstone's hand-over: the entity is gone from the live tables, so the Audit
-   * Trail shows deleted entities rather than hiding every row of it.
+   * Trail shows deleted entities rather than hiding every row of it. `event` opens one of its rows.
    */
-  const viewTrailFor = (id, type, purged = false) => navigate(trailUrl(id, type, purged))
+  const viewTrailFor = (id, type, purged = false, event = '') => navigate(trailUrl(id, type, purged, event))
   const showDevice  = (id) => navigate(deviceUrl(id))
   const showGateway = (id) => navigate(gatewayUrl(id))
   const showCell    = (id) => navigate(cellUrl(id))
@@ -761,8 +762,8 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
         {/* Devices' signal is the quarantine queue, so while it shows, the item opens that tab. */}
         <Sidebar tabs={navTabs} currentTab={tab} hrefFor={railHref} mode={sidebarMode} signals={navSignals} account={accountMenu} />
 
-        {/* A page's drawer closes help through this on a narrow screen, or with help expanded
-            (ContextPanel.jsx). The help drawer itself sits outside it. */}
+        {/* A page's drawer closes help through this on a narrow screen (ContextPanel.jsx). The help
+            drawer itself sits outside it. */}
         <HelpDrawerContext.Provider value={helpDrawer}>
         {/* What a page's search box reads to say whether `/` reaches it. */}
         <SingleKeyShortcutsContext.Provider value={singleKeyShortcuts}>
@@ -799,7 +800,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
               onOpenSubject={openProposalSubject}
               /* The proposal's subject, not the proposal: the page names its kind and whether it
                  was deleted, as the Entities page does. */
-              onViewTrail={t => viewTrailFor(t.id, t.type, t.purged)} />}
+              onViewTrail={t => viewTrailFor(t.id, t.type, t.purged, t.event)} />}
             {/* Re-checked because routing can put `tab` on a value the nav never offered.
                 `userRole` is passed on because the page distinguishes read-only Auditor from the
                 roles that can record. */}
@@ -851,7 +852,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
 
         {/* Rendered beside the page so it survives tab switches (`tabId` follows `tab`) and is
             available on pages with no drawer of their own. See HelpPanel.jsx. */}
-        <HelpPanel open={showHelp} tabId={tab} onClose={closeHelp} onOpen={openHelp} expanded={helpExpanded} onExpandedChange={setHelpExpanded} />
+        <HelpPanel open={showHelp} tabId={tab} onClose={closeHelp} onOpen={openHelp} showToast={showToast} />
       </div>
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} onExpire={expireToast} />

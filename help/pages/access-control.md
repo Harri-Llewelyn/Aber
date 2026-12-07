@@ -20,7 +20,7 @@ There is no Refresh button. Every change you make here reads the list again. To 
 ## Adding and removing people
 
 - **Add Person** asks for an email address and a role, and can take a display name. The person signs in with that address.
-- **A display name** is shown first, with the email address beside it. Two people can have the same name, so the address is always shown here, on Approvals and on the Audit Trail. A person without one is shown by email address alone.
+- **A display name** is shown first, with the email address under it. Two people can have the same name, so the address is always shown here, on Approvals and on the Audit Trail. A person without one is shown by email address alone.
 - If the display name is too long, or holds a line break or a tab, Add Person refuses it before anything is made. It can be up to 80 characters.
 - If this site has a mail relay, the person gets an invitation by email. They choose their own password from the link in it.
 - Without a mail relay, Aber makes a password for them and shows it once. Copy it before you close the dialog. Give it to them in person, or by a channel you trust. Nothing in Aber keeps a copy.
@@ -60,7 +60,7 @@ There is no Refresh button. Every change you make here reads the list again. To 
 - **Which address shows where.** A page shows the address the account has now, unless it says it shows the one they had at the time. Approvals and Entities say so: they keep the address the person had when they acted.
 - **A link to a person still works after you change their address.** A link in a notification or a bookmark names the account, not the address.
 - **Grafana** takes the new address at their next sign-in there. **The forge** does not. A person's forge profile keeps the address it was made with. Someone who first opens the forge on Aber 1.7.0 or later has a placeholder address there instead. Either way, they sign in to the forge as before.
-- **You cannot change your own role, email address or access here, set your own password or end your own sessions.** Ask another Administrator. Your own row is marked **YOU**. Those actions in your drawer are greyed out: hover over one to see why. In place of **Set New Password**, your drawer has **View in Profile**. Your **Profile** page is where you change your own password, with **Change Password**. Its **Sessions** tab lists your own sessions and ends them, so your drawer has no list.
+- **You cannot change your own role, email address or access here, set your own password or end your own sessions.** Ask another Administrator. Your own row is marked **YOU**. Those actions in your drawer are greyed out. Point at one, or move to it with Tab, to see why. In place of **Set New Password**, your drawer has **View in Profile**. Your **Profile** page is where you change your own password, with **Change Password**. Its **Sessions** tab lists your own sessions and ends them, so your drawer has no list.
 - **One Administrator who can sign in always remains.** The last one cannot be given another role, or have their access removed. Make someone else an Administrator first.
 - Each act here is recorded in the Audit Trail. That covers adding a person, a new role, name or address, removing or restoring access, a new password and ended sessions. The record names the person and who made the change. A new address is recorded with the old one. It never holds a password.
 - A person changing their own password with **Change Password** is not in the Audit Trail. The sign-in service keeps its own record of it.
@@ -77,7 +77,7 @@ An app such as Grafana can sign a person in with their Aber account. The first t
 
 - **App** is the app's name. The name it was registered with is shown under it.
 - **Registered** says how the app was added, and when. **Part of Aber** marks Aber's own apps: Grafana, Node-RED and the forge, and Studio where your site runs it. **Added by an Administrator** is an app registered on this page.
-- **Sends people back to** lists the addresses the sign-in service may send a person to after they sign in. It refuses any other.
+- **Sends people back to** lists the addresses the sign-in service may send a person to after they sign in. It refuses any other. The row shows them on one line, and the app's drawer lists each.
 - **Type** is **Confidential** for an app that holds a secret, on a server. A **Public** app holds none.
 - **People** is how many people allow the app now.
 - The **search** box matches an app's name and the addresses it sends people back to. **Clear filters** empties it.
@@ -113,7 +113,7 @@ An app such as Grafana can sign a person in with their Aber account. The first t
 - The **search** box matches a gateway's name and its MQTT username. The **state filter** offers each credential state with its count. Tick every state you want.
 - Archived gateways are hidden. Select **Show archived** to list them. While it is on, the state filter also offers **Archived**. **Clear filters** resets the search, the filter and Show archived.
 - **Type** is the kind of gateway: Remote, Third-party, Host, Simulated or Playback.
-- **Credential** is what Aber issued and recorded. **Broker** is what the broker holds right now, read live. They sit side by side because they can disagree, and a disagreement is worth looking into.
+- **Credential** is what Aber issued and recorded. Point at it to see when it was issued. **Broker** is what the broker holds right now, read live. They sit side by side because they can disagree, and a disagreement is worth looking into.
 - Beside Active or Disabled, the **Broker** column says **Connected** or **Not connected**. Connected means something holds a live session on the account. It is read live with the rest of the page, so reload the page to read it again. **Connected (2)** means two sessions at once: a gateway should hold one, so look into it. **Broker accounts** shows the same for Aber's own accounts. The broker's admin account always reads Connected, because the page reads the broker as that account. Where a session connects from is not shown: the broker sees one address for every client outside the cluster.
 - **Generate** issues a broker credential for a Third-party, Host, Simulated or Playback gateway, and shows it. An Administrator can show a Third-party, Host or Simulated gateway's credential again, from the gateway's drawer on the Gateways page.
 - **Bundle** is offered for a Remote gateway. It produces the setup bundle. The gateway creates its own credential when it enrols, so the password never passes through a browser. If its appliance holds a credential now, issuing disables it at once, online or not, and the dialog says so first.
@@ -170,7 +170,7 @@ A system outside Aber that only reads the broker can have an account of its own.
 - **It cannot publish.** The broker drops anything it sends. It is a plain MQTT reader, not a Sparkplug Host Application. It sends no STATE, and cannot ask an edge node to rebirth.
 - The account holds the **subscriber** role and nothing else. Its username is `sub` and 21 more letters and digits. If someone adds a second role to it by hand, Aber takes it away when the broker next starts.
 - Its row on **Broker accounts** shows its name, what it is for, and whether anything is connected as it.
-- **Delete** is on the row of a read-only account, and on no other. A dialog asks first, naming the account. Select **Delete Account** to delete it.
+- **Delete** is on the row of a read-only account, and on no other. A dialog asks first, naming the account. Select **Delete Account** to delete it. On a very narrow window the row has no room for it: close the sidebar, or widen the window, to reach it.
 - Deleting it disconnects anything connected as it, at once, and the password stops working. To give the system access again, create a new account.
 - Creating and deleting an account are each recorded in the Audit Trail, under **Broker accounts**. The record names the account and who acted. It never holds the password.
 - An account made by hand, on a site without the dashboard, is listed too, with no **Delete**. `mosquitto/README.md` says how to make and remove one.

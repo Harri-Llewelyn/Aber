@@ -573,7 +573,7 @@ describe("exporting a cell's metric", () => {
     for (const role of ['Operator', 'Auditor', null]) {
       await visit('/history/cell/c1?metric=Spindle/LOAD', { userRole: role })
       await screen.findAllByRole('figure')
-      expect(exportButton()).toBeDisabled()
+      expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
       expect(exportButton()).toHaveClass('btn-disabled')
       expect(exportButton()).toHaveAccessibleDescription(DENIED)
       fireEvent.click(exportButton())
@@ -587,7 +587,7 @@ describe("exporting a cell's metric", () => {
   it('says it is off before anything is asked when the window is over the limit', async () => {
     await visit('/history/cell/c1?metric=Spindle/LOAD&range=30d')
     await screen.findAllByRole('figure')
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('An export can cover at most 14 days, set on Settings › History. This window is 30 days.')
     fireEvent.click(exportButton())
     expect(screen.queryByRole('dialog', { name: /Export Readings/ })).toBeNull()
@@ -597,7 +597,7 @@ describe("exporting a cell's metric", () => {
   it('is off for a cell with no machine to export', async () => {
     await visit('/history/cell/c3')
     await screen.findByText(/No device is in service in this cell/)
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('This cell has no metric to export.')
   })
 })

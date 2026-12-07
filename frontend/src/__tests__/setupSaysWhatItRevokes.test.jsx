@@ -88,7 +88,7 @@ afterEach(() => vi.restoreAllMocks())
 const askedWith = async () => {
   const dialog = await screen.findByRole('dialog')
   within(dialog).getByLabelText(`Type ${NAME} to confirm`)
-  expect(within(dialog).getByRole('button', { name: /Issue & Download/ })).toBeDisabled()
+  expect(within(dialog).getByRole('button', { name: /Issue & Download/ })).toHaveAttribute('aria-disabled', 'true')
   expect(api.downloadGatewayBundle).not.toHaveBeenCalled()
   return dialog.textContent
 }

@@ -3,7 +3,7 @@ import { useCopy, useRefusalShown } from '../../hooks/useCopy'
 import { NO_VALUE } from '../../utils/format'
 import { FieldError } from './FieldError'
 import { IconCheck, IconCopy } from './Icons'
-import { Tooltip } from './Tooltip'
+import { TipButton } from './TipButton'
 
 /** Selects the whole value, so Ctrl+C takes it when the clipboard refuses. */
 const selectValue = (e) => window.getSelection()?.selectAllChildren(e.currentTarget)
@@ -48,18 +48,15 @@ export function CopyField({ id, label, value, copyLabel = label.toLowerCase(), h
         >
           {hasValue ? String(value) : NO_VALUE}
         </div>
-        <Tooltip text={`Copy ${copyLabel}`}>
-          <button
-            type="button"
-            className={`btn btn-ghost btn-icon${hasValue ? '' : ' btn-disabled'}`}
-            onClick={() => copy(String(value))}
-            disabled={!hasValue}
-            aria-label={`Copy ${copyLabel}`}
-            aria-describedby={refusal ? errorId : undefined}
-          >
-            {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
-          </button>
-        </Tooltip>
+        {/* With no value it is held (aria-disabled), as the dash beside it says, and keeps its Tab stop. */}
+        <TipButton
+          label={`Copy ${copyLabel}`}
+          inactive={!hasValue}
+          onClick={() => copy(String(value))}
+          aria-describedby={refusal ? errorId : undefined}
+        >
+          {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
+        </TipButton>
         {children}
       </div>
       {warning && <div id={`${id}-warning`} className="form-hint hint-warning">{warning}</div>}

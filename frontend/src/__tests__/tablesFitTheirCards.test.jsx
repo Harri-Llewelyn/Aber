@@ -3,6 +3,7 @@ import path from 'node:path'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NAMED_BY, PAGES, primeListReads, readmeRows as readmeRowsOf, tableOf } from '../test/listTables'
+import { OUTSIDE, outsideRows, outsideTableOf, primeOutsideReads } from './tablesOutsideTheLists'
 
 /**
  * Each list page's table fits its card at every width (frontend/README.md, Table and Row Conventions).
@@ -10,7 +11,8 @@ import { NAMED_BY, PAGES, primeListReads, readmeRows as readmeRowsOf, tableOf } 
  * `table-fit`; each column's header, every cell under it and its `<col>` carry the same `fit-N` step;
  * those steps are the README table's, page by page; and App.css hides each step, below its width, by a
  * query on the scroller, moving the chevron to the last column shown. Whether the columns left fit is
- * measured in a browser at 1920, 1366 and 600px.
+ * measured in a browser at 1920, 1366 and 600px. The tables outside the list pages that read as lists
+ * are held the same way, from the README's table of them (tablesOutsideTheLists.jsx).
  */
 
 vi.mock('../api', async () => {
@@ -26,6 +28,7 @@ vi.mock('../api', async () => {
       backupOffsiteDestination: vi.fn(), historianBackupState: vi.fn(), platformBackupState: vi.fn(),
       listColdStorage: vi.fn(), coldArchiveBacklog: vi.fn(), rawTelemetryWindow: vi.fn(), archiveCredentialIsSet: vi.fn(),
       enrolmentReadiness: vi.fn(), gatewayHoldsBrokerCredential: vi.fn(),
+      ...Object.fromEntries((await vi.importActual('./outsideReads.js')).OUTSIDE_READS.map(name => [name, vi.fn()])),
     },
   }
 })
@@ -71,44 +74,62 @@ describe('the README names every list table', () => {
   })
 })
 
+/** A README row's table takes table-fit, each column carries the README's step, and the name stays. */
+function holdsItsSteps(table, key, row) {
+  const heads = [...table.querySelector('thead tr').children]
+  const named = heads.filter(th => labelOf(th))
+
+  // The README's word for each column, as the page draws it.
+  const expected = new Map(row.stays.map(l => [l, null]))
+  for (const [n, labels] of Object.entries(row.steps)) for (const l of labels) expected.set(l, Number(n))
+  for (const th of named) {
+    const label = labelOf(th)
+    if (!expected.has(label)) {
+      // An icon or a tick-box column has no word; any other column is in the README.
+      expect(stepOf(th), `${key}: "${label}" has a step and is not in the README`).toBeNull()
+      continue
+    }
+    expect(stepOf(th), `${key}: "${label}"`).toBe(expected.get(label))
+  }
+  const drawn = new Set(named.map(labelOf))
+  for (const label of expected.keys()) {
+    if ((ONLY_SOMETIMES[key] || []).includes(label)) continue
+    expect(drawn.has(label), `${key}: the README names "${label}", which the table does not draw`).toBe(true)
+  }
+
+  // Every body row's cells, column by column; a group row spans them and is left out.
+  const rows = [...table.querySelectorAll('tbody tr')].filter(tr => ![...tr.children].some(td => td.colSpan > 1))
+  expect(rows.length).toBeGreaterThan(0)
+  for (const tr of rows) {
+    expect([...tr.children].map(stepOf)).toEqual(heads.map(stepOf))
+  }
+  const cols = [...table.querySelectorAll('colgroup > col')]
+  if (cols.length) expect(cols.map(stepOf)).toEqual(heads.map(stepOf))
+
+  // The name stays at every width. That it is cut to one line is tableRowsAreOneHeight.test.jsx's.
+  expect(row.stays.length).toBeGreaterThan(0)
+  const nameHead = NAMED_BY[key] ? named.find(th => labelOf(th) === NAMED_BY[key]) : named[0]
+  expect(stepOf(nameHead)).toBeNull()
+  expect(zeroWidth(table.textContent)).toEqual([])
+}
+
 describe.each(readmeRows().map(r => [r.key, r]))('%s', (key, row) => {
   it('takes table-fit, each column carries the README\'s step, and the name stays', async () => {
-    const table = await tableOf(key)
-    const heads = [...table.querySelector('thead tr').children]
-    const named = heads.filter(th => labelOf(th))
+    holdsItsSteps(await tableOf(key), key, row)
+  })
+})
 
-    // The README's word for each column, as the page draws it.
-    const expected = new Map(row.stays.map(l => [l, null]))
-    for (const [n, labels] of Object.entries(row.steps)) for (const l of labels) expected.set(l, Number(n))
-    for (const th of named) {
-      const label = labelOf(th)
-      if (!expected.has(label)) {
-        // An icon or a tick-box column has no word; any other column is in the README.
-        expect(stepOf(th), `${key}: "${label}" has a step and is not in the README`).toBeNull()
-        continue
-      }
-      expect(stepOf(th), `${key}: "${label}"`).toBe(expected.get(label))
-    }
-    const drawn = new Set(named.map(labelOf))
-    for (const label of expected.keys()) {
-      if ((ONLY_SOMETIMES[key] || []).includes(label)) continue
-      expect(drawn.has(label), `${key}: the README names "${label}", which the table does not draw`).toBe(true)
-    }
+describe('the tables outside the list pages', () => {
+  beforeEach(primeOutsideReads)
 
-    // Every body row's cells, column by column; a group row spans them and is left out.
-    const rows = [...table.querySelectorAll('tbody tr')].filter(tr => ![...tr.children].some(td => td.colSpan > 1))
-    expect(rows.length).toBeGreaterThan(0)
-    for (const tr of rows) {
-      expect([...tr.children].map(stepOf)).toEqual(heads.map(stepOf))
-    }
-    const cols = [...table.querySelectorAll('colgroup > col')]
-    if (cols.length) expect(cols.map(stepOf)).toEqual(heads.map(stepOf))
+  it('are each in the README\'s table of them, with the steps App.css hides', () => {
+    const rows = outsideRows(README)
+    expect(rows.map(r => r.key).sort()).toEqual(Object.keys(OUTSIDE).sort())
+    expect(rows[0].headSteps).toEqual(STEPS)
+  })
 
-    // The name stays at every width. That it is cut to one line is tableRowsAreOneHeight.test.jsx's.
-    expect(row.stays.length).toBeGreaterThan(0)
-    const nameHead = NAMED_BY[key] ? named.find(th => labelOf(th) === NAMED_BY[key]) : named[0]
-    expect(stepOf(nameHead)).toBeNull()
-    expect(zeroWidth(table.textContent)).toEqual([])
+  it.each(outsideRows(README).map(r => [r.key, r]))('%s takes table-fit, each column carries the README\'s step, and the name stays', async (key, row) => {
+    holdsItsSteps(await outsideTableOf(key), key, row)
   })
 })
 

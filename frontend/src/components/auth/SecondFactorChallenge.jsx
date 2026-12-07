@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useFormCheck } from '../../hooks/useFormCheck'
 import { useTheme } from '../../hooks/useTheme'
-import { CODE_LENGTH, factorLabel, isCode, normaliseCode, verifiedFactors } from '../../utils/secondFactor'
+import { CODE_LENGTH, factorLabel, isCode, verifiedFactors } from '../../utils/secondFactor'
+import { ActionButton } from '../common/ActionButton'
+import { FieldError, fieldErrorProps } from '../common/FieldError'
 import { AuthShell } from './AuthShell'
 
 /** The challenge as a page of its own, in the sign-in page's frame, for App.jsx to show. */
@@ -29,7 +32,8 @@ export function SecondFactorScreen({ onSignOut }) {
  * (challenge, then verify), which raises the session to aal2. Sign Out stays offered throughout.
  *
  * `onVerified` runs once GoTrue has accepted a code. App.jsx needs none: GoTrue's new session
- * reaches it through onAuthStateChange.
+ * reaches it through onAuthStateChange. Verify is pressable with no code: the press says what is
+ * missing under the field, and GoTrue's refusal is said above the form.
  */
 export function SecondFactorChallenge({ onVerified, onSignOut }) {
   // undefined while GoTrue is asked.
@@ -40,6 +44,9 @@ export function SecondFactorChallenge({ onVerified, onSignOut }) {
   const [checking, setChecking] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const codeRef = useRef(null)
+  const check = useFormCheck({
+    code: { id: 'second-factor-code', missing: !isCode(code) && `Enter the ${CODE_LENGTH}-digit code your app shows` },
+  })
 
   useEffect(() => {
     let current = true
@@ -54,13 +61,7 @@ export function SecondFactorChallenge({ onVerified, onSignOut }) {
     return () => { current = false }
   }, [])
 
-  const verify = async (e) => {
-    e.preventDefault()
-    if (!isCode(code)) {
-      setError(`Enter the ${CODE_LENGTH}-digit code your app shows.`)
-      codeRef.current?.focus()
-      return
-    }
+  const verify = async () => {
     setError(null)
     setChecking(true)
     try {
@@ -124,7 +125,8 @@ export function SecondFactorChallenge({ onVerified, onSignOut }) {
         </div>
       )}
 
-      <form onSubmit={verify}>
+      {/* noValidate: the press says what is missing (useFormCheck), not the browser's bubble. */}
+      <form noValidate onSubmit={(e) => { e.preventDefault(); check.press(verify) }}>
         {factors.length > 1 && (
           <div className="form-group" style={{ marginBottom: '16px' }}>
             <label className="form-label" htmlFor="second-factor-choice" style={{ marginBottom: '6px' }}>Authenticator</label>
@@ -152,23 +154,25 @@ export function SecondFactorChallenge({ onVerified, onSignOut }) {
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={CODE_LENGTH + 2}
-            aria-describedby="second-factor-code-hint"
             autoFocus
             required
+            {...fieldErrorProps(check.errors.code, 'second-factor-code-error', 'second-factor-code-hint')}
           />
           <div id="second-factor-code-hint" className="form-hint">
             The {CODE_LENGTH} digits your authenticator app shows for this site. They change every 30 seconds.
           </div>
+          <FieldError id="second-factor-code-error" error={check.errors.code} />
         </div>
 
-        <button
+        <ActionButton
           type="submit"
           className="btn btn-primary"
-          disabled={checking || normaliseCode(code).length === 0}
-          style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none', cursor: 'pointer' }}
+          pending={checking}
+          pendingLabel="Checking…"
+          style={{ width: '100%', padding: '12px', borderRadius: '8px', fontWeight: 600, fontSize: '14px', border: 'none' }}
         >
-          {checking ? 'Checking…' : 'Verify'}
-        </button>
+          Verify
+        </ActionButton>
       </form>
 
       {signOutLink}

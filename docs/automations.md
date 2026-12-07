@@ -183,6 +183,11 @@ fire, its last value, when that value arrived, and the last run's verdict, `brea
 judged against. Every signed-in role may read it at
 `/rest/v1/automation_trigger_states`. Nobody writes it but the evaluator.
 
+The hold is one function, `automation_hold()`, which writes nothing. A run hands it each pair's state
+and its verdict now, and writes what it says. [Trying a draft against
+history](#trying-a-draft-against-history) hands it the verdicts of every minute of a window, so the two
+judge a breach alike.
+
 ### When the historian cannot be read
 
 A run that cannot read the historian changes nothing. It fires no alert and resolves none, and the
@@ -209,6 +214,56 @@ confirming them.
   neither carries a unit: the `metric` label names it, and a script reads the numbers here and not
   from the summary.
 - **It has no Grafana rule.** The alert counter and the device's drawer do not link to Grafana for it.
+
+## Trying a draft against history
+
+`backtest_automation(p_doc, p_from, p_to)` replays a file of one automation, saved or not, over a past
+window, and says when it would have fired. It writes nothing, sends nothing, and is not an Audit Trail
+event. The editor's **Try Against History** calls it.
+
+- **It is checked as the save checks it**, by `apply_automations(p_doc, true)`. An Administrator or a
+  Shopfloor Manager may call it, with the second factor where the switch asks for one. A draft the save
+  refuses is refused with the same reasons, a device that is not there among them.
+- **Each whole minute of the window is an instant**, up to now. At each one a trigger judges the last
+  reading of the minute that ends there, as a run at that instant would have found it. A quiet minute
+  keeps the value before it, as History carries it.
+- **The window starts from the newest reading before it**, within the 14 days of raw readings the
+  historian keeps by default: the one a run at its first minute would have read. The hourly rollup
+  alone cannot say which that is, because a stop longer than its refresh reaches back leaves the last
+  hours before the stop unrolled. So where a device's hours stop short, the past read takes its latest
+  reading, or its newest minute since its newest hour if it has read since.
+- **The hold is the evaluator's**, `automation_hold()`, so `for`, the firing and the end are judged as a
+  run judges them, a minute apart.
+- **The window reaches as far back as the one-minute rollups do**, 180 days by default.
+- **It is bounded.** The devices and metrics it watches, times the minutes of the window, may be at most
+  500,000: a week on 49 devices, a day on 346, or eight hours on 1,000. Above it, the refusal says how
+  many devices fit the window and how long a window fits the devices. The bound keeps a backtest of
+  readings every minute within a few seconds, under the 8 s a signed-in call may take.
+
+A refusal is `{status: "refused", reasons}`, each reason `{path, message}` as the save's are, and the
+editor marks its lines. What only a backtest cannot try is `{status: "cannot_try", reasons}`, in the
+same shape, and the editor marks nothing, because the save would take the draft: a file of more than
+one automation, a condition (no condition type can check a past instant yet), a trigger type with no
+past read, a trigger that fires from a queue, a threshold on a derived metric, whose value at a run is
+computed from the hour before it, at its `metric`, and more than the bound. A result is
+`{status: "tried"}`:
+
+| Key | What it is |
+| :--- | :--- |
+| `from`, `to`, `minutes` | The first and last instant judged, and how many, a minute apart (`every_seconds`). |
+| `series`, `read` | The devices and metrics it watches, and how many had a reading in the window. |
+| `count`, `seconds` | How many alerts it would have raised, and for how long in all. |
+| `short` | How many stopped within two minutes (`short_seconds`): the sign of an alarm that fires and clears again. |
+| `still_firing` | How many were still firing when the window ended. Their length runs to the window's end. |
+| `occurrences` | Each one, `{device, device_name, metric, trigger, start, end, seconds, value}`, oldest first. `trigger` is its trigger's place in the list, and `value` the reading the breach began with, the value that crossed. |
+| `near_misses` | Counted apart: `held_short`, a breach that stopped before its `for`, and `within_a_minute`, a minute whose maximum (for `above`) or minimum (for `below`) crossed while its last reading did not. No run once a minute sees the second. `listed` has each, as an occurrence, with its `kind`. |
+| `devices` | Each device with an occurrence or a near miss, its counts and its time firing, the noisiest first. |
+
+The two lists hold at most 500 each (`listed_at_most`). The counts cover them all.
+
+What it cannot see is said on the result in the dialog: a reading is judged once a minute, so a crossing
+inside one minute is a near miss and no occurrence, as no run would raise it. A device is judged by
+the asset model of today.
 
 ## What the database does with a file
 
@@ -294,6 +349,7 @@ table refuses a function an API role may execute. Name them for the definition, 
 | :--- | :--- | :--- | :--- |
 | parse | every type | `(p_item jsonb, p_path text, p_context jsonb)` | `{reasons, rows}` |
 | read | a trigger judged at each run | `(p_triggers jsonb, p_at timestamptz)` | `TABLE (trigger_id uuid, entity_id uuid, metric_name text, value double precision, observed_at timestamptz, breached boolean, judged jsonb)` |
+| past read | a trigger judged at each run that can be tried against history | `(p_triggers jsonb, p_from timestamptz, p_to timestamptz)` | `TABLE (trigger_id uuid, entity_id uuid, metric_name text, instant timestamptz, value double precision, breached boolean, judged jsonb, brushed double precision)` |
 | words | a trigger | `(p_pairs jsonb)` | `TABLE (trigger_id uuid, entity_id uuid, metric_name text, words text, "values" jsonb)` |
 | check | a condition | `(p_pairs jsonb, p_at timestamptz)` | `TABLE (condition_id uuid, trigger_id uuid, entity_id uuid, metric_name text)` |
 | run | an action | `(p_fired jsonb, p_at timestamptz)` | `void` |
@@ -310,8 +366,18 @@ table refuses a function an API role may execute. Name them for the definition, 
   when it arrived, whether it breaches, and what it judged against. It reads only the triggers it is
   given: `p_triggers` is the live ones, each a trigger row as JSON (`id`, `automation_id`, `entity_id`,
   `metric_name`, `comparison`, `threshold`, `hold_seconds` and `settings`). A pair with no reading has
-  no row, which is no breach. It reads at the instant `p_at`, so a backtest can replay it. It raises
-  when the historian cannot be read, and the core says so.
+  no row, which is no breach. It reads at the instant `p_at`, the run's. It raises when the historian
+  cannot be read, and the core says so.
+- **Past read** judges the same rule at every whole minute from `p_from` to `p_to`, from the one-minute
+  rollups, so a draft can be [tried against history](#trying-a-draft-against-history). It answers a row
+  for each instant a pair's value is new, and one at `p_from` for the value carried into the window: the
+  core carries each verdict to the next. The value an instant judges is the last of the minute that ends
+  there. `brushed` is a value the minute held that met the rule when its last did not, for the near
+  misses, or null. Read a metric once for its pairs, as a read does: one remote query a minute would cost
+  the window's length. A trigger it cannot read is refused with `feature_not_supported`, the reason as the
+  message and the trigger's id as the detail, then, after a space, the key the reason is about, if it
+  names one (threshold's names `metric` for a derived metric). A type without one cannot be tried, with
+  that reason.
 - **Words** says each breaching pair for an alert, one row each, in one call for a run's pairs:
   `words` follows the device's name in the summary (`Lathe 3: Spindle/LOAD is 82.5 %, above 80 %`), and
   `values` are the numbers the alert keeps. A pair it leaves out is said by its metric's name.
@@ -329,6 +395,13 @@ SELECT public.register_automation_type('stopped_reporting', 'triggers',
   p_keys => ARRAY['trigger', 'device', 'metric', 'for'],
   p_parse => 'stopped_reporting_trigger_parse', p_read => 'stopped_reporting_trigger_read',
   p_words => 'stopped_reporting_trigger_words', p_fires_from => 'read');
+```
+
+A trigger with a past read names it next, as its own call: `register_automation_type()` keeps its
+first arguments, and a second form of it would make the first migration's call ambiguous.
+
+```sql
+SELECT public.register_automation_past_read('stopped_reporting', 'stopped_reporting_trigger_past_read');
 ```
 
 `p_keys` starts with the type key and is the definition's properties, which mirror check 71 holds.
@@ -351,11 +424,14 @@ every boot and writes only a change.
   fails for a registered type that no valid fixture uses or that the schema does not define.
 - **A db suite** for the type's rules and its read. The core's own suite plants a type of its own, as
   this recipe does, and is the example to copy.
+- **A past read joins the backtest's guard.** `test_a_draft_automation_is_tried_against_history.py` steps
+  the evaluator minute by minute over one series and tries the same series, and fails when their
+  occurrences differ. Add the type's case beside the planted one.
 
 ### What needs nothing
 
 The parse of an automation and its lists, the re-upload, the renderer, the state, the hold, the
-firing and the resolving, the conditions and the actions' order, a device's lifecycle (`0257`),
+firing and the resolving, the backtest's checks, hold and result, the conditions and the actions' order, a device's lifecycle (`0257`),
 `automations_for_entity()`, which already gives the reason `site-wide`, the alert's fingerprint,
 resolving alerts (`0287`), the automation's drawer, History's alerts, i3X, the AAS export and the
 backups need no change.

@@ -81,8 +81,6 @@ export function BuiltInAlerts({ head, showToast }) {
   // A uid no built-in rule has: a rule a site wrote for itself, or one a release retired.
   const unlisted = ruleUid !== '' && !builtInRule(ruleUid)
   const firingIds = useMemo(() => (active ? new Set(active.map(a => a.id)) : null), [active])
-  // With the drawer open, the columns it repeats are dropped so the table fits beside it.
-  const compact = Boolean(selected)
 
   const selectRow = (e) => setRuleUid(current => (current === e.uid ? '' : e.uid))
   const rowProps = (e) => ({
@@ -147,40 +145,42 @@ export function BuiltInAlerts({ head, showToast }) {
             />
           ) : (
             <div className="table-wrap">
-              <table>
+              {/* Fits its card: a narrower card, or the drawer beside it, sends the columns the drawer
+                  repeats to it, Evaluated by first and Fires when last (App.css). */}
+              <table className="table-fit">
                 <caption className="sr-only">Built-in alerts, with what each is about, what fires it and whether it is firing</caption>
                 <thead>
                   <tr>
-                    <SortHeader sort={sort} column="title" title="The alert's name, with its rule's uid under it">Alert</SortHeader>
-                    {!compact && <SortHeader sort={sort} column="group" title="The group of rules it belongs to">Group</SortHeader>}
+                    <SortHeader sort={sort} column="title" className="fit-name" title="The alert's name, with its rule's uid under it">Alert</SortHeader>
+                    <SortHeader sort={sort} column="group" className="fit-1280" title="The group of rules it belongs to">Group</SortHeader>
                     <SortHeader sort={sort} column="severity" title="How urgent it is, as the rule sets it">Severity</SortHeader>
-                    {!compact && <SortHeader sort={sort} column="subject" title="What the alert is about: a gateway, a machine identity's token, or the platform as a whole">Subject</SortHeader>}
-                    {!compact && <SortHeader sort={sort} column="hold" title="How long the condition must hold before the alert fires. None fires at the first check.">Hold</SortHeader>}
-                    {!compact && <ColumnHeader title="What fires it, in words. Open the alert to read its query and threshold.">Fires when</ColumnHeader>}
-                    {!compact && <ColumnHeader title="What checks the rule">Evaluated by</ColumnHeader>}
+                    <SortHeader sort={sort} column="subject" className="fit-880" title="What the alert is about: a gateway, a machine identity's token, or the platform as a whole">Subject</SortHeader>
+                    <SortHeader sort={sort} column="hold" className="fit-1100" title="How long the condition must hold before the alert fires. None fires at the first check.">Hold</SortHeader>
+                    <ColumnHeader className="fit-520" title="What fires it, in words. Open the alert to read its query and threshold.">Fires when</ColumnHeader>
+                    <ColumnHeader className="fit-1400" title="What checks the rule">Evaluated by</ColumnHeader>
                     <SortHeader sort={sort} column="state" title="How many instances are firing now. Not firing is not a promise: Aber cannot see that the rule was checked.">State</SortHeader>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map(e => (
                     <tr key={e.uid} {...rowProps(e)}>
-                      <td>
-                        <strong>{e.title}</strong>
-                        <div className="cell-meta mono">{e.uid}</div>
+                      <td className="fit-name">
+                        <div className="fit-name-line"><OverflowText><strong>{e.title}</strong></OverflowText></div>
+                        <OverflowText className="cell-meta mono">{e.uid}</OverflowText>
                       </td>
-                      {!compact && <td className="cell-meta">{e.group}</td>}
+                      <td className="cell-meta fit-1280"><div className="cut-line"><OverflowText>{e.group}</OverflowText></div></td>
                       <td><Badge size="sm" tone={severityOf(e.severity).tone}>{severityOf(e.severity).label}</Badge></td>
-                      {!compact && <td className="cell-meta">{SUBJECT_WORDS[e.subject] ?? e.subject}</td>}
-                      {!compact && <td className="cell-meta">{holdWords(e.hold)}</td>}
-                      {!compact && (
-                        <td className="automation-summary">
+                      <td className="cell-meta fit-880"><div className="cut-line"><OverflowText>{SUBJECT_WORDS[e.subject] ?? e.subject}</OverflowText></div></td>
+                      <td className="cell-meta fit-1100"><div className="cut-line"><OverflowText>{holdWords(e.hold)}</OverflowText></div></td>
+                      <td className="fit-520">
+                        <div className="cut-line">
                           <Tooltip text={e.fires} describe={false}>
                             <span tabIndex={0} className="automation-summary-text"><OverflowText>{e.fires}</OverflowText></span>
                           </Tooltip>
-                        </td>
-                      )}
-                      {!compact && <td className="cell-meta">{EVALUATOR_WORDS[e.evaluator] ?? e.evaluator}</td>}
-                      <td><BuiltInStateBadge rule={e} state={e.state} /></td>
+                        </div>
+                      </td>
+                      <td className="cell-meta fit-1400"><div className="cut-line"><OverflowText>{EVALUATOR_WORDS[e.evaluator] ?? e.evaluator}</OverflowText></div></td>
+                      <td className="built-in-state-cell"><BuiltInStateBadge rule={e} state={e.state} /></td>
                     </tr>
                   ))}
                 </tbody>

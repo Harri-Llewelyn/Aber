@@ -460,11 +460,17 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
   const machineMetrics = listedMetrics.filter(isMachineMetric)
   const machineMetricCount = (capture?.manifest?.metric_name_count ?? listedMetrics.length)
     - (listedMetrics.length - machineMetrics.length)
-  // The manifest caps its names, the gateway's and the devices' together, so what is past the cap
-  // belongs to neither list.
-  const unlistedMetrics = machineMetricCount - machineMetrics.length
-  const gatewayMetrics = machineMetrics.filter(isGatewayMetric)
-  const catalogMetrics = machineMetrics.filter(name => !isGatewayMetric(name))
+  // The gateway's own: the names its edge node published about itself, where the manifest records
+  // them (`node_metric_names`, also in `metric_names`). A capture stored before it did falls back to
+  // the names Aber's appliance publishes.
+  const nodeMetrics = Array.isArray(capture?.manifest?.node_metric_names)
+    ? capture.manifest.node_metric_names.filter(name => typeof name === 'string' && isMachineMetric(name))
+    : null
+  const gatewayMetrics = nodeMetrics || machineMetrics.filter(isGatewayMetric)
+  const catalogMetrics = machineMetrics.filter(name => !gatewayMetrics.includes(name))
+  // The manifest caps each list at 50, so what is past the caps belongs to neither list.
+  const shownMetrics = new Set([...machineMetrics, ...gatewayMetrics]).size
+  const unlistedMetrics = Math.max(0, machineMetricCount - shownMetrics)
   // Lists only: a capture uploaded through the API before its manifest was checked may carry anything.
   const deviceIds = Array.isArray(capture?.manifest?.device_ids) ? capture.manifest.device_ids : []
   const edgeNodeIds = Array.isArray(capture?.manifest?.edge_node_ids) ? capture.manifest.edge_node_ids : []
@@ -824,9 +830,9 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
               <span className="section-count capture-label-count">
                 {gatewayMetrics.length}
               </span>
-              <HelpTip label="What these are" text="What the gateway reports about itself. The metric catalog does not hold them: the gateway's drawer shows them, under Health. Each opens the gateway it was recorded under." />
+              <HelpTip label="What these are" text="What the gateway reports about itself. The metric catalog does not hold them. An Aber gateway's drawer shows its own under Health. Each opens the gateway it was recorded under." />
             </div>
-            {/* Not the catalog's: each opens the gateway, whose Health block shows the figure. */}
+            {/* Not the catalog's: each opens the gateway, whose Health block shows an Aber gateway's figures. */}
             <div className="context-device-list">
               {gatewayMetrics.map(name => (recordedGateway ? (
                 <RecordChip
@@ -866,7 +872,7 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
             <div className="capture-list-note">
               <span className="capture-list-more">and {unlistedMetrics} more.</span>{' '}
               The capture holds {machineMetricCount} metric names, the gateway's and its devices' together,
-              {' '}and {gatewayMetrics.length > 0 && catalogMetrics.length > 0 ? 'these lists show' : 'this list shows'} the first {machineMetrics.length}.
+              {' '}and {gatewayMetrics.length > 0 && catalogMetrics.length > 0 ? 'these lists show' : 'this list shows'} the first {shownMetrics}.
             </div>
           )}
           </>

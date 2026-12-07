@@ -13,8 +13,9 @@ import { DISPLAY_NAME_MAX, displayNameProblem, normaliseDisplayName } from '../.
 import { formatClockTime, formatDateTime, NO_VALUE } from '../../utils/format'
 import { supabase } from '../../lib/supabaseClient'
 import { SUPABASE_GATEWAY_KEY } from '../../config'
-import { Tooltip } from '../common/Tooltip'
 import { SaveDiscard } from '../common/SaveDiscard'
+import { ActionButton } from '../common/ActionButton'
+import { useFormCheck } from '../../hooks/useFormCheck'
 import { SessionsSection } from './SessionsSection'
 import { SecondFactorSection } from './SecondFactorSection'
 import { AccountAvatar } from '../common/AccountAvatar'
@@ -166,6 +167,8 @@ function DisplayNameRow({ displayName, onSave, isPerson, showToast }) {
   const loading = displayName === undefined
   const shown = draft ?? (displayName || '')
   const problem = displayNameProblem(shown)
+  // Shown as it is typed; Save stays pressable, and a press with it sends nothing and goes to the field.
+  const check = useFormCheck({ name: { id: 'profile-display-name', wrong: problem } })
   const dirty = draft !== null && normaliseDisplayName(draft) !== (displayName || null)
 
   const save = async () => {
@@ -207,16 +210,16 @@ function DisplayNameRow({ displayName, onSave, isPerson, showToast }) {
           placeholder={loading ? 'Loading…' : 'Your name, as colleagues know it'}
           disabled={loading || saving}
           autoComplete="name"
-          {...fieldErrorProps(problem, 'profile-display-name-error', 'profile-display-name-detail')}
+          {...fieldErrorProps(check.errors.name, 'profile-display-name-error', 'profile-display-name-detail')}
         />
         <div id="profile-display-name-detail" className="setting-bounds profile-detail">
           {`Up to ${DISPLAY_NAME_MAX} characters.`}
         </div>
-        <FieldError id="profile-display-name-error" error={problem} />
+        <FieldError id="profile-display-name-error" error={check.errors.name} />
       </>)}
       actions={(<>
-        <SaveDiscard dirty={dirty} disabled={saving} saveBlocked={problem}
-          onSave={save}
+        <SaveDiscard dirty={dirty} disabled={saving}
+          onSave={() => check.press(save)}
           onDiscard={() => { setDraft(null); setError(null) }} />
         {error && <div className="setting-error" role="status">{error}</div>}
       </>)}
@@ -464,16 +467,15 @@ export function ProfileTab({
                 value={passwordBlocked ? 'None' : 'Never shown'}
                 actions={(
                   <div className="setting-actions">
-                    <Tooltip text={passwordBlocked || null}>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={onChangePassword}
-                        disabled={!!passwordBlocked}
-                      >
-                        <IconLock size={13} /> Change Password
-                      </button>
-                    </Tooltip>
+                    <ActionButton
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={onChangePassword}
+                      disabled={!!passwordBlocked}
+                      title={passwordBlocked || null}
+                    >
+                      <IconLock size={13} /> Change Password
+                    </ActionButton>
                   </div>
                 )}
               />

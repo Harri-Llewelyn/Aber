@@ -93,6 +93,7 @@ const NO_LINK = [
   { file: 'components/tabs/CaptureTab.jsx', piece: 'Capture deleted.', why: 'the capture and its record are gone' },
   { file: 'components/tabs/AccessControlTab.jsx', piece: '” deleted`', why: 'the read-only broker account is gone' },
   { file: 'components/tabs/MachineIdentityDrawer.jsx', piece: 'Copied ${commandLabel} to clipboard', why: 'a command on the clipboard, from the drawer the person is looking at' },
+  { file: 'components/tabs/SystemLogs.jsx', piece: 'Copied the line to clipboard', why: 'a log line on the clipboard, from the drawer the person is looking at' },
   { file: 'components/tabs/DevicesTab.jsx', piece: "Quarantined device '${item.asset_name}' rejected", why: 'a rejected device is deleted' },
   { file: 'components/tabs/SchemasTab.jsx', piece: 'discarded', why: 'a discarded draft is deleted' },
   { file: 'components/tabs/AutomationsTab.jsx', piece: 'Exported ${', why: 'a file, in the downloads' },

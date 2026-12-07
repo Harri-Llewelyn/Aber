@@ -552,7 +552,11 @@ function filenameFromDisposition(header) {
 /** The payload encodings a capture file may name, as ingestion/capture.py reads them. */
 export const CAPTURE_ENCODINGS = ['protobuf', 'json'];
 
-/** What an edge node publishes, in capture.py's order; the D types carry a device segment. */
+/**
+ * What an edge node publishes, in capture.py's order; the D types carry a device segment. The N
+ * types' metric names are a manifest's `node_metric_names`, as capture_worker._NODE_TYPES has them
+ * (mirror check 222).
+ */
 const NODE_MESSAGE_TYPES = ['NBIRTH', 'NDATA', 'NDEATH'];
 const DEVICE_MESSAGE_TYPES = ['DBIRTH', 'DDATA', 'DDEATH'];
 const EDGE_NODE_MESSAGE_TYPES = [...NODE_MESSAGE_TYPES, ...DEVICE_MESSAGE_TYPES];
@@ -721,12 +725,14 @@ export function isMachineMetric(name) {
  * The other half of a contract `capture_worker._manifest()` writes; the fields are named in
  * `captures.manifest`'s COMMENT, which is the authority. `birth_captured` is computed from the
  * messages, not trusted: false means a playback refuses it: a replay opens with the edge node's
- * NBIRTH. Names are capped by `capped_capture_manifest()` in the database, not here.
+ * NBIRTH. `node_metric_names` is the part of `metric_names` an edge node published about itself.
+ * Names are capped by `capped_capture_manifest()` in the database, not here.
  */
 export function captureManifest(parsed) {
   const messages = Array.isArray(parsed?.messages) ? parsed.messages : [];
   const names = [];
   const seen = new Set();
+  const nodeNames = new Set();
   const topics = new Set();
   // The identities in the file, so a playback can be set up without downloading it again. Every
   // captured device id has to be mapped onto a device of the target gateway, and the dialog builds
@@ -737,11 +743,13 @@ export function captureManifest(parsed) {
   let usesAliases = false;
 
   for (const message of messages) {
+    let nodeLevel = false;
     if (message?.topic) {
       topics.add(message.topic);
       // spBv1.0/<group>/<type>/<edge>[/<device>]
       const parts = String(message.topic).split('/');
       const type = parts[2];
+      nodeLevel = parts.length === 4 && NODE_MESSAGE_TYPES.includes(type);
       if (type === 'NBIRTH') birth = true;
       if (parts[3] && !edgeNodes.includes(parts[3])) edgeNodes.push(parts[3]);
       if (parts[4] && !devices.includes(parts[4])) devices.push(parts[4]);
@@ -754,6 +762,9 @@ export function captureManifest(parsed) {
         seen.add(metric.name);
         if (isMachineMetric(metric.name)) names.push(metric.name);
       }
+      if (nodeLevel && metric?.name && isMachineMetric(metric.name) && !nodeNames.has(metric.name)) {
+        nodeNames.add(metric.name);
+      }
     }
   }
 
@@ -761,6 +772,7 @@ export function captureManifest(parsed) {
   const lastOffset = Number(messages[messages.length - 1]?.offset_ms) || 0;
   return {
     metric_names: names,
+    node_metric_names: [...nodeNames],
     topic_count: topics.size,
     observed_rate_hz: durationMs > 0
       ? Math.round((messages.length / (durationMs / 1000)) * 1000) / 1000
@@ -2419,6 +2431,17 @@ const apiMethods = {
     const { data, error } = await supabase.rpc('apply_automations', { p_doc: document, p_dry_run: dryRun });
     if (error) throw new Error(error.message || 'Could not apply the automations');
     return data ?? [];
+  },
+
+  /**
+   * Try a parsed document of one automation against the minutes from `from` to `to` (ISO), writing
+   * nothing: `{ status: 'tried', count, occurrences, near_misses, devices, ... }`, or `{ status:
+   * 'refused', reasons }` with each reason `{ path, message }`, as apply_automations() gives them.
+   */
+  backtestAutomation: async (document, from, to) => {
+    const { data, error } = await supabase.rpc('backtest_automation', { p_doc: document, p_from: from, p_to: to });
+    if (error) throw new Error(error.message || 'Could not try the automation against history');
+    return data;
   },
 
   /**

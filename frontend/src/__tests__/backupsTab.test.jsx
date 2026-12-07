@@ -985,7 +985,7 @@ describe('asking', () => {
     api.cancelBackupJob.mockResolvedValue(true)
     const { props } = renderTab()
     const button = await screen.findByRole('button', { name: /Take a Backup/ })
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByText('Queued')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }))

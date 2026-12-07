@@ -155,7 +155,7 @@ describe('the states around the list', () => {
   it('hides the add control without the manage permission', async () => {
     await show([link()], false)
 
-    expect(screen.getByRole('button', { name: /Add Link/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Add Link/i })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('gives the list the spare height of the dialog, so it scrolls inside it and the header stays', async () => {

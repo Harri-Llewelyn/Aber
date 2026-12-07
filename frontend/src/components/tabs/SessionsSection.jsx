@@ -6,7 +6,7 @@ import { EmptyState } from '../common/EmptyState'
 import { IconLogOut } from '../common/Icons'
 import { LoadingState } from '../common/LoadingState'
 import { SessionsTable } from '../common/SessionsTable'
-import { Tooltip } from '../common/Tooltip'
+import { ActionButton } from '../common/ActionButton'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { tabUrl } from '../../routes'
 import { plural } from '../../utils/format'
@@ -78,16 +78,15 @@ export function SessionsSection({ isPerson = true, showToast }) {
       {isPerson && (
         <div className="filter-bar">
           <div className="filter-bar-actions">
-            <Tooltip text={sessions && others === 0 ? 'You have no other sessions.' : null}>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                disabled={!sessions || others === 0}
-                onClick={() => setConfirmingOthers(true)}
-              >
-                <IconLogOut size={13} /> Sign Out of All Other Sessions
-              </button>
-            </Tooltip>
+            <ActionButton
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={!sessions || others === 0}
+              title={sessions && others === 0 ? 'You have no other sessions.' : null}
+              onClick={() => setConfirmingOthers(true)}
+            >
+              <IconLogOut size={13} /> Sign Out of All Other Sessions
+            </ActionButton>
           </div>
         </div>
       )}

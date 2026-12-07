@@ -458,7 +458,7 @@ describe('AccessControlTab', () => {
     expect(screen.queryByText('Sim_Gateway_Cell1_Machining')).toBeNull()
 
     fireEvent.click(tabLink('Broker roles'))
-    expect(screen.getByText('ingestion', { selector: 'td' })).toBeTruthy()
+    expect(screen.getByText('ingestion', { selector: 'td.fit-name .overflow-text-inner' })).toBeTruthy()
     expect(screen.queryByText('Read-only API client')).toBeNull()
 
     // The arrow keys move nothing: each tab is a link of its own, and `[` and `]` step between them.
@@ -979,12 +979,12 @@ describe('AccessControlTab', () => {
     await renderTab('Broker roles')
 
     // Role names, not usernames: the page renders the policy's roles.
-    await waitFor(() => expect(screen.getByText('ingestion', { selector: 'td' })).toBeTruthy())
-    expect(screen.getByText('i3x', { selector: 'td' })).toBeTruthy()
-    expect(screen.getByText('subscriber', { selector: 'td' })).toBeTruthy()
-    expect(screen.getByText('monitor', { selector: 'td' })).toBeTruthy()
-    expect(screen.getByText('admin', { selector: 'td' })).toBeTruthy()
-    expect(screen.getByText('gateway', { selector: 'td' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByText('ingestion', { selector: 'td.fit-name .overflow-text-inner' })).toBeTruthy())
+    expect(screen.getByText('i3x', { selector: 'td.fit-name .overflow-text-inner' })).toBeTruthy()
+    expect(screen.getByText('subscriber', { selector: 'td.fit-name .overflow-text-inner' })).toBeTruthy()
+    expect(screen.getByText('monitor', { selector: 'td.fit-name .overflow-text-inner' })).toBeTruthy()
+    expect(screen.getByText('admin', { selector: 'td.fit-name .overflow-text-inner' })).toBeTruthy()
+    expect(screen.getByText('gateway', { selector: 'td.fit-name .overflow-text-inner' })).toBeTruthy()
     // With no live inventory the writes flag is the declared fallback: ingestion, admin and every
     // gateway, under its own edge node, publish.
     expect(screen.getAllByText('CAN PUBLISH').length).toBe(3)
@@ -1039,7 +1039,7 @@ describe('AccessControlTab', () => {
       },
     ],
   }
-  const roleRow = (name) => screen.getByText(name, { selector: 'td' }).closest('tr')
+  const roleRow = (name) => screen.getByText(name, { selector: 'td.fit-name .overflow-text-inner' }).closest('tr')
   const rolePanel = () => document.querySelector('.context-panel')
 
   /**

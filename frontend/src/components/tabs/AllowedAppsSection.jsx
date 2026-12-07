@@ -57,12 +57,8 @@ export function AllowedAppsSection({ isPerson = true, showToast }) {
 
   const rows = (approvals || []).map(a => ({
     key: a.client_id,
-    label: (
-      <>
-        <span className="session-where">{appLabel(a.client_name)}</span>
-        {a.part_of_stack && <Badge size="sm" className="session-badge" title="One of Aber's own services">Aber</Badge>}
-      </>
-    ),
+    label: <span className="session-where">{appLabel(a.client_name)}</span>,
+    badge: a.part_of_stack && <Badge size="sm" className="session-badge" title="One of Aber's own services">Aber</Badge>,
     description: appLabel(a.client_name),
     granted_at: a.granted_at,
     scopes: a.scopes,

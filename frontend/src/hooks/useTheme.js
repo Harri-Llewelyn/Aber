@@ -40,3 +40,23 @@ export function useTheme() {
     toggleTheme
   }
 }
+
+/**
+ * The theme for a window that offers no switch of its own, the help window: this browser's copy,
+ * painted on `<html data-theme>` and repainted when another window stores a new one (the `storage`
+ * event fires in every window but the one that stored it). It stores nothing.
+ */
+export function useFollowedTheme() {
+  const [theme, setThemeState] = useState(readStored)
+
+  useEffect(() => { document.documentElement.setAttribute('data-theme', theme) }, [theme])
+
+  useEffect(() => {
+    // A null key is the whole store cleared.
+    const onStorage = (e) => { if (e.key === THEME_KEY || e.key === null) setThemeState(readStored()) }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  return theme
+}

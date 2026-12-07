@@ -210,12 +210,12 @@ describe('Save', () => {
   it('is off until something is edited', async () => {
     await show()
     const save = screen.getByRole('button', { name: /Save/ })
-    expect(save).toBeDisabled()
+    expect(save).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(save)).toBe('Nothing has changed since this was read')
     type(rendered.replace('above: 80', 'above: 90'))
     expect(screen.getByRole('button', { name: /Save/ })).toBeEnabled()
     type(rendered)
-    expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Save/ })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('checks the text with the database first and shows what it would do, before anything is written', async () => {
@@ -435,7 +435,7 @@ describe('for a role that may not write', () => {
     expect(editorView().state.readOnly).toBe(true)
     for (const name of ['Disable', 'Delete', /Save/]) {
       const button = screen.getByRole('button', { name })
-      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(button).toHaveClass('btn-disabled')
     }
     expect(tooltipOf(screen.getByRole('button', { name: 'Delete' }))).toBe(AUTOMATION_WRITE_TITLE)
@@ -448,11 +448,11 @@ describe('for a role that may not write', () => {
     expect(editorView().state.readOnly).toBe(false)
   })
 
-  it('orders the toolbar: the way back, then Disable, Export, Delete, and Save last, each filled', async () => {
+  it('orders the toolbar: the way back, then Disable, Export, Delete, Try Against History, and Save last, each filled', async () => {
     await show()
     expect(document.querySelector('.filter-bar').firstElementChild).toHaveTextContent('Automations')
     const actions = [...document.querySelectorAll('.filter-bar-actions button')].map(b => b.textContent.trim())
-    expect(actions).toEqual(['Disable', 'Export', 'Delete', 'Save'])
+    expect(actions).toEqual(['Disable', 'Export', 'Delete', 'Try Against History', 'Save'])
     for (const b of document.querySelectorAll('.filter-bar-actions button')) expect(b).toHaveClass('btn-primary')
   })
 })

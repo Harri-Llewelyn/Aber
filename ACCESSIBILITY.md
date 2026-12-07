@@ -47,6 +47,11 @@ review keeps, not a check.
   renders. Both read the markup. Neither can tell whether a page makes sense to someone using a
   screen reader, so neither is an audit. See [`docs/static-analysis.md`](docs/static-analysis.md)
   and [`docs/testing.md`](docs/testing.md).
+- **A greyed button says why, to the keyboard too.** A button held for a reason keeps its Tab stop,
+  shows the reason on hover and on focus, and does nothing when pressed: it is `aria-disabled`, not
+  `disabled`. `heldButtonSaysWhy.test.jsx` holds it, and drift check 726 fails a button with a
+  tooltip that is `disabled` for anything but its own running work. See
+  [*A dialog says why it cannot go ahead*](frontend/README.md#a-dialog-says-why-it-cannot-go-ahead).
 - **No browser tooltips.** A `title` tooltip never shows to a keyboard or on a touch screen, and
   screen readers read it unevenly. `npm run lint:js` fails a `title` on an HTML element in
   `frontend/src`, and `browser-tooltip.test.mjs` fails a file that turns the rule off. See

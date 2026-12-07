@@ -12,11 +12,13 @@ import {
   IconRefreshCw, IconScan, IconShieldAlert, IconShieldCheck, IconTrash, IconUser,
 } from '../common/Icons'
 import { LoadingState } from '../common/LoadingState'
+import { OverflowText } from '../common/OverflowText'
 import { PersonName } from '../common/PersonName'
 import { RouteLink } from '../common/RouteLink'
 import { SearchInput } from '../common/SearchInput'
 import { SessionsTable } from '../common/SessionsTable'
 import { useUrlList, useUrlState } from '../../hooks/useUrlState'
+import { useArrivalSelection } from '../../hooks/useArrivalSelection'
 import { FilterDropdown } from '../common/FilterChecklist'
 import { applyFacets } from '../../utils/listFilters'
 import { useSortableRows } from '../../hooks/useTableSort'
@@ -145,6 +147,11 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
   useEffect(() => {
     if (selected && openPerson !== personKey(selected)) setOpenPerson(personKey(selected))
   }, [selected, openPerson, setOpenPerson])
+  // A link to a removed person shows the removed, so their row is in view beside the drawer, whether
+  // or not the link said so. Once for each arrival: Show removed turned off afterwards stays off.
+  useArrivalSelection(openPerson, people, (p, value) => personFor([p], value) === p, (p) => {
+    if (accessRemoved(p)) setShowRemoved(true)
+  })
 
   const load = useCallback(() => {
     api.listPeople()
@@ -207,7 +214,9 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
   ], p => !query || [p.display_name, p.email || p.user_id].some(v => String(v || '').toLowerCase().includes(query))),
   [listed, roleFilter, statusFilter, query])
   const [shown, sort] = useSortableRows(matching, PEOPLE_SORT)
-  const filterCount = (search ? 1 : 0) + (roleFilter.length ? 1 : 0) + (statusFilter.length ? 1 : 0) + (showRemoved ? 1 : 0)
+  // Whether any row shown has a name with its email under it: then every row keeps that line.
+  const named = shown.some(p => p.display_name && p.email)
+  const filterCount =(search ? 1 : 0) + (roleFilter.length ? 1 : 0) + (statusFilter.length ? 1 : 0) + (showRemoved ? 1 : 0)
   const clearFilters = () => { setSearch(''); setRoleFilter(NONE); setStatusFilter(NONE); setShowRemoved(false) }
 
   // The toggle shows only while there is something to show, so an address that turns it on with
@@ -530,13 +539,14 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
         />
       ) : (
         <div className="table-wrap">
-          <table>
+          {/* Fits its card: Last signed in goes below 700px, and the drawer has it (App.css). */}
+          <table className="table-fit">
             <thead>
               <tr>
-                <SortHeader sort={sort} column="person">Person</SortHeader>
+                <SortHeader sort={sort} column="person" className="fit-name">Person</SortHeader>
                 <SortHeader sort={sort} column="role" title="A change of role applies from the person's next request.">Role</SortHeader>
                 <SortHeader sort={sort} column="status">Status</SortHeader>
-                <SortHeader sort={sort} column="last_sign_in">Last signed in</SortHeader>
+                <SortHeader sort={sort} column="last_sign_in" className="fit-700">Last signed in</SortHeader>
               </tr>
             </thead>
             <tbody>
@@ -559,22 +569,33 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
                     }}
                     tabIndex={0}
                   >
-                    <td>
-                      {/* The email stays in view beside a name: two people can share one. */}
-                      <PersonName name={p.display_name} email={p.email} id={p.user_id} stacked />
-                      {isSelf && <Badge size="sm" className="badge-follow" title="The account you are signed in with">YOU</Badge>}
+                    <td className="fit-name">
+                      {/* The name, then the email under it, each a line cut and sliding: two people
+                          can share a name, so the email stays in view. With no name, the email is
+                          the first line, and the second is kept empty while any row has one. */}
+                      <div className="fit-name-line">
+                        <OverflowText><PersonName name={p.display_name} email={p.display_name ? null : p.email} id={p.user_id} /></OverflowText>
+                        {isSelf && <Badge size="sm" className="badge-follow" title="The account you are signed in with">YOU</Badge>}
+                      </div>
+                      {p.display_name && p.email
+                        ? <OverflowText className="person-name-email">{p.email}</OverflowText>
+                        : named && <div className="cell-meta">{'\u00a0'}</div>}
                     </td>
                     <td>
                       {/* Changed from the drawer, through Change Role, which asks first. */}
-                      {personRoleLabel(p.role)}
-                      {removed && p.role_on_restore && (
-                        <div className="cell-meta">{personRoleLabel(p.role_on_restore)} when restored</div>
-                      )}
+                      <div className="cut-line">
+                        <OverflowText>
+                          {personRoleLabel(p.role)}
+                          {removed && p.role_on_restore && (
+                            <span className="cell-meta"> · {personRoleLabel(p.role_on_restore)} when restored</span>
+                          )}
+                        </OverflowText>
+                      </div>
                     </td>
                     <td>
                       <Badge size="sm" tone={status.tone} title={status.title}>{status.label}</Badge>
                     </td>
-                    <td className="cell-meta">{p.last_sign_in_at ? formatDateTime(p.last_sign_in_at) : 'Never'}</td>
+                    <td className="cell-meta fit-700"><div className="cut-line"><OverflowText>{p.last_sign_in_at ? formatDateTime(p.last_sign_in_at) : 'Never'}</OverflowText></div></td>
                   </tr>
                 )
               })}

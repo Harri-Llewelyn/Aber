@@ -132,7 +132,7 @@ describe('Reset MFA', () => {
     renderPeople()
     const mine = await openDrawer('me@site.test')
     const reset = mine.getByRole('button', { name: 'Reset MFA' })
-    expect(reset).toBeDisabled()
+    expect(reset).toHaveAttribute('aria-disabled', 'true')
     expect(reset).toHaveAccessibleDescription(
       "You cannot reset your own MFA here. Remove your authenticators on your Profile page's MFA tab.")
   })

@@ -43,6 +43,7 @@ const sqlWithoutComments = (sql) => sql.replace(/--[^\n]*/g, '')
  */
 const WRITES_NO_ROW = [
   { name: 'set_own_picture', why: "person_profiles' trigger records a change of display name, and this changes the picture alone" },
+  { name: 'backtest_automation', why: "it calls the save's preview, apply_automations(p_doc, true), which writes nothing, and writes nothing itself" },
 ]
 
 /** How many arguments the list starting just inside a `(` at `from` names, or null if it never closes. */

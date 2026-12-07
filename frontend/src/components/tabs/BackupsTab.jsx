@@ -307,15 +307,14 @@ export function BackupsTab({ showToast, hasPermission }) {
               <DestinationButton destination={offsite} onEdit={() => setEditingDestination(true)} />
               {/* The main button, last. Disabled rather than hidden while one is in flight: the
                   gate refuses a second anyway, and the callout below says why. */}
-              <Tooltip text={activeJob ? 'One backup runs at a time' : 'Queue a backup of the whole stack now'}>
-                <button
-                  className="btn btn-primary btn-sm"
-                  disabled={!!activeJob}
-                  onClick={() => setAsking(true)}
-                >
-                  <IconHardDrive size={14} /> Take a Backup
-                </button>
-              </Tooltip>
+              <ActionButton
+                className="btn btn-primary btn-sm"
+                disabled={!!activeJob}
+                title={activeJob ? 'One backup runs at a time' : 'Queue a backup of the whole stack now'}
+                onClick={() => setAsking(true)}
+              >
+                <IconHardDrive size={14} /> Take a Backup
+              </ActionButton>
             </div>
           </div>
 

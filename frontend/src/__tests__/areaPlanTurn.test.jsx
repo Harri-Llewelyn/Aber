@@ -307,7 +307,7 @@ describe('Turn left and Turn right', () => {
 
     press('Turn Right')
     for (const button of [replace(), remove()]) {
-      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(button).toHaveClass('btn-disabled')
       expect(tooltipOf(button)).toBe('Save or discard the turn first.')
     }

@@ -150,7 +150,7 @@ describe('Export', () => {
     await ready()
     expect(screen.getByRole('button', { name: /^Export$/ })).toBeEnabled()
     const upload = screen.getByRole('button', { name: /Upload/ })
-    expect(upload).toBeDisabled()
+    expect(upload).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(upload)).toBe(requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE))
   })
 })

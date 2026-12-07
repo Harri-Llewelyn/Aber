@@ -13,10 +13,15 @@ import { Tooltip } from './Tooltip'
  * greyed look, unless the button is pending, where `btn-loading` keeps the label legible. `title`, its
  * tooltip, is never the only place a reason is.
  *
- * `permitted` is for a button the signed-in role may not use: `permitted={false}` disables it,
+ * A held button with a tooltip is `aria-disabled`, not `disabled`: it keeps its Tab stop, a press does
+ * nothing, and its tooltip shows to the pointer and on focus, which a `disabled` button's never does.
+ * The `disabled` attribute is kept for a pending one, where a second press must be refused, and for a
+ * held one with no tooltip.
+ *
+ * `permitted` is for a button the signed-in role may not use: `permitted={false}` holds it,
  * adds `btn-disabled`, shows `deniedTitle` as its tooltip and never calls `onClick`. It replaces
  * the `btn-disabled` + `disabled` + `can && fn` triple. `title` is its tooltip otherwise: the
- * shared one (Tooltip.jsx), for what the label does not say, such as why it is disabled.
+ * shared one (Tooltip.jsx), for what the label does not say, such as why it is held.
  *
  * @example
  * <ActionButton permitted={canEdit} deniedTitle="Only admins can archive a cell."
@@ -36,14 +41,18 @@ export function ActionButton({
 }) {
   const denied = permitted === false
   const refused = denied || (disabled && !pending)
+  const tip = denied ? deniedTitle : title
+  // Held with a reason to read: focusable and pressable, the press dropped (and a form's submit with it).
+  const held = refused && Boolean(tip)
   // Added once, whether or not the caller's className already carries it.
   const greyed = refused && !className.split(/\s+/).includes('btn-disabled')
   return (
-    <Tooltip text={denied ? deniedTitle : title}>
+    <Tooltip text={tip}>
       <button
         className={`${className}${greyed ? ' btn-disabled' : ''}${pending ? ' btn-loading' : ''}`}
-        disabled={pending || disabled || denied}
-        onClick={denied ? undefined : onClick}
+        disabled={pending || (refused && !held)}
+        aria-disabled={held || undefined}
+        onClick={refused ? (e) => e.preventDefault() : onClick}
         // Announced to assistive tech as busy, so the state is not carried by the label alone.
         aria-busy={pending || undefined}
         {...rest}

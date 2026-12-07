@@ -229,7 +229,7 @@ describe('an archived entity\'s actions', () => {
     const denied = requiresRolesTitle(PERMISSION_UUIDS.ARCHIVE_MANAGE)
     for (const name of ['Restore', 'Export Bundle…', 'Permanent Delete']) {
       const button = drawer().getByRole('button', { name })
-      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(tooltipOf(button)).toBe(denied)
     }
   })
@@ -237,7 +237,7 @@ describe('an archived entity\'s actions', () => {
   it('are greyed for an Auditor, who may open the Audit Trail', async () => {
     await showOpen('/entities/archived', 'Old bay', { role: 'Auditor', archives: [OLD_CELL] })
     expect(said()).toEqual(['Restore', 'View in Cells', 'View in Audit Trail', 'Permanent Delete'])
-    expect(drawer().getByRole('button', { name: 'Restore' })).toBeDisabled()
+    expect(drawer().getByRole('button', { name: 'Restore' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('that take it away close the drawer, and the row leaves', async () => {
