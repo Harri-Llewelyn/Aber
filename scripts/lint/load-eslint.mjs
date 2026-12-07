@@ -114,7 +114,8 @@ export async function loadEslint () {
   const js = (await load('@eslint/js', 'src/index.js')).default
   const react = (await load('eslint-plugin-react', 'index.js')).default
   const hooks = (await load('eslint-plugin-react-hooks', 'index.js')).default
+  const a11y = (await load('eslint-plugin-jsx-a11y', 'lib/index.js')).default
   const globals = (await load('globals', 'index.js')).default
   const config = (await import(pathToFileURL(join(REPO, 'scripts', 'lint', 'eslint.config.mjs')).href)).default
-  return { ESLint, config: config({ js, react, hooks, globals }) }
+  return { ESLint, config: config({ js, react, hooks, a11y, globals }) }
 }

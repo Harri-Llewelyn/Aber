@@ -38,6 +38,15 @@ review keeps, not a check.
   a control's tooltip at once. `sidebar.test.jsx` and `tooltipWrapper.test.jsx` hold both. See
   [*The rail opens when the pointer rests on it*](frontend/README.md#the-rail-opens-when-the-pointer-rests-on-it)
   and [*Tooltips*](frontend/README.md#tooltips).
+- **The markup names, labels and roles what it draws.** `npm run lint:js` runs
+  `eslint-plugin-jsx-a11y`'s recommended rules over `frontend/src`. They fail an image with no alt
+  text, a link with no content, a role with a required attribute missing, and an ARIA attribute its
+  role does not take. Seven rules the dashboard still breaks only warn for now: see *Known gaps*.
+  `jsx-a11y.test.mjs` holds which rules are on. And `sharedComponentsAxe.test.jsx` runs axe-core over
+  each shared component a page builds on, such as the dialog, the drawer and the tab strip, as it
+  renders. Both read the markup. Neither can tell whether a page makes sense to someone using a
+  screen reader, so neither is an audit. See [`docs/static-analysis.md`](docs/static-analysis.md)
+  and [`docs/testing.md`](docs/testing.md).
 - **A greyed button says why, to the keyboard too.** A button held for a reason keeps its Tab stop,
   shows the reason on hover and on focus, and does nothing when pressed: it is `aria-disabled`, not
   `disabled`. `heldButtonSaysWhy.test.jsx` holds it, and drift check 726 fails a button with a
@@ -86,9 +95,10 @@ review keeps, not a check.
 
 ## Known gaps
 
-- **Nothing checks accessibility automatically beyond contrast and the `title` rule.** There is no
-  `eslint-plugin-jsx-a11y` in the lint, and no axe in the component tests
-  ([#1813](https://github.com/Harri-Llewelyn/Aber/issues/1813)).
+- **Seven of jsx-a11y's rules only warn, and only the shared components run axe.** The dashboard
+  still breaks those rules, for example with a focusable element that has no role, or a label tied
+  to no field. No page's own test runs axe yet
+  ([#1873](https://github.com/Harri-Llewelyn/Aber/issues/1873)).
 - **No review against WCAG 2.2 AA as a whole, and no screen-reader walkthrough on record**
   ([#1828](https://github.com/Harri-Llewelyn/Aber/issues/1828)).
 - **Some motion stays when the system asks for less:** a dialog's entrance, a drawer's widening and

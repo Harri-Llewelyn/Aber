@@ -2,13 +2,24 @@
  * The ESLint configuration, as a function of the plugins so scripts/lint-js.mjs can load them from
  * its pinned install under .cache/ rather than from a node_modules this repository does not have.
  *
- * The rules are the ones that catch bugs: eslint:recommended, React's, the two classic hooks rules
- * and no-new-func; and two that keep a file readable by what reads it: no `title` on an HTML element
- * (the browser's tooltip) and no name `using` (Semgrep skips a file with one). Not enabled, deliberately: React Compiler's hooks rules (this app does not use the
+ * The rules are the ones that catch bugs: eslint:recommended, React's, the two classic hooks rules,
+ * jsx-a11y's recommended rules (the markup's accessibility) and no-new-func; and two that keep a file
+ * readable by what reads it: no `title` on an HTML element (the browser's tooltip) and no name
+ * `using` (Semgrep skips a file with one). Not enabled, deliberately: React Compiler's hooks rules (this app does not use the
  * compiler) and react/no-unescaped-entities (an apostrophe in JSX text renders correctly). The
  * explicit `import React` the codebase writes is accepted though the JSX runtime does not need it.
  */
-export default function config ({ js, react, hooks, globals }) {
+
+// jsx-a11y's recommended rules are errors, but for those the dashboard still breaks, which warn,
+// with their options, until their findings are fixed or disabled with a reason (#1873). Make one an error
+// by taking it off this list once it has no finding; docs/static-analysis.md lists them.
+export const A11Y_WARN = Object.freeze([
+  'click-events-have-key-events', 'label-has-associated-control', 'no-autofocus',
+  'no-noninteractive-element-interactions', 'no-noninteractive-tabindex', 'no-redundant-roles',
+  'no-static-element-interactions',
+])
+
+export default function config ({ js, react, hooks, a11y, globals }) {
   const unused = ['error', { varsIgnorePattern: '^React$', argsIgnorePattern: '^_', caughtErrors: 'none', ignoreRestSiblings: true }]
   // A `title` on an HTML element is the browser's tooltip, which a keyboard and a touch screen never
   // show. A component's `title` prop (Modal's heading, SortHeader's tooltip) is not one, so only a
@@ -19,6 +30,9 @@ export default function config ({ js, react, hooks, globals }) {
     selector: 'JSXOpeningElement[name.name=/^([a-z]|Icon[A-Z])/]:not([name.name=/^(abbr|iframe)$/]) > JSXAttribute[name.name="title"]',
     message: "A title is the browser's tooltip, never shown to a keyboard. Drop it, wrap the control in <Tooltip> (common/Tooltip.jsx), or give the column header the hint: frontend/README.md, Tooltips.",
   }]
+  const a11yRules = Object.fromEntries(Object.entries(a11y.flatConfigs.recommended.rules).map(([rule, setting]) => [
+    rule, A11Y_WARN.includes(rule.slice('jsx-a11y/'.length)) ? ['warn', ...[].concat(setting).slice(1)] : setting,
+  ]))
   return [
     { ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', '.cache/**', '**/*.generated.*'] },
     { linterOptions: { reportUnusedDisableDirectives: 'error' } },
@@ -27,7 +41,7 @@ export default function config ({ js, react, hooks, globals }) {
     { rules: { 'id-denylist': ['error', 'using'] } },
     {
       files: ['frontend/**/*.{js,jsx}'],
-      plugins: { react, 'react-hooks': hooks },
+      plugins: { react, 'react-hooks': hooks, 'jsx-a11y': a11y },
       languageOptions: {
         ecmaVersion: 'latest',
         sourceType: 'module',
@@ -38,6 +52,7 @@ export default function config ({ js, react, hooks, globals }) {
       rules: {
         ...react.configs.recommended.rules,
         ...react.configs['jsx-runtime'].rules,
+        ...a11yRules,
         'react/prop-types': 'off',
         'react/no-unescaped-entities': 'off',
         'react-hooks/rules-of-hooks': 'error',
