@@ -4208,7 +4208,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`),
     a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`).
     The Devices tables' Status is such a line of badges, a firing alert first, then the state and the
-    findings: at a 342px card a state, an alert and both findings are wider than the room the name
+    findings (Gateways' status line puts its alert first too): at a 342px card a state, an alert and both findings are wider than the room the name
     leaves, and the line has room for one badge and "and N more", which opens the device's drawer. A row's button (End, Revoke, Delete) takes no more height than a line of
     text, so a row with one is no taller than a row without. A cell takes two lines only where it takes
     them in every row: a time's date then its time, Gateways' status then its heartbeat, a Backups
