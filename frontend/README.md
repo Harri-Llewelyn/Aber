@@ -1819,9 +1819,11 @@ each refusal. `npm run dev` sends no policy, and nor does the image without the 
   names stay the same (the icons, the 3D decoders). An upgrade is seen on the next load. `/config.js`
   keeps its `no-store`.
 
-The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It is now 312 kB in
-2.9 s, and help's 263 kB follow in the background. `test-harness/frontend-delivery.mjs` checks
-each rule above through the ingress, in CI's stack job.
+The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It is now about
+314 kB, gzipped as nginx sends it: 282 kB for the page, the entry chunk, the dashboard's chunk that
+`main.jsx` imports, the chunks those import and their styles, and 32 kB for the Latin face of the
+text font. Help's 277 kB follow in the background. `test-harness/frontend-delivery.mjs` checks each
+rule above through the ingress, in CI's stack job.
 
 ### A page whose file has gone offers Reload
 
@@ -3776,7 +3778,7 @@ to one file of its own, `assets/help-<hash>.json`, named by its content, so a re
 no help sends none. `prefetchHelp()` (`main.jsx`) fetches it once the browser is idle after the
 first page is drawn, and `JSON.parse` reads it, five times faster than the same data as a script.
 The trees then stay in memory for the page's life, so help opens with the server unreachable.
-nginx sends the file gzipped (263 kB) and the browser keeps it a year (*Configuration*, below).
+nginx sends the file gzipped (277 kB) and the browser keeps it a year (*Configuration*, below).
 
 - **Opened first**, the panel says *Loading help…*. If the trees did not arrive, it says so and
   offers **Try Again**; opening the panel again tries too. The titles, the drawer's title and a
