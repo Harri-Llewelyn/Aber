@@ -31,15 +31,16 @@ There is no Refresh button. Every change you make here reads the list again. To 
 - **Operator** reads the shopfloor and its live readings, and can propose changes and acknowledge an alert.
 - **Auditor** reads the Audit Trail, including who was given access.
 - **Click a person's row**, or press Enter on it, to open their drawer. Click the row again, or press Escape, to close it.
-- Every action for that person is in the drawer: **Change Name**, **Change Email**, **Change Role**, **Set New Password**, **End Sessions**, **Reset MFA**, **View in Audit Trail**, and **Remove Access** or **Restore Access**.
+- Every action for that person is in the drawer: **Change Name**, **Change Email**, **Change Role**, **Set New Password**, **End Sessions**, **Reset MFA**, **Remove Picture**, **View in Audit Trail**, and **Remove Access** or **Restore Access**.
 - **View in Audit Trail** opens the Audit Trail with **Changed by** set to that person. It lists every change they made, under any email address they had.
-- The drawer shows their email address, display name, role, status and last sign-in.
+- The drawer shows their picture, if they have one, then their email address, display name, role, status and last sign-in.
+- **Pictures.** Each person's picture shows before their name in the list, or their initials if they have none. A person chooses their own on their **Profile** page, and everyone who signs in sees it.
 - **Sessions**, in the drawer, counts their sign-ins: the dashboard in each browser, and each service such as Grafana. It says when one was last used.
 - Select **Show sessions**, under the count, to list them. Each row says where the session is: a browser and system, a program, or a service. It says when the session started and when it was last active. No address is shown.
 - **End**, on a row of that list, signs them out of that one session. A dialog asks first, naming the session and when it was last active. Select **End Session** to end it. Their other sessions stay signed in, so use it for a lost laptop.
 - **Remove Access** asks you to type the person's email address. Then it removes the person's role and blocks their sign-in. Their account stays, so the Audit Trail still names them.
 - **Restore Access** lets them sign in again, with the role they had.
-- **Remove Access also deletes the picture the person put on their account.** Nobody else could see it, and nobody needs it now. Restore Access brings them back with no picture. If the picture cannot be deleted, a message says so, and their sign-in is not blocked yet. Select **Remove Access** again to finish.
+- **Remove Access also deletes the picture the person put on their account.** Everyone who signs in could see it, and nobody needs it now. Restore Access brings them back with no picture. If the picture cannot be deleted, a message says so, and their sign-in is not blocked yet. Select **Remove Access** again to finish.
 - **Change Name** sets or changes a person's display name. Empty the box and select **Save Name** to remove it. Their email address does not change. A person can also set their own, on their **Profile** page.
 - A new name shows everywhere at once, even beside things the person did before. Approvals and Entities still show the email address the person had at the time.
 - **Change Role** lists the roles, starting on theirs. Choose another, and the dialog says what it lets them do. Nothing changes until you select **Change Role** in the dialog.
@@ -50,7 +51,8 @@ There is no Refresh button. Every change you make here reads the list again. To 
 - **Reset MFA** asks you to confirm. Then it removes every authenticator the person has added for [MFA](../guides/glossary.md#mfa-multi-factor-authentication), so their password alone signs them in. Use it when they have lost the phone or app that shows their codes.
 - Reset MFA leaves their sessions signed in. To sign them out as well, use **End Sessions**. They can add a new authenticator on their **Profile** page's **MFA** tab.
 - Each reset is recorded in the Audit Trail, with how many authenticators it removed. You cannot reset your own here: remove your authenticators on your **Profile** page's **MFA** tab.
-- **While Settings requires MFA**, every change on this page needs it: adding a person, a role, a password, ending sessions, Reset MFA, an app, a machine identity or a broker account. Add an authenticator on your **Profile** page first. Reading the page does not need it.
+- **Remove Picture** deletes the picture a person put on their account, for one that should not be there. It shows only while they have one. A dialog asks first. The Audit Trail records who removed it. They can upload another on their **Profile** page. You cannot remove your own here: remove it on your **Profile** page's **Account** tab.
+- **While Settings requires MFA**, every change on this page needs it: adding a person, a role, a password, ending sessions, Reset MFA, Remove Picture, an app, a machine identity or a broker account. Add an authenticator on your **Profile** page first. Reading the page does not need it.
 - Giving someone the Administrator or Shopfloor Manager role while MFA is required signs them out of Node-RED, Studio and the forge. Their next sign-in there asks for MFA.
 - **If the only Administrator loses their phone**, nobody can reset it here. Whoever runs the server can remove it with the site's secret key, as the [security model](../../docs/security-model.md#resetting-the-only-administrators-second-factor) shows. Keep two Administrators, so each can reset the other.
 - **Change Email** gives them a new address to sign in with. It works straight away. No email is sent to either address, so tell them yourself.

@@ -1165,6 +1165,32 @@ const apiMethods = {
   },
 
   /**
+   * Other people's pictures (0365): user id -> blob URL, or null for a person with none. One
+   * request signs every `<id>/avatar` asked for, and storage-api answers no link for a missing
+   * one; each picture there is fetched once and handed back as a blob URL, as a plan is, so the
+   * CSP's img-src stays as it is. A picture that cannot be fetched is none. Rejects only when the
+   * signing fails. The caller keeps and revokes the URLs.
+   */
+  pictureUrls: async (userIds) => {
+    const ids = [...new Set((userIds || []).filter(Boolean))];
+    if (ids.length === 0) return new Map();
+    const { data, error } = await supabase.storage.from(PICTURE_BUCKET).createSignedUrls(ids.map(picturePath), 60);
+    if (error) throw new Error(error.message || 'Could not read pictures');
+    const signed = new Map((data || []).map(d => [d.path, d.signedUrl]));
+    return new Map(await Promise.all(ids.map(async (id) => {
+      const url = signed.get(picturePath(id));
+      if (!url) return [id, null];
+      try {
+        const res = await fetch(withApiKey(url));
+        if (!res.ok) return [id, null];
+        return [id, URL.createObjectURL(await res.blob())];
+      } catch {
+        return [id, null];
+      }
+    })));
+  },
+
+  /**
    * Make `blob` (from shrinkPicture()) the person's own picture, replacing any they had: the
    * object first, then set_own_picture() records it. Resolves to a blob URL of what was uploaded.
    * The sentence of a refusal is the error.
@@ -1292,6 +1318,12 @@ const apiMethods = {
    * the Audit Trail. Their sessions stay. Resolves to `{ user_id, factors_removed }`.
    */
   resetPersonMfa: (userId) => api.managePeople({ action: 'reset-mfa', user_id: userId }),
+
+  /**
+   * Remove Picture: delete the picture someone else put on their account, through manage-people,
+   * recorded in the Audit Trail. They may upload another. Resolves to `{ user_id, picture: null }`.
+   */
+  removePersonPicture: (userId) => api.managePeople({ action: 'remove-picture', user_id: userId }),
 
   /**
    * Give a person one of the four roles. The database refuses your own role, a person whose access

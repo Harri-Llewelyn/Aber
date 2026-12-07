@@ -25,6 +25,7 @@ import { ListFoot, countWords } from '../common/ListFoot'
 import { ExpandAllToggle } from '../common/ExpandAllToggle'
 import { GroupHeading } from '../common/GroupHeading'
 import { OverflowText } from '../common/OverflowText'
+import { PersonPicture } from '../common/PersonName'
 import { SegmentedControl } from '../common/SegmentedControl'
 import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { LoadingState } from '../common/LoadingState'
@@ -2009,7 +2010,7 @@ export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }
    * The drawer's User ID or Machine identity field: who it is, by name, and the id, which copies.
    * For a viewer who may open Access Control the name links to their row there, a removed person's
    * included; for anyone else it is text. A link and a copy cannot share one click, so the id is a
-   * chip of its own beside the name.
+   * chip of its own beside the name. A person's picture comes first; a machine identity has none.
    */
   const actorField = (event) => {
     const id = String(event.changed_by)
@@ -2021,6 +2022,7 @@ export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }
       label,
       value: (
         <div className="trail-actor-field">
+          {!machine && <PersonPicture id={id} name={name} />}
           {name && (to
             ? (
               <RouteLink

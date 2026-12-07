@@ -12,7 +12,7 @@ The settings for the whole site are on the **Settings** page, not here.
 
 - **Account** shows your picture, your email address and your role. Your email address is how you sign in, and it cannot be changed here. Only an Administrator can change your email address or your role, on **Access Control › People**. That is true for an Administrator too: another Administrator changes yours.
 - **Display name**, on the **Account** tab, is the name other people see you by. Type it, then select **Save**. To remove it, empty the box and select **Save**. **Your display name**, below, says where it shows.
-- **Picture**, the first row of the **Account** tab, puts a picture on your account control at the foot of the sidebar and in the account menu. Select **Choose Picture**, then pick a PNG, JPEG or WebP file of up to 10 MB. The row shows how it will look. Select **Save** to keep it, or **Discard** to drop it. **Remove** takes it off. **Your picture**, below, says who sees it.
+- **Picture**, the first row of the **Account** tab, puts a picture beside your name, for everyone who signs in to Aber to see. It is also on your account control at the foot of the sidebar and in the account menu. Select **Choose Picture**, then pick a PNG, JPEG or WebP file of up to 10 MB. The row shows how it will look. Select **Save** to keep it, or **Discard** to drop it. **Remove** takes it off. **Your picture**, below, says who sees it.
 - **Change Password**, on the **Password** row, opens a dialog. Give your current password, then the new one twice. The new one needs at least 12 characters. Your other sessions are signed out. The session you are using stays open.
 - **Copy Token**, on the **Access token** row, copies your access token. The page never shows the token itself. The row shows the time it stops working. **Calling the API as yourself**, below, says where to paste it.
 - **Copy Key**, on the **Publishable key** row, copies the site's publishable key. Some tools ask for it beside your token. It is public: every browser that opens the dashboard is given it.
@@ -79,14 +79,16 @@ Your display name is shown first wherever you appear. Your email address stays t
 
 ## Your picture
 
-Your picture shows at a glance whose session is open. That helps on a shared PC, even with the sidebar collapsed.
+Your picture shows at a glance whose session is open. That helps on a shared PC, even with the sidebar collapsed. Beside your name, it shows at a glance who did what.
 
-- **Only you see it.** It shows on your account control at the foot of the sidebar, in the account menu, and on this page. It does not show on People, Approvals, the Audit Trail or any other page. An Administrator cannot see it either.
-- **Without a picture,** the control shows the initials of your display name. Without a display name, it shows the person icon.
+- **Everyone who signs in to Aber sees it.** It shows beside your name on **Access Control › People**, on **Approvals** beside a change you proposed or decided, and in the **Audit Trail** beside a change you made. It is also on your account control at the foot of the sidebar, in the account menu, and on this page. Choose one you are happy for everyone to see.
+- **It never takes the place of your name.** Your name and email address always show beside it.
+- **Without a picture,** your initials show instead, from your display name. Without a display name, the person icon shows.
 - **It is shrunk before it is uploaded.** The page keeps the middle square of the picture and makes it 256 by 256 pixels. A phone photo of several megabytes uploads as a few tens of kilobytes.
 - **Only the picture is uploaded.** A camera or phone stores other details in a photo, such as where it was taken. Those are left behind.
 - **Nothing outside the site is asked for a picture.** Aber does not use Gravatar or any similar service.
 - **Older backups keep a picture you replaced or removed** until they are deleted in turn. The site's backups copy every stored file.
+- **An Administrator can remove it** with **Remove Picture**, on **Access Control › People**. The Audit Trail records who removed it. You can upload another.
 - **If an Administrator removes your access,** your picture is deleted. If your access is restored, you come back with no picture.
 
 ## Desktop notifications

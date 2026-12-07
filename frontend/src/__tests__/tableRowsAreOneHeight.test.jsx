@@ -53,12 +53,15 @@ const labelOf = (th) => th.textContent.trim()
 /** The body rows, a group row (which spans every column) left out. */
 const bodyRows = (table) => [...table.querySelectorAll('tbody tr')].filter(tr => ![...tr.children].some(td => td.colSpan > 1))
 
-/** A name cell as the rule draws it: `fit-name`, its first line the name, cut and sliding. */
+/**
+ * A name cell as the rule draws it: `fit-name`, its first line the name, cut and sliding. A person's
+ * picture (PersonPicture) may come before the name, outside the cut.
+ */
 function expectCutName(cell, what) {
   expect(cell, what).toHaveClass('fit-name')
   const line = cell.querySelector(':scope > .fit-name-line')
   expect(line, `${what}: the name is not on a .fit-name-line`).toBeTruthy()
-  const name = line.firstElementChild
+  const name = [...line.children].find(el => !el.classList.contains('person-picture'))
   const cut = name.classList.contains('overflow-text') ? name : name.querySelector('.overflow-text')
   expect(cut, `${what}: "${name.textContent}" is not cut to one line`).toBeTruthy()
   expect(cut.textContent.trim().length).toBeGreaterThan(0)

@@ -2,23 +2,25 @@ import React, { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { api } from '../../api'
 import { studioEnabled } from '../../config'
+import { AccountAvatar } from '../common/AccountAvatar'
 import { Badge } from '../common/Badge'
 import { Callout } from '../common/Callout'
 import { ClearFilters } from '../common/ClearFilters'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { EmptyState } from '../common/EmptyState'
 import {
-  IconArchive, IconChevronDown, IconChevronUp, IconHistory, IconInbox, IconLock, IconLogOut, IconPencil, IconPlus,
+  IconArchive, IconChevronDown, IconChevronUp, IconHistory, IconImage, IconInbox, IconLock, IconLogOut, IconPencil, IconPlus,
   IconRefreshCw, IconScan, IconShieldAlert, IconShieldCheck, IconTrash, IconUser,
 } from '../common/Icons'
 import { LoadingState } from '../common/LoadingState'
 import { OverflowText } from '../common/OverflowText'
-import { PersonName } from '../common/PersonName'
+import { PersonName, PersonPicture } from '../common/PersonName'
 import { RouteLink } from '../common/RouteLink'
 import { SearchInput } from '../common/SearchInput'
 import { SessionsTable } from '../common/SessionsTable'
 import { useUrlList, useUrlState } from '../../hooks/useUrlState'
 import { useArrivalSelection } from '../../hooks/useArrivalSelection'
+import { forgetPersonPicture, usePersonPicture } from '../../hooks/usePersonPicture'
 import { FilterDropdown } from '../common/FilterChecklist'
 import { applyFacets } from '../../utils/listFilters'
 import { useSortableRows } from '../../hooks/useTableSort'
@@ -113,7 +115,7 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [adding, setAdding] = useState(false)
-  // { act: 'remove' | 'restore' | 'password' | 'sessions' | 'mfa', person } while the confirmation
+  // { act: 'remove' | 'restore' | 'password' | 'sessions' | 'mfa' | 'picture', person } while the confirmation
   // is open, or { act: 'session', person, session } for one session from the drawer's list.
   const [confirming, setConfirming] = useState(null)
   // { email, password } while a new password is on screen; gone when its dialog closes.
@@ -142,6 +144,8 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
     allowed: loading ? null : (value) => !!personFor(people, value),
   })
   const selected = useMemo(() => personFor(people, openPerson), [people, openPerson])
+  // The open person's picture, shown large in their drawer for Remove Picture; null with none.
+  const selectedPicture = usePersonPicture(selected?.user_id || null)
   // A link by address is rewritten to the id once the list is in. The setter replaces the entry,
   // so Back does not return to the address.
   useEffect(() => {
@@ -240,6 +244,8 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
     try {
       if (act === 'remove') {
         await api.removePersonAccess(person.user_id)
+        // Remove Access deletes their picture too.
+        forgetPersonPicture(person.user_id)
         showToast?.(`${personLabel(person)} can no longer sign in`, 'success', { to: personUrl(person.user_id, true) })
       } else if (act === 'password') {
         const result = await api.managePeople({ action: 'set-password', user_id: person.user_id })
@@ -261,6 +267,10 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
           'success',
           { to: personUrl(person.user_id, accessRemoved(person)) }
         )
+      } else if (act === 'picture') {
+        await api.removePersonPicture(person.user_id)
+        forgetPersonPicture(person.user_id)
+        showToast?.(`${personLabel(person)}'s picture is removed`, 'success', { to: personUrl(person.user_id, accessRemoved(person)) })
       } else if (act === 'mfa') {
         const { factors_removed: removed } = await api.resetPersonMfa(person.user_id)
         showToast?.(
@@ -321,6 +331,12 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
           list?.error && { id: 'sessions', tone: 'danger', text: `Their sessions could not be read: ${list.error}` },
         ] : []}
         fields={p ? [
+          // Large enough to judge, for Remove Picture; a person with none has no row.
+          ...(selectedPicture ? [{
+            label: 'Picture',
+            value: <span className="person-drawer-picture"><AccountAvatar pictureUrl={selectedPicture} displayName={p.display_name} /></span>,
+            help: 'Everyone who signs in to Aber sees it beside their name. They chose it on their Profile page.',
+          }] : []),
           { label: 'Email', value: p.email, full: true },
           { label: 'Display name', value: p.display_name || '' },
           { label: 'Role', value: personRoleLabel(p.role) },
@@ -435,6 +451,15 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
             title: isSelf
               ? "You cannot reset your own MFA here. Remove your authenticators on your Profile page's MFA tab."
               : 'Remove their MFA, for someone who has lost their authenticator. Their password alone signs them in until they set it up again.',
+          },
+          // Offered only while they have a picture. Your own is removed on Profile.
+          selectedPicture && {
+            label: 'Remove Picture', icon: <IconImage size={13} />,
+            onClick: () => setConfirming({ act: 'picture', person: p }),
+            disabled: isSelf,
+            title: isSelf
+              ? "You cannot remove your own picture here. Remove it on your Profile page's Account tab."
+              : 'Delete the picture on their account, which everyone who signs in sees. They can upload another.',
           },
           // Withheld from a reader who may not open the Audit Trail, as every drawer's View in Audit Trail is.
           canReadTrail && {
@@ -569,11 +594,13 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
                     }}
                     tabIndex={0}
                   >
-                    <td className="fit-name">
+                    <td className="fit-name fit-name-pictured">
                       {/* The name, then the email under it, each a line cut and sliding: two people
                           can share a name, so the email stays in view. With no name, the email is
-                          the first line, and the second is kept empty while any row has one. */}
+                          the first line, and the second is kept empty while any row has one. Their
+                          picture, or initials, sits before the name, outside the cut line. */}
                       <div className="fit-name-line">
+                        <PersonPicture id={p.user_id} name={p.display_name} />
                         <OverflowText><PersonName name={p.display_name} email={p.display_name ? null : p.email} id={p.user_id} /></OverflowText>
                         {isSelf && <Badge size="sm" className="badge-follow" title="The account you are signed in with">YOU</Badge>}
                       </div>
@@ -702,6 +729,24 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
           )}
           confirmLabel="End Sessions"
           pendingLabel="Ending…"
+          onConfirm={confirmAct}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
+
+      {confirming?.act === 'picture' && (
+        <ConfirmModal
+          title="Remove Picture"
+          subject={personLabel(confirming.person)}
+          icon={<IconTrash size={18} />}
+          message={(
+            <>
+              The picture on their account is deleted, and nobody sees it any more. They can upload
+              another on their Profile page. The Audit Trail records that you removed it.
+            </>
+          )}
+          confirmLabel="Remove Picture"
+          pendingLabel="Removing…"
           onConfirm={confirmAct}
           onCancel={() => setConfirming(null)}
         />
