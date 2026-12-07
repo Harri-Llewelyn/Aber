@@ -62,7 +62,8 @@ DEV_A = "a4d17364-1000-4000-8000-000000000001"
 DEV_B = "b4d17364-1000-4000-8000-000000000002"
 DEV_C = "c4d17364-1000-4000-8000-000000000003"
 METRIC = "Test_0364/Spindle_Temperature"
-HOLD = "public.automation_hold(%s::jsonb, %s::jsonb, %s::interval)"
+HOLD = ("SELECT pair, started_at, fired_at, ended_at FROM public.automation_hold(%s::jsonb, %s::jsonb, %s::interval) "
+        "ORDER BY pair, started_at;")
 
 # A second trigger type with a past read of its own: it fires while a metric's value equals a number.
 EQUAL_TYPE = """
@@ -218,8 +219,7 @@ class Base(unittest.TestCase):
 
     def hold(self, pairs, steps, every=None):
         self.owner()
-        self.cur.execute(f"SELECT pair, started_at, fired_at, ended_at FROM {HOLD} ORDER BY pair, started_at;",
-                         (Json(pairs), Json(steps), every))
+        self.cur.execute(HOLD, (Json(pairs), Json(steps), every))
         return self.cur.fetchall()
 
     def assertRefused(self, code, fn, *args, **kwargs):
@@ -631,10 +631,10 @@ class TheResult(Historian):
     def test_a_backtest_writes_nothing(self):
         self.publish(DEV_A, SERIES)
         self.apply(automation())
-        tables = ("platform_alerts", "automation_trigger_states", "automations", "automation_triggers", "audit_trail",
-                  "notification_deliveries")
+        counts = ("SELECT (SELECT count(*) FROM public.platform_alerts), (SELECT count(*) FROM public.automation_trigger_states), "
+                  "(SELECT count(*) FROM public.automations), (SELECT count(*) FROM public.automation_triggers), "
+                  "(SELECT count(*) FROM public.audit_trail), (SELECT count(*) FROM public.notification_deliveries);")
         self.owner()
-        counts = "SELECT " + ", ".join(f"(SELECT count(*) FROM public.{t})" for t in tables) + ";"
         self.cur.execute(counts)
         before = self.cur.fetchone()
         result = self.backtest(automation(), self.at(1), self.at(62))
