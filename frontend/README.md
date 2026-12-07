@@ -3754,7 +3754,9 @@ it, a search box, then **Back** and **Home**, two equal buttons sharing one row.
 pair of actions (`.context-buttons`, each a `.context-action`), kept two to a row at every width.
 A view is the page's help, a file at a heading, Home, or the search results (`HelpBrowser.jsx`).
 Back steps through the panel's own history, not the browser's: the panel is not a route. A view
-Back returns to gets its scroll position back. On the first view Back is greyed and
+Back returns to gets its scroll position back. A view sent to a heading is scrolled to it again once
+`document.fonts` is ready, unless the reader has scrolled since: text drawn before the web fonts
+arrive reflows when they do, and moves the heading. On the first view Back is greyed and
 `aria-disabled`, as the Audit Trail drawer's step buttons are, so its tooltip, "Nothing to go back to
 yet", shows to the pointer and the keyboard. Closing the panel forgets the history, so the top
 bar's **?** always starts on the page's help.
