@@ -210,6 +210,9 @@ const planCoordFrom = (v) => {
   return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
 };
 
+/** How many people the Apps table names for each app: the most chips a one-line column shows (TagList). */
+export const APP_PEOPLE_SHOWN = 6;
+
 export const TELEMETRY_PAGE_SIZE = 500;
 // The most rows one telemetry route asks for. A page is read through telemetry_page() (0315), so the
 // historian sends that page and the rows before it, not every row inside the time bound.
@@ -2604,12 +2607,23 @@ const apiMethods = {
   /**
    * Every app not removed, Aber's own first: `{ id, client_name, registration_type,
    * part_of_stack, client_type, redirect_uris, client_uri, created_at, people_allowing }` from
-   * `list_apps()`. Administrator only.
+   * `list_apps()`, and `people_shown`, the first APP_PEOPLE_SHOWN people who allow it, `{ user_id,
+   * email, display_name }` from `list_app_people()` (0366), newest approval first, read in the same
+   * go. `people_shown` is undefined when they could not be read, so the count stands alone.
+   * Administrator only.
    */
   listApps: async () => {
-    const { data, error } = await supabase.rpc('list_apps');
-    if (error) throw new Error(error.message || 'Could not list the apps');
-    return data || [];
+    const [apps, people] = await Promise.all([
+      supabase.rpc('list_apps'),
+      supabase.rpc('list_app_people', { p_most: APP_PEOPLE_SHOWN }),
+    ]);
+    if (apps.error) throw new Error(apps.error.message || 'Could not list the apps');
+    const shown = new Map();
+    for (const p of (people.error ? [] : people.data || [])) {
+      if (!shown.has(p.client_id)) shown.set(p.client_id, []);
+      shown.get(p.client_id).push({ user_id: p.user_id, email: p.email, display_name: p.display_name });
+    }
+    return (apps.data || []).map(a => ({ ...a, people_shown: people.error ? undefined : shown.get(a.id) || [] }));
   },
 
   /**

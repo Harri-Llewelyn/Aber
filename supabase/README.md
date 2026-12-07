@@ -4115,6 +4115,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `issue_gateway_enrollment_token()` | `0312` | yes | Mints a gateway enrolment token |
 | `issue_notification_signing_key()` | `0248` | yes | Issues or rotates the webhook's signing key |
 | `keep_gateway_credential()` | `0196` | yes | Keeps a gateway's password |
+| `list_app_people()` | `0366` | no | A read: the Apps table's People column. |
 | `list_apps()` | `0217` | no | A read: the Apps tab. |
 | `list_machine_principals()` | `0001` | no | A read: Machine identities. |
 | `list_my_app_approvals()` | `0217` | no | A read: a person's own approvals. |
