@@ -1450,9 +1450,9 @@ already learns it (`utils/edgeNodeSettings.js`):
 - **The root certificate** from `/.well-known/aber/ca.pem` on the dashboard's own host, which
   `nginx.conf` serves when ingress TLS is on. It is offered as a download and an address to copy.
 
-The link to *Bringing your own edge node* is an `a[data-help]` naming `site/bring-your-own-edge-node`,
-whose `href` is the page on GitHub at the running release's tag, or `main` for a development build
-(`sourceRef()`). The help panel takes over such a click; without it, the link opens GitHub.
+The link to *Bringing your own edge node* is a `HelpLink` to `site/bring-your-own-edge-node`, as
+every link into help is: a plain click opens the help panel there, and a new tab opens the help
+window at `/help/site/bring-your-own-edge-node`, which reads offline.
 
 Saving a new Third-party gateway opens the dialog with `confirmFirst={false}`, which issues on open
 once, as the setup dialog does for a new Remote gateway: there is nothing yet to replace. The drawer
