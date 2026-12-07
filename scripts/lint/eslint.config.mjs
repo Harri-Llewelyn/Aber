@@ -11,7 +11,7 @@
  */
 
 // jsx-a11y's recommended rules are errors, but for those the dashboard still breaks, which warn,
-// with their options, until their findings are fixed or disabled with a reason. Make one an error
+// with their options, until their findings are fixed or disabled with a reason (#1873). Make one an error
 // by taking it off this list once it has no finding; docs/static-analysis.md lists them.
 export const A11Y_WARN = Object.freeze([
   'click-events-have-key-events', 'label-has-associated-control', 'no-autofocus',

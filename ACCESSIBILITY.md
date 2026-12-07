@@ -93,7 +93,7 @@ review keeps, not a check.
 - **Seven of jsx-a11y's rules only warn, and only the shared components run axe.** The dashboard
   still breaks those rules, for example with a focusable element that has no role, or a label tied
   to no field. No page's own test runs axe yet
-  ([#1813](https://github.com/Harri-Llewelyn/Aber/issues/1813)).
+  ([#1873](https://github.com/Harri-Llewelyn/Aber/issues/1873)).
 - **No review against WCAG 2.2 AA as a whole, and no screen-reader walkthrough on record**
   ([#1828](https://github.com/Harri-Llewelyn/Aber/issues/1828)).
 - **Some motion stays when the system asks for less:** a dialog's entrance, a drawer's widening and
