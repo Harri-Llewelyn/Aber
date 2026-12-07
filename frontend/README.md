@@ -1822,8 +1822,9 @@ each refusal. `npm run dev` sends no policy, and nor does the image without the 
 The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It is now about
 314 kB, gzipped as nginx sends it: 282 kB for the page, the entry chunk, the dashboard's chunk that
 `main.jsx` imports, the chunks those import and their styles, and 32 kB for the Latin face of the
-text font. Help's 277 kB follow in the background. `test-harness/frontend-delivery.mjs` checks each
-rule above through the ingress, in CI's stack job.
+text font. At *Slow 4G* the form shows in about 4.1 s, after three requests in turn: the page, the
+entry chunk, then the dashboard's chunk and its imports. Help's 277 kB follow once it is drawn.
+`test-harness/frontend-delivery.mjs` checks each rule above through the ingress, in CI's stack job.
 
 ### A page whose file has gone offers Reload
 
