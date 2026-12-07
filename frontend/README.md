@@ -3879,8 +3879,9 @@ devices and 2,000 tombstones, the records were in 250 to 310 ms after the last k
 - **From markup:** a plain click on any `<a data-help="site/install">` or
   `data-help="guides/glossary#quarantine"`, anywhere in the app, opens the panel there instead of
   following the link. `HelpPanel.jsx` takes it at the document. Give the link a real `href` as the
-  fallback; `HelpLink` (`components/common/HelpLink.jsx`) renders one, the file on GitHub at this
-  release. A Ctrl, Shift or middle click, and a file the bundle does not carry, follow the href.
+  fallback; `HelpLink` (`components/common/HelpLink.jsx`) renders one, the file's address in the help
+  window (`helpUrl(file, heading)`), which reads offline and in the dashboard's theme. A Ctrl, Shift or
+  middle click, and a file the bundle does not carry, follow the href.
 - **From inside a dialog**, by either route: a modal dialog makes the rest of the page inert, so the
   panel could be neither read nor reached. The help opens in a dialog of its own over that one,
   with the same search, Back and Home, and closing it returns to the dialog beneath.
