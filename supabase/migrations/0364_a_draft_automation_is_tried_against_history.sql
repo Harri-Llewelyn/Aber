@@ -837,7 +837,7 @@ BEGIN
          GROUP BY e.entity_id
       )
     SELECT jsonb_build_object(
-      'read', (SELECT count(DISTINCT o.pair) FROM o),
+      'read', (SELECT count(*) FROM pairs),
       'count', (SELECT count(*) FROM occ),
       'seconds', (SELECT coalesce(sum(occ.seconds), 0) FROM occ),
       'short', (SELECT count(*) FROM occ WHERE occ.stop IS NOT NULL AND occ.seconds < c_short),
