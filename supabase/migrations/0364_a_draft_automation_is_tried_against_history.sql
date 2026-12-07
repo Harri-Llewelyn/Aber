@@ -532,6 +532,7 @@ DECLARE
   v_since   timestamp with time zone;
   v_stale   text[];
   v_search  text[];
+  v_hourless text[];
   v_h_asset text[];
   v_h_at    timestamp with time zone[];
   v_h_value double precision[];
@@ -610,8 +611,12 @@ BEGIN
           FROM w l
          WHERE l.asset_id = ANY (v_stale);
       END IF;
-      SELECT coalesce(array_agg(s.asset_id), '{}'), min(coalesce(h.read_at + interval '1 hour', v_back))
-        INTO v_search, v_since
+      -- The devices with an hour search after the oldest of their newest hours; those with none, all 14
+      -- days, apart, so that one new device does not take the others' search back with it.
+      SELECT coalesce(array_agg(s.asset_id) FILTER (WHERE h.read_at IS NOT NULL), '{}'),
+             coalesce(array_agg(s.asset_id) FILTER (WHERE h.read_at IS NULL), '{}'),
+             min(h.read_at) + interval '1 hour'
+        INTO v_search, v_hourless, v_since
         FROM unnest(v_stale) AS s(asset_id)
         LEFT JOIN unnest(v_h_asset, v_h_at) AS h(asset_id, read_at) ON h.asset_id = s.asset_id
        WHERE NOT EXISTS (SELECT 1 FROM unnest(v_l_asset, v_l_at) AS l(asset_id, read_at)
@@ -623,6 +628,17 @@ BEGIN
                   FROM timescale.telemetry_1m y
                  WHERE y.metric_name = v_metric.name AND y.asset_id = ANY (v_search)
                    AND y.bucket >= v_since AND y.bucket < v_lo
+                   AND y.last_double IS NOT NULL AND y.last_double <> 'NaN'::double precision
+                 GROUP BY y.asset_id) x;
+      END IF;
+      IF cardinality(v_hourless) > 0 THEN
+        SELECT v_s_asset || coalesce(array_agg(x.asset_id), '{}'), v_s_at || coalesce(array_agg(x.read_at), '{}'),
+               v_s_value || coalesce(array_agg(x.last_double), '{}')
+          INTO v_s_asset, v_s_at, v_s_value
+          FROM (SELECT y.asset_id, max(y.bucket) AS read_at, (array_agg(y.last_double ORDER BY y.bucket DESC))[1] AS last_double
+                  FROM timescale.telemetry_1m y
+                 WHERE y.metric_name = v_metric.name AND y.asset_id = ANY (v_hourless)
+                   AND y.bucket >= v_back AND y.bucket < v_lo
                    AND y.last_double IS NOT NULL AND y.last_double <> 'NaN'::double precision
                  GROUP BY y.asset_id) x;
       END IF;
