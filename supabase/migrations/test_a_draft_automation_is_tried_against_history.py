@@ -249,10 +249,12 @@ class Historian(Base):
                 " n_rows bigint);")
         self.readings = {}
 
-    def publish(self, device, series, metric=METRIC):
+    def publish(self, device, series, metric=METRIC, unrolled_from=None):
         """
         Readings, each (minute, seconds, value) after t0, into the minutes and the hours as the historian
-        rolls them up. The evaluator's reading at an instant is the newest before it (latest_at()).
+        rolls them up. The evaluator's reading at an instant is the newest before it (latest_at()). The
+        hours from the one holding `unrolled_from` on are left out, as a stop longer than the hourly
+        rollup's refresh reaches back leaves them.
         """
         self.owner()
         self.readings.setdefault((device, metric), []).extend(
@@ -270,6 +272,8 @@ class Historian(Base):
                 start = time - timedelta(seconds=time.timestamp() % width.total_seconds())
                 buckets.setdefault(start, []).append(value)
             for bucket, values in buckets.items():
+                if table == "telemetry_1h" and unrolled_from is not None                         and bucket + width > unrolled_from:
+                    continue
                 self.cur.execute(
                     f"INSERT INTO timescale.{table} (bucket, asset_id, metric_name, sum_double, n_double, min_double,"
                     " max_double, last_double, n_rows) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s);",
@@ -443,6 +447,49 @@ class TheEvaluatorAndTheBacktestAgree(Historian):
                "triggers": [{"trigger": "test_equal", "device": [DEV_A, DEV_B], "metric": METRIC, "equals": 99, "for": "2m"}],
                "actions": [{"action": "alert", "severity": "info"}]}
         self.agree(doc)
+
+
+# ---------------------------------------------------------------------------------------------------
+# The value carried in
+# ---------------------------------------------------------------------------------------------------
+class TheValueCarriedIn(Historian):
+    """
+    The window starts from the newest reading before it, as a run at its first minute reads it, even
+    where the hourly rollup lacks its last hours: a stop longer than the refresh reaches back leaves
+    them unrolled for good, while the minutes and the raw readings hold them.
+    """
+
+    def setUp(self):
+        super().setUp()
+        # A: above 80 until 300 minutes before t0, then 70 for 50 minutes, and the hours from then on
+        # never rolled up, so the newest hour says 90. B: 95 only in hours never rolled up, so it has
+        # no hour at all. Both silent until the window has begun.
+        self.publish(DEV_A, [(m, 30, 90) for m in range(-400, -300)] + [(m, 30, 70) for m in range(-300, -250)],
+                     unrolled_from=self.at(-300))
+        self.publish(DEV_B, [(m, 30, 95) for m in range(-280, -250)], unrolled_from=self.at(-280))
+        self.cur.execute("SELECT count(*) FROM timescale.telemetry_1h WHERE asset_id = %s;", (self.sparkplug[DEV_B],))
+        self.assertEqual(self.cur.fetchone()[0], 0, "B's readings are in no hour")
+
+    def agree(self, first=1, last=61):
+        document = automation("carried", triggers=[trigger([DEV_A, DEV_B])])
+        self.apply(document)
+        evaluated = self.evaluator_occurrences("carried", first, last, devices=(DEV_A, DEV_B))
+        tried, result = self.backtest_occurrences(document, first, last)
+        self.assertEqual(tried, evaluated, "the backtest's occurrences are the evaluator's")
+        return evaluated, result
+
+    def test_a_device_that_reads_again_in_the_window_starts_from_its_newest_minute(self):
+        self.publish(DEV_A, [(m, 30, 70) for m in range(30, 62)], unrolled_from=self.at(-300))
+        self.publish(DEV_B, [(m, 30, 70) for m in range(30, 62)], unrolled_from=self.at(-280))
+        evaluated, result = self.agree()
+        self.assertEqual(evaluated, [(DEV_B, self.at(6), self.at(31))],
+                         "A starts from 70, not its newest hour's 90; B from 95, though no hour holds it")
+        self.assertEqual(result["occurrences"][0]["value"], 95)
+
+    def test_a_device_still_silent_starts_from_its_latest_reading(self):
+        evaluated, result = self.agree()
+        self.assertEqual(evaluated, [(DEV_B, self.at(6), None)], "A starts from 70 and B from 95, to the end")
+        self.assertEqual(result["still_firing"], 1)
 
 
 # ---------------------------------------------------------------------------------------------------

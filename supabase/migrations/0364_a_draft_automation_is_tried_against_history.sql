@@ -507,12 +507,12 @@ COMMENT ON FUNCTION public.evaluate_automations(timestamp with time zone) IS
 -- -------------------------------------------------------------------------------------------------
 -- Each pair at every instant of a window, p_from to p_to, whole minutes: the value an instant judges is
 -- the last of the minute that ends at it, carried forward through quiet minutes as telemetry_gapfill()
--- carries it, and carried in from before the window: the newest minute in the hour before, else the
--- newest hour of the 14 days before, the raw readings the live read sees by default. A row for each
+-- carries it. The value carried in is the newest reading before the window within 14 days, the raw
+-- readings the live read sees by default, as a run at p_from would have read it. A row for each
 -- instant a pair's value is new, and one at p_from for the value carried in. `brushed` is a value the
 -- minute held that breached when its last did not: its maximum for `above`, its minimum for `below`.
--- One remote query of the minutes and one of the hours for each metric; NULL and NaN are no reading.
--- A derived metric's value at a run is computed over the hour before it, which the minutes do not hold.
+-- Each metric asks the historian for its hours, then its minutes; NULL and NaN are no reading. A
+-- derived metric's value at a run is computed over the hour before it, which the minutes do not hold.
 CREATE OR REPLACE FUNCTION public.threshold_trigger_past_read(p_triggers jsonb, p_from timestamp with time zone,
                                                               p_to timestamp with time zone)
 RETURNS TABLE (trigger_id uuid, entity_id uuid, metric_name text, instant timestamp with time zone,
@@ -522,11 +522,25 @@ RETURNS TABLE (trigger_id uuid, entity_id uuid, metric_name text, instant timest
     AS $$
 DECLARE
   c_carried CONSTANT interval := interval '14 days';
+  -- As the live read: a metric's latest readings on this many devices or more are read whole.
+  c_whole   CONSTANT integer := 150;
   v_metric  record;
   v_first   timestamp with time zone;
   v_last    timestamp with time zone;
   v_lo      timestamp with time zone;
   v_back    timestamp with time zone;
+  v_since   timestamp with time zone;
+  v_stale   text[];
+  v_search  text[];
+  v_h_asset text[];
+  v_h_at    timestamp with time zone[];
+  v_h_value double precision[];
+  v_l_asset text[];
+  v_l_at    timestamp with time zone[];
+  v_l_value double precision[];
+  v_s_asset text[];
+  v_s_at    timestamp with time zone[];
+  v_s_value double precision[];
 BEGIN
   IF p_from IS NULL OR p_to IS NULL OR p_to < p_from
      OR date_bin(interval '1 minute', p_from, timestamptz 'epoch') <> p_from
@@ -559,6 +573,60 @@ BEGIN
       RAISE EXCEPTION '`%` is a derived metric: its value at a run is computed from the hour before, and a backtest reads the minutes of a measured metric.', v_metric.name
         USING ERRCODE = 'feature_not_supported', DETAIL = v_metric.first_trigger;
     END IF;
+    -- Each device's newest hour before the minutes.
+    SELECT coalesce(array_agg(x.asset_id), '{}'), coalesce(array_agg(x.read_at), '{}'), coalesce(array_agg(x.last_double), '{}')
+      INTO v_h_asset, v_h_at, v_h_value
+      FROM (SELECT y.asset_id, max(y.bucket) AS read_at, (array_agg(y.last_double ORDER BY y.bucket DESC))[1] AS last_double
+              FROM timescale.telemetry_1h y
+             WHERE y.metric_name = v_metric.name AND y.asset_id = ANY (v_metric.assets)
+               AND y.bucket >= v_back AND y.bucket < v_lo
+               AND y.last_double IS NOT NULL AND y.last_double <> 'NaN'::double precision
+             GROUP BY y.asset_id) x;
+    -- A device whose hours stop short of the minutes was silent, or its last hours were never rolled up:
+    -- a stop longer than the rollup's refresh reaches back leaves them so for good. Its latest reading,
+    -- if older than the minutes, is the newest; else the newest minute since its newest hour is.
+    v_l_asset := '{}';
+    v_l_at := '{}';
+    v_l_value := '{}';
+    v_s_asset := '{}';
+    v_s_at := '{}';
+    v_s_value := '{}';
+    SELECT coalesce(array_agg(a.asset_id), '{}') INTO v_stale
+      FROM unnest(v_metric.assets) AS a(asset_id)
+     WHERE NOT EXISTS (SELECT 1 FROM unnest(v_h_asset, v_h_at) AS h(asset_id, read_at)
+                        WHERE h.asset_id = a.asset_id AND h.read_at >= v_lo - interval '1 hour');
+    IF cardinality(v_stale) > 0 THEN
+      IF cardinality(v_stale) < c_whole THEN
+        SELECT coalesce(array_agg(l.asset_id), '{}'), coalesce(array_agg(l."time"), '{}'), coalesce(array_agg(l.val_double), '{}')
+          INTO v_l_asset, v_l_at, v_l_value
+          FROM timescale.telemetry_latest l
+         WHERE l.metric_name = v_metric.name AND l.asset_id = ANY (v_stale);
+      ELSE
+        WITH w AS MATERIALIZED (
+          SELECT x.asset_id, x."time", x.val_double FROM timescale.telemetry_latest x WHERE x.metric_name = v_metric.name
+        )
+        SELECT coalesce(array_agg(l.asset_id), '{}'), coalesce(array_agg(l."time"), '{}'), coalesce(array_agg(l.val_double), '{}')
+          INTO v_l_asset, v_l_at, v_l_value
+          FROM w l
+         WHERE l.asset_id = ANY (v_stale);
+      END IF;
+      SELECT coalesce(array_agg(s.asset_id), '{}'), min(coalesce(h.read_at + interval '1 hour', v_back))
+        INTO v_search, v_since
+        FROM unnest(v_stale) AS s(asset_id)
+        LEFT JOIN unnest(v_h_asset, v_h_at) AS h(asset_id, read_at) ON h.asset_id = s.asset_id
+       WHERE NOT EXISTS (SELECT 1 FROM unnest(v_l_asset, v_l_at) AS l(asset_id, read_at)
+                          WHERE l.asset_id = s.asset_id AND l.read_at < v_lo);
+      IF cardinality(v_search) > 0 THEN
+        SELECT coalesce(array_agg(x.asset_id), '{}'), coalesce(array_agg(x.read_at), '{}'), coalesce(array_agg(x.last_double), '{}')
+          INTO v_s_asset, v_s_at, v_s_value
+          FROM (SELECT y.asset_id, max(y.bucket) AS read_at, (array_agg(y.last_double ORDER BY y.bucket DESC))[1] AS last_double
+                  FROM timescale.telemetry_1m y
+                 WHERE y.metric_name = v_metric.name AND y.asset_id = ANY (v_search)
+                   AND y.bucket >= v_since AND y.bucket < v_lo
+                   AND y.last_double IS NOT NULL AND y.last_double <> 'NaN'::double precision
+                 GROUP BY y.asset_id) x;
+      END IF;
+    END IF;
     RETURN QUERY
     WITH m AS MATERIALIZED (
       SELECT x.asset_id, x.bucket, x.last_double, x.min_double, x.max_double
@@ -567,20 +635,18 @@ BEGIN
          AND x.bucket >= v_lo AND x.bucket <= v_last
          AND x.last_double IS NOT NULL AND x.last_double <> 'NaN'::double precision
     ),
-    h AS MATERIALIZED (
-      SELECT x.asset_id, (array_agg(x.last_double ORDER BY x.bucket DESC))[1] AS last_double
-        FROM timescale.telemetry_1h x
-       WHERE x.metric_name = v_metric.name AND x.asset_id = ANY (v_metric.assets)
-         AND x.bucket >= v_back AND x.bucket < v_lo
-         AND x.last_double IS NOT NULL AND x.last_double <> 'NaN'::double precision
-       GROUP BY x.asset_id
-    ),
     carried AS (
       SELECT DISTINCT ON (y.asset_id) y.asset_id, y.last_double
-        FROM (SELECT m.asset_id, m.bucket, m.last_double FROM m WHERE m.bucket < v_first
+        FROM (SELECT m.asset_id, m.bucket AS read_at, m.last_double FROM m WHERE m.bucket < v_first
               UNION ALL
-              SELECT h.asset_id, timestamptz '-infinity', h.last_double FROM h) y
-       ORDER BY y.asset_id, y.bucket DESC
+              SELECT h.asset_id, h.read_at, h.last_double FROM unnest(v_h_asset, v_h_at, v_h_value) AS h(asset_id, read_at, last_double)
+              UNION ALL
+              SELECT f.asset_id, f.read_at, f.last_double FROM unnest(v_s_asset, v_s_at, v_s_value) AS f(asset_id, read_at, last_double)
+              UNION ALL
+              SELECT l.asset_id, l.read_at, l.last_double FROM unnest(v_l_asset, v_l_at, v_l_value) AS l(asset_id, read_at, last_double)
+               WHERE l.read_at < v_lo AND l.read_at >= v_back
+                 AND l.last_double IS NOT NULL AND l.last_double <> 'NaN'::double precision) y
+       ORDER BY y.asset_id, y.read_at DESC
     ),
     o AS (
       SELECT m.asset_id, m.bucket + interval '1 minute' AS instant, m.last_double, m.min_double, m.max_double
@@ -612,7 +678,7 @@ REVOKE ALL ON FUNCTION public.threshold_trigger_past_read(jsonb, timestamp with 
 COMMENT ON FUNCTION public.threshold_trigger_past_read(jsonb, timestamp with time zone, timestamp with time zone) IS
   'The `threshold` trigger''s past read: for each trigger given, at every whole minute from p_from to p_to, '
   'the value its device''s metric had, the last of the minute ending then, carried through quiet minutes '
-  'and into the window, whether it breached, the comparison and threshold judged against, and a value the '
+  'and into the window from the newest reading before it within 14 days, whether it breached, the comparison and threshold judged against, and a value the '
   'minute held that breached when its last did not. A row where the value is new, and one at p_from. A '
   'derived metric is refused (feature_not_supported, with a trigger''s id as the detail) (0364).';
 
