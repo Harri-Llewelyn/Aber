@@ -69,7 +69,9 @@ COMMENT ON COLUMN public.vda5050_vocabulary.seed_release IS
 -- -------------------------------------------------------------------------------------------------
 -- The release a scope holds is any of its rows': they share one, but in the statement that brings a later
 -- release in, whose own rows are the later. An UPDATE that keeps a row's release names no release, as a
--- released block's upsert and a released UPDATE do, so it writes only a row of the first release.
+-- released block's upsert and a released UPDATE do, so it writes only a row of the first release. One
+-- function serves the six tables, so NEW's companion_spec is read through to_jsonb(): a field the other
+-- five lack is refused when the body is checked against them.
 CREATE OR REPLACE FUNCTION public.vocabulary_row_as_released() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path TO 'public', 'pg_catalog'
@@ -86,7 +88,7 @@ BEGIN
     CASE TG_TABLE_NAME
         WHEN 'opcua_vocabulary' THEN
             SELECT v.seed_release INTO v_held FROM public.opcua_vocabulary v
-             WHERE v.companion_spec = NEW.companion_spec LIMIT 1;
+             WHERE v.companion_spec = to_jsonb(NEW) ->> 'companion_spec' LIMIT 1;
         WHEN 'mtconnect_vocabulary' THEN
             SELECT v.seed_release INTO v_held FROM public.mtconnect_vocabulary v LIMIT 1;
         WHEN 'iso22400_vocabulary' THEN
