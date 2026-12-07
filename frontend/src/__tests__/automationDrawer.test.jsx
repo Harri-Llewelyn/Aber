@@ -161,6 +161,14 @@ describe('the drawer', () => {
     expect(fieldOf('Last Fired')).toHaveTextContent('1h ago')
   })
 
+  it('says Site-wide where a trigger names no device, as the device page does', async () => {
+    const siteWide = { ...stored, triggers: [{ trigger: 'threshold', metric: 'Spindle/BEARING_TEMPERATURE', above: 80 }] }
+    api.readAutomations.mockResolvedValue(listed({ automation: siteWide }))
+    await show()
+    expect(fieldOf('Applies To')).toHaveTextContent('Site-wide')
+    expect(within(fieldOf('Applies To')).queryByRole('link')).toBeNull()
+  })
+
   it('lists what it is firing now, a row an alert, with its severity, device and metric', async () => {
     await show()
     const firing = inDrawer().getByRole('region', { name: 'Firing now' })

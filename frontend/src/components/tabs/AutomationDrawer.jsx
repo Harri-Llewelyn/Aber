@@ -7,7 +7,7 @@ import { RouteLink } from '../common/RouteLink'
 import { IconBell, IconBellOff, IconClipboardList, IconDownload, IconHistory, IconPencil, IconTrash, IconZap } from '../common/Icons'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { automationsUrl, deviceUrl, trailUrl } from '../../routes'
-import { AUTOMATION_WRITE_TITLE, fingerprintParts, triggerDevices, triggerWords } from '../../utils/automations'
+import { APPLIES_BECAUSE, AUTOMATION_WRITE_TITLE, fingerprintParts, triggerDevices, triggerWords } from '../../utils/automations'
 import { formatDateTime, formatRelative } from '../../utils/format'
 
 /** The devices an automation's triggers name, each once, in name order, as `{ id, name }`. */
@@ -16,6 +16,9 @@ function namedDevices(entry, devices) {
   return ids.map(id => ({ id, name: devices?.[id]?.name || id }))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)))
 }
+
+/** Whether a trigger names no device, so watches every modelled device (automations_for_entity()). */
+const isSiteWide = (entry) => (entry.triggers || []).some(t => triggerDevices(t).length === 0)
 
 /** The alerts an automation is raising now, as FiringNow draws them: each one's device and metric. */
 function firingRows(entry, devices) {
@@ -71,13 +74,13 @@ export function AutomationDrawer({
     { label: 'Enabled', value: entry.enabled ? 'On' : 'Off', help: 'Whether it is evaluated. Turning one off resolves its open alerts.' },
     {
       label: 'Applies To',
-      value: named.length === 0 ? null : (
+      value: isSiteWide(entry) ? APPLIES_BECAUSE['site-wide'].label : named.length === 0 ? null : (
         <div className="context-device-list">
           {named.map(d => <RecordChip key={d.id} kind="devices" to={deviceUrl(d.id)} name={d.name} />)}
         </div>
       ),
       full: true,
-      help: 'The devices its triggers name. Each one fires on its own. Each opens on the Devices page.',
+      help: 'The devices its triggers name, each opening on the Devices page and firing on its own. Site-wide when a trigger names no device: it watches every modelled device.',
     },
     {
       label: 'Last Fired',

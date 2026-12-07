@@ -3081,13 +3081,13 @@ format is `docs/automations.md`'s, and the page's help is `help/pages/automation
   or every automation when none is. A row opens the automation's drawer, as a row of every list with a
   drawer does (a press anywhere on it but its box and its switch, or Enter), and a second press closes
   it; its name is no link.
-- **The drawer** (`AutomationDrawer`) reads as a built-in rule's does: the automation's id and description,
-  **Watches** (each trigger in words), **Enabled**, **Applies To** (the devices its triggers name, as
-  chips) and **Last Fired**, then **Firing now** (`common/FiringNow.jsx`), one row an alert with its
-  severity, device, metric and start, and no act on it. Its actions are **Edit YAML**, **Recent
-  Firings**, Disable or Enable (at once, with a toast that links to it), **Export** (this one alone),
-  **View in Audit Trail** (its history by its row's uuid, for a reader of the trail) and **Delete
-  Automation**, which asks for the name and ends on the list.
+- **The drawer** (`AutomationDrawer`) reads as a built-in rule's does: the automation's id and
+  description, **Watches** (each trigger in words), **Enabled**, **Applies To** (the devices its triggers
+  name, as chips, or Site-wide when one names none) and **Last Fired**, then **Firing now**
+  (`common/FiringNow.jsx`), one row an alert with its severity, device, metric and start, and no act on
+  it. Its actions are **Edit YAML**, **Recent Firings**, Disable or Enable (at once, with a toast that
+  links to it), **Export** (this one alone), **View in Audit Trail** (its history by its row's uuid, for
+  a reader of the trail) and **Delete Automation**, which asks for the name and ends on the list.
 - **Edit YAML** is `AutomationEditorModal`, a `wide` dialog as the Derived tab's editor is: the YAML in the
   editor, rendered from `automations_document([key])` as it opens, the note on comments and the schema
   line. Its footer is Cancel, **Try Against History** and **Save**. **Save** opens

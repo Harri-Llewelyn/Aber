@@ -119,7 +119,7 @@ A file from another site needs its device ids changed first. Each site's devices
 
 Select a row in the list. The automation opens beside the list, and the list keeps its search. Select the row again, or the panel's **×**, to close it. The panel shows:
 
-- **Its id and description**, what it **Watches**, whether it is **Enabled**, the devices it **Applies To**, and when it **Last Fired**.
+- **Its id and description**, what it **Watches**, whether it is **Enabled**, the devices it **Applies To** (**Site-wide** when a trigger names none), and when it **Last Fired**.
 - **Firing now**: each alert it is raising, with its severity, its device and metric, and when it started.
 
 Its actions:
