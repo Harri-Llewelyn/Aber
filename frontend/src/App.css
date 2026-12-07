@@ -8674,8 +8674,8 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 
 /* Badges on one line, so a row is no taller for an alert or a finding beside its status: the Gateways
    and Devices tables' Status, and System's endpoint, reach and liveness. One line of text high, as the
-   name's line is, so a dash, a chip or Not observed in its place stands as tall. Every badge in a
-   table's row stands on one, alone or not: a badge's border makes it a little taller than the text. */
+   name's line is, so a dash, a chip or Not observed in its place stands as tall. A badge alone in a
+   table's cell stands on one too: a badge's border makes it a little taller than the text. */
 .badge-line {
   display: flex;
   align-items: center;
