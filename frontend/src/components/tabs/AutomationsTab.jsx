@@ -396,9 +396,11 @@ function AutomationList({ head, showToast, canWrite, canReadTrail, openKey, crea
                           </Tooltip>
                         </td>
                         <td>
-                          {e.firing.length > 0
-                            ? <span className={`badge badge-sm badge-${severityOf(worst).tone}`}>{e.firing.length} firing</span>
-                            : <span className="cell-meta">—</span>}
+                          <div className="badge-line">
+                            {e.firing.length > 0
+                              ? <span className={`badge badge-sm badge-${severityOf(worst).tone}`}>{e.firing.length} firing</span>
+                              : <span className="cell-meta">—</span>}
+                          </div>
                         </td>
                         <td className="cell-meta fit-700">
                           {e.lastFiredAt

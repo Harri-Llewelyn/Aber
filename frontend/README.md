@@ -3080,7 +3080,7 @@ format is `docs/automations.md`'s, and the page's help is `help/pages/automation
   search, then **Upload**, **Export** and **New Automation** last. **Export** writes the rows ticked,
   or every automation when none is. A row opens the automation's drawer, as a row of every list with a
   drawer does (a press anywhere on it but its box and its switch, or Enter), and a second press closes
-  it; its name is no link.
+  it; its name is no link. Its firing count, a badge, sits on a `.badge-line`, so the row is one height.
 - **The drawer** (`AutomationDrawer`) reads as a built-in rule's does: the automation's id and
   description, **Watches** (each trigger in words), **Enabled**, **Applies To** (the devices its triggers
   name, as chips, or Site-wide when one names none) and **Last Fired**, then **Firing now**
@@ -3120,8 +3120,9 @@ format is `docs/automations.md`'s, and the page's help is `help/pages/automation
 - **Recent Firings** is `modals/RecentFiringsModal.jsx`, a `wide` viewer: the newest 20 times the
   automation raised an alert, from the list's read, each with its device, metric, severity, whether it is
   firing still and how long it fired, and the labels and values it kept. Each column but those two sorts
-  in the dialog (`useLocalSortableRows`), every row is one line, and narrower than 700px the labels and
-  values go, narrower than 520px the metric. A built-in rule's drawer opens the same dialog.
+  in the dialog (`useLocalSortableRows`), every row is one line (the severity on a `.badge-line`), and
+  narrower than 700px the labels and values go, narrower than 520px the metric. A built-in rule's drawer
+  opens the same dialog.
 - **A refusal is marked without an edit.** `forceLinting()` runs only a lint already due, so the editor
   says a change of its refusals with an effect its linter's `needsRefresh` answers, and then forces it.
 - **The text is rendered, never kept.** `renderAutomationsYaml()` puts each automation's keys in
@@ -3152,7 +3153,8 @@ changes anything. Its help is `help/pages/built-in-alerts.md`, one section for e
   fires it and what evaluates it (`evaluator`, Grafana for every rule today; when the rules move, only this
   value changes). The default order is the file's, group by group. Search matches the name, uid, group, subject
   and description. With the drawer open, the columns it repeats are dropped (as the Gateways table drops
-  its own) and the table keeps the name, the severity and the state.
+  its own) and the table keeps the name, the severity and the state. The severity and the state sit on a
+  `.badge-line`, so a row is one line high whichever badges it holds.
 - **Its state is honest.** `api.readBuiltInAlerts()` reads every row of `platform_alerts_active` that has a
   `rule_uid`, acknowledged and suppressed ones too, and `builtInStates()` counts them by rule. **Firing** has a
   count. **Could not be evaluated** is an instance whose `labels.alertname` is `DatasourceError` or

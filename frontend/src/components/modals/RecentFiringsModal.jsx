@@ -96,9 +96,11 @@ export function RecentFiringsModal({
                     </td>
                     {withMetric && <CutCell className="fit-520 mono" text={r.metric} />}
                     <td>
-                      {r.notEvaluated
-                        ? <Badge size="sm" tone="warning">Could not be evaluated</Badge>
-                        : <Badge size="sm" tone={severity.tone}>{severity.label}</Badge>}
+                      <div className="badge-line">
+                        {r.notEvaluated
+                          ? <Badge size="sm" tone="warning">Could not be evaluated</Badge>
+                          : <Badge size="sm" tone={severity.tone}>{severity.label}</Badge>}
+                      </div>
                     </td>
                     <td className="cell-meta">
                       {r.firing ? 'Firing' : 'Ended'}{r.length ? ` · ${r.length}` : ''}
