@@ -1399,6 +1399,8 @@ identity, the arrival (`useArrivalSelection`) turns Show withdrawn on, once both
 row is in view beside the drawer, as People does for a removed person; the Audit Trail and the
 Approvals drawer, which cannot know, leave `machineIdentityUrl()`'s `withdrawn` off. A token alert
 opens its identity's drawer too (`alertPage()`), since it names one identity by its principal id.
+So does `entityUrl('identity', …)`, which the search bar, the Entities drawer and the Audit Trail's
+record links use, since `entity_directory` names an identity by its principal id as well.
 The drawer gives the facts, then the tokens, then the actions: Issue Token or Reinstate, Copy Command, Edit Details for an identity
 created here, View in Audit Trail (`changesByUrl()`, what it changed, offered as People's is), and
 Withdraw. The tokens are each mint the Audit Trail recorded, the expired left off until **Show expired
