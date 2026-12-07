@@ -63,12 +63,12 @@ const over = (text) => {
 describe('the vocabulary comes from the served JSON Schema', () => {
   it('knows the three kinds of map by their schema definitions', () => {
     expect(KINDS.automation.definition).toBe(SCHEMA.$defs.automation)
-    expect(KINDS.trigger.definition).toBe(SCHEMA.$defs.thresholdTrigger)
+    expect(KINDS.trigger.variants.threshold).toBe(SCHEMA.$defs.thresholdTrigger)
     expect(KINDS.action.definition).toBe(SCHEMA.$defs.alertAction)
   })
 
   it('takes each key\'s values from the schema: a const, an enum, true and false', () => {
-    expect(schemaValues('trigger', 'trigger')).toEqual(['threshold'])
+    expect(schemaValues('trigger', 'trigger')).toEqual(['threshold', 'stopped_reporting'])
     expect(schemaValues('action', 'action')).toEqual(['alert'])
     expect(schemaValues('action', 'severity')).toEqual(['critical', 'warning', 'info'])
     expect(schemaValues('automation', 'enabled')).toEqual(['true', 'false'])
@@ -134,7 +134,7 @@ describe('completing a key', () => {
 
   it('offers a new trigger, whole, under triggers:, at the indent it sits at', () => {
     const result = at('- id: a\n  triggers:\n    |')
-    expect(labels(result)).toEqual(['- trigger: threshold'])
+    expect(labels(result)).toEqual(['- trigger: threshold', '- trigger: stopped_reporting'])
     expect(result.options[0].apply).toBe('- trigger: threshold\n      device: \n      metric: \n      above: ')
   })
 
@@ -160,7 +160,7 @@ describe('completing a key', () => {
 
 describe('completing a value', () => {
   it('offers the trigger type, the action type and the severities from the schema', () => {
-    expect(labels(at('- id: a\n  triggers:\n    - trigger: |'))).toEqual(['threshold'])
+    expect(labels(at('- id: a\n  triggers:\n    - trigger: |'))).toEqual(['threshold', 'stopped_reporting'])
     expect(labels(at('- id: a\n  actions:\n    - action: |'))).toEqual(['alert'])
     expect(labels(at('- id: a\n  actions:\n    - action: alert\n      severity: |'))).toEqual(['critical', 'warning', 'info'])
     expect(labels(at('- id: a\n  actions:\n    - action: alert\n      severity: w|'))).toEqual(['warning'])

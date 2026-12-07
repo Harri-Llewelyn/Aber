@@ -3175,7 +3175,8 @@ dependency but CodeMirror, Lezer and `yaml`.
   required first, one of `above` and `below`), a new trigger or action under `triggers:` and `actions:`,
   the type and severity values, `true` and `false`, common holds, a device by its name (completing to its
   id and the comment the page writes beside one), and a metric from the catalogue, measured ones only,
-  those the trigger's device models first.
+  those the trigger's device models first. A trigger whose `metric` is marked `"x-completes": "metric"`,
+  as `stopped_reporting`'s is, offers any metric but a derived one, and its hover says so of a derived one.
 - **Hover** says what a key is, from the schema; a device id's name and place; a metric's unit and the
   valid range its devices' schemas allow (`validRanges()`, the widest across a list); and a threshold's unit.
 - **A threshold outside the valid range is a warning**, never an error: it can never fire, or is

@@ -102,6 +102,33 @@ An automation file is a list. This one has one automation:
 
 Every key and every value is listed in [the format's reference](../../docs/automations.md). Anything not listed there is refused, never ignored.
 
+## When a metric stops reporting
+
+A sensor can fail while its machine keeps working. The device stays online, and only that reading goes quiet. A `stopped_reporting` trigger raises an alert when that happens. Nothing watches for it until you save an automation with one.
+
+To watch every device, save this automation:
+
+```yaml
+- id: a-metric-has-stopped
+  alias: A metric has stopped
+  description: A metric a device declared has sent nothing for three of its intervals. Check the sensor and its wiring.
+  triggers:
+    - trigger: stopped_reporting
+  actions:
+    - action: alert
+      severity: warning
+```
+
+- **It watches every modelled device**: one that is online and has a schema attached. A device with no schema is never judged. To watch only some devices, add `device:` with their ids.
+- **It watches every metric the device declared** in its last birth certificate. To watch one, add `metric:`. A derived metric is refused, because Aber computes it and no device sends it.
+- **Each device sets its own pace.** Aber learns, from the last day, how often each device repeats a reading that has not changed. A metric has stopped when it has sent nothing for three of those intervals while the device went on sending others. Set `intervals:` to a whole number from 2 to 100 to wait for more or fewer.
+- **A device that sends only changes is not judged**, because it has no pace to learn.
+- **A device that goes quiet as a whole raises nothing here.** Its status on **Devices** says it is offline, and a gateway that stops reporting raises [Gateway Stale](built-in-alerts.md#gateway-stale).
+- **It is checked every five minutes.** A Remote gateway repeats each reading every two minutes, so a metric that stops is found 6 to 11 minutes after its last reading.
+- **The alert names the metric and how long it has been quiet**, such as **Lathe 3: Spindle/LOAD has sent nothing for 14m, more than 3 intervals of 2m**. There is one alert for each quiet metric. It resolves when the metric reports again, or when the device goes offline or loses its schemas.
+- **A failed sensor behind a Remote gateway may not show.** The gateway repeats each metric at its last value, so its readings keep arriving.
+- **It cannot be tried against history.** **Try Against History** says so.
+
 ## Upload and Export
 
 **Upload** takes an `automations.yaml` file. Drop the file on the zone, or click the zone to choose it. **Choose Another** takes a different file. The page reads the file in your browser, then shows what applying it would do before it does anything:

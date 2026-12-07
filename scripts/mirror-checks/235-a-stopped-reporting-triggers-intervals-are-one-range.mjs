@@ -20,11 +20,13 @@ export default function check() {
   const readFn = lastDefinition('CREATE OR REPLACE FUNCTION public.stopped_reporting_trigger_read(', '$$;',
     'stopped_reporting_trigger_read()');
   if (!intervals || !parse || !readFn) return;
-  const constant = (fn, name, what) => need(fn.body, new RegExp(`\\b${name}\\s+CONSTANT integer := (\\d+);`), what)?.[1];
-  const least = constant(parse, 'c_least', `c_least in stopped_reporting_trigger_parse() (${parse.file})`);
-  const most = constant(parse, 'c_most', `c_most in stopped_reporting_trigger_parse() (${parse.file})`);
-  const parsed = constant(parse, 'c_intervals', `c_intervals in stopped_reporting_trigger_parse() (${parse.file})`);
-  const judged = constant(readFn, 'c_intervals', `c_intervals in stopped_reporting_trigger_read() (${readFn.file})`);
+  const LEAST = /\bc_least\s+CONSTANT integer := (\d+);/;
+  const MOST = /\bc_most\s+CONSTANT integer := (\d+);/;
+  const DEFAULT = /\bc_intervals\s+CONSTANT integer := (\d+);/;
+  const least = need(parse.body, LEAST, `c_least in stopped_reporting_trigger_parse() (${parse.file})`)?.[1];
+  const most = need(parse.body, MOST, `c_most in stopped_reporting_trigger_parse() (${parse.file})`)?.[1];
+  const parsed = need(parse.body, DEFAULT, `c_intervals in stopped_reporting_trigger_parse() (${parse.file})`)?.[1];
+  const judged = need(readFn.body, DEFAULT, `c_intervals in stopped_reporting_trigger_read() (${readFn.file})`)?.[1];
   if (!least || !most || !parsed || !judged) return;
   compare('stoppedReportingIntervals', `the fewest intervals, in the schema and in stopped_reporting_trigger_parse() (${parse.file})`,
     intervals.minimum, least);

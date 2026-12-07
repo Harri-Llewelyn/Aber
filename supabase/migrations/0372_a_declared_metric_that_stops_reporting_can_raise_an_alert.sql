@@ -119,10 +119,10 @@ COMMENT ON FUNCTION public.stopped_reporting_trigger_parse(jsonb, text, jsonb) I
 -- One remote query for every series' newest reading (read whole from c_whole devices, as threshold's
 -- read is), and one each to the hourly and state rollups for how often each declared series restates,
 -- over the 24 whole hours before the run: the median number of readings in the hours it held one value
--- through two readings or more. The rollups are read by the declared metrics' names, from any number
--- of devices, so a read that names devices names its metrics too. The device's slowest series gives its interval, so a device whose series
--- restate at different rates judges each by the slowest. A pair whose device has no such hour, or no
--- reading at all, has no row.
+-- through two readings or more. The rollups are read by the declared metrics' names, so a read that
+-- names devices names its metrics too. The device's slowest series gives its interval, so a device
+-- whose series restate at different rates judges each by the slowest. A pair whose device has no such
+-- hour, or no reading at all, has no row.
 --
 -- A metric was last sent at its newest reading or at the birth that stated it, whichever is later, so a
 -- metric a birth has just declared is not stopped before it has had its intervals. It has stopped when

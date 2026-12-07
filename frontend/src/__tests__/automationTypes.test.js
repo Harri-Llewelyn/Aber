@@ -31,7 +31,7 @@ const STILL = {
   },
 }
 
-/** The served schema with `still` beside `threshold` in the triggers' oneOf. */
+/** The served schema with `still` beside its own types in the triggers' oneOf. */
 const TWO = structuredClone(SCHEMA)
 TWO.$defs.stillTrigger = STILL
 TWO.$defs.automation.properties.triggers.items.oneOf.push({ $ref: '#/$defs/stillTrigger' })
@@ -62,7 +62,7 @@ describe('the served schema lists each type in its list', () => {
 describe('a list of two types', () => {
   it('offers both types, each with what it does', () => {
     const result = at(`${HEAD}    - trigger: |`)
-    expect(labels(result)).toEqual(['threshold', 'still'])
+    expect(labels(result)).toEqual(['threshold', 'stopped_reporting', 'still'])
     expect(result.options.find(o => o.label === 'still').info).toBe(STILL.description)
     expect(result.options.find(o => o.label === 'threshold').info).toBe(SCHEMA.$defs.thresholdTrigger.description)
   })
@@ -85,8 +85,8 @@ describe('a list of two types', () => {
 
   it('offers each type whole under the list', () => {
     const result = at(`${HEAD}    |`)
-    expect(labels(result)).toEqual(['- trigger: threshold', '- trigger: still'])
-    expect(result.options[1].apply).toBe('- trigger: still\n      metric: \n      for: ')
+    expect(labels(result)).toEqual(['- trigger: threshold', '- trigger: stopped_reporting', '- trigger: still'])
+    expect(result.options[2].apply).toBe('- trigger: still\n      metric: \n      for: ')
   })
 
   it("says what a key is in its own type's words, and that a key of another type is refused", () => {
@@ -98,7 +98,7 @@ describe('a list of two types', () => {
 
   it('says what a type does over its name, and that a name is no type', () => {
     expect(over(`${HEAD}    - trigger: sti|ll`).lines).toEqual([STILL.description])
-    expect(over(`${HEAD}    - trigger: nothi|ng`).lines).toEqual(['Not a trigger type. This release has `threshold`, `still`.'])
+    expect(over(`${HEAD}    - trigger: nothi|ng`).lines).toEqual(['Not a trigger type. This release has `threshold`, `stopped_reporting`, `still`.'])
   })
 
   it('completes the device and the metric of any type that takes them', () => {

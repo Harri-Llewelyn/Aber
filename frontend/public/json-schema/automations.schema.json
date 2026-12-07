@@ -155,7 +155,9 @@
         "metric": {
           "description": "One metric to watch, by its catalogue name, such as Spindle/LOAD. Leave it out to watch every metric each device declared. It must be in the metric catalogue and not derived: no device sends a derived metric.",
           "type": "string",
-          "pattern": "^[A-Za-z0-9_]+(/[A-Za-z0-9_]+)*$"
+          "pattern": "^[A-Za-z0-9_]+(/[A-Za-z0-9_]+)*$",
+          "x-completes": "metric",
+          "x-derived-says": "A derived metric. Aber computes it and no device sends it, so it cannot stop reporting. Name one of its inputs."
         },
         "intervals": {
           "description": "How many of its device's intervals a metric may send nothing for before the trigger fires: a whole number from 2 to 100. 3, the default.",

@@ -172,7 +172,8 @@ Things to know:
   reading, or at the birth that stated it if that is later. It has stopped when the device's newest
   reading of any metric is more than `intervals` of its intervals after that. Both times are the
   device's. A device that goes quiet as a whole, or a platform that cannot store readings, raises
-  nothing here: the device goes offline, and that alert says so.
+  nothing here: the device's status says it is offline, and a gateway that stops reporting raises
+  Gateway Stale.
 - **A metric the historian no longer holds has stopped.** It sent nothing for longer than the
   historian keeps raw readings (14 days by default), so it has no latest value at all.
 - **It is judged every five minutes**, at the runs on a whole five minutes. Between them it reads
@@ -338,8 +339,9 @@ it twice: once with `p_dry_run` true for the preview, once with it false when th
   lists the keys that differ.
 - **Each reason has a `path` and a `message`.** The path is a JSON path, such as
   `$[0].triggers[1].above`, which the editor maps back to a line.
-- **Every field is checked, and every reason is reported,** so a file is fixed in one pass. A file
-  holds at most 500 automations and 10,000 devices across its triggers.
+- **Every field is checked, and every reason is reported,** so a file is fixed in one pass. A trigger
+  whose type is missing or unknown is refused at its type alone, since its other keys are its type's. A
+  file holds at most 500 automations and 10,000 devices across its triggers.
 - **All or nothing.** With any refusal, nothing is written. A preview writes nothing either.
 - **A file never deletes.** An automation the file leaves out is left alone. Deleting one is a
   separate act on the page. Home Assistant's `automations.yaml` is the whole set; an Aber file is a
