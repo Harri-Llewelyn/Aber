@@ -9,13 +9,18 @@ export default function check() {
   const HELP = 'help/pages/automations.md';
   const help = read(HELP);
   const PAGE = 'frontend/src/components/tabs/AutomationsTab.jsx';
-  const DETAIL = 'frontend/src/components/tabs/AutomationDetail.jsx';
+  const DRAWER = 'frontend/src/components/tabs/AutomationDrawer.jsx';
+  const EDITOR = 'frontend/src/components/modals/AutomationEditorModal.jsx';
+  const FIRINGS = 'frontend/src/components/modals/RecentFiringsModal.jsx';
+  const DISCARD = 'frontend/src/components/modals/DiscardChangesModal.jsx';
   const DEVICES = 'frontend/src/components/tabs/DevicesTab.jsx';
   const problems323 = [];
   const labels = [
     ['New Automation', PAGE], ['Upload', PAGE], ['Export', PAGE],
     ['Automation', PAGE], ['Watches', PAGE], ['Enabled', PAGE], ['Firing now', PAGE], ['Last fired', PAGE], ['Applies because', PAGE],
-    ['Save', DETAIL], ['Delete', DETAIL], ['Disable', DETAIL], ['Enable', DETAIL], ['Recent firings', DETAIL], ['View in Audit Trail', DETAIL],
+    ['Edit YAML', DRAWER], ['Recent Firings', DRAWER], ['Disable', DRAWER], ['Enable', DRAWER], ['View in Audit Trail', DRAWER],
+    ['Delete Automation', DRAWER], ['Firing now', 'frontend/src/components/common/FiringNow.jsx'],
+    ['Save', EDITOR], ['Try Against History', EDITOR], ['Recent Firings', FIRINGS], ['Discard Changes', DISCARD],
     ['View in Automations', DEVICES],
   ];
   for (const [label, file] of labels) {
