@@ -645,7 +645,7 @@ describe('exporting the readings shown', () => {
     for (const role of ['Operator', 'Auditor', null]) {
       await visit(`/history/device/${LATHE}`, { userRole: role })
       await screen.findAllByRole('figure')
-      expect(exportButton()).toBeDisabled()
+      expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
       expect(exportButton()).toHaveClass('btn-disabled')
       expect(exportButton()).toHaveAccessibleDescription(DENIED)
       fireEvent.click(exportButton())
@@ -659,14 +659,14 @@ describe('exporting the readings shown', () => {
   it('is off for a device with no metric', async () => {
     await visit(`/history/device/${PRESS}`)
     await screen.findByText(/declared no metrics/)
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('This device has no metric to export.')
   })
 
   it('says it is off before anything is asked when the window is over the limit, and allows exactly the limit', async () => {
     await visit(`/history/device/${LATHE}?range=30d`)
     await screen.findAllByRole('figure')
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription('An export can cover at most 14 days, set on Settings › History. This window is 30 days.')
     cleanup()
 
@@ -677,7 +677,7 @@ describe('exporting the readings shown', () => {
 
     await visit(`/history/device/${LATHE}?from=2026-07-01T00:00&to=2026-07-15T00:01`)
     await screen.findAllByRole('figure')
-    expect(exportButton()).toBeDisabled()
+    expect(exportButton()).toHaveAttribute('aria-disabled', 'true')
     expect(exportButton()).toHaveAccessibleDescription(/This window is 15 days\.$/)
   })
 

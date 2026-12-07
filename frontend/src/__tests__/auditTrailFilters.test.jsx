@@ -364,7 +364,8 @@ describe('Audit Trail time window', () => {
     const dialog = windowChoices()
     fireEvent.change(within(dialog).getByLabelText('From'), { target: { value: '2026-08-01T10:00' } })
     fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: '2026-08-01T09:00' } })
-    expect(within(dialog).getByRole('button', { name: 'Show range' })).toBeDisabled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show range' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Set the end after the start')
   })
 
   it('asks for the calendar day an address names, from local midnight to the next', async () => {

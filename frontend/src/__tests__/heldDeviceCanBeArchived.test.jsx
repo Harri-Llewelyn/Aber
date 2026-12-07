@@ -84,7 +84,7 @@ describe('the Quarantine row of a registered device held again', () => {
   it('is disabled, naming the roles, for a role that may not archive', async () => {
     const { row } = await openQueue(REGISTERED, (id) => id !== PERMISSION_UUIDS.ARCHIVE_MANAGE)
     const archive = (await openDrawer(row)).acts.getByRole('button', { name: 'Archive Device' })
-    expect(archive).toBeDisabled()
+    expect(archive).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(archive)).toMatch(/Administrator|Manager/)
   })
 

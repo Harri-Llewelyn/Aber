@@ -64,7 +64,7 @@ describe('Archive Area waits until nothing is Area-Wide in the area', () => {
       gateways: [areaWideGateway]
     })
     fireEvent.click(screen.getByText('North Shop'))
-    expect(archiveButton()).toBeDisabled()
+    expect(archiveButton()).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(archiveButton())).toBe(
       'This area still holds 2 Area-Wide devices and 1 Area-Wide gateway. Make each one Site-Wide or ' +
       'put it in a cell, or delete it, then archive the area. They are listed under Area-Wide Assets.')

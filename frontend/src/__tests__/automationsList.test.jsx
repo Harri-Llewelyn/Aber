@@ -150,7 +150,7 @@ describe('the list', () => {
     api.readAutomations.mockResolvedValue(read({ automations: [], rows: [], active: [], history: [] }))
     await show()
     expect(screen.getByText(/No automation yet\. Choose New Automation to write one, or Upload/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Export/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Export/ })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('says a read that failed, with its reason, instead of an empty list', async () => {
@@ -261,7 +261,7 @@ describe('for a role that may not write', () => {
     for (const sw of screen.getAllByRole('switch')) expect(sw).toBeDisabled()
     for (const name of [/Upload/, /New Automation/]) {
       const button = screen.getByRole('button', { name })
-      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(button).toHaveClass('btn-disabled')
       expect(tooltipOf(button)).toBe(AUTOMATION_WRITE_TITLE)
     }

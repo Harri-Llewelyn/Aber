@@ -167,12 +167,19 @@ describe('NotificationHistory', () => {
       expect(screen.getByText('1m ago')).toBeInTheDocument()
     })
 
-    it('says what it is for when empty, and disables Clear', () => {
-      render(<NotificationHistory entries={[]} />)
+    it('says what it is for when empty, and holds Clear with its reason in its tooltip', () => {
+      const onClear = vi.fn()
+      render(<NotificationHistory entries={[]} onClear={onClear} />)
       fireEvent.click(bell())
       const panel = screen.getByRole('dialog', { name: 'Notifications' })
       expect(within(panel).getByText('No notifications')).toBeInTheDocument()
-      expect(within(panel).getByRole('button', { name: 'Clear' })).toBeDisabled()
+      // aria-disabled, not disabled: it keeps its Tab stop, so its tooltip can be read.
+      const clear = within(panel).getByRole('button', { name: 'Clear' })
+      expect(clear).toHaveAttribute('aria-disabled', 'true')
+      expect(clear).not.toBeDisabled()
+      expect(tooltipOf(clear)).toBe('The list is already empty.')
+      fireEvent.click(clear)
+      expect(onClear).not.toHaveBeenCalled()
     })
 
     it('says that Grafana alerts are in the alert counter, not in this list', () => {

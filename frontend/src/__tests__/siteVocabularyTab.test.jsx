@@ -178,7 +178,7 @@ describe('who may import, remove and share', () => {
     ]
     buttons.push(openFile(table, 'Group naming standard').getByRole('button', { name: 'Stop Sharing' }))
     for (const button of buttons) {
-      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(button).toHaveClass('btn-disabled')
       expect(tooltipOf(button)).toBe(requires)
     }

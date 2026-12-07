@@ -208,7 +208,7 @@ describe('Export', () => {
     await waitFor(() => expect(queryTabLink('Derived')).toBeTruthy())
     fireEvent.click(queryTabLink('Derived'))
     const button = await screen.findByRole('button', { name: /^Export$/ })
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(button)).toBe('There is no derived metric to export')
   })
 
@@ -232,7 +232,7 @@ describe('Export', () => {
     expect(screen.getByRole('button', { name: /^Export$/ })).toBeEnabled()
     for (const name of [/Upload/, /New in YAML/, /Add Derived Metric/]) {
       const button = screen.getByRole('button', { name })
-      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(tooltipOf(button)).toBe(requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE))
     }
   })

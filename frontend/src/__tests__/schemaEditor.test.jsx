@@ -244,7 +244,10 @@ describe('closing', () => {
     await act(async () => press(dialog, 'Save Draft'))
 
     expect(actions(dialog)).toEqual(['Cancel', 'Saving…', 'Publish Version v2', 'Discard Draft'])
-    for (const button of dialog.querySelectorAll('.modal-actions button')) expect(button).toBeDisabled()
+    // The running one and Cancel are disabled; the other acts are held with their reason (aria-disabled).
+    for (const button of dialog.querySelectorAll('.modal-actions button')) {
+      expect(button.disabled || button.getAttribute('aria-disabled') === 'true', button.textContent).toBe(true)
+    }
     fireEvent.keyDown(document, { key: 'Escape' })
     press(dialog, 'Discard Draft')
     press(dialog, 'Publish Version v2')
@@ -279,7 +282,7 @@ describe('a role that may not manage schemas', () => {
     expect(actions(dialog)).toEqual(['Close', 'Publish Version v2', 'Discard Draft'])
     for (const name of ['Publish Version v2', 'Discard Draft']) {
       const button = within(dialog).getByRole('button', { name })
-      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(tooltipOf(button)).toBe(DENIED)
     }
     // What is stored, not what an editor's save would write.
@@ -288,7 +291,7 @@ describe('a role that may not manage schemas', () => {
 
   it('cannot create a version, and the button says who can', () => {
     const button = within(published({ canManage: false })).getByRole('button', { name: 'Create Version v3' })
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(button)).toBe(DENIED)
   })
 

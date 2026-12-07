@@ -122,7 +122,7 @@ describe('remote enrolment readiness', () => {
     await banner()
     fireEvent.click(within(document.querySelector('.page-main')).getByText('Press_Line'))
     const action = within(document.querySelector('.context-panel')).getByRole('button', { name: /Set Up Gateway/ })
-    expect(action.disabled).toBe(true)
+    expect(action.getAttribute('aria-disabled')).toBe('true')
     expect(tooltipOf(action)).toMatch(/cannot be enrolled/)
   })
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { api } from '../../api'
 import { useUrlState } from '../../hooks/useUrlState'
 import { deliveryLogUrl, notificationsUrl } from '../../routes'
+import { ActionButton } from '../common/ActionButton'
 import { Callout } from '../common/Callout'
 import { IconAlertTriangle, IconClipboardList, IconGlobe, IconLock, IconMail, IconZap } from '../common/Icons'
 import { Tooltip } from '../common/Tooltip'
@@ -263,27 +264,29 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
                 <IconLock size={14} /> {webhook.signingKeyIssuedAt ? 'Rotate Signing Key' : 'Issue Signing Key'}
               </button>
             </Tooltip>
-            <Tooltip text={testBlocked || 'Post an aber.test message and show how it went'}>
-              <button
-                className={`btn btn-primary btn-sm${!ready ? ' btn-disabled' : ''}${testing ? ' btn-loading' : ''}`}
-                onClick={sendTest}
-                disabled={!ready || testing}
-              >
-                <IconZap size={14} /> {testing ? 'Sending…' : 'Send a Test'}
-              </button>
-            </Tooltip>
+            <ActionButton
+              className="btn btn-primary btn-sm"
+              onClick={sendTest}
+              disabled={!ready}
+              title={testBlocked || 'Post an aber.test message and show how it went'}
+              pending={testing}
+              pendingLabel="Sending…"
+            >
+              <IconZap size={14} /> Send a Test
+            </ActionButton>
             <WebhookButton webhook={webhook} onEdit={() => setEditing(true)} />
             {email && <EmailButton email={email} onEdit={() => setEditingEmail(true)} />}
             {email && (
-              <Tooltip text={emailUnavailable ? email.relay.reason : 'Email a test to your own address and show how it went'}>
-                <button
-                  className={`btn btn-primary btn-sm${emailUnavailable ? ' btn-disabled' : ''}${emailTesting ? ' btn-loading' : ''}`}
-                  onClick={sendTestEmail}
-                  disabled={emailUnavailable || emailTesting}
-                >
-                  <IconMail size={14} /> {emailTesting ? 'Sending…' : 'Email a Test'}
-                </button>
-              </Tooltip>
+              <ActionButton
+                className="btn btn-primary btn-sm"
+                onClick={sendTestEmail}
+                disabled={emailUnavailable}
+                title={emailUnavailable ? email.relay.reason : 'Email a test to your own address and show how it went'}
+                pending={emailTesting}
+                pendingLabel="Sending…"
+              >
+                <IconMail size={14} /> Email a Test
+              </ActionButton>
             )}
           </>)}
           <DeliveryLogButton failed={failed} onOpen={() => setLogOpen(true)} />

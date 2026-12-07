@@ -439,7 +439,7 @@ describe('the running card', () => {
     const row = (await screen.findByText('Playback Target')).closest('tr')
     selectRow(row)
     const button = panelAction(/Record/)
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription(expect.stringContaining('One at a time'))
   })
 
@@ -625,7 +625,7 @@ describe('the read-only role', () => {
     const row = (await screen.findByText('Line 1 Gateway')).closest('tr')
     selectRow(row); expect(panelAction(/Download/)).not.toBeDisabled()
     for (const name of [/Record/, /Play Back/, /Delete Capture/]) {
-      expect(panelAction(name)).toBeDisabled()
+      expect(panelAction(name)).toHaveAttribute('aria-disabled', 'true')
       expect(panelAction(name)).toHaveAccessibleDescription('Requires Administrator or Shopfloor Manager')
     }
     expect(screen.getByText('Requires Administrator or Shopfloor Manager.')).toBeInTheDocument()
@@ -650,7 +650,7 @@ describe('the read-only role', () => {
     })
     renderTab({ userRole: 'Auditor' })
     const stop = await screen.findByRole('button', { name: /Stop/ })
-    expect(stop).toBeDisabled()
+    expect(stop).toHaveAttribute('aria-disabled', 'true')
     expect(stop).toHaveAccessibleDescription('Requires Administrator or Shopfloor Manager')
   })
 
@@ -1110,7 +1110,7 @@ describe('playing a capture back', () => {
     api.listCaptures.mockResolvedValue([PLAYABLE])
     renderTab({ userRole: 'Auditor' })
     const row = (await screen.findByText('Line 1 Gateway')).closest('tr')
-    selectRow(row); expect(panelAction(/Play Back/)).toBeDisabled()
+    selectRow(row); expect(panelAction(/Play Back/)).toHaveAttribute('aria-disabled', 'true')
     expect(panelAction(/Play Back/)).toHaveAccessibleDescription('Requires Administrator or Shopfloor Manager')
   })
 })
@@ -1181,7 +1181,7 @@ describe('the playback strip', () => {
     api.activePlaybackJob.mockResolvedValue(JOB)
     renderTab()
     const row = (await screen.findByText('Line 1 Gateway')).closest('tr')
-    selectRow(row); expect(panelAction(/Play Back/)).toBeDisabled()
+    selectRow(row); expect(panelAction(/Play Back/)).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('asks the gate to stop rather than stopping anything itself', async () => {
@@ -1501,7 +1501,7 @@ describe('playing a file', () => {
     renderTab({ userRole: 'Auditor' })
     await screen.findByText('Line 1 Gateway')
     const button = screen.getByRole('button', { name: /Play a File…/ })
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveClass('btn-primary', 'btn-disabled')
     expect(button).toHaveAccessibleDescription('Requires Administrator or Shopfloor Manager')
 

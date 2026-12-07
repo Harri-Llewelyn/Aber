@@ -224,7 +224,7 @@ describe('GatewayBundleModal — footer actions', () => {
     fireEvent.click(screen.getByRole('button', { name: /Re-issue Bundle/i }))
 
     expect(screen.getByText(/Issues a new bundle for this gateway/i)).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Issue & Download/i }).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: /Issue & Download/i }).getAttribute('aria-disabled')).toBe('true')
     expect(api.downloadGatewayBundle).toHaveBeenCalledTimes(1)
   })
 
@@ -285,13 +285,13 @@ describe('GatewayBundleModal — confirm before issuing', () => {
     renderConfirm()
 
     const issue = screen.getByRole('button', { name: /Issue & Download/i })
-    expect(issue.disabled).toBe(true)
+    expect(issue.getAttribute('aria-disabled')).toBe('true')
 
     typeName('Cell 4')                  // a prefix is not the name
-    expect(screen.getByRole('button', { name: /Issue & Download/i }).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: /Issue & Download/i }).getAttribute('aria-disabled')).toBe('true')
 
     typeName('Cell 5 Press Line')       // nor is a near miss
-    expect(screen.getByRole('button', { name: /Issue & Download/i }).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: /Issue & Download/i }).getAttribute('aria-disabled')).toBe('true')
 
     typeName()
     expect(screen.getByRole('button', { name: /Issue & Download/i }).disabled).toBe(false)

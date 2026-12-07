@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { settingUrl } from '../../routes'
 import { api } from '../../api'
+import { ActionButton } from '../common/ActionButton'
 import { Callout } from '../common/Callout'
 import { IconSettings, IconX } from '../common/Icons'
 import CopyableId from '../common/CopyableId'
@@ -270,9 +271,9 @@ function SettingRow({ setting, onSaved, showToast, highlighted = false, readOnly
           /* SHOWN ONLY WHEN THERE IS A CHANGE TO SAVE. A permanently enabled Save invites the
              click that does nothing, then a toast saying it worked. */
           <div className="setting-actions">
-            <button className="btn btn-primary btn-sm" onClick={save} disabled={saving}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
+            <ActionButton className="btn btn-primary btn-sm" onClick={save} pending={saving} pendingLabel="Saving…">
+              Save
+            </ActionButton>
             <button className="btn btn-ghost btn-sm" onClick={reset} disabled={saving}>
               <IconX size={13} /> Discard
             </button>

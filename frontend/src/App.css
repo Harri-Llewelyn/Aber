@@ -5135,8 +5135,8 @@ td > .chip-link { width: fit-content; }
   transition: var(--transition);
 }
 
-.notif-clear:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
-.notif-clear:disabled { opacity: 0.5; cursor: default; }
+.notif-clear:hover:not([aria-disabled="true"]) { color: var(--accent); border-color: var(--accent); }
+.notif-clear[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 
 .notif-close {
   display: inline-flex;

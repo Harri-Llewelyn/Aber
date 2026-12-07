@@ -125,14 +125,14 @@ describe('Metrics › Uncatalogued', () => {
     await show(`/metrics/uncatalogued?declared=${encodeURIComponent('Motor Speed')}`)
     await waitFor(() => expect(openPanel()).not.toBeNull())
     expect(drawer().getByRole('list', { name: 'Warnings' })).toHaveTextContent(/The catalog cannot hold this name.*Rename it on the devices/)
-    expect(drawer().getByRole('button', { name: /Catalogue/ })).toBeDisabled()
+    expect(drawer().getByRole('button', { name: /Catalogue/ })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('greys Catalogue for a reader who may not add a metric, and still opens the drawer', async () => {
     await show('/metrics/uncatalogued', (p) => p !== PERMISSION_UUIDS.SCHEMA_MANAGE)
     fireEvent.click(rowOf('Hydraulic/PRESSURE'))
     await waitFor(() => expect(openPanel()).not.toBeNull())
-    expect(drawer().getByRole('button', { name: /Catalogue/ })).toBeDisabled()
+    expect(drawer().getByRole('button', { name: /Catalogue/ })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('closes once the name is catalogued and leaves the list, and on a change of tab', async () => {
@@ -214,8 +214,8 @@ describe('Vocabulary › Imported', () => {
     fireEvent.click(rowOf(table))
     await waitFor(() => expect(openPanel()).not.toBeNull())
     expect(drawer().getByRole('button', { name: 'Show Concepts' })).toBeEnabled()
-    expect(drawer().getByRole('button', { name: 'Share Definitions' })).toBeDisabled()
-    expect(drawer().getByRole('button', { name: 'Remove' })).toBeDisabled()
+    expect(drawer().getByRole('button', { name: 'Share Definitions' })).toHaveAttribute('aria-disabled', 'true')
+    expect(drawer().getByRole('button', { name: 'Remove' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('closes once the file is removed', async () => {

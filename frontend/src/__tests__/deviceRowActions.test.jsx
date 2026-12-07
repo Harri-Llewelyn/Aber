@@ -174,8 +174,8 @@ describe('device row actions', () => {
     const panel = openPanel()
 
     const btn = (name) => panel.getByText(name).closest('button')
-    expect(btn(/Archive Device/i).disabled).toBe(true)
-    expect(btn('Edit Details').disabled).toBe(true)
+    expect(btn(/Archive Device/i).getAttribute('aria-disabled')).toBe('true')
+    expect(btn('Edit Details').getAttribute('aria-disabled')).toBe('true')
     // These reads are not gated: an export is a read, and Configuration Parameters shows what the
     // device declared at birth.
     expect(btn(/Export…/).disabled).toBe(false)
@@ -293,7 +293,7 @@ describe('device 3D model action', () => {
 
     const add = modelAction()
     expect(add.textContent.trim()).toBe('Add 3D Model…')
-    expect(add).toBeDisabled()
+    expect(add).toHaveAttribute('aria-disabled', 'true')
     expect(add).toHaveClass('btn-disabled')
     expect(tooltipOf(add)).toMatch(/^Requires /)
     fireEvent.click(add)
@@ -334,7 +334,7 @@ describe('device 3D model action', () => {
     openPanel()
 
     const add = modelAction()
-    expect(add).toBeDisabled()
+    expect(add).toHaveAttribute('aria-disabled', 'true')
     expect(tooltipOf(add)).toBe('Restore this device to attach a 3D model')
   })
 

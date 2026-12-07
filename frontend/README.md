@@ -678,6 +678,17 @@ instead.
   legible. A `.btn` with the `disabled` attribute alone takes the same greyed look from `App.css`,
   unless it is `btn-loading`. Pointing at a greyed button changes nothing: no variant takes its
   hover colour.
+- **A greyed button's reason can be read**, by pointing at it and by tabbing to it. A held button
+  with a tooltip is `aria-disabled`, not `disabled`: it keeps its Tab stop, a press does nothing, and
+  its tooltip shows on hover and on focus. React drops the pointer's arrival on a `disabled` button,
+  and Tab never reaches one, so a reason given there is never seen. `ActionButton` does it for
+  `disabled` with a `title` and for `permitted={false}` with `deniedTitle`, and a drawer's actions are
+  `ActionButton`s. `disabled` is kept while a button's own work runs (`pending`, or a dialog's
+  `busy`), where a second press must be refused, and for a held button with no tooltip. Drift check
+  726 refuses any other `disabled` button in a `Tooltip`.
+- **A button that runs its own work is an `ActionButton` with `pending`** and a `pendingLabel`, so it
+  reads as running, not refused: Sign In, Send reset link, Set password and continue, Approve, Verify
+  and a setting's Save among them.
 
 Two kinds of dialog explain themselves another way:
 
@@ -685,8 +696,8 @@ Two kinds of dialog explain themselves another way:
   ConfirmModal's `requireTyped`, the same `TypedGate` in a form, and a gateway's credential and setup
   dialogs. It is the one thing missing that holds a button. What else such a form needs is said on the
   press.
-- **A role that may not act** sees `permitted={false}`, with the roles that may in the tooltip
-  ([Permission gating](#permission-gating)).
+- **A role that may not act** sees `permitted={false}`, with the roles that may in the tooltip, on
+  hover and on focus ([Permission gating](#permission-gating)).
 
 A dialog with two acts that ask for different things has a `useFormCheck()` for each, and the last one
 pressed speaks. In a draft schema, Save Draft asks for a change and Publish does not.

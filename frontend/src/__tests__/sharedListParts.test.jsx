@@ -147,7 +147,7 @@ describe('ActionButton permitted', () => {
     const onClick = vi.fn()
     render(<ActionButton permitted={false} deniedTitle="Admins only." onClick={onClick}>Archive</ActionButton>)
     const btn = screen.getByRole('button', { name: 'Archive' })
-    expect(btn).toBeDisabled()
+    expect(btn).toHaveAttribute('aria-disabled', 'true')
     expect(btn).toHaveClass('btn-disabled')
     expect(btn).toHaveAccessibleDescription('Admins only.')
     fireEvent.click(btn)

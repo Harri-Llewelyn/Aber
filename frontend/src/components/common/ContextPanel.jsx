@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconX, IconAlertTriangle, IconAlertCircle, IconCheck, IconBellOff } from './Icons'
+import { ActionButton } from './ActionButton'
 import CopyableId from './CopyableId'
 import { GroupHeading } from './GroupHeading'
 import { HelpTip } from './HelpTip'
@@ -84,7 +85,8 @@ export const HelpDrawerContext = createContext(null)
  *
  * @param {Array} actions [{ label, icon, onClick, to?, href?, disabled?, title?, primary?, pending?,
  * pendingLabel? }], pinned at the drawer's foot while the rest scrolls (useActionsPin). `title` is the
- * action's tooltip, the shared one, for what its label does not say, such as why it is disabled. `to`
+ * action's tooltip, the shared one, for what its label does not say, such as why it is held: drawn by
+ * ActionButton, a `disabled` one with a `title` is `aria-disabled` and shows it on hover and focus. `to`
  * is an address in this app: the action is a link to it, and a plain click runs `onClick` (or goes to
  * `to`) in place. One that opens a page is named `View in <page>`. `href` is another site's, opened in
  * a new tab. `pending` puts that one action into the in-flight state. The first action marked
@@ -237,21 +239,20 @@ export function ContextPanel({ open, type, title, icon, subtitle, nav = null, al
                     </a>
                   </Tooltip>
                 ) : (
-                  // `pending` and `disabled` are separate: btn-disabled means it cannot go ahead,
-                  // which is the wrong thing to say about an action that is running.
-                  <Tooltip key={i} text={a.title}>
-                    <button
-                      className={`${cls}${a.disabled ? ' btn-disabled' : ''}${a.pending ? ' btn-loading' : ''}`}
-                      onClick={a.onClick}
-                      disabled={a.disabled || a.pending}
-                      aria-busy={a.pending || undefined}
-                      tabIndex={open ? 0 : -1}
-                    >
-                      {a.pending
-                        ? <><span className="spinner spinner-sm" />{a.pendingLabel || a.label}</>
-                        : <>{a.icon} {a.label}</>}
-                    </button>
-                  </Tooltip>
+                  // ActionButton's states: a held action with a `title` is aria-disabled, so its reason
+                  // shows to the pointer and the keyboard; a running one is pending, not greyed.
+                  <ActionButton
+                    key={i}
+                    className={cls}
+                    onClick={a.onClick}
+                    disabled={a.disabled}
+                    title={a.title}
+                    pending={a.pending}
+                    pendingLabel={a.pendingLabel || a.label}
+                    tabIndex={open ? 0 : -1}
+                  >
+                    {a.icon} {a.label}
+                  </ActionButton>
                 )
               })}
             </div>
