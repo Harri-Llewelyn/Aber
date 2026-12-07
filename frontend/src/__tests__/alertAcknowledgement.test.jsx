@@ -211,6 +211,6 @@ describe('where a message about an alert leads', () => {
     expect(alertSubjectUrl(alert({ entity_type: 'service_identity', sparkplug_id: null, entity_id: OPERATOR })))
       .toBe(identityUrl(OPERATOR))
     expect(alertSubjectUrl(alert({ entity_type: 'platform', sparkplug_id: null, rule_uid: 'aber-backup-stale' })))
-      .toBe('/automations/built-in?rule=aber-backup-stale')
+      .toBe('/automations/built-in?rule=aber-backup-stale&search=Device+Offline')
   })
 })

@@ -224,7 +224,7 @@ describe('where a notification links to', () => {
   it("opens a platform alert on its rule's entry on Automations › Built-in, by its uid, or by its name for an older row", () => {
     expect(builtInAlertsUrl()).toBe('/automations/built-in')
     expect(builtInRuleUrl('aber-backup-stale')).toBe('/automations/built-in?rule=aber-backup-stale')
-    expect(builtInAlertUrl({ rule_uid: 'aber-backup-stale', alert_name: 'Backup Stale' })).toBe(builtInRuleUrl('aber-backup-stale'))
+    expect(builtInAlertUrl({ rule_uid: 'aber-backup-stale', alert_name: 'Backup Stale' })).toBe('/automations/built-in?rule=aber-backup-stale&search=Backup+Stale')
     expect(builtInAlertUrl({ rule_uid: null, alert_name: 'Backup Stale' })).toBe('/automations/built-in?search=Backup+Stale')
     // An alert an automation raised is no built-in rule's: alertPage() names its page.
     expect(builtInAlertUrl({ fingerprint: 'condition:5d1f0c1e:dev22:Spindle/LOAD' })).toBeNull()

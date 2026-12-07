@@ -250,20 +250,23 @@ export const automationForTriggerUrl = (triggerId) => pageUrl('automations', { t
 
 /** The Automations page's Built-in tab: the alerts Aber raises about itself. Its id is navigation.jsx's. */
 export const builtInAlertsUrl = () => tabUrl('automations', 'built-in')
-/** One built-in alert, by its rule's uid, with its drawer open. */
-export const builtInRuleUrl = (uid) => pageUrl('automations', { rule: uid }, 'built-in')
+/** One built-in alert, by its rule's uid, with its drawer open; with its title, the search holds that. */
+export const builtInRuleUrl = (uid, title = '') => pageUrl('automations', { rule: uid, search: title }, 'built-in')
 
 /**
  * Where an alert a built-in rule raised opens in the dashboard: the rule's drawer on the Built-in
- * tab, by the `rule_uid` the row keeps. A row written before the uid was kept opens the tab searched
- * by the alert's name. An alert an automation raised is no built-in rule's, and answers null:
+ * tab, by the `rule_uid` the row keeps, with the search set to the rule's title, so the list beside it
+ * holds that rule. An instance Grafana could not evaluate carries the title in `labels.rulename`, as
+ * its name says it could not be evaluated. A row written before the uid was kept opens the tab
+ * searched by the title. An alert an automation raised is no built-in rule's, and answers null:
  * alertPage() names its page.
  */
 export const builtInAlertUrl = (alert) => {
   if (isAutomationAlert(alert)) return null
-  const { rule_uid: uid, alert_name: name } = alert ?? {}
-  if (uid) return builtInRuleUrl(uid)
-  return name ? pageUrl('automations', { search: name }, 'built-in') : builtInAlertsUrl()
+  const { rule_uid: uid, alert_name: name, labels } = alert ?? {}
+  const title = labels?.rulename || name || ''
+  if (uid) return builtInRuleUrl(uid, title)
+  return title ? pageUrl('automations', { search: title }, 'built-in') : builtInAlertsUrl()
 }
 
 /**

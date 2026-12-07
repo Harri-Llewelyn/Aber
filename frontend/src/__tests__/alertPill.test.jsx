@@ -391,7 +391,7 @@ describe('AlertPill', () => {
       render(<AlertPill alerts={[{ ...platformAlert(), rule_uid: 'aber-ingestion-silent' }]} />)
       fireEvent.click(pill())
       expect(document.querySelector('a.alert-pill-item-link'))
-        .toHaveAttribute('href', '/automations/built-in?rule=aber-ingestion-silent')
+        .toHaveAttribute('href', '/automations/built-in?rule=aber-ingestion-silent&search=Ingestion+Pipeline+Silent')
     })
 
     it('says what a fleet-wide alert is about instead of showing an empty id line', () => {
@@ -470,14 +470,14 @@ describe('AlertPill', () => {
       ])("opens the rule's drawer on the Built-in tab when the row has %s", (_, job) => {
         render(<AlertPill alerts={[jobAlert('aber-job-failed', job)]} />)
         fireEvent.click(pill())
-        expect(rowLink()).toHaveAttribute('href', '/automations/built-in?rule=aber-job-failed')
+        expect(rowLink()).toHaveAttribute('href', '/automations/built-in?rule=aber-job-failed&search=Capture+or+Playback+Failed')
         expect(rowLink()).not.toHaveAttribute('target')
       })
 
       it('reads the job label only for the job rules', () => {
         render(<AlertPill alerts={[jobAlert('aber-ingestion-silent', 'capture job 7d2c0000')]} />)
         fireEvent.click(pill())
-        expect(rowLink()).toHaveAttribute('href', '/automations/built-in?rule=aber-ingestion-silent')
+        expect(rowLink()).toHaveAttribute('href', '/automations/built-in?rule=aber-ingestion-silent&search=Capture+or+Playback+Failed')
       })
     })
   })

@@ -2395,17 +2395,17 @@ const apiMethods = {
 
   /**
    * The automation that owns a trigger, by the trigger's id (an alert's fingerprint names it), as
-   * `{ key }`; null when the automation has gone.
+   * `{ key, alias }`; null when the automation has gone.
    */
   automationOfTrigger: async (triggerId) => {
     if (!isUuid(triggerId)) return null;
     const { data, error } = await supabase
       .from('automation_triggers')
-      .select('automations(key)')
+      .select('automations(key, alias)')
       .eq('id', triggerId)
       .maybeSingle();
     if (error) throw new Error(error.message || 'Could not read the automation');
-    return data?.automations ? { key: data.automations.key } : null;
+    return data?.automations ? { key: data.automations.key, alias: data.automations.alias } : null;
   },
 
   /**
