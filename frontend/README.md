@@ -3896,7 +3896,9 @@ choice, `aber_help_expanded`, as it is drawn.
   and no `aria-pressed`. Its icon is a window with its title bar and an arrow (`IconPopOut`), not
   `IconExternalLink`, which marks a link to another site.
 - **It opens what the panel shows.** That is the view, at the heading at the top of the panel
-  (`headingInView()`), so a reader who scrolled to step 5 finds step 5. A page's help opens as its
+  (`headingInView()`), so a reader who scrolled to step 5 finds step 5. Scrolled to the end, where a
+  late heading cannot reach the top, the heading the view was sent to stays the place while it is
+  in sight. A page's help opens as its
   file, so the window stays on it while the person moves around the dashboard. The panel closes.
 - **One window.** `openHelpWindow()` (`src/help/openHelp.js`) opens the address in the window named
   `aber-help` and brings it forward, so a second press loads into the same window. It opens 720px

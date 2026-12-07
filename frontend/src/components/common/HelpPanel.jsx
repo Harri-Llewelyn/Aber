@@ -105,7 +105,7 @@ export function HelpPanel({ open, tabId, onClose, onOpen, showToast }) {
  * Opens what `history` shows in the help window, at the heading in view. A page's help opens as its
  * file. Returns the window, or null where the browser blocked it.
  */
-const popOutHelp = (history, tabId) => openHelpWindow(viewAddress(history.view, tabId, headingInView(history.scroller.current)))
+const popOutHelp = (history, tabId) => openHelpWindow(viewAddress(history.view, tabId, headingInView(history.scroller.current, history.view.anchor)))
 
 /**
  * Pop out: an act, not a toggle, so it has no `aria-pressed`. Its icon is a window, never

@@ -79,11 +79,18 @@ export function addressView({ pathname = HELP_PATH, search = '', hash = '' }) {
 /**
  * The id of the heading at the top of what `box` (a history's `scroller`) shows: the last one
  * scrolled to or past, which a heading reached by its link sits at (its `scroll-margin-top`). Null
- * while the view is at its top.
+ * while the view is at its top. Scrolled to its end, the browser could not bring a late heading to
+ * the top, so the view's own heading (`own`), while it is in sight, is still the place.
  */
-export function headingInView(box) {
+export function headingInView(box, own = null) {
   if (!box || box.scrollTop <= 0) return null
-  const top = box.getBoundingClientRect().top
+  const { top, bottom } = box.getBoundingClientRect()
+  const atEnd = box.scrollTop >= box.scrollHeight - box.clientHeight - 1
+  const mine = own && atEnd && [...box.querySelectorAll('.help-view [data-heading]')].find((h) => h.dataset.heading === own)
+  if (mine) {
+    const at = mine.getBoundingClientRect().top
+    if (at >= top && at < bottom) return own
+  }
   let found = null
   for (const heading of box.querySelectorAll('.help-view [data-heading]')) {
     const margin = parseFloat(window.getComputedStyle(heading).scrollMarginTop) || 0

@@ -45,7 +45,7 @@ export function HelpWindow() {
   useLayoutEffect(() => {
     const box = scroller.current
     const follow = () => {
-      const address = viewAddress(view, null, headingInView(box) ?? (box?.scrollTop > 0 ? null : view.anchor))
+      const address = viewAddress(view, null, headingInView(box, view.anchor) ?? (box?.scrollTop > 0 ? null : view.anchor))
       if (address !== shownAddress()) window.history.replaceState(window.history.state, '', address)
     }
     follow()

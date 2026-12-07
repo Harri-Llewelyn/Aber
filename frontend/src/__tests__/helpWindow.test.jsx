@@ -132,6 +132,29 @@ describe('the help window', () => {
     expect(shown()).toBe('/help/site/install')
   })
 
+  it('keeps a late heading it was opened at, scrolled to the end with that heading in sight', async () => {
+    at('/help/site/install#accounts')
+    render(<HelpWindow />)
+    const box = document.querySelector('.help-window-body')
+    const headings = [...box.querySelectorAll('.help-view [data-heading]')]
+    const own = headings.findIndex((h) => h.dataset.heading === 'accounts')
+    // The browser could not bring Accounts to the top: the heading before it is there, Accounts lower down.
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue({ top: 60, bottom: 960 })
+    headings.forEach((h, i) => {
+      h.style.scrollMarginTop = '92px'
+      vi.spyOn(h, 'getBoundingClientRect').mockReturnValue({ top: 60 + 92 + (i - own + 1) * 400 })
+    })
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, value: 9000 })
+    Object.defineProperty(box, 'clientHeight', { configurable: true, value: 900 })
+    box.scrollTop = 8100
+    fireEvent.scroll(box)
+    await waitFor(() => expect(shown()).toBe('/help/site/install#accounts'))
+    // Scrolled back from the end, the heading at the top is the place again.
+    box.scrollTop = 7000
+    fireEvent.scroll(box)
+    await waitFor(() => expect(shown()).toBe(`/help/site/install#${headings[own - 1].dataset.heading}`))
+  })
+
   it('keeps the heading at the top of the view in its address as the reader scrolls', async () => {
     at('/help/site/install')
     render(<HelpWindow />)
