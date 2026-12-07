@@ -9172,6 +9172,11 @@ ol.gateway-steps {
 .automation-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .automation-section-title { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .automation-pairs { max-width: 260px; font-size: 12px; color: var(--text-muted); }
+/* Try Against History: the window's switch above the result, and the result's sentences and tables. */
+.backtest-window { display: flex; margin-bottom: 12px; }
+.backtest-result { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* A start or a length is one line, as the Alerts tab's times are, so every row is one height. */
+.backtest-result td.cell-meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .apply-summary { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .apply-note { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--text-muted); }

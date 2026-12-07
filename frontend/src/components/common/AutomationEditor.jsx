@@ -41,7 +41,7 @@
  * THE SOFTWARE.
  */
 import React, { useEffect, useMemo, useRef } from 'react'
-import { Compartment, EditorState } from '@codemirror/state'
+import { Compartment, EditorState, StateEffect } from '@codemirror/state'
 import {
   EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, hoverTooltip, keymap, lineNumbers,
 } from '@codemirror/view'
@@ -177,6 +177,9 @@ function toTooltip(hover) {
  * JSON Schema the file is held to, which completion and hover follow: the automations' when it is
  * left out. Nothing of any one schema is in this component.
  */
+/** Said when what the marks read changes and the text has not, so the linter runs again. */
+const relint = StateEffect.define()
+
 export function AutomationEditor({ value, onChange, facts = null, refusals = null, readOnly = false, label = 'Automation YAML', schema = null }) {
   const hostRef = useRef(null)
   const viewRef = useRef(null)
@@ -217,7 +220,10 @@ export function AutomationEditor({ value, onChange, facts = null, refusals = nul
             const hover = hoverAt(view.state.doc.toString(), pos, latest.current.facts ?? NO_FACTS, latest.current.model)
             return hover ? toTooltip(hover) : null
           }, { hoverTime: 250 }),
-          linter((view) => marksFor(view.state.doc.toString(), latest.current.facts, latest.current.refusals, latest.current.model), { delay: 300 }),
+          linter((view) => marksFor(view.state.doc.toString(), latest.current.facts, latest.current.refusals, latest.current.model), {
+            delay: 300,
+            needsRefresh: (update) => update.transactions.some(tr => tr.effects.some(e => e.is(relint))),
+          }),
           lintGutter(),
           keymap.of([...defaultKeymap, ...historyKeymap, ...completionKeymap, ...lintKeymap]),
           EditorView.contentAttributes.of({ 'aria-label': label }),
@@ -256,8 +262,13 @@ export function AutomationEditor({ value, onChange, facts = null, refusals = nul
   }, [readOnly])
 
   // The refusals, the site's facts and the schema feed the lint marks, which read them as they run.
+  // forceLinting() runs only a lint already due, so the change is said first: a refusal given with
+  // no edit since the last lint is marked too.
   useEffect(() => {
-    if (viewRef.current) forceLinting(viewRef.current)
+    const view = viewRef.current
+    if (!view) return
+    view.dispatch({ effects: relint.of(null) })
+    forceLinting(view)
   }, [refusals, facts, model])
 
   return <div className="automation-editor" ref={hostRef} />

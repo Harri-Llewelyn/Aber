@@ -2434,6 +2434,17 @@ const apiMethods = {
   },
 
   /**
+   * Try a parsed document of one automation against the minutes from `from` to `to` (ISO), writing
+   * nothing: `{ status: 'tried', count, occurrences, near_misses, devices, ... }`, or `{ status:
+   * 'refused', reasons }` with each reason `{ path, message }`, as apply_automations() gives them.
+   */
+  backtestAutomation: async (document, from, to) => {
+    const { data, error } = await supabase.rpc('backtest_automation', { p_doc: document, p_from: from, p_to: to });
+    if (error) throw new Error(error.message || 'Could not try the automation against history');
+    return data;
+  },
+
+  /**
    * Check a parsed document of device schemas, or apply it (`dryRun` false): one result per schema,
    * `{ index, name, status, id, version, schema_name, changes, metrics, reasons }`, status new, changed
    * (a new draft version), unchanged or refused, each reason `{ path, message }`. All or nothing: with a

@@ -4084,6 +4084,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `audit_trail_backup_job_ids_matching()` | `0001` | no | A read: the Audit Trail's search. |
 | `audit_trail_user_ids_matching()` | `0203` | no | A read: the Audit Trail's search. |
 | `authorize_host_gateway_credential()` | `0196` | yes | Authorises a gateway's broker credential |
+| `backtest_automation()` | `0364` | yes | Tries a draft of an automation against history and writes nothing: the same people and the same code as the save's preview it calls |
 | `backup_summary()` | `0179` | no | A read: the Backups page's figures. |
 | `cancel_backup_job()` | `0001` | yes | Cancels a backup |
 | `change_alert_suppression_window()` | `0240` | yes | Changes a suppression window |
