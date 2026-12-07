@@ -165,14 +165,14 @@ describe('Try Against History', () => {
   it('lists a refusal with its lines, and marks them in the editor as Save does', async () => {
     api.backtestAutomation.mockResolvedValue({
       status: 'refused',
-      reasons: [{ path: '$[0].triggers', message: 'This tries 2 devices and metrics over 43,201 minutes, and a backtest reads at most 2,000,000.' }],
+      reasons: [{ path: '$[0].triggers', message: 'This tries 20 devices and metrics over 43,201 minutes, 864,020 pair-minutes, and a backtest reads at most 500,000. Name at most 11 of them over this window, or try a window of at most 17 days.' }],
     })
     await show()
     await tryIt()
     const d = dialog()
     expect(d.getByText('It cannot be tried yet. Fix the lines named below first.')).toBeInTheDocument()
     expect(d.getByText('Line 4')).toBeInTheDocument()
-    expect(d.getByText(/a backtest reads at most 2,000,000/)).toBeInTheDocument()
+    expect(d.getByText(/a backtest reads at most 500,000/)).toBeInTheDocument()
     fireEvent.click(d.getAllByRole('button', { name: 'Close' }).at(-1))
     await waitFor(() => expect(diagnosticCount(editorView().state)).toBe(1))
   })

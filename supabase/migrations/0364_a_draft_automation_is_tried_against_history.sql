@@ -526,6 +526,7 @@ DECLARE
   v_first   timestamp with time zone;
   v_last    timestamp with time zone;
   v_lo      timestamp with time zone;
+  v_back    timestamp with time zone;
 BEGIN
   IF p_from IS NULL OR p_to IS NULL OR p_to < p_from
      OR date_bin(interval '1 minute', p_from, timestamptz 'epoch') <> p_from
@@ -537,6 +538,9 @@ BEGIN
   v_first := p_from - interval '1 minute';
   v_last := p_to - interval '1 minute';
   v_lo := date_bin(interval '1 hour', v_first - interval '1 hour', timestamptz 'epoch');
+  -- A bound computed here, not in the query: postgres_fdw ships a parameter, and evaluates an interval's
+  -- arithmetic itself, after fetching every hour.
+  v_back := v_first - c_carried;
   FOR v_metric IN
     SELECT t.metric_name AS name, coalesce(bool_or(m.derivation IS NOT NULL), false) AS derived,
            min(t.id::text) AS first_trigger,
@@ -567,7 +571,7 @@ BEGIN
       SELECT x.asset_id, (array_agg(x.last_double ORDER BY x.bucket DESC))[1] AS last_double
         FROM timescale.telemetry_1h x
        WHERE x.metric_name = v_metric.name AND x.asset_id = ANY (v_metric.assets)
-         AND x.bucket >= v_first - c_carried AND x.bucket < v_lo
+         AND x.bucket >= v_back AND x.bucket < v_lo
          AND x.last_double IS NOT NULL AND x.last_double <> 'NaN'::double precision
        GROUP BY x.asset_id
     ),
@@ -613,6 +617,23 @@ COMMENT ON FUNCTION public.threshold_trigger_past_read(jsonb, timestamp with tim
   'derived metric is refused (feature_not_supported, with a trigger''s id as the detail) (0364).';
 
 SELECT public.register_automation_past_read('threshold', 'threshold_trigger_past_read');
+
+-- The minutes cross postgres_fdw 10,000 rows a fetch, as the device rollups do (0001, 0245): at the
+-- default of 100, a day of 1,000 devices is 14,400 round trips. History's reads of the minutes, at most
+-- 50,000 rows, fetch in five.
+DO $guard$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_foreign_table t
+                  WHERE t.ftrelid = 'timescale.telemetry_1m'::regclass AND 'fetch_size=10000' = ANY (t.ftoptions)) THEN
+    IF EXISTS (SELECT 1 FROM pg_foreign_table t, unnest(t.ftoptions) o
+                WHERE t.ftrelid = 'timescale.telemetry_1m'::regclass AND starts_with(o, 'fetch_size=')) THEN
+      ALTER FOREIGN TABLE timescale.telemetry_1m OPTIONS (SET fetch_size '10000');
+    ELSE
+      ALTER FOREIGN TABLE timescale.telemetry_1m OPTIONS (ADD fetch_size '10000');
+    END IF;
+  END IF;
+END
+$guard$;
 
 -- -------------------------------------------------------------------------------------------------
 -- 5. The backtest
@@ -669,7 +690,7 @@ CREATE OR REPLACE FUNCTION public.backtest_automation(p_doc jsonb, p_from timest
 DECLARE
   -- Pairs times minutes one backtest reads at most, from its cost at 1,000 devices (supabase/README.md,
   -- "A draft automation is tried against history (0364)").
-  c_most    CONSTANT bigint := 2000000;
+  c_most    CONSTANT bigint := 500000;
   -- An occurrence that stops within this is short: the sign of an alarm that fires and clears again.
   c_short   CONSTANT integer := 120;
   -- How many occurrences, and how many near misses, the result lists. Its counts cover them all.
@@ -777,17 +798,26 @@ BEGIN
       -- Each instant a pair's value is new, with the verdict carried to it from the one before.
       o AS (
         SELECT r.trigger_id, r.entity_id, r.metric_name, r.instant, r.value, r.breached, r.brushed,
-               r.trigger_id::text || r.entity_id::text || r.metric_name AS pair,
                lag(r.breached) OVER (PARTITION BY r.trigger_id, r.entity_id, r.metric_name ORDER BY r.instant) AS before
           FROM public.automation_past_readings(v_by_type, v_first, v_last) r
          WHERE r.breached IS NOT NULL
       ),
-      -- A run of instants with one verdict: from an instant whose verdict changed to the one before the next.
-      runs AS (
-        SELECT o.pair, o.trigger_id, o.entity_id, o.metric_name, o.instant, o.breached,
-               coalesce(lead(o.instant) OVER (PARTITION BY o.pair ORDER BY o.instant) - interval '1 minute', v_last) AS until
+      -- The instants that matter, in one pass over every reading: where the verdict changed, and a
+      -- crossing inside one minute that the minute's last value does not show.
+      marks AS MATERIALIZED (
+        SELECT o.trigger_id::text || o.entity_id::text || o.metric_name AS pair, o.trigger_id, o.entity_id, o.metric_name,
+               o.instant, o.value, o.breached, o.brushed, o.before IS DISTINCT FROM o.breached AS changed,
+               o.brushed IS NOT NULL AND NOT o.breached AND NOT coalesce(o.before, false) AS within
           FROM o
          WHERE o.before IS DISTINCT FROM o.breached
+            OR (o.brushed IS NOT NULL AND NOT o.breached AND NOT coalesce(o.before, false))
+      ),
+      -- A run of instants with one verdict: from an instant whose verdict changed to the one before the next.
+      runs AS (
+        SELECT m.pair, m.trigger_id, m.entity_id, m.metric_name, m.instant, m.breached, m.value,
+               coalesce(lead(m.instant) OVER (PARTITION BY m.pair ORDER BY m.instant) - interval '1 minute', v_last) AS until
+          FROM marks m
+         WHERE m.changed
       ),
       pairs AS (
         SELECT DISTINCT u.pair, u.trigger_id, u.entity_id, u.metric_name, t.hold_seconds, t."position"
@@ -804,24 +834,23 @@ BEGIN
       -- What it would have raised, and the value that crossed: the reading its breach began with.
       occ AS (
         SELECT p.entity_id, p.metric_name, p."position", h.fired_at AS start, h.ended_at AS stop,
-               extract(epoch FROM coalesce(h.ended_at, v_last) - h.fired_at)::bigint AS seconds, o.value
+               extract(epoch FROM coalesce(h.ended_at, v_last) - h.fired_at)::bigint AS seconds, u.value
           FROM h JOIN pairs p ON p.pair = h.pair
-          LEFT JOIN o ON o.pair = h.pair AND o.instant = h.started_at
+          LEFT JOIN runs u ON u.pair = h.pair AND u.instant = h.started_at
          WHERE h.fired_at IS NOT NULL
       ),
-      -- A breach that stopped before its `for`, and a crossing inside one minute that the minute's last
-      -- value does not show.
+      -- A breach that stopped before its `for`, and a crossing inside one minute.
       near AS (
         SELECT p.entity_id, p.metric_name, p."position", 'held_short' AS kind, h.started_at AS start, h.ended_at AS stop,
-               extract(epoch FROM h.ended_at - h.started_at)::bigint AS seconds, o.value
+               extract(epoch FROM h.ended_at - h.started_at)::bigint AS seconds, u.value
           FROM h JOIN pairs p ON p.pair = h.pair
-          LEFT JOIN o ON o.pair = h.pair AND o.instant = h.started_at
+          LEFT JOIN runs u ON u.pair = h.pair AND u.instant = h.started_at
          WHERE h.fired_at IS NULL AND h.ended_at IS NOT NULL
         UNION ALL
-        SELECT o.entity_id, o.metric_name, t."position", 'within_a_minute', o.instant - interval '1 minute', o.instant,
-               60::bigint, o.brushed
-          FROM o JOIN jsonb_to_recordset(v_triggers) AS t(id uuid, "position" integer) ON t.id = o.trigger_id
-         WHERE o.brushed IS NOT NULL AND NOT o.breached AND NOT coalesce(o.before, false)
+        SELECT m.entity_id, m.metric_name, t."position", 'within_a_minute', m.instant - interval '1 minute', m.instant,
+               60::bigint, m.brushed
+          FROM marks m JOIN jsonb_to_recordset(v_triggers) AS t(id uuid, "position" integer) ON t.id = m.trigger_id
+         WHERE m.within
       ),
       named AS (
         SELECT d.id, d.name FROM public.devices d
@@ -886,7 +915,7 @@ COMMENT ON FUNCTION public.backtest_automation(jsonb, timestamp with time zone, 
   'or now, as the evaluator would have judged it, through each trigger type''s past read and '
   'automation_hold(). Writes nothing and sends nothing. Checked first by apply_automations(p_doc, true), '
   'so it refuses whom and what the save refuses, with the same reasons; refuses too a condition, a type '
-  'that cannot be replayed and more than 2,000,000 pairs times minutes, each as {status: refused, '
+  'that cannot be replayed and more than 500,000 pairs times minutes, each as {status: refused, '
   'reasons}. Otherwise {status: tried, from, to, minutes, series, read, count, seconds, short, '
   'still_firing, occurrences, near_misses, devices} (0364).';
 
@@ -905,6 +934,10 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint
                   WHERE conname = 'automation_types_past_read' AND conrelid = 'public.automation_types'::regclass) THEN
     RAISE EXCEPTION '0364: automation_types_past_read is missing';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_foreign_table t
+                  WHERE t.ftrelid = 'timescale.telemetry_1m'::regclass AND 'fetch_size=10000' = ANY (t.ftoptions)) THEN
+    RAISE EXCEPTION '0364: timescale.telemetry_1m does not fetch 10,000 rows at a time';
   END IF;
   SELECT p.prosrc INTO v_src FROM pg_proc p WHERE p.oid = 'public.automation_type_names_its_functions()'::regprocedure;
   IF position('NEW.past_read_function' IN v_src) = 0 THEN

@@ -231,8 +231,9 @@ event. The editor's **Try Against History** calls it.
   run judges them, a minute apart.
 - **The window reaches as far back as the one-minute rollups do**, 180 days by default.
 - **It is bounded.** The devices and metrics it watches, times the minutes of the window, may be at most
-  2,000,000: a day on 1,000 devices, or about 46 days on 30. Above it, the refusal says how many devices
-  fit the window and how long a window fits the devices.
+  500,000: a week on 49 devices, a day on 346, or eight hours on 1,000. Above it, the refusal says how
+  many devices fit the window and how long a window fits the devices. The bound keeps a backtest of
+  readings every minute within a few seconds, under the 8 s a signed-in call may take.
 
 A refusal is `{status: "refused", reasons}`, each reason `{path, message}` as the save's are. It also
 refuses a file of more than one automation, a condition (no condition type can check a past instant
