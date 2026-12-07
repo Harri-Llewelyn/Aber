@@ -108,7 +108,8 @@ STOP_SIZE = "size_cap"
 STOP_RESTART = "restart"
 
 # Node-level message types, which carry no device segment. A DEVICE capture records these too --
-# see the matching rule in `_JobState.matches()`.
+# see the matching rule in `_JobState.matches()`. Their metric names are the manifest's
+# node_metric_names, as api.js's NODE_MESSAGE_TYPES has them (mirror check 222).
 _NODE_TYPES = ("NBIRTH", "NDATA", "NDEATH")
 # What sets birth_captured: a replay opens at the edge node's NBIRTH, and one without it is refused.
 _BIRTH_TYPES = ("NBIRTH",)
@@ -178,6 +179,8 @@ class _JobState:
         self.devices = {}
         self.topics = set()
         self.metric_names = {}
+        # The names an edge node published about itself: those of its NBIRTH, NDATA and NDEATH.
+        self.node_metric_names = {}
         self.uses_aliases = False
         self.device_published = False
         self.birth_captured = False
@@ -289,13 +292,16 @@ class _JobState:
             self.devices.setdefault(parts[4], None)
             if self.device and self.is_subject_device(parts[4]):
                 self.device_published = True
+        node_level = len(parts) == 4 and parts[2] in _NODE_TYPES
         for metric in payload_dict.get("metrics", ()):
             name = metric.get("name")
             if not name:
                 # Resolved only through the birth that defined the alias.
                 self.uses_aliases = self.uses_aliases or metric.get("alias") is not None
-            elif name not in self.metric_names and is_machine_metric(name):
-                self.metric_names[name] = None
+            elif is_machine_metric(name):
+                self.metric_names.setdefault(name, None)
+                if node_level:
+                    self.node_metric_names.setdefault(name, None)
 
     # ------------------------------------------------------------------------------------------
     @property
@@ -812,14 +818,17 @@ def _manifest(state, stop=None):
 
     `birth_captured` says an NBIRTH was recorded; playback refuses a capture without one.
     `metric_names` leaves out Sparkplug plumbing and identity, and the database keeps the first 50
-    with the true count beside them (`capped_capture_manifest()`). The identities let the playback
-    dialog map devices without the file. `stop_reason` and `duration_ms` say whether the recording
-    ran its window or a cap cut it short.
+    with the true count beside them (`capped_capture_manifest()`). `node_metric_names` is the part
+    of them an edge node published about itself (NBIRTH, NDATA, NDEATH), capped the same way; a
+    name stays in `metric_names` too, which keeps its meaning for older readers. The identities let
+    the playback dialog map devices without the file. `stop_reason` and `duration_ms` say whether
+    the recording ran its window or a cap cut it short.
     """
     duration_s = max(state.last_offset_ms / 1000.0, 0.001)
     elapsed = state.stopped_after if state.stopped_after is not None else state.elapsed
     return {
         "metric_names": list(state.metric_names),
+        "node_metric_names": list(state.node_metric_names),
         "topic_count": len(state.topics),
         "observed_rate_hz": round(state.count / duration_s, 3),
         "birth_captured": state.birth_captured,

@@ -595,12 +595,13 @@ class CappedCaptureManifest(Base):
         manifest = self._one("SELECT manifest FROM public.captures WHERE id = %s;", (capture,))[0]
         self.assertEqual((manifest["metric_names"], manifest["metric_name_count"]), (names[:50], 75))
 
-    def test_it_is_plpgsql_and_immutable_and_anon_may_not_call_it(self):
+    def test_it_is_plpgsql_and_stable_and_anon_may_not_call_it(self):
+        # STABLE since 0363, as its to_jsonb() is.
         self.assertEqual(
             self._one("SELECT l.lanname, p.provolatile FROM pg_proc p "
                       "JOIN pg_language l ON l.oid = p.prolang "
                       "WHERE p.oid = 'public.capped_capture_manifest(jsonb)'::regprocedure;"),
-            ("plpgsql", "i"))
+            ("plpgsql", "s"))
         self.assertFalse(self._one("SELECT has_function_privilege('anon', "
                                    "'public.capped_capture_manifest(jsonb)', 'EXECUTE');")[0])
 
