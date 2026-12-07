@@ -418,7 +418,7 @@ describe('AlertPill', () => {
       )
       fireEvent.click(pill())
       const link = document.querySelector('a.alert-pill-item-link')
-      expect(link).toHaveAttribute('href', `/access-control/identities?search=${principal}`)
+      expect(link).toHaveAttribute('href', `/access-control/identities?identity=${principal}`)
       expect(link).not.toHaveAttribute('target')
       expect(screen.getByText('Machine identity')).toBeInTheDocument()
       fireEvent.click(link)

@@ -275,7 +275,8 @@ const JOB_LABEL = /^(capture|playback) job (\S+)$/
  * for any other alert, whose home is its rule in Grafana. The alert counter and the alert toasts
  * both link by this, so they agree.
  *
- * - A machine identity's token: the identity on Access Control, where a new token is issued.
+ * - A machine identity's token: the identity's drawer on Access Control, where a new token is issued.
+ *   The alert names one identity, by its principal id, so it opens that one rather than a search.
  * - A capture or playback job: the Capture page on the tab of its kind, narrowed to that job, both
  *   read from the `job` label. The strip above every tab shows a job in flight, with Stop; the tab
  *   lists a failed one.
@@ -284,7 +285,7 @@ const JOB_LABEL = /^(capture|playback) job (\S+)$/
  */
 export const alertPage = (alert) => {
   if (alert?.entity_type === 'service_identity' && alert.entity_id) {
-    return { to: identityUrl(alert.entity_id), title: 'Show this machine identity on Access Control' }
+    return { to: machineIdentityUrl(alert.entity_id), title: 'Show this machine identity on Access Control' }
   }
   const trigger = triggerIdOfFingerprint(alert?.fingerprint)
   if (trigger) return { to: automationForTriggerUrl(trigger), title: 'Show the automation that raised this alert' }
