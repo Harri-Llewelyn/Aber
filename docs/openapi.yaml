@@ -6158,7 +6158,7 @@ paths:
         '401': { description: Missing or invalid Authorization header. }
         '403': { description: 'Forbidden: insufficient privileges. While Settings requires MFA, also an Administrator or Shopfloor_Manager whose session gave no code: `code` is `mfa_required`, and `details` says to add an authenticator on Profile › MFA.' }
         '404': { description: 'No device has that `device_id` or `merge_into_device_id`. The body is `{"error": "Device not found"}`.' }
-        '409': { description: 'Refused, and nothing was changed. The gateway, the cell or the area named is archived. Or the merge is refused: `device_id` is not in quarantine or was registered before it was held, or `merge_into_device_id` is archived, in quarantine or has been seen. `error` is a sentence to show.' }
+        '409': { description: 'Refused, and nothing was changed. The gateway, the cell or the area named is archived. Or the merge is refused: `device_id` is not in quarantine or was registered before it was held, or `merge_into_device_id` is a replay lane, archived, in quarantine or has been seen. `error` is a sentence to show.' }
         '500': { $ref: '#/components/responses/FunctionFailure' }
 
   /functions/v1/gateway-bundle:
