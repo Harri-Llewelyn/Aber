@@ -15,8 +15,8 @@ holding a reading between them in rollup_refresh_requests, then refreshes it in 
 
 RUNS AGAINST THE HISTORIAN (port 5433), like the other suites here, as the superuser (DB_PASSWORD).
 Each test that writes plants readings for an asset of its own and removes the readings, their
-buckets and the asset afterwards. It pauses the job while it runs and puts the job's schedule and
-rollup_policy_runs back as it found them.
+buckets and the asset afterwards. It pauses the job, and the device and state rollups' backfills,
+while it runs, and puts their schedules and rollup_policy_runs back as it found them.
 
 A STOP IS PLANTED, NOT WAITED FOR. The clock cannot be moved, so the stop is put in the past: the
 readings sit in the hour before an instant more than 25 hours before the policies' last runs, and
@@ -108,17 +108,22 @@ class LongStop(unittest.TestCase):
                 time.sleep(REFRESH_RETRY_EVERY)
 
     def pause_the_job(self):
-        """Pauses the job for the test and puts its schedule and what it has seen back afterwards."""
+        """Pauses the job, and the two backfills that could fill the stop's hour on a young stack, for
+        the test, and puts their schedules and what the job has seen back afterwards."""
         self.assertIsNotNone(self.job, "refresh_requested_rollups is not scheduled as a job")
-        scheduled = self.query("SELECT scheduled FROM timescaledb_information.jobs WHERE job_id = %s", self.job)[0][0]
+        jobs = self.query(
+            "SELECT job_id, scheduled FROM timescaledb_information.jobs WHERE proc_schema = 'public' "
+            "AND proc_name IN ('refresh_requested_rollups', 'backfill_device_rollups', 'backfill_state_rollups')")
         seen = self.query("SELECT view_name, last_success FROM rollup_policy_runs")
-        self.query("SELECT alter_job(%s, scheduled => false)", self.job)
+        for job, _ in jobs:
+            self.query("SELECT alter_job(%s, scheduled => false)", job)
 
         def put_back():
             self.query("DELETE FROM rollup_policy_runs")
             for view, last_success in seen:
                 self.query("INSERT INTO rollup_policy_runs (view_name, last_success) VALUES (%s, %s)", view, last_success)
-            self.query("SELECT alter_job(%s, scheduled => %s)", self.job, scheduled)
+            for job, scheduled in jobs:
+                self.query("SELECT alter_job(%s, scheduled => %s)", job, scheduled)
         self.addCleanup(put_back)
 
     def last_runs(self):

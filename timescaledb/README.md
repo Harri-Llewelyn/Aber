@@ -310,7 +310,8 @@ schedule, not hourly: its `end_offset` still holds back the incomplete bucket, s
 little and means a dashboard on the hourly rollup is never an hour stale. Rollup retention outlives
 raw: `retention.sql` drops raw chunks (after 14 days by default, `timescaledb.retention.retainFor`)
 while these keep shape, excursions and
-state transitions far longer at a fraction of the size.
+state transitions far longer at a fraction of the size. A stop longer than the policies reach leaves
+the hours before it to `refresh_requested_rollups()` as well (*After a long stop*, below).
 
 **The rollups are compressed, and their chunk span is set.** `rollup_compress_after`
 (`timescaledb.rollups.compressAfter`, 2 days) must be longer than the 25-hour `start_offset`: a
@@ -386,6 +387,59 @@ the replay holds; the cost grows with the fleet.
 If a window was not recorded, `help/site/remote-gateways.md` ("Late data after an outage") gives the
 refresh to run by hand, and Grafana's *Late Replay Missing From the Rollups* fires. The restore
 rehearsal asserts the job is registered and scheduled after a restore; a dump carries it.
+
+**After a long stop, the same job rolls up the hours before it.** A policy materialises a bucket
+only once it has closed, so the last hour or two before a stop wait for the policy's next run. If
+the historian stops for more than about a day, that run reaches back 25 hours from the restart and
+misses them, and no later run reaches them. Real-time aggregation does not serve them either: the
+watermark has moved past. Seen on the dev stack after a weekend: `telemetry_1h` lacked two hours that
+raw and `telemetry_1m` held
+([#1878](https://github.com/Harri-Llewelyn/Aber/issues/1878)).
+
+So each run of `refresh_requested_rollups()` first calls `record_missed_rollup_hours()`. It compares
+each policy's last successful run (`timescaledb_information.job_stats`) with the last one it saw,
+kept in `rollup_policy_runs`. Where they are further apart than the policy reaches, it records the
+hours between them that hold a raw reading in `rollup_refresh_requests`. The job then refreshes them
+in every rollup, as it refreshes a late replay.
+
+- **From an hour before to an hour past.** The hours run from an hour before the last seen run's
+  window ended to an hour past the next run's start. A policy refreshes only the whole buckets inside
+  its window, so this covers their alignment and a run of up to an hour. An hour already rolled up
+  costs a refresh that finds nothing to do.
+- **Only hours that hold a reading.** Each probe finds the next reading's hour, so the empty hours of
+  a stop cost one probe in all, however long it was.
+- **Any cause looks the same:** the whole stack stopped, the historian alone, its job scheduler, or a
+  policy that failed for a day.
+- **Every rollup, parents first,** whichever policy missed. The 5-minute and hourly rollups are built
+  from the 1-minute one, so an hour refreshed in one alone would leave the others behind it.
+- **Kept by rollup, not by job.** Each boot removes and re-adds every policy under a new job id. A
+  policy seen for the first time records nothing, so a stop before the upgrade that brought this is
+  not caught: refresh its hours by hand, as `help/site/remote-gateways.md` shows.
+- **A failure to record is a warning** in the historian's log, and the job still refreshes the hours
+  ingestion recorded. The block that catches it holds no refresh, which would refuse to run there.
+- **Nothing moves a policy, so the compression rule holds.** `compressAfter` must still exceed only
+  the policies' 25 hours. After a stop longer than `compressAfter`, the rollup chunk holding the
+  stop's hours may be compressed by then. The refresh writes into it without decompressing, and the
+  compression policy recompresses it, as for a late replay.
+
+**Chosen: recording the hours, over refreshing the missed window directly.** Both were measured on a
+private historian (TimescaleDB 2.31, the chart's 12-hour raw chunks, raw compressed after 12 hours
+and the rollups after 2 days), with each stop planted as the policies leave one. A device sent ten
+metrics, one of them text, every 30 seconds: 100 devices is the chart's sizing default.
+
+| Case | The window refreshed directly | The hours recorded, then refreshed |
+| :--- | ---: | ---: |
+| Nothing missed, every five minutes | | 3 to 4 ms |
+| A stop of three days, 100 devices | 2.7 s: eight refreshes over 50 hours | 0.42 s: three hours found in 0.05 s |
+| A stop of three days, 1,000 devices | 5.8 s | 4.0 s: three hours found in 0.36 s |
+| The scheduler stopped for two days while readings went on arriving, 100 devices | 36 s, 25 of them one transaction in `telemetry_1m` | 26 s: 26 hours found in 0.37 s, each committed alone |
+
+- **A stop costs the hours that hold readings**, whatever its length. The window refreshed directly
+  covered every hour of the stop, though each held nothing.
+- **A stall costs what the policies would have spent**, either way. The hours recorded commit one
+  at a time, so a run that is stopped keeps what it did, and no transaction holds a rollup for long.
+- **One path, already proven:** the claim and commit, the raw window's floor, and the list of
+  rollups parents first that check 53 holds are the late replay's.
 
 **History's Overview counts each device's readings, from two rollups of their own.**
 `telemetry_device_5m` is `sum(n_rows)` by device and 5-minute bucket, from `telemetry_1m`, and
