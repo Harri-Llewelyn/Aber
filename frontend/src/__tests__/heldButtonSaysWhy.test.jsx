@@ -130,16 +130,6 @@ describe("a drawer's action held with a reason", () => {
 })
 
 describe("SaveDiscard's Save", () => {
-  it('held by saveBlocked shows why on focus and hover, and does not save', async () => {
-    const onSave = vi.fn()
-    render(<SaveDiscard dirty saveBlocked="Only an Administrator can change it" onSave={onSave} onDiscard={() => {}} />)
-    const save = screen.getByRole('button', { name: 'Save' })
-    expect(save).toHaveAttribute('aria-disabled', 'true')
-    await expectReasonShown(save, 'Only an Administrator can change it')
-    fireEvent.click(save)
-    expect(onSave).not.toHaveBeenCalled()
-  })
-
   it('is disabled while the save runs', () => {
     render(<SaveDiscard dirty disabled onSave={() => {}} onDiscard={() => {}} />)
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()

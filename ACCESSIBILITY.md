@@ -38,6 +38,11 @@ review keeps, not a check.
   a control's tooltip at once. `sidebar.test.jsx` and `tooltipWrapper.test.jsx` hold both. See
   [*The rail opens when the pointer rests on it*](frontend/README.md#the-rail-opens-when-the-pointer-rests-on-it)
   and [*Tooltips*](frontend/README.md#tooltips).
+- **A greyed button says why, to the keyboard too.** A button held for a reason keeps its Tab stop,
+  shows the reason on hover and on focus, and does nothing when pressed: it is `aria-disabled`, not
+  `disabled`. `heldButtonSaysWhy.test.jsx` holds it, and drift check 726 fails a button with a
+  tooltip that is `disabled` for anything but its own running work. See
+  [*A dialog says why it cannot go ahead*](frontend/README.md#a-dialog-says-why-it-cannot-go-ahead).
 - **No browser tooltips.** A `title` tooltip never shows to a keyboard or on a touch screen, and
   screen readers read it unevenly. `npm run lint:js` fails a `title` on an HTML element in
   `frontend/src`, and `browser-tooltip.test.mjs` fails a file that turns the rule off. See
