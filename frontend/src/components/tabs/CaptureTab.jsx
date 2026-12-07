@@ -1422,9 +1422,11 @@ function SubjectRow({ row, selected, lined, onSelect }) {
       )}
       {/* A column rather than a badge on the name, matching the Gateways page. */}
       <td className="fit-880">
-        <Badge tone={gatewayTypeTone(row.type)} size="sm">
-          {gatewayTypeLabel(row.type)}
-        </Badge>
+        <div className="badge-line">
+          <Badge tone={gatewayTypeTone(row.type)} size="sm">
+            {gatewayTypeLabel(row.type)}
+          </Badge>
+        </div>
       </td>
       <td className="capture-stored">
         {!capture && (

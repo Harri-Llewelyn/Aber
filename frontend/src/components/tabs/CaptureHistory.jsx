@@ -343,7 +343,7 @@ function HistoryRow({ kind, job, name, findSubject }) {
     <tr>
       <td className="cell-meta"><StartedAt ts={job.created_at} /></td>
       <td>{subjectOf(kind, job, findSubject)}</td>
-      <td><Badge tone={outcome.tone} size="sm">{outcome.label}</Badge></td>
+      <td><div className="badge-line"><Badge tone={outcome.tone} size="sm">{outcome.label}</Badge></div></td>
       <td className="cell-meta fit-520">{lengthOf(kind, job)}</td>
       <td className="fit-700"><Starter id={job.requested_by} name={name} /></td>
       <td className="capture-history-failure">{job.status === 'FAILED' && job.error ? <Failure text={job.error} /> : null}</td>

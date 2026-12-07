@@ -169,7 +169,7 @@ export function BuiltInAlerts({ head, showToast }) {
                         <OverflowText className="cell-meta mono">{e.uid}</OverflowText>
                       </td>
                       <td className="cell-meta fit-1280"><div className="cut-line"><OverflowText>{e.group}</OverflowText></div></td>
-                      <td><Badge size="sm" tone={severityOf(e.severity).tone}>{severityOf(e.severity).label}</Badge></td>
+                      <td><div className="badge-line"><Badge size="sm" tone={severityOf(e.severity).tone}>{severityOf(e.severity).label}</Badge></div></td>
                       <td className="cell-meta fit-880"><div className="cut-line"><OverflowText>{SUBJECT_WORDS[e.subject] ?? e.subject}</OverflowText></div></td>
                       <td className="cell-meta fit-1100"><div className="cut-line"><OverflowText>{holdWords(e.hold)}</OverflowText></div></td>
                       <td className="fit-520">
@@ -180,7 +180,7 @@ export function BuiltInAlerts({ head, showToast }) {
                         </div>
                       </td>
                       <td className="cell-meta fit-1400"><div className="cut-line"><OverflowText>{EVALUATOR_WORDS[e.evaluator] ?? e.evaluator}</OverflowText></div></td>
-                      <td className="built-in-state-cell"><BuiltInStateBadge rule={e} state={e.state} /></td>
+                      <td className="built-in-state-cell"><div className="badge-line"><BuiltInStateBadge rule={e} state={e.state} /></div></td>
                     </tr>
                   ))}
                 </tbody>

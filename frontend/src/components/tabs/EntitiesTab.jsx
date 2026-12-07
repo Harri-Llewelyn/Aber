@@ -687,7 +687,7 @@ const ArchivedRow = memo(function ArchivedRow({ row, selected, onSelect, notify,
         ) : row.auto_delete_at ? (
           <PurgeDate at={row.auto_delete_at} />
         ) : (
-          <Badge size="sm">Never auto-purged</Badge>
+          <div className="badge-line"><Badge size="sm">Never auto-purged</Badge></div>
         )}
       </td>
     </tr>

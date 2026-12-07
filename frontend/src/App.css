@@ -2138,7 +2138,7 @@ table td.fit-name { max-width: 0; }
    700px a System header may take two lines, so the five columns left fit a 600px window's card. */
 @container table (max-width: 879px) {
   .table-system td .badge { padding: 2px 5px; letter-spacing: 0; }
-  .table-entities td > .badge { padding: 2px 5px; letter-spacing: 0; }
+  .table-entities td > .badge-line > .badge { padding: 2px 5px; letter-spacing: 0; }
 }
 @container table (max-width: 699px) {
   .table-system th { white-space: normal; }
@@ -8674,7 +8674,8 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 
 /* Badges on one line, so a row is no taller for an alert or a finding beside its status: the Gateways
    and Devices tables' Status, and System's endpoint, reach and liveness. One line of text high, as the
-   name's line is, so a dash, a chip or Not observed in its place stands as tall. */
+   name's line is, so a dash, a chip or Not observed in its place stands as tall. Every badge in a
+   table's row stands on one, alone or not: a badge's border makes it a little taller than the text. */
 .badge-line {
   display: flex;
   align-items: center;

@@ -319,7 +319,7 @@ export function AutomationDetail({ automationKey, showToast, canWrite, hasPermis
                             ) : '—'}
                           </td>
                           <td className="mono">{parts?.metric ?? '—'}</td>
-                          <td><span className={`badge badge-sm badge-${severity.tone}`}>{severity.label}</span></td>
+                          <td><div className="badge-line"><span className={`badge badge-sm badge-${severity.tone}`}>{severity.label}</span></div></td>
                           <td className="cell-meta">{f.firing ? `Firing · ${lengthText(f)}` : `Ended · ${lengthText(f)}`}</td>
                           <td className="automation-pairs"><OverflowText>{pairsText(f.labels) || '—'}</OverflowText></td>
                           <td className="automation-pairs"><OverflowText>{pairsText(f.values) || '—'}</OverflowText></td>

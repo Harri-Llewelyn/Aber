@@ -4314,7 +4314,9 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     letters; under 520px a tag with an icon (Archived) is its icon and Derived its letter, the
     word still its text and its tooltip saying what it means. Any other text is one line,
     cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`),
-    a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`).
+    a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`),
+    and so is a badge alone in a cell, a type, a state or a severity: its border makes it about a
+    pixel taller than the text.
     The Devices tables' Status is such a line of badges, a firing alert first, then the state and the
     findings (Gateways' status line puts its alert first too): at a 342px card a state, an alert and both findings are wider than the room the name
     leaves, and the line has room for one badge and "and N more", which opens the device's drawer. A row's button (End, Revoke, Delete) takes no more height than a line of

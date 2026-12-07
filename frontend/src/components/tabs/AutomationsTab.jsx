@@ -287,7 +287,7 @@ function AutomationList({ showToast, canWrite, onExport, onUpload, version }) {
                     </td>
                     <td>
                       {e.firing.length > 0
-                        ? <span className={`badge badge-sm badge-${severityOf(worst).tone}`}>{e.firing.length} firing</span>
+                        ? <div className="badge-line"><span className={`badge badge-sm badge-${severityOf(worst).tone}`}>{e.firing.length} firing</span></div>
                         : <span className="cell-meta">—</span>}
                     </td>
                     <td className="cell-meta fit-700">

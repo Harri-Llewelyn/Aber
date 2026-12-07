@@ -528,9 +528,11 @@ export function SchemasTab({ showToast, hasPermission, onSelectSchema, onSelectD
                         </div>
                       </td>
                       <td>
-                        <span className={`badge badge-sm ${statusBadgeClass(status)}`}>
-                          {schemaVersionLabel(sch)}
-                        </span>
+                        <div className="badge-line">
+                          <span className={`badge badge-sm ${statusBadgeClass(status)}`}>
+                            {schemaVersionLabel(sch)}
+                          </span>
+                        </div>
                       </td>
                       {/* Free text, so one line cut to its share, sliding; the drawer has the whole. */}
                       <td className="cell-meta fit-700">
