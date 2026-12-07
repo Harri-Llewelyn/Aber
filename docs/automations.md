@@ -226,7 +226,12 @@ event. The editor's **Try Against History** calls it.
   refuses is refused with the same reasons, a device that is not there among them.
 - **Each whole minute of the window is an instant**, up to now. At each one a trigger judges the last
   reading of the minute that ends there, as a run at that instant would have found it. A quiet minute
-  keeps the value before it, and the window starts from the value before it, as History carries it.
+  keeps the value before it, as History carries it.
+- **The window starts from the newest reading before it**, within the 14 days of raw readings the
+  historian keeps by default: the one a run at its first minute would have read. The hourly rollup
+  alone cannot say which that is, because a stop longer than its refresh reaches back leaves the last
+  hours before the stop unrolled. So where a device's hours stop short, the past read takes its latest
+  reading, or its newest minute since its newest hour if it has read since.
 - **The hold is the evaluator's**, `automation_hold()`, so `for`, the firing and the end are judged as a
   run judges them, a minute apart.
 - **The window reaches as far back as the one-minute rollups do**, 180 days by default.

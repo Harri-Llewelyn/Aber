@@ -68,6 +68,7 @@ The dialog says:
 Things to know:
 
 - **It judges each minute, as Aber does.** It reads each minute's last reading. A crossing inside one minute is only a near miss, because no alert would see it.
+- **Each device starts from its last reading before the window**, up to 14 days back, as Aber would have read it then. A device that was quiet keeps that reading until it reports again.
 - **It reads the minutes the historian keeps**, 180 days by default.
 - **A big automation over a long window is refused.** The reason says how many devices, or how long a window, would fit. Try fewer devices or a shorter window.
 - **Some automations cannot be tried yet**: a threshold on a derived metric, and one with conditions. The dialog says which line.
