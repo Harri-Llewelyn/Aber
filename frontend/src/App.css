@@ -9371,10 +9371,11 @@ ol.gateway-steps {
 }
 
 /* A template's releases and the schema versions built from each, as chips: a release to a line, its name in the
-   first column and its chips wrapping in the second. */
+   first column (wrapping past 40%, as a replaced release's date is long) and its chips wrapping in the second.
+   Stacked where the elements stack, as the card is narrow there with the sidebar open. */
 .template-releases {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   gap: 6px 16px;
   align-items: baseline;
   margin: 0 0 10px;
@@ -9382,7 +9383,7 @@ ol.gateway-steps {
 }
 .template-releases dt { color: var(--text-muted); }
 .template-releases dd { margin: 0; min-width: 0; }
-@media (max-width: 600px) {
+@media (max-width: 800px) {
   .template-releases { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .template-releases dd { margin-bottom: 6px; }
 }
