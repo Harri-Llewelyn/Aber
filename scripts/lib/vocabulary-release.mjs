@@ -112,7 +112,12 @@ export function olderReleasesDelete({ table, release, scope = null }) {
     ` WHERE ${column ? `${column} = ${sqlString(scope)} AND ` : ''}${RELEASE_COLUMN} < ${release};`;
 }
 
-const escapeRegExp = (value) => value.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+/** An INSERT's column list and VALUES list, after `INSERT INTO public.<table> `. */
+const INSERT_REST = /^\(([^)]*)\) VALUES \((.*)\)$/;
+/** A scoped DELETE's scope and release, after ` WHERE <scope column> = '`. */
+const SCOPED_DELETE_REST = /^((?:[^']|'')*)' AND (\w+) < (\d+);$/;
+/** A whole table's DELETE's release, after ` WHERE <release column> < `. */
+const WHOLE_DELETE_REST = /^(\d+);$/;
 
 /**
  * What a block's statements that name a release hold, and what is wrong with them. Every INSERT naming the
@@ -125,10 +130,16 @@ export function releaseBlockProblems({ table, body }) {
   const problems = [];
   const releases = new Map();
   const deleted = new Map();
-  const quoted = escapeRegExp(table);
-  const insert = new RegExp(`^INSERT INTO public\\.${quoted} \\(([^)]*)\\) VALUES \\((.*)\\)$`, 'gm');
+  // Read line by line, each statement's head compared as text, so no pattern is built from a name.
+  const lines = body.split('\n');
+  const insertHead = `INSERT INTO public.${table} `;
+  const deleteHead = `DELETE FROM public.${table}`;
+  const whereHead = column ? ` WHERE ${column} = '` : ` WHERE ${RELEASE_COLUMN} < `;
   let rows = 0;
-  for (const [, columns, values] of body.matchAll(insert)) {
+  for (const line of lines) {
+    const match = line.startsWith(insertHead) ? line.slice(insertHead.length).match(INSERT_REST) : null;
+    if (!match) continue;
+    const [, columns, values] = match;
     const names = columns.split(', ');
     if (names[names.length - 1] !== RELEASE_COLUMN) {
       problems.push(`an INSERT into ${table} does not name ${RELEASE_COLUMN} last: (${columns})`);
@@ -146,14 +157,22 @@ export function releaseBlockProblems({ table, body }) {
     }
     releases.set(value, release);
   }
-  const remove = new RegExp(`^DELETE FROM public\\.${quoted}\\n WHERE (?:${column ? `${escapeRegExp(column)} = '((?:[^']|'')*)' AND ` : '()'})${RELEASE_COLUMN} < (\\d+);$`, 'gm');
-  for (const [, value = '', release] of body.matchAll(remove)) {
-    deleted.set(column ? value.replace(/''/g, "'") : '', Number(release));
+  for (let i = 0; i + 1 < lines.length; i += 1) {
+    const where = lines[i + 1];
+    if (lines[i] !== deleteHead || !where.startsWith(whereHead)) continue;
+    const rest = where.slice(whereHead.length);
+    if (column) {
+      const match = rest.match(SCOPED_DELETE_REST);
+      if (match && match[2] === RELEASE_COLUMN) deleted.set(match[1].replace(/''/g, "'"), Number(match[3]));
+    } else {
+      const match = rest.match(WHOLE_DELETE_REST);
+      if (match) deleted.set('', Number(match[1]));
+    }
   }
   for (const [value, release] of releases) {
     const label = `${table}${column ? ` (${value})` : ''}`;
     if (release > FIRST_RELEASE && deleted.get(value) !== release) {
-      problems.push(`${label} is seeded as release ${release}, but the block does not delete its rows of older releases: ${olderReleasesDelete({ table, release, scope: column ? value : null }).replace('\n', '')}`);
+      problems.push(`${label} is seeded as release ${release}, but the block does not delete its rows of older releases: ${olderReleasesDelete({ table, release, scope: column ? value : null }).replaceAll('\n', '')}`);
     }
     if (release < FIRST_RELEASE) problems.push(`${label} is seeded as release ${release}, before the first`);
   }
