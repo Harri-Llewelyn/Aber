@@ -138,6 +138,21 @@ describe('Try Against History', () => {
     expect(links[0]).toHaveAttribute('href', `/devices?search=${PRESS}`)
   })
 
+  it('sorts each table by the column chosen, the longest occurrence first on a second click', async () => {
+    await show()
+    await tryIt()
+    const occurrences = within(dialog().getByRole('heading', { name: 'Occurrences' }).closest('section'))
+    const lasted = () => rowsUnder('Occurrences').map(r => r[3])
+    fireEvent.click(occurrences.getByRole('button', { name: 'Lasted' }))
+    expect(lasted()).toEqual(['1 min', '9 min', '10 min'])
+    fireEvent.click(occurrences.getByRole('button', { name: 'Lasted' }))
+    expect(lasted()).toEqual(['10 min', '9 min', '1 min'])
+    expect(occurrences.getByRole('columnheader', { name: 'Lasted' })).toHaveAttribute('aria-sort', 'descending')
+    const devices = within(dialog().getByRole('heading', { name: 'Each device' }).closest('section'))
+    fireEvent.click(devices.getByRole('button', { name: 'Device' }))
+    expect(rowsUnder('Each device').map(r => r[0])).toEqual(['Lathe 3', 'Press 1'])
+  })
+
   it('tries again over the window chosen', async () => {
     await show()
     await tryIt()

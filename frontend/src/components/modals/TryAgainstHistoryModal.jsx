@@ -4,7 +4,9 @@ import { Modal } from '../common/Modal'
 import { OverflowText } from '../common/OverflowText'
 import { RouteLink } from '../common/RouteLink'
 import { SegmentedControl } from '../common/SegmentedControl'
+import { SortHeader } from '../common/SortHeader'
 import { IconChartLine } from '../common/Icons'
+import { useLocalSortableRows } from '../../hooks/useTableSort'
 import { deviceUrl } from '../../routes'
 import { NO_VALUE, formatDateTime } from '../../utils/format'
 import { locateReasons, parseAutomationsYaml } from '../../utils/automationYaml'
@@ -14,6 +16,24 @@ import {
 } from '../../utils/automationBacktest'
 
 const WINDOW_OPTIONS = BACKTEST_WINDOWS.map(r => ({ id: r.value, label: r.label }))
+
+/** Each table opens in the order the database gives, the noisiest device or the oldest first, and sorts by any column. */
+const DEVICE_SORT = {
+  device: { type: 'text', value: d => d.name || d.device },
+  occurrences: { type: 'number', value: d => d.occurrences },
+  seconds: { type: 'number', value: d => (d.occurrences > 0 ? d.seconds : null) },
+  short: { type: 'number', value: d => d.short },
+  near: { type: 'number', value: d => d.near_misses },
+}
+const OCCURRENCE_SORT = {
+  start: { type: 'time', value: o => o.start },
+  device: { type: 'text', value: o => o.device_name || o.device },
+  metric: { type: 'text', value: o => o.metric },
+  seconds: { type: 'number', value: o => o.seconds },
+  value: { type: 'number', value: o => o.value },
+}
+const NEAR_MISS_SORT = { ...OCCURRENCE_SORT, kind: { type: 'text', value: n => NEAR_MISS_KINDS[n.kind] ?? n.kind } }
+const NO_ROWS = []
 
 /** A device's name in a cell, cut to it, opening the device. */
 function DeviceCell({ id, name }) {
@@ -125,7 +145,9 @@ export function TryAgainstHistoryModal({ text, subject = null, onChecked, onClos
 function BacktestResult({ result }) {
   const near = result.near_misses || { count: 0, listed: [] }
   const nearWords = nearMissSummary(result)
-  const devices = result.devices || []
+  const [devices, deviceSort] = useLocalSortableRows(result.devices || NO_ROWS, DEVICE_SORT)
+  const [occurrences, occurrenceSort] = useLocalSortableRows(result.occurrences || NO_ROWS, OCCURRENCE_SORT)
+  const [nearMisses, nearSort] = useLocalSortableRows(near.listed || NO_ROWS, NEAR_MISS_SORT)
   return (
     <div className="backtest-result">
       <p className="apply-summary" role="status">{backtestSummary(result)}</p>
@@ -144,11 +166,11 @@ function BacktestResult({ result }) {
               <caption className="sr-only">Each device it would have fired on or come near, the most occurrences first</caption>
               <thead>
                 <tr>
-                  <th scope="col" className="fit-name">Device</th>
-                  <th scope="col">Occurrences</th>
-                  <th scope="col">Time firing</th>
-                  <th scope="col" className="fit-700">Short</th>
-                  <th scope="col">Near misses</th>
+                  <SortHeader sort={deviceSort} column="device" className="fit-name">Device</SortHeader>
+                  <SortHeader sort={deviceSort} column="occurrences">Occurrences</SortHeader>
+                  <SortHeader sort={deviceSort} column="seconds">Time firing</SortHeader>
+                  <SortHeader sort={deviceSort} column="short" className="fit-700">Short</SortHeader>
+                  <SortHeader sort={deviceSort} column="near">Near misses</SortHeader>
                 </tr>
               </thead>
               <tbody>
@@ -176,15 +198,15 @@ function BacktestResult({ result }) {
               <caption className="sr-only">Each alert it would have raised, oldest first</caption>
               <thead>
                 <tr>
-                  <th scope="col">Started</th>
-                  <th scope="col" className="fit-name">Device</th>
-                  <th scope="col">Metric</th>
-                  <th scope="col">Lasted</th>
-                  <th scope="col" className="fit-700">Value</th>
+                  <SortHeader sort={occurrenceSort} column="start">Started</SortHeader>
+                  <SortHeader sort={occurrenceSort} column="device" className="fit-name">Device</SortHeader>
+                  <SortHeader sort={occurrenceSort} column="metric">Metric</SortHeader>
+                  <SortHeader sort={occurrenceSort} column="seconds">Lasted</SortHeader>
+                  <SortHeader sort={occurrenceSort} column="value" className="fit-700">Value</SortHeader>
                 </tr>
               </thead>
               <tbody>
-                {result.occurrences.map(o => (
+                {occurrences.map(o => (
                   <tr key={`${o.device}-${o.metric}-${o.trigger}-${o.start}`}>
                     <td className="cell-meta">{formatDateTime(o.start)}</td>
                     <DeviceCell id={o.device} name={o.device_name} />
@@ -208,16 +230,16 @@ function BacktestResult({ result }) {
               <caption className="sr-only">Each near miss, oldest first</caption>
               <thead>
                 <tr>
-                  <th scope="col">Started</th>
-                  <th scope="col" className="fit-name">Device</th>
-                  <th scope="col">Metric</th>
-                  <th scope="col">Kind</th>
-                  <th scope="col" className="fit-700">Lasted</th>
-                  <th scope="col" className="fit-700">Value</th>
+                  <SortHeader sort={nearSort} column="start">Started</SortHeader>
+                  <SortHeader sort={nearSort} column="device" className="fit-name">Device</SortHeader>
+                  <SortHeader sort={nearSort} column="metric">Metric</SortHeader>
+                  <SortHeader sort={nearSort} column="kind">Kind</SortHeader>
+                  <SortHeader sort={nearSort} column="seconds" className="fit-700">Lasted</SortHeader>
+                  <SortHeader sort={nearSort} column="value" className="fit-700">Value</SortHeader>
                 </tr>
               </thead>
               <tbody>
-                {near.listed.map(n => (
+                {nearMisses.map(n => (
                   <tr key={`${n.device}-${n.metric}-${n.trigger}-${n.kind}-${n.start}`}>
                     <td className="cell-meta">{formatDateTime(n.start)}</td>
                     <DeviceCell id={n.device} name={n.device_name} />
