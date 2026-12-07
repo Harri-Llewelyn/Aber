@@ -132,6 +132,31 @@ describe('the help window', () => {
     expect(shown()).toBe('/help/site/install')
   })
 
+  describe('once the web fonts are in, which reflow the text above its heading', () => {
+    let arrive
+    beforeEach(() => {
+      Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: new Promise((done) => { arrive = done }) } })
+    })
+    afterEach(() => { delete document.fonts })
+    const times = () => scrolledTo().filter((h) => h === 'accounts').length
+
+    it('scrolls to its heading again', async () => {
+      at('/help/site/install#accounts')
+      render(<HelpWindow />)
+      expect(times()).toBe(1)
+      await act(async () => { arrive() })
+      expect(times()).toBe(2)
+    })
+
+    it('leaves it where the reader has scrolled to', async () => {
+      at('/help/site/install#accounts')
+      render(<HelpWindow />)
+      fireEvent.wheel(document.querySelector('.help-window-body'))
+      await act(async () => { arrive() })
+      expect(times()).toBe(1)
+    })
+  })
+
   it('keeps a late heading it was opened at, scrolled to the end with that heading in sight', async () => {
     at('/help/site/install#accounts')
     render(<HelpWindow />)

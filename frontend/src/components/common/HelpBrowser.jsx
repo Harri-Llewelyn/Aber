@@ -233,6 +233,18 @@ export function HelpBrowser({ history, tabId, trail = false }) {
     else box.scrollTop = placeOf(view) ?? 0
     // The control that moved here can go with the old view, which drops focus to the page.
     if (!document.activeElement || document.activeElement === document.body) root.focus({ preventScroll: true })
+    if (!heading || !document.fonts?.ready) return undefined
+    // Text drawn before the web fonts arrived reflows when they do, which moves the heading: it is
+    // scrolled to again then, unless the reader has scrolled in the meantime.
+    let stay = true
+    const moved = () => { stay = false }
+    const READER = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+    READER.forEach((type) => box.addEventListener(type, moved, { passive: true }))
+    document.fonts.ready.then(() => { if (stay) heading.scrollIntoView?.({ block: 'start' }) })
+    return () => {
+      stay = false
+      READER.forEach((type) => box.removeEventListener(type, moved))
+    }
   }, [view, placeOf, page, trees])
 
   const onClick = (e) => {
