@@ -333,10 +333,11 @@ reading older than `ROLLUP_POLICY_REACH_SECONDS` (23 hours), it records the UTC 
 `rollup_refresh_requests`, one row per waiting hour, in the same transaction as the readings. The
 two hours below the policies' 25 cover the widest bucket's alignment and the policies' schedules.
 `refresh_requested_rollups()`, a TimescaleDB job every five minutes, refreshes each recorded hour in
-`telemetry_1m`, `telemetry_5m` and `telemetry_1h`, in that order because each is built from the one
-before, then deletes the row. The windows come from the readings, not from the appliance's outage
-report, so a third-party edge node's replay is covered too. `scripts/check-docs-drift.mjs` (check
-53) holds the reach, the job's list of rollups and the window width to this file.
+all eight rollups, then deletes the row: `telemetry_1m`, `telemetry_5m` and `telemetry_1h`, then the
+device rollups and the state rollups, each after the one it is built from. The windows come from
+the readings, not from the appliance's outage report, so a third-party edge node's replay is
+covered too. `scripts/check-docs-drift.mjs` (check 53) holds the reach, the job's list of rollups
+and the window width to this file.
 
 Real-time aggregation hides the gap until a rollup's watermark passes the replayed hour, because
 a bucket above the watermark is read from raw. On a fresh historian nothing is materialised yet and

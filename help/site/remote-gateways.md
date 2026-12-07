@@ -372,10 +372,9 @@ is counted per gateway with its reason, and *Readings Refused for Their Timestam
 
 **A replay reaches the rollups within about five minutes, however late it is.** The rollups'
 own refresh reaches back 25 hours. For anything older, ingestion records each hour the replay
-touched, and a job on the historian refreshes those hours in `telemetry_1m`, `telemetry_5m` and
-`telemetry_1h` every five minutes. This works for any edge node that flags its replay
-`is_historical`, not only the appliance. How it works is in
-[`timescaledb/README.md`](../../timescaledb/README.md#aggregatessql).
+touched, and a job on the historian refreshes those hours in every rollup every five minutes. This
+works for any edge node that flags its replay `is_historical`, not only the appliance. How it works
+is in [`timescaledb/README.md`](../../timescaledb/README.md#aggregatessql).
 
 **If the rollups still show the outage as a gap** once the replay has finished and five minutes have
 passed, the hours were not recorded. `aber_ingestion_rollup_windows_failed_total` counts this, and
@@ -388,6 +387,8 @@ gave:
 CALL refresh_continuous_aggregate('telemetry_1m', '<start>', '<end>');
 CALL refresh_continuous_aggregate('telemetry_5m', '<start>', '<end>');
 CALL refresh_continuous_aggregate('telemetry_1h', '<start>', '<end>');
+CALL refresh_continuous_aggregate('telemetry_device_5m', '<start>', '<end>');
+CALL refresh_continuous_aggregate('telemetry_device_1h', '<start>', '<end>');
 CALL refresh_continuous_aggregate('telemetry_state_1m', '<start>', '<end>');
 CALL refresh_continuous_aggregate('telemetry_state_5m', '<start>', '<end>');
 CALL refresh_continuous_aggregate('telemetry_state_1h', '<start>', '<end>');
