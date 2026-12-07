@@ -227,9 +227,10 @@ export function unitIdsModule(crosswalk, header) {
 
 /**
  * The MTConnect unit names the vocabulary holds, `UNIT` and `NATIVE_UNIT` kinds, read from the seed
- * the MTConnect generator wrote (0002). The crosswalk must name exactly these.
+ * the MTConnect generator wrote: 0002, or the block of a later release, whose rows name their columns.
+ * The crosswalk must name exactly these.
  */
 export function mtconnectUnitNames(seedSql) {
-  const rows = seedSql.matchAll(/^INSERT INTO public\.mtconnect_vocabulary VALUES \('(?:UNIT|NATIVE_UNIT)', '([^']+)',/gm);
+  const rows = seedSql.matchAll(/^INSERT INTO public\.mtconnect_vocabulary (?:\(kind, name, [^)]*\) )?VALUES \('(?:UNIT|NATIVE_UNIT)', '([^']+)',/gm);
   return [...rows].map((row) => row[1]);
 }
