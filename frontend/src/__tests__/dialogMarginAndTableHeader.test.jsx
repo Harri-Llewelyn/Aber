@@ -30,7 +30,9 @@ const ruleFor = (selector) => {
   expect(found, `App.css has one "${selector}" rule`).toHaveLength(1)
   return found[0][1]
 }
-const declared = (body, property) => body.match(new RegExp(`(?:^|[;\\s])${property}:\\s*([^;]+);`))?.[1].trim()
+/** A declaration's value, by its property's whole name, so `width` is not `max-width`. */
+const declared = (body, property) => body.split(';').map(d => d.trim())
+  .find(d => d.startsWith(`${property}:`))?.slice(property.length + 1).trim()
 
 /** The selector of the rule that stops a table's wrap scrolling in a dialog's body. */
 const FREED_WRAP = RULES.find(([selectors]) => selectors.some(s => s.startsWith('.modal-body .table-wrap')))?.[0].join(', ')
