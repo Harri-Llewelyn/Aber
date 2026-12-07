@@ -89,7 +89,7 @@ test('a later release names the release it revises, a greater number, in a migra
   assert.throws(() => releaseChain([{ ...later, revises: 2, release: 3 }], { what: 't', first: FIRST }), /revises 2, but the release before it is 1/);
   assert.throws(() => releaseChain([{ ...later, release: 1 }], { what: 't', first: FIRST }), /not a greater number/);
   assert.throws(() => releaseChain([{ ...later, since: '0002', file: madeUp('0002_x.sql') }], { what: 't', first: FIRST }), /does not run after 0002/);
-  assert.throws(() => releaseChain([{ ...later, file: madeUp('0401_a_fix.sql') }], { what: 't', first: FIRST }), new RegExp(`0401_a_fix\\.sql, which is not migration ${later.since}`));
+  assert.throws(() => releaseChain([{ ...later, file: madeUp('0401_a_fix.sql') }], { what: 't', first: FIRST }), (error) => error.message.endsWith(`0401_a_fix.sql, which is not migration ${later.since}`));
   // An unreleased block edited on a database that holds its release takes the next number, revising the same.
   assert.deepEqual(releaseChain([{ ...later, release: 3 }], { what: 't', first: FIRST }).at(-1).release, 3);
 });
