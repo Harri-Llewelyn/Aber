@@ -8,7 +8,9 @@ import { Modal } from '../common/Modal'
 import { IconPencil, IconPlus, IconUpload } from '../common/Icons'
 import { RequiredMark } from '../common/RequiredMark'
 import { ApplyDerivedMetricsModal } from './ApplyDerivedMetricsModal'
+import { DiscardChangesModal } from './DiscardChangesModal'
 import { useFormCheck } from '../../hooks/useFormCheck'
+import { useUnsavedEdits } from '../../hooks/useUnsavedEdits'
 import { useYamlFile } from '../../hooks/useYamlFile'
 import { buildFacts } from '../../utils/automationEditorHelp'
 import { DERIVED_METRICS_FILE_MAX_BYTES, derivedSchemaComment } from '../../utils/derivedMetricsFile'
@@ -18,7 +20,8 @@ import { DERIVED_METRICS_FILE_MAX_BYTES, derivedSchemaComment } from '../../util
  * Automations page's editor shows them, with completion and hover from this site's catalogue and the
  * published JSON Schema, and a mark on each line the database refused. **Apply Derived Metrics** checks
  * the text and shows what it would do before anything is written (ApplyDerivedMetricsModal); a refused
- * line is marked here when that dialog is closed. Nothing is saved by closing it.
+ * line is marked here when that dialog is closed. Nothing is saved by closing it, so closing it on
+ * text typed since it opened asks first, as the Automations page's Edit YAML does (useUnsavedEdits).
  *
  * An upload's first step is the file, in a drop zone, and the editor opens on its text. Another file
  * chosen there opens in place of the one before, and of what was typed over it.
@@ -49,6 +52,8 @@ export function DerivedMetricsEditorModal({ uploads = false, catalog, showToast,
 
   // Marks of a refusal are for the text it refused; any edit makes them stale.
   const change = (next) => setEdited({ file, text: next, refusals: null })
+  // A file chosen is still on disk: only what was typed over it, or into an empty editor, is lost.
+  const unsaved = useUnsavedEdits(editing && text !== (file?.text ?? ''), onClose)
 
   return (
     <>
@@ -60,7 +65,7 @@ export function DerivedMetricsEditorModal({ uploads = false, catalog, showToast,
         lead={editing
           ? 'Write each derived metric under a dash, with its name, kind and inputs. Nothing is applied until you check the file and confirm what it would do. A definition is fixed once saved, so only a description can change.'
           : 'Opens a file of derived metrics in the editor. Nothing is applied until you check the file and confirm what it would do. A definition is fixed once saved, so only a description can change.'}
-        onClose={onClose}
+        onClose={unsaved.close}
         problem={check.problem}
         dismiss="Cancel"
         footer={(
@@ -120,6 +125,7 @@ export function DerivedMetricsEditorModal({ uploads = false, catalog, showToast,
           onClose={() => setChecking(false)}
         />
       )}
+      {unsaved.asking && <DiscardChangesModal onDiscard={unsaved.discard} onKeep={unsaved.keep} />}
     </>
   )
 }
