@@ -217,11 +217,15 @@ The platform database evaluates every enabled automation once a minute. Nothing 
 A run reads the historian, judges each device, and writes the alerts. It writes them as any other
 alert is written, so acknowledging, suppressing and sending one work as they do for the rest.
 
-- **A run reads the latest value of each metric an automation watches.** It asks the historian once
-  for each metric. A metric watched on 150 devices or more is read on every device that publishes
-  it, and the run keeps the devices it watches. Naming that many devices would cost the historian
-  more. A metric watched on fewer devices is read on those devices only. A derived metric's current
-  value is [computed from the minutes](#a-threshold-on-a-derived-metric) instead.
+The list is how a `threshold` trigger is judged. A `stopped_reporting` trigger is judged at the runs
+on a whole five minutes, with no `for`, as [its section](#the-stopped_reporting-trigger) says. The
+confirming, the state and the hold below are every type's.
+
+- **A run reads the latest value of each metric a `threshold` trigger watches.** It asks the
+  historian once for each metric. A metric watched on 150 devices or more is read on every device
+  that publishes it, and the run keeps the devices it watches. Naming that many devices would cost
+  the historian more. A metric watched on fewer devices is read on those devices only. A derived
+  metric's current value is [computed from the minutes](#a-threshold-on-a-derived-metric) instead.
 - **The latest value is compared, whenever it arrived.** A device that sends a reading only when it
   changes is compared by its last reading. A value that is a flag, a text or not a number is no
   reading.
@@ -243,9 +247,10 @@ alert is written, so acknowledging, suppressing and sending one work as they do 
   the alert, within the past five minutes.
 
 The state of each device is in `automation_trigger_states`: when its breach began, when it began to
-fire, its last value, when that value arrived, and the last run's verdict, `breached`, with what it
-judged against. Every signed-in role may read it at
-`/rest/v1/automation_trigger_states`. Nobody writes it but the evaluator.
+fire, its last value (a `stopped_reporting` trigger's is the seconds since the metric was last
+sent), when that value arrived, and the last run's verdict, `breached`, with what it judged against.
+Every signed-in role may read it at `/rest/v1/automation_trigger_states`. Nobody writes it but the
+evaluator.
 
 The hold is one function, `automation_hold()`, which writes nothing. A run hands it each pair's state
 and its verdict now, and writes what it says. [Trying a draft against
@@ -266,17 +271,20 @@ confirming them.
 - **The name** is the automation's `alias`, and **the severity** is the `alert` action's.
 - **The subject** is the device, so the alert opens on the Devices page and its history is the
   device's.
-- **The summary** names the device, the metric, the value and the threshold:
+- **The summary** is the trigger type's. A `threshold` trigger's names the device, the metric, the
+  value and the threshold:
   `Lathe 3: Spindle/BEARING_TEMPERATURE is 82.5 °C, above 80 °C for 5m`. A measured metric's value and
   threshold carry its unit, as the dashboard says it. A `%` or a `°` stands against the number
   (`42%`), and any other symbol follows a space. A unit with no symbol is printed as its code. A metric
   with no unit has none. For a derived metric the value is rounded to three decimals and followed by
-  its window: `Press 1: Controller/PARTS_PER_HOUR is 4.167 over the last hour, below 5 for 10m`.
+  its window: `Press 1: Controller/PARTS_PER_HOUR is 4.167 over the last hour, below 5 for 10m`. A
+  `stopped_reporting` trigger's [says how long the metric has sent nothing](#the-stopped_reporting-trigger).
 - **The labels** are `severity`, `entity_type`, `metric`, `automation` (the automation's `id`) and
   `trigger_id`.
-- **The values** are `value`, the reading that fired it, and `threshold`. `value` is not rounded, and
-  neither carries a unit: the `metric` label names it, and a script reads the numbers here and not
-  from the summary.
+- **The values** are the trigger type's. A `threshold` trigger's are `value`, the reading that fired
+  it, and `threshold`. `value` is not rounded, and neither carries a unit: the `metric` label names
+  it, and a script reads the numbers here and not from the summary. A `stopped_reporting` trigger's
+  are `silent_seconds`, `every_seconds` and `intervals`.
 - **It has no Grafana rule.** The alert counter and the device's drawer do not link to Grafana for it.
 
 ## Trying a draft against history

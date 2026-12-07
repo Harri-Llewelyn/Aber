@@ -3160,8 +3160,8 @@ changes anything. Its help is `help/pages/built-in-alerts.md`, one section for e
 (`utils/automationEditorHelp.js`), laid over CodeMirror by `common/AutomationEditor.jsx`. They read the
 vocabulary from the schema file the dashboard serves, imported from `public/json-schema/`, so the
 editor and the served file cannot differ. There is no third package: `codemirror-json-schema` was
-declined, since 1.8's vocabulary is one trigger and one action, and check 322 refuses any
-dependency but CodeMirror, Lezer and `yaml`.
+declined, since the vocabulary is two triggers (`threshold` and `stopped_reporting`) and one action
+(`alert`), and check 322 refuses any dependency but CodeMirror, Lezer and `yaml`.
 
 - **Context is read from the lines' indentation**, not from a parse: text being typed is not YAML.
   It reads the block YAML the page renders; flow style is left to the database.
