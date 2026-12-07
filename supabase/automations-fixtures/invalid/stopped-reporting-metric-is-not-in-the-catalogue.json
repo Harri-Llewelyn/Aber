@@ -1,0 +1,23 @@
+{
+  "about": "A `stopped_reporting` trigger's metric is in the catalogue, which only the database knows.",
+  "path": "$[0].triggers[0].metric",
+  "database": true,
+  "document": [
+    {
+      "id": "a-metric-has-stopped",
+      "alias": "Any declared metric stops reporting",
+      "triggers": [
+        {
+          "trigger": "stopped_reporting",
+          "metric": "@METRIC_UNKNOWN@"
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

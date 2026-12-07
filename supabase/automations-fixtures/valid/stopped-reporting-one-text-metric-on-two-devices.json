@@ -1,0 +1,26 @@
+{
+  "about": "A `stopped_reporting` trigger may name devices, one metric of any datatype, and its intervals.",
+  "document": [
+    {
+      "id": "mode-stops-reporting",
+      "alias": "Mode stops reporting",
+      "triggers": [
+        {
+          "trigger": "stopped_reporting",
+          "device": [
+            "@DEVICE_A@",
+            "@DEVICE_B@"
+          ],
+          "metric": "@METRIC_TEXT@",
+          "intervals": 5
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

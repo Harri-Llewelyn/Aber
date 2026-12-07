@@ -798,7 +798,7 @@ class TheLifecycle(Standing):
         self.owner()
         self.cur.execute("SELECT id FROM public.automations WHERE key = 'spindle';")
         auto = self.cur.fetchone()[0]
-        self.cur.execute("INSERT INTO public.automation_triggers (automation_id, position, kind) VALUES (%s, 5, 'stopped_reporting');", (auto,))
+        self.cur.execute("INSERT INTO public.automation_triggers (automation_id, position, kind) VALUES (%s, 5, 'not_a_type');", (auto,))
         self.reading(91)
         self.assertEqual(self.evaluate(0), 1)
 

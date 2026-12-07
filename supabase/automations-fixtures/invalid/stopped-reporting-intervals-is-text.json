@@ -1,0 +1,23 @@
+{
+  "about": "`intervals` is a number, not text.",
+  "path": "$[0].triggers[0].intervals",
+  "database": false,
+  "document": [
+    {
+      "id": "a-metric-has-stopped",
+      "alias": "Any declared metric stops reporting",
+      "triggers": [
+        {
+          "trigger": "stopped_reporting",
+          "intervals": "3"
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

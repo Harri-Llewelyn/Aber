@@ -1,0 +1,23 @@
+{
+  "about": "A `stopped_reporting` trigger's metric is a catalogue name.",
+  "path": "$[0].triggers[0].metric",
+  "database": false,
+  "document": [
+    {
+      "id": "a-metric-has-stopped",
+      "alias": "Any declared metric stops reporting",
+      "triggers": [
+        {
+          "trigger": "stopped_reporting",
+          "metric": 7
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

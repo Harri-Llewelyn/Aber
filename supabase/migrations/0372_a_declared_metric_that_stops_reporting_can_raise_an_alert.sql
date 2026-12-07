@@ -228,7 +228,7 @@ BEGIN
       SELECT r.asset_id, ceil(3600.0 / min(r.n))::integer AS seconds FROM restated r GROUP BY r.asset_id
     )
     SELECT q.trigger_id, q.entity_id, q.metric_name,
-           greatest(extract(epoch FROM $2 - q.sent), 0)::double precision,
+           (CASE WHEN q.sent IS NOT NULL THEN greatest(extract(epoch FROM $2 - q.sent), 0) END)::double precision,
            q.sent,
            q.sent IS NULL OR q.newest - q.sent > make_interval(secs => q.intervals * q.seconds),
            jsonb_build_object('intervals', q.intervals, 'every', q.seconds)

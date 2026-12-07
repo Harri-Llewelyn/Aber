@@ -1,0 +1,23 @@
+{
+  "about": "A `stopped_reporting` trigger has no `for`: its intervals are its hold.",
+  "path": "$[0].triggers[0].for",
+  "database": false,
+  "document": [
+    {
+      "id": "a-metric-has-stopped",
+      "alias": "Any declared metric stops reporting",
+      "triggers": [
+        {
+          "trigger": "stopped_reporting",
+          "for": "5m"
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}
