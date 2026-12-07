@@ -2134,10 +2134,11 @@ table td.fit-name { max-width: 0; }
 /* Automations' Watches takes a share of the card, and its words are cut to that. */
 .table-automations .automation-summary { width: 35%; }
 .table-automations td.automation-summary { max-width: 0; }
-/* The System page's badges close up below 880px, as the Entities tables' do, and below 700px a
-   header may take two lines, so the five columns left fit a 600px window's card. */
+/* The System page's and the Entities tables' badges close up below 880px, with the cells, and below
+   700px a System header may take two lines, so the five columns left fit a 600px window's card. */
 @container table (max-width: 879px) {
   .table-system td .badge { padding: 2px 5px; letter-spacing: 0; }
+  .table-entities td > .badge { padding: 2px 5px; letter-spacing: 0; }
 }
 @container table (max-width: 699px) {
   .table-system th { white-space: normal; }
