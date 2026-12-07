@@ -4,6 +4,7 @@ import { Callout } from '../common/Callout'
 import { EmptyState } from '../common/EmptyState'
 import { IconPlus } from '../common/Icons'
 import { LoadingState } from '../common/LoadingState'
+import { OverflowText } from '../common/OverflowText'
 import { ColumnHeader } from '../common/SortHeader'
 import { AddSecondFactorModal } from '../modals/AddSecondFactorModal'
 import { RemoveSecondFactorModal } from '../modals/RemoveSecondFactorModal'
@@ -88,10 +89,11 @@ export function SecondFactorSection({ isPerson = true, showToast }) {
         <EmptyState message="You have not set up MFA. Your password alone signs you in." />
       ) : (
         <div className="table-wrap second-factor-table">
-          <table>
+          {/* Fits its card: each cell is one line, cut and sliding (App.css). */}
+          <table className="table-fit">
             <thead>
               <tr>
-                <ColumnHeader title="The name you gave the authenticator app when you added it.">Name</ColumnHeader>
+                <ColumnHeader className="fit-name" title="The name you gave the authenticator app when you added it.">Name</ColumnHeader>
                 <ColumnHeader title="When you added it.">Added</ColumnHeader>
                 <th className="row-actions">Actions</th>
               </tr>
@@ -99,8 +101,8 @@ export function SecondFactorSection({ isPerson = true, showToast }) {
             <tbody>
               {factors.map(f => (
                 <tr key={f.id} data-factor={f.id}>
-                  <td>{factorLabel(f)}</td>
-                  <td className="cell-meta">{formatDateTime(f.created_at)}</td>
+                  <td className="fit-name"><div className="fit-name-line"><OverflowText>{factorLabel(f)}</OverflowText></div></td>
+                  <td className="cell-meta"><div className="cut-line"><OverflowText>{formatDateTime(f.created_at)}</OverflowText></div></td>
                   <td className="row-actions">
                     <button
                       type="button"

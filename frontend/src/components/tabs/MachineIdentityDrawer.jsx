@@ -45,9 +45,21 @@ export const withdrawnNote = (revocation) => `Withdrawn ${formatDateTime(revocat
 const Hinted = ({ text, hint }) => <Tooltip text={hint}><span className="column-hint" tabIndex={0}>{text}</span></Tooltip>
 
 /**
- * What a machine identity holds, as its row on Machine identities and its drawer both show it: a
- * badge per permission, and that it cannot sign in, which `list_service_principals()` states rather
- * than the page inferring it.
+ * What a machine identity holds, as a one-line TagList on its row draws it: a withdrawal first, then
+ * a badge per permission and that it cannot sign in, as the drawer's IdentityHolds lists them.
+ */
+export function identityHoldsTags(principal, revocation = null) {
+  const badge = (key, label, tone, title) => ({ key, label, chip: <Badge size="sm" tone={tone} title={title}>{label}</Badge> })
+  return [
+    revocation && { ...badge('withdrawn', 'WITHDRAWN', 'danger', withdrawnNote(revocation)), priority: true },
+    ...(principal.permissions || []).map(perm => badge(perm, perm)),
+    principal.can_sign_in === false && badge('cannot-sign-in', 'CANNOT SIGN IN', 'success'),
+  ].filter(Boolean)
+}
+
+/**
+ * What a machine identity holds, as its drawer shows it: a badge per permission, and that it cannot
+ * sign in, which `list_service_principals()` states rather than the page inferring it.
  */
 export function IdentityHolds({ principal, children = null }) {
   return (

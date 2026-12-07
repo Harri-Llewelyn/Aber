@@ -22,7 +22,8 @@ afterAll(() => {
   else process.env.TZ = MACHINE_TZ
 })
 
-vi.mock('../api', () => ({ api: { readServiceLogs: vi.fn() } }))
+// The line's drawer reads the api module's constants; the reads are mocked.
+vi.mock('../api', async () => ({ ...(await vi.importActual('../api')), api: { readServiceLogs: vi.fn() } }))
 
 const SERVICES = ['auth', 'ingestion', 'mosquitto']
 const DROP = JSON.stringify({ reason: 'quarantined_or_unregistered', device: 'dev01', edge_node: 'gwy01', level: 'WARNING', msg: 'Dropped a DDATA' })
@@ -376,8 +377,29 @@ describe('the lines', () => {
       .toEqual(['reason quarantined_or_unregistered', 'device dev01', 'edge_node gwy01'])
     expect(within(rows[1]).getByText('none')).toBeInTheDocument()
     expect(within(rows[2]).getByText('ERROR')).toHaveClass('badge-danger')
-    expect(rows[2].querySelector('.log-message').textContent).toContain('Traceback (most recent call last):\n  File "x"')
+    // A row is one line high: the message's first line, and how many follow it.
+    expect(rows[2].querySelector('.log-message').textContent).toBe('crashed')
+    expect(rows[2].querySelector('.log-more')).toHaveTextContent('2 more lines')
+    expect(rows[2].querySelector('.overflow-text')).toBeTruthy()
     expect(rows[0].querySelector('.cell-log-time').textContent).toBe(formatLogTime('2026-11-03T10:00:00.123Z'))
+  })
+
+  it('opens a line in its drawer, the whole message as written and its fields, and closes it again', async () => {
+    render(<SystemLogs showToast={vi.fn()} />)
+    await waitFor(() => expect(table()).toBeTruthy())
+    const rows = within(table()).getAllByRole('row').slice(1)
+    fireEvent.click(rows[2])
+    const drawer = await screen.findByRole('complementary', { name: /log line/ })
+    expect(rows[2]).toHaveClass('row-selected')
+    expect(drawer.querySelector('.log-message-whole').textContent).toBe('crashed\nTraceback (most recent call last):\n  File "x"')
+    expect(within(drawer).getByRole('button', { name: /Copy Line/ })).toBeInTheDocument()
+    // Enter on another row opens that one in its place, with its fields.
+    fireEvent.keyDown(rows[0], { key: 'Enter' })
+    await waitFor(() => expect(drawer.querySelector('.log-message-whole').textContent).toBe('Dropped a DDATA'))
+    expect([...drawer.querySelectorAll('.log-field')].map(f => f.textContent))
+      .toEqual(['reason quarantined_or_unregistered', 'device dev01', 'edge_node gwy01'])
+    fireEvent.click(rows[0])
+    await waitFor(() => expect(rows[0]).not.toHaveClass('row-selected'))
   })
 
   it('renders a line strictly as text: markup in it is shown, never run', async () => {

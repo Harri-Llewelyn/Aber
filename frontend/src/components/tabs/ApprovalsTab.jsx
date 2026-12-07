@@ -14,6 +14,7 @@ import { APPROVALS_TABS, TABS, tabIsVisible } from '../../navigation'
 import { useSortableRows } from '../../hooks/useTableSort'
 import { severityRank } from '../../utils/tableSort'
 import { Badge } from '../common/Badge'
+import { OverflowText } from '../common/OverflowText'
 import { SearchInput } from '../common/SearchInput'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
@@ -405,14 +406,15 @@ function ProposalTable({ rows, selectedId, onSelect, loading, filtered, emptyMes
   }
   return (
     <div className="table-wrap">
-      <table>
+      {/* Fits its card: Change goes first, then the fields, and the drawer has both (App.css). */}
+      <table className="table-fit">
         <thead>
           {/* The drawer names the proposer. Status and time are two columns because they are two
               facts. */}
           <tr>
-            <SortHeader sort={sort} column="subject" title="The device, area, cell or gateway this proposal is about">Subject</SortHeader>
-            <SortHeader sort={sort} column="change">Change</SortHeader>
-            <SortHeader sort={sort} column="fields">Field(s) changed</SortHeader>
+            <SortHeader sort={sort} column="subject" className="fit-name" title="The device, area, cell or gateway this proposal is about">Subject</SortHeader>
+            <SortHeader sort={sort} column="change" className="fit-880">Change</SortHeader>
+            <SortHeader sort={sort} column="fields" className="fit-700">Field(s) changed</SortHeader>
             <SortHeader sort={sort} column="status">Status</SortHeader>
             <SortHeader sort={sort} column="when" title="When it was decided, or when it was filed while it is still open">When</SortHeader>
           </tr>
@@ -435,20 +437,22 @@ function ProposalTable({ rows, selectedId, onSelect, loading, filtered, emptyMes
                   onSelect(p.id)
                 }}
               >
-                <td>
-                  <strong>{p.target_label}</strong>
-                  {p.target_missing && (
-                    <Badge tone="warning" size="sm" className="badge-follow"
-                           title="The target of this proposal no longer exists, so approving it will fail rather than recreate anything.">
-                      MISSING
-                    </Badge>
-                  )}
+                <td className="fit-name">
+                  <div className="fit-name-line">
+                    <OverflowText><strong>{p.target_label}</strong></OverflowText>
+                    {p.target_missing && (
+                      <Badge tone="warning" size="sm" className="badge-follow"
+                             title="The target of this proposal no longer exists, so approving it will fail rather than recreate anything.">
+                        MISSING
+                      </Badge>
+                    )}
+                  </div>
                 </td>
-                <td><Badge size="sm">{kind?.label || p.entity_type}</Badge></td>
-                <td className="cell-meta">{summary}</td>
+                <td className="fit-880"><Badge size="sm">{kind?.label || p.entity_type}</Badge></td>
+                <td className="cell-meta fit-700"><div className="cut-line"><OverflowText>{summary}</OverflowText></div></td>
                 <td><ProposalStatus status={p.status} /></td>
                 <Tooltip text={formatDateTime(p.decided_at || p.proposed_at)}>
-                  <td className="cell-meta">{formatRelative(p.decided_at || p.proposed_at)}</td>
+                  <td className="cell-meta"><div className="cut-line"><OverflowText>{formatRelative(p.decided_at || p.proposed_at)}</OverflowText></div></td>
                 </Tooltip>
               </tr>
             )

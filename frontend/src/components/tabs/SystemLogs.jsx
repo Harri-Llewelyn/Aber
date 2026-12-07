@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../../api'
 import { usePolling } from '../../hooks/usePolling'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useTimeWindow } from '../../hooks/useTimeWindow'
 import { Callout } from '../common/Callout'
+import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
+import { OverflowText } from '../common/OverflowText'
 import { SearchInput } from '../common/SearchInput'
 import { ClearFilters } from '../common/ClearFilters'
 import { EmptyState } from '../common/EmptyState'
@@ -17,6 +20,7 @@ import {
   DEFAULT_LOG_WINDOW, LOG_FILTER_MAX, LOG_LEVELS, LOG_LIMIT, LOG_LINES_MAX, LOG_RANGES, LOG_REFRESH_EVERY, LOG_SPANS,
   defaultLogService, formatLogTime, logListKey, logWindowParams
 } from '../../utils/serviceLogs'
+import { plural } from '../../utils/format'
 import { sameWindow } from '../../utils/timeWindow'
 
 /** How long the filter waits after the last keystroke, so a word typed is one read, not one a letter. */
@@ -65,30 +69,79 @@ function CopyLine({ line, time, showToast }) {
   )
 }
 
+/** A JSON line's named fields (reason, device, edge_node), each its key and its value. */
+function LogFields({ fields }) {
+  return fields.map(([key, value]) => (
+    <span key={key} className="log-field"><span className="log-field-key">{key}</span> {value}</span>
+  ))
+}
+
+/** Whether two entries are one line: its time to the nanosecond and its text. */
+const sameLine = (a, b) => a.ns === b.ns && a.line === b.line
+
 /**
- * One log line. Everything is rendered as text: a line can carry a device's name, a request path
- * or an attacker's string, and React escapes each of them. A JSON line shows its message and the
- * fields the function names; any other line is shown as written.
+ * One log line, one line high: its message's first line, how many lines follow it, then the fields
+ * the function names, cut and sliding; the row opens its drawer, which has the whole of it. Everything
+ * is rendered as text: a line can carry a device's name, a request path or an attacker's string, and
+ * React escapes each of them. A line that is not JSON is shown as written.
  */
-function LogRow({ entry, showToast }) {
+function LogRow({ entry, showToast, selected, onSelect }) {
   const time = formatLogTime(entry.time)
   const fields = Object.entries(entry.fields || {})
+  const [first, ...rest] = String(entry.message ?? entry.line).split('\n')
   return (
-    <tr>
+    <tr
+      className={`row-selectable${selected ? ' row-selected' : ''}`}
+      tabIndex={0}
+      onClick={rowSelectHandler(onSelect)}
+      onKeyDown={e => {
+        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+        e.preventDefault()
+        onSelect()
+      }}
+    >
       <td className="cell-log-time mono">{time}</td>
-      <td><LevelCell level={entry.level} /></td>
+      <td className="fit-520"><div className="badge-line"><LevelCell level={entry.level} /></div></td>
       <td>
-        <pre className="log-message">{entry.message ?? entry.line}</pre>
-        {fields.length > 0 && (
-          <div className="log-fields">
-            {fields.map(([key, value]) => (
-              <span key={key} className="log-field"><span className="log-field-key">{key}</span> {value}</span>
-            ))}
-          </div>
-        )}
+        <div className="cut-line">
+          <OverflowText className="log-line">
+            <span className="log-message">{first}</span>
+            {rest.length > 0 && <span className="log-more"> {plural(rest.length, 'more line')}</span>}
+            <LogFields fields={fields} />
+          </OverflowText>
+        </div>
       </td>
-      <td className="row-actions"><CopyLine line={entry.line} time={time} showToast={showToast} /></td>
+      <td className="row-actions fit-520"><CopyLine line={entry.line} time={time} showToast={showToast} /></td>
     </tr>
+  )
+}
+
+/**
+ * One line's drawer: its whole message as written, line breaks kept, its fields, and Copy Line.
+ * `entry` is null while it is closed.
+ */
+function LogLineDrawer({ entry, service, onClose, showToast }) {
+  const copy = async () => {
+    if (await copyText(entry.line)) showToast?.('Copied the line to clipboard', 'success')
+    else showToast?.('Could not copy the line. Select it and copy it by hand.', 'error')
+  }
+  const fields = Object.entries(entry?.fields || {})
+  return (
+    <ContextPanel
+      open={!!entry}
+      onClose={onClose}
+      subject="log line"
+      onCopy={showToast}
+      title={entry ? formatLogTime(entry.time) : ''}
+      icon={<IconFileText size={16} />}
+      subtitle={entry && <LevelCell level={entry.level} />}
+      fields={entry ? [
+        { label: 'Service', value: service },
+        { label: 'Message', value: <pre className="log-message log-message-whole">{entry.message ?? entry.line}</pre>, full: true },
+        fields.length > 0 && { label: 'Fields', value: <div className="log-fields"><LogFields fields={fields} /></div>, full: true },
+      ].filter(Boolean) : []}
+      actions={entry ? [{ label: 'Copy Line', icon: <IconCopy size={13} />, onClick: copy, primary: true, title: 'Copy this line as the service wrote it' }] : []}
+    />
   )
 }
 
@@ -106,8 +159,11 @@ function shownNote(answer) {
  * them. The function writes an Audit Trail row for a read whose service, level, filter or window
  * differs from the reader's last, so the filter settles before it reads, and a refresh writes none:
  * a rolling window is sent as its range and any other as its bounds, so a repeat is the same read.
+ *
+ * Each line is a row one line high, which opens the line's drawer. `drawerHost` is the element the
+ * drawer is drawn into, beside the page's card; without one it is drawn here.
  */
-export function SystemLogs({ showToast }) {
+export function SystemLogs({ showToast, drawerHost = null }) {
   const [services, setServices] = useState(null)
   // The list and the window it was read for, so a read knows whether the window has moved.
   const listed = useRef({ key: null, services: null })
@@ -124,6 +180,8 @@ export function SystemLogs({ showToast }) {
   const [answer, setAnswer] = useState(null)
   const [error, setError] = useState(null)
   const [reading, setReading] = useState(false)
+  // The line whose drawer is open, while the lines on screen still hold it.
+  const [opened, setOpened] = useState(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setFilter(search), FILTER_SETTLE_MS)
@@ -189,6 +247,8 @@ export function SystemLogs({ showToast }) {
   const during = win.kind === 'rolling' ? `the ${win.label.toLowerCase()}` : 'this time window'
   // What the list covers: a rolling window's is the last 7 days, whatever its length.
   const listDuring = win.kind === 'rolling' ? 'the last 7 days' : 'this time window'
+  const openLine = opened && current?.lines.some(entry => sameLine(entry, opened)) ? opened : null
+  const drawer = <LogLineDrawer entry={openLine} service={current?.service} onClose={() => setOpened(null)} showToast={showToast} />
 
   return (
     <>
@@ -262,21 +322,32 @@ export function SystemLogs({ showToast }) {
         />
       ) : (
         <div className="table-wrap">
-          <table className="table-logs">
+          {/* Fits its card: Level and the copy button go below 520px, and the line's drawer has both (App.css). */}
+          <table className="table-fit table-logs">
             <thead>
               <tr>
                 <th>Time</th>
-                <th>Level</th>
+                <th className="fit-520">Level</th>
                 <th>Message</th>
-                <th className="row-actions"><span className="sr-only">Copy</span></th>
+                <th className="row-actions fit-520"><span className="sr-only">Copy</span></th>
               </tr>
             </thead>
             <tbody>
-              {current.lines.map((entry, i) => <LogRow key={`${entry.ns}-${i}`} entry={entry} showToast={showToast} />)}
+              {current.lines.map((entry, i) => (
+                <LogRow
+                  key={`${entry.ns}-${i}`}
+                  entry={entry}
+                  showToast={showToast}
+                  selected={!!openLine && sameLine(entry, openLine)}
+                  onSelect={() => setOpened(o => (o && sameLine(o, entry) ? null : entry))}
+                />
+              ))}
             </tbody>
           </table>
         </div>
       )}
+
+      {drawerHost ? createPortal(drawer, drawerHost) : drawer}
     </>
   )
 }

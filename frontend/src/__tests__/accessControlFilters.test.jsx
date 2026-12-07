@@ -76,7 +76,7 @@ const renderPage = () =>
   render(<AccessControlTab showToast={vi.fn()} userRole="Administrator" currentUserId={ME} />)
 
 /** The emails the People table lists, in order. */
-const listed = () => [...document.querySelectorAll('tbody tr td:first-child span:first-child')].map(s => s.textContent)
+const listed = () => [...document.querySelectorAll('tbody tr td:first-child .person-name')].map(s => s.textContent)
 const query = () => Object.fromEntries(new URLSearchParams(window.location.search))
 
 describe('People', () => {
@@ -196,7 +196,7 @@ describe('Broker credentials', () => {
     renderPage()
     await screen.findByText('Line 1 Press')
   }
-  const names = () => [...document.querySelectorAll('tbody tr td:first-child > div:first-child')].map(d => d.textContent)
+  const names = () => [...document.querySelectorAll('tbody tr td:first-child .overflow-text')].map(d => d.textContent)
 
   it('searches by gateway name and by MQTT username', async () => {
     await openCredentials()

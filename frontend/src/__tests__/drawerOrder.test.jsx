@@ -200,6 +200,7 @@ describe('every drawer about a record passes its id', () => {
     'components/tabs/ColdStorageTab.jsx': 1, // an object on cold storage, named by its chunk
     'components/tabs/MetricsTab.jsx': 1, // a name devices declare that no catalog row has
     'components/tabs/PeopleSection.jsx': 1, // a person, by their email
+    'components/tabs/SystemLogs.jsx': 1, // a log line, which no table keeps
   }
   /** One ContextPanel whose panel is one of two objects: a lane's, which is no record, and an area's. */
   const PANELS_IN_AN_OBJECT = { 'components/tabs/SiteMapTab.jsx': ['areaPanel'] }

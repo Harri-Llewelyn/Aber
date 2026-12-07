@@ -67,7 +67,7 @@ const banner = () => document.querySelector('.context-panel[aria-hidden="false"]
 beforeEach(() => vi.clearAllMocks())
 
 describe('a gateway row', () => {
-  it('says a critical alert as ALARM under its status, which it keeps', async () => {
+  it('says a critical alert as ALARM before its status, which it keeps', async () => {
     const gw = gateway(1)
     await open([gw], { activeAlerts: [alert(gw, { severity: 'critical' })] })
 
@@ -75,6 +75,8 @@ describe('a gateway row', () => {
     expect(cell).toHaveTextContent('ONLINE')
     const badge = alertBadgeIn(cell)
     expect(badge).toHaveTextContent('ALARM')
+    // The alert leads the line, as on Devices: it is the exception.
+    expect([...cell.querySelectorAll('.badge-line > .badge')].map(b => b.textContent)).toEqual(['ALARM', 'ONLINE'])
     expect(badge).toHaveClass('badge-danger', 'badge-sm')
     expect(badge.querySelector('svg')).toBeTruthy()
     expect(tooltipOf(badge)).toBe('Gateway Stale — No heartbeat for 5 minutes')

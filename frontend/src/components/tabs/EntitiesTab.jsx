@@ -41,7 +41,7 @@ import {
   lastDeleted, mergeFound, nextPurge, purgeIsHeld, purgeIsSoon, retiredRow, variantBadge,
 } from '../../utils/entities'
 import { KIND_ICONS } from '../../utils/entityPages'
-import { NO_VALUE, breakAfterSeparators, formatDate, formatDateTime, plural } from '../../utils/format'
+import { NO_VALUE, formatDate, formatDateTime, plural } from '../../utils/format'
 
 /** The three states, in tab order (navigation.jsx). The description is the tab's tooltip; the help page has the rest. */
 export const STAGES = ENTITIES_TABS
@@ -304,6 +304,12 @@ export function EntitiesTab({ showToast, userRole, hasPermission, unmappedMetric
     for (const x of exports) if (!latest.has(x.entity_id)) latest.set(x.entity_id, x)
     return latest
   }, [exports])
+  // Whether an archived device says when its bundle was taken, under its name: then every Archived row
+  // keeps that second line, empty, so the rows are one height.
+  const exported = useMemo(
+    () => everyArchived.some(row => row.kind === 'devices' && latestExports.has(row.id)),
+    [everyArchived, latestExports]
+  )
 
   // What else the search found, on the tabs that are not open. Nothing is said while an answer is due.
   const elsewhere = found.text === '' || searching ? [] : STAGES
@@ -354,6 +360,7 @@ export function EntitiesTab({ showToast, userRole, hasPermission, unmappedMetric
               onSelect={toggle}
               notify={showToast}
               latestExports={latestExports}
+              exported={exported}
             />
           )}
         </tbody>
@@ -440,11 +447,11 @@ export function EntitiesTab({ showToast, userRole, hasPermission, unmappedMetric
            />
          ) : (
            <div className="table-wrap">
-             <table className="table-entities">
+             <table className="table-fit table-entities">
                <thead>
                  <tr>
-                   <SortHeader sort={activeSort} column="name">Name</SortHeader>
-                   <SortHeader sort={activeSort} column="entity_id" title="The entity's own ID. Nothing changes it, and a deleted one's is not used again.">UUID</SortHeader>
+                   <SortHeader sort={activeSort} column="name" className="fit-name">Name</SortHeader>
+                   <SortHeader sort={activeSort} column="entity_id" className="fit-id fit-520" title="The entity's own ID. Nothing changes it, and a deleted one's is not used again.">UUID</SortHeader>
                    <SortHeader sort={activeSort} column="second_ids" title="The other IDs it goes by, such as a Sparkplug ID or a semantic ID. Open the row to copy one.">Second IDs</SortHeader>
                  </tr>
                </thead>
@@ -465,12 +472,12 @@ export function EntitiesTab({ showToast, userRole, hasPermission, unmappedMetric
            />
          ) : (
            <div className="table-wrap">
-             <table className="table-entities table-entities-archived">
+             <table className="table-fit table-entities">
                <thead>
                  <tr>
-                   <SortHeader sort={archivedSort} column="name">Name</SortHeader>
-                   <SortHeader sort={archivedSort} column="entity_id">UUID</SortHeader>
-                   <SortHeader sort={archivedSort} column="archived_at">Archived At</SortHeader>
+                   <SortHeader sort={archivedSort} column="name" className="fit-name">Name</SortHeader>
+                   <SortHeader sort={archivedSort} column="entity_id" className="fit-id fit-520">UUID</SortHeader>
+                   <SortHeader sort={archivedSort} column="archived_at" className="fit-700">Archived At</SortHeader>
                    <SortHeader sort={archivedSort} column="auto_purge" title="When the auto-purge timer deletes the record for good. Never: no timer runs, so it stays until someone deletes it.">Auto-Purge</SortHeader>
                  </tr>
                </thead>
@@ -494,14 +501,14 @@ export function EntitiesTab({ showToast, userRole, hasPermission, unmappedMetric
            />
          ) : (
            <div className="table-wrap">
-             <table className="table-entities table-entities-retired">
+             <table className="table-fit table-entities">
                <thead>
                  <tr>
-                   <SortHeader sort={retiredSort} column="name">Name</SortHeader>
-                   <SortHeader sort={retiredSort} column="entity_id">UUID</SortHeader>
+                   <SortHeader sort={retiredSort} column="name" className="fit-name">Name</SortHeader>
+                   <SortHeader sort={retiredSort} column="entity_id" className="fit-id fit-520">UUID</SortHeader>
                    <SortHeader sort={retiredSort} column="retired_at" title="When the row was deleted">Retired At</SortHeader>
-                   <SortHeader sort={retiredSort} column="by" title="Who deleted it, or the retention job">By</SortHeader>
-                   <SortHeader sort={retiredSort} column="historian_id" title="The historian keys this entity's readings by this id">Historian ID</SortHeader>
+                   <SortHeader sort={retiredSort} column="by" className="fit-880" title="Who deleted it, or the retention job">By</SortHeader>
+                   <SortHeader sort={retiredSort} column="historian_id" className="fit-700" title="The historian keys this entity's readings by this id">Historian ID</SortHeader>
                  </tr>
                </thead>
                {bodies({ columns: 5, sort: retiredSort, Row: RetiredRow, detailOf: lastDeleted })}
@@ -627,45 +634,56 @@ const opensDrawer = (row, selected, onSelect) => ({
   },
 })
 
+/** The name, cut to one line and sliding, with what follows it whole on that line, as on every list page. */
+function NameCell({ name, children }) {
+  return (
+    <td className="fit-name">
+      <div className="fit-name-line">
+        <OverflowText><strong>{name || NO_VALUE}</strong></OverflowText>
+        {children}
+      </div>
+    </td>
+  )
+}
+
 const ActiveRow = memo(function ActiveRow({ row, selected, onSelect, notify }) {
   const badge = variantBadge(row)
   const seconds = row.second_ids.join(' · ')
   return (
     <tr {...opensDrawer(row, selected, onSelect)}>
-      <td>
-        <strong>{row.name ? breakAfterSeparators(row.name) : '—'}</strong>
+      <NameCell name={row.name}>
         {badge && <Badge size="sm" tone={badge.tone} title={badge.title} className="badge-follow">{badge.label}</Badge>}
-      </td>
-      <td><CopyableId value={row.id} label="uuid" onNotify={notify} /></td>
+      </NameCell>
+      <td className="fit-id fit-520"><CopyableId value={row.id} label="uuid" onNotify={notify} /></td>
       <td>
         {seconds
-          ? <Tooltip text={seconds} describe={false}><span className="entity-second-ids mono"><OverflowText>{seconds}</OverflowText></span></Tooltip>
-          : <span className="cell-meta">—</span>}
+          ? <div className="cut-line"><Tooltip text={seconds} describe={false}><span className="entity-second-ids mono"><OverflowText>{seconds}</OverflowText></span></Tooltip></div>
+          : <span className="cell-meta">{NO_VALUE}</span>}
       </td>
     </tr>
   )
 })
 
-const ArchivedRow = memo(function ArchivedRow({ row, selected, onSelect, notify, latestExports }) {
+const ArchivedRow = memo(function ArchivedRow({ row, selected, onSelect, notify, latestExports, exported }) {
   const latestExport = row.kind === 'devices' ? latestExports.get(row.id) : null
   return (
     <tr {...opensDrawer(row, selected, onSelect)}>
-      <td>
-        <strong>{row.name ? breakAfterSeparators(row.name) : '—'}</strong>
-        {latestExport && (
+      <td className="fit-name">
+        <div className="fit-name-line"><OverflowText><strong>{row.name || NO_VALUE}</strong></OverflowText></div>
+        {latestExport ? (
           <Tooltip text={`A bundle of this device was taken ${formatDateTime(latestExport.taken_at)} and is kept beside the cold tier`}>
-            <div className="cell-meta">Exported {formatDate(latestExport.taken_at)}</div>
+            <div className="cell-meta"><OverflowText>Exported {formatDate(latestExport.taken_at)}</OverflowText></div>
           </Tooltip>
-        )}
+        ) : exported && <div className="cell-meta">{'\u00a0'}</div>}
       </td>
-      <td><CopyableId value={row.id} label="uuid" onNotify={notify} /></td>
-      <td className="cell-meta">{formatDateTime(row.archived_at)}</td>
+      <td className="fit-id fit-520"><CopyableId value={row.id} label="uuid" onNotify={notify} /></td>
+      <td className="cell-meta fit-700"><div className="cut-line"><OverflowText>{formatDateTime(row.archived_at)}</OverflowText></div></td>
       <td>
         {/* A replaced schema version has no purge at all: the quiet dash, as its Archived At is. */}
         {isReplacedVersion(row) ? (
           <span className="cell-meta">{NO_VALUE}</span>
         ) : purgeIsHeld(row) ? (
-          <PurgeHeld at={row.auto_delete_at} playbacks={row.playbacks} />
+          <div className="cut-line"><PurgeHeld at={row.auto_delete_at} playbacks={row.playbacks} /></div>
         ) : row.auto_delete_at ? (
           <PurgeDate at={row.auto_delete_at} />
         ) : (
@@ -679,16 +697,16 @@ const ArchivedRow = memo(function ArchivedRow({ row, selected, onSelect, notify,
 const RetiredRow = memo(function RetiredRow({ row, selected, onSelect, notify }) {
   return (
     <tr {...opensDrawer(row, selected, onSelect)}>
-      <td><strong>{row.name ? breakAfterSeparators(row.name) : '—'}</strong></td>
-      <td><CopyableId value={row.id} label="uuid" onNotify={notify} /></td>
+      <NameCell name={row.name} />
+      <td className="fit-id fit-520"><CopyableId value={row.id} label="uuid" onNotify={notify} /></td>
       <Tooltip text={row.archived_at ? `Archived ${formatDateTime(row.archived_at)}` : null}>
-        <td className="cell-meta">{formatDateTime(row.retired_at)}</td>
+        <td className="cell-meta"><div className="cut-line"><OverflowText>{formatDateTime(row.retired_at)}</OverflowText></div></td>
       </Tooltip>
       {/* The name with the email on hover, where the column is narrow. */}
-      <td className="cell-meta">{row.retired_by_email
+      <td className="cell-meta fit-880"><div className="cut-line"><OverflowText>{row.retired_by_email
         ? <PersonName name={row.retired_by_name} email={row.retired_by_email} emailOnHover />
-        : (row.retired_by ? <span className="mono">{String(row.retired_by).slice(0, 8)}…</span> : 'retention timer')}</td>
-      <td>{row.sparkplug_id ? <CopyableId value={row.sparkplug_id} label="historian id" onNotify={notify} /> : <span className="cell-meta">—</span>}</td>
+        : (row.retired_by ? <span className="mono">{String(row.retired_by).slice(0, 8)}…</span> : 'retention timer')}</OverflowText></div></td>
+      <td className="fit-700">{row.sparkplug_id ? <div className="cut-line"><CopyableId value={row.sparkplug_id} label="historian id" onNotify={notify} /></div> : <span className="cell-meta">{NO_VALUE}</span>}</td>
     </tr>
   )
 })
@@ -720,7 +738,7 @@ function PurgeHeld({ at, playbacks }) {
     <Tooltip text={`Due ${formatDate(at)}, but each playback published as this gateway is kept on record, so neither the auto-purge nor Permanent Delete removes it. Restore it, or leave it archived.`}>
       <span className="cell-purge-date cell-purge-held">
         <IconLock size={12} />
-        Held: {plural(playbacks, 'playback')} {playbacks === 1 ? 'names' : 'name'} this gateway
+        <OverflowText>Held: {plural(playbacks, 'playback')} {playbacks === 1 ? 'names' : 'name'} this gateway</OverflowText>
       </span>
     </Tooltip>
   )

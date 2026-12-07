@@ -4225,13 +4225,20 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     have the whole of it. Below 520px an id goes to the drawer too: a cut id would show three
     characters.
   - **Every row of a table is one height, at every card width** (#1770). The name column (`fit-name`)
-    takes a quarter of the card. The name and its description are a line each, cut with an ellipsis
+    takes a quarter of the card, and a third below 520px: at a 342px card a quarter showed six to eight
+    letters of a name, a third shows eleven to thirteen, and a chip column beside it still has room for
+    a chip and its "and N more", where two fifths left it the count alone (#1803). The name and its
+    description are a line each, cut with an ellipsis
     that slides on hover or focus (`OverflowText`), and what follows the name on its line (Archived, a
     lock, Derived) stays whole, no taller than the text (`.fit-name-line`), after the name's four
     letters; under 520px a tag with an icon (Archived) is its icon and Derived its letter, the
     word still its text and its tooltip saying what it means. Any other text is one line,
-    cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`);
-    badges beside a status are one line (`.badge-line`). A cell takes two lines only where it takes
+    cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`),
+    a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`).
+    The Devices tables' Status is such a line of badges, a firing alert first, then the state and the
+    findings (Gateways' status line puts its alert first too): at a 342px card a state, an alert and both findings are wider than the room the name
+    leaves, and the line has room for one badge and "and N more", which opens the device's drawer. A row's button (End, Revoke, Delete) takes no more height than a line of
+    text, so a row with one is no taller than a row without. A cell takes two lines only where it takes
     them in every row: a time's date then its time, Gateways' status then its heartbeat, a Backups
     run's When and Status, a stored capture. A second line that some rows have (a description, a
     warning, why an export failed) is kept, empty, in every row while any row has one. Gateways goes
@@ -4239,22 +4246,58 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     flagged chip, cut, and its "and N more".
   - **Text never widens its column**: a name is cut to its share and any other text to the room left,
     so no word breaks inside itself. Anything else a cell draws breaks anywhere rather than widen it.
-    The Entities tables, which keep their own query, still break a name after its separators
-    (`breakAfterSeparators()` in `utils/format.js`). Below 880px the cells close up to 8px, and below
-    520px a table with no group rows wraps its header labels.
+    Below 880px the cells close up to 8px, and below 520px a table with no group rows wraps its header
+    labels.
   - **A table with a grid of its own** (the Metrics tables' colgroup) hides its `<col>` with the
     column and narrows the columns left in the same steps (`.metric-col-*`), so its tabs still line up.
-    When Description goes, the name takes what it left. The Entities tables keep their own query
-    (`@container entities`), and below 520px they too send the UUID to the drawer.
+    When Description goes, the name takes what it left.
   - **A table with group rows** (Metric Catalog, Entities) keeps a hidden column in its grid at no
     width, out of sight, rather than taking it out: a group row spans every column, and a column taken
     out leaves the span a phantom one at the end, which takes the room the others should have. A cell
     kept so gives back the padding a wider step gave it for the chevron or the sort arrow, or its column
     would stay a blank strip.
-  - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below: its header and
-    every cell of a column carry the same step, and the steps are App.css's.
-    `tableRowsAreOneHeight.test.jsx` holds each one's name cell to `fit-name`, cut to one line. Whether a table fits, and whether its rows are one height, is measured in a
-    browser; jsdom lays nothing out.
+  - **The tables outside the list pages that read as lists follow the rule too** (#1803): Entities,
+    Approvals, Access Control's six, History's Alerts, Built-in alerts, and Profile's Sessions, Allowed
+    Apps and MFA, which People's and Apps' drawers draw too (`SessionsTable`, `AppApprovalsTable`).
+    Each takes `table-fit`, a name in `fit-name`, every other text one line, and the steps in the
+    table here. Where a row opens a drawer, a column goes to it; where a row opens nothing, the name and
+    what the row is for stay, and the rest go at a narrow card, what another place also says first. A
+    broker credential's issue date is in its badge's tooltip, and Built-in alerts send their columns to
+    the drawer by the card's width, as a list page does, rather than dropping five whenever it is open.
+    System › Logs is a row per line, its time whole and its message's first line cut, with how many
+    lines follow; the row opens the line's drawer, with the whole message as written and Copy Line.
+
+    | Where | Table | Row opens | Stays | Hidden below 1400 | 1280 | 1100 | 880 | 700 | 520 |
+    | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+    | Entities | Active | its drawer | Name, Second IDs | | | | | | UUID |
+    | Entities | Archived | its drawer | Name, Auto-Purge | | | | | Archived At | UUID |
+    | Entities | Retired | its drawer | Name, Retired At | | | | By | Historian ID | UUID |
+    | Approvals | proposals | its drawer | Subject, Status, When | | | | Change | Field(s) changed | |
+    | Access Control | People | its drawer | Person, Role, Status | | | | | Last signed in | |
+    | Access Control | Apps | its drawer | App, Registered, People | | | | Sends people back to | Type | |
+    | Access Control | Broker credentials | nothing | Gateway, Credential | | | | Type | Broker | MQTT username |
+    | Access Control | Machine identities | its drawer | Identity, Holds | | | | Reaches | | Principal ID, Tokens |
+    | Access Control | Broker accounts | nothing | MQTT username, Broker | | | | Roles | | Purpose, Actions |
+    | Access Control | Broker roles | its drawer | Role, Access, Purpose | | | | | | Rules |
+    | History | Alerts | nothing | Alert, Subject, Started | | | Duration | Acknowledged | Severity | Ended |
+    | Automations | Built-in | its drawer | Alert, Severity, State | Evaluated by | Group | Hold | Subject | | Fires when |
+    | Profile | Sessions | nothing | Where, Last active | | | | | | Started |
+    | Profile | Allowed Apps | nothing | App, Allowed, Can read | | | | | | |
+    | Profile | MFA | nothing | Name, Added | | | | | | |
+    | System | Logs | its drawer | Time, Message | | | | | | Level, Copy |
+
+  - **A key-value table keeps its two-line values**: a drawer's field table, such as a proposal's
+    Field, Now and Proposed in its Approvals drawer or a change in the Audit Trail's, and a dialog's
+    preview of one record, such as a device's configuration. Its rows are the record's fields, not a
+    list. Settings' and Profile's settings tables are forms, a field and what it does a row, and stack
+    below 1000px. An automation's own page keeps its tables until a drawer replaces it (#1727). A
+    machine identity's tokens, in its drawer, were one line each already.
+  - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below, and each table
+    outside the list pages to the table above: its header and every cell of a column carry the same
+    step, and the steps are App.css's. `tableRowsAreOneHeight.test.jsx` holds each one's name cell to
+    `fit-name`, cut to one line, and every other text in a table outside the list pages to one line.
+    Whether a table fits, and whether its rows are one height, is measured in a browser; jsdom lays
+    nothing out.
 
   | Page | Table | Stays | Hidden below 1400 | 1280 | 1100 | 880 | 700 | 520 |
   | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
