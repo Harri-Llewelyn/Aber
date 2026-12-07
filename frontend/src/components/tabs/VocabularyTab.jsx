@@ -13,7 +13,8 @@ import { qudtVocabularyTab } from '../common/QUDTVocabularyPanel'
 import { qudtHandover } from '../../utils/qudt'
 import { vda5050VocabularyTab } from '../common/VDA5050VocabularyPanel'
 import { idtaTemplateTab } from '../common/IDTATemplatePanel'
-import { ImportedBy, siteVocabularyTab, useCanOpenPeople } from '../common/SiteVocabularyPanel'
+import { ImportedBy, siteVocabularyTab } from '../common/SiteVocabularyPanel'
+import { useAccessControl } from '../../hooks/useMayOpenPage'
 import { IconTrash } from '../common/Icons'
 import { Modal } from '../common/Modal'
 import { RecordChip } from '../common/RecordChip'
@@ -92,7 +93,7 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
 
   // Who added each of the site's templates, as the Imported tab names who imported a file.
   const names = useDisplayNames(siteTemplates.map(t => t.added_by))
-  const canOpenPeople = useCanOpenPeople(userRole)
+  const canOpenPeople = useAccessControl(userRole).people
   // After an add or a removal, which has toasted already: a read that fails leaves the list as it was.
   const reloadTemplates = useCallback(() => Promise.all([
     api.get('/api/v1/idta-template-elements'), api.get('/api/v1/site-templates')

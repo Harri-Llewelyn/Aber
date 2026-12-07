@@ -3642,6 +3642,7 @@ mounts, what one page uses, and what a component above calls for you.
 | `useClockTick` | Draws again on an interval, for words such as "12s ago" | Reading again: `usePolling` |
 | `useDisplayNames` | The names of the people whose ids a page shows | |
 | `useFormCheck` | What a form still needs, said by the press that asks for it | |
+| `useMayOpenPage` | Whether the viewer may open a page; `useAccessControl`, Access Control and which of its tabs | |
 | `useOpenGroups` | Which groups of a list are open, for `GroupHeading` | |
 | `usePendingAction` | One button's running state, started once; `usePendingKey` for a list's | |
 | `usePermissions` | What the role may do; `requiresRolesTitle` says who may | |

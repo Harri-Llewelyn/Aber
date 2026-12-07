@@ -51,7 +51,7 @@ import { RecordChip } from '../common/RecordChip'
 import { RouteLink } from '../common/RouteLink'
 import { identityUrl, personUrl } from '../../routes'
 import { trailRecordLink } from '../../utils/entityPages'
-import { TABS, tabIsVisible } from '../../navigation'
+import { mayOpenPage, useAccessControl } from '../../hooks/useMayOpenPage'
 
 /**
  * `actor_source` names the kind of actor; `changed_by` only says which principal it was, and is set
@@ -1957,10 +1957,7 @@ export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }
     : null
 
   /** Whether this viewer may open Access Control, as the rail decides: where a principal links to. */
-  const canOpenAccessControl = useMemo(() => {
-    const page = TABS.find(t => t.id === 'access-control')
-    return Boolean(page) && tabIsVisible(page, () => true, userRole)
-  }, [userRole])
+  const canOpenAccessControl = useAccessControl(userRole).open
 
   /**
    * The records the lookups hold, by `${table}:${id}`, with what their page opens them by: an archived
@@ -1997,10 +1994,7 @@ export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }
     live: (table, id) => liveRecords.get(`${table}:${id}`) || null,
     directory,
     gone: (table, id) => deletedRecords.has(`${table}:${id}`),
-    mayOpen: (label) => {
-      const page = TABS.find(t => t.label === label)
-      return Boolean(page) && tabIsVisible(page, hasPermission, userRole)
-    },
+    mayOpen: (label) => mayOpenPage(label, userRole, hasPermission),
   })
 
   /**
