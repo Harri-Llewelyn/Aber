@@ -76,7 +76,7 @@ nor clears it.
 
 | Key | Required | What it is |
 | :--- | :--- | :--- |
-| `trigger` | Yes | The type. `threshold` is the one this release has. |
+| `trigger` | Yes | The type: `threshold`. |
 | `device` | Yes | One device id, or a list of 1 to 500. Each device in a list is evaluated, and fires, on its own. |
 | `metric` | Yes | The metric's catalogue name, such as `Spindle/BEARING_TEMPERATURE`. |
 | `above` | One of the two | Fires while the value is greater than this number. |
@@ -131,6 +131,69 @@ device has none.
 - **Time in state is resolved to the minute.** A counter that resets and passes its old value inside one
   minute is under-counted by that old value.
 
+### The `stopped_reporting` trigger
+
+It fires when a metric a device declared has sent nothing for a while and the device has gone on
+reporting: a failed sensor on a working machine, which otherwise shows as a flat line nobody looks
+at. It watches devices that are online and have a schema attached, so a device nobody has modelled
+is never judged.
+
+| Key | Required | What it is |
+| :--- | :--- | :--- |
+| `trigger` | Yes | The type: `stopped_reporting`. |
+| `device` | No | One device id, or a list of 1 to 500, each judged only while it is online and has a schema attached. Left out, every such device, including those added later. |
+| `metric` | No | One metric's catalogue name. Left out, every metric each device declared at its last birth. Not a derived metric: no device sends one. |
+| `intervals` | No | How many of the device's intervals a metric may send nothing for: a whole number from 2 to 100. `3` when left out. |
+
+```yaml
+- id: a-metric-has-stopped
+  alias: A metric has stopped
+  description: A declared metric sent nothing for three of its device's intervals. Check the sensor.
+  triggers:
+    - trigger: stopped_reporting
+  actions:
+    - action: alert
+      severity: warning
+```
+
+Things to know:
+
+- **What a device declared is its last birth.** Each metric in `devices.last_birth_metrics` is
+  watched, except one whose birth gave no value the historian keeps: a template, a data set, bytes or
+  a null.
+- **A device's interval is learned, not set.** The platform keeps no reporting rate. Over the 24
+  whole hours before a run, the read finds the hours in which each declared series of the device held
+  one value through two readings or more, from the hourly rollups. The median number of readings in
+  those hours is how often the series restates, and the slowest series sets the device's interval.
+  The appliance restates every metric every 120 seconds, so its devices' interval is `2m`.
+- **A device that sends only changes is not judged.** It has no such hour. Nor is a device before the
+  rollups hold a whole hour of it.
+- **A metric has stopped when its device has gone on reporting.** A metric was last sent at its newest
+  reading, or at the birth that stated it if that is later. It has stopped when the device's newest
+  reading of any metric is more than `intervals` of its intervals after that. Both times are the
+  device's. A device that goes quiet as a whole, or a platform that cannot store readings, raises
+  nothing here: the device goes offline, and that alert says so.
+- **A metric the historian no longer holds has stopped.** It sent nothing for longer than the
+  historian keeps raw readings (14 days by default), so it has no latest value at all.
+- **It is judged every five minutes**, at the runs on a whole five minutes. Between them it reads
+  nothing and its states stay as they are. With the appliance's `2m` and the default of 3, a metric
+  that stops is found 6 to 11 minutes after it last arrived.
+- **There is no `for`.** The intervals are the hold: it fires at the first run that finds the metric
+  stopped.
+- **It resolves when the metric arrives again**, or when the device leaves what it watches: it goes
+  offline, its schemas are detached, or its last birth stops declaring the metric.
+- **One alert for each metric.** A device with three silent metrics has three alerts.
+- **It does not see a sensor the appliance still restates.** The appliance republishes each metric at
+  its last value, so a sensor that fails behind it keeps arriving, unchanged.
+
+The summary names the device, the metric and how long it has sent nothing:
+`Lathe 3: Spindle/LOAD has sent nothing for 14m, more than 3 intervals of 2m`. The silence is
+rounded down to its unit, so "more than" stays true. The alert's values are `silent_seconds`,
+`every_seconds` and `intervals`.
+
+It has no past read, so [Try Against History](#trying-a-draft-against-history) says it cannot be
+tried.
+
 ### The `alert` action
 
 It raises an alert on the Alerts page, in History and in the counter, for the device and metric
@@ -174,7 +237,7 @@ alert is written, so acknowledging, suppressing and sending one work as they do 
 - **No reading is not a breach.** A device with no latest value is left as it was. It may never
   have published, or last have published longer ago than the historian keeps raw readings (14 days
   by default). A firing alert stays firing, and a breach that is waiting to fire neither starts nor
-  clears. Silence that should raise an alert is a different rule, not this one.
+  clears. Silence that should raise an alert is [`stopped_reporting`](#the-stopped_reporting-trigger)'s.
 - **Each run confirms the alerts it holds.** A reminder is sent only while the last run confirmed
   the alert, within the past five minutes.
 
@@ -388,20 +451,21 @@ table refuses a function an API role may execute. Name them for the definition, 
 
 ### 3. The row
 
-After its functions, the migration registers the type:
+After its functions, the migration registers the type, as `0372` registers `stopped_reporting`:
 
 ```sql
 SELECT public.register_automation_type('stopped_reporting', 'triggers',
-  p_keys => ARRAY['trigger', 'device', 'metric', 'for'],
+  p_keys => ARRAY['trigger', 'device', 'metric', 'intervals'],
   p_parse => 'stopped_reporting_trigger_parse', p_read => 'stopped_reporting_trigger_read',
   p_words => 'stopped_reporting_trigger_words', p_fires_from => 'read');
 ```
 
-A trigger with a past read names it next, as its own call: `register_automation_type()` keeps its
-first arguments, and a second form of it would make the first migration's call ambiguous.
+A trigger with a past read names it next, as its own call, as `0364` names threshold's:
+`register_automation_type()` keeps its first arguments, and a second form of it would make the first
+migration's call ambiguous.
 
 ```sql
-SELECT public.register_automation_past_read('stopped_reporting', 'stopped_reporting_trigger_past_read');
+SELECT public.register_automation_past_read('threshold', 'threshold_trigger_past_read');
 ```
 
 `p_keys` starts with the type key and is the definition's properties, which mirror check 71 holds.

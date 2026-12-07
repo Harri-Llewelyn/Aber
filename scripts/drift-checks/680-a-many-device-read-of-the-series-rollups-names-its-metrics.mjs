@@ -19,6 +19,7 @@ export default function check() {
     telemetry_changes: ['a list of devices with a list of metrics', LISTS],
     export_telemetry: ['a list of devices with a list of metrics', LISTS],
     threshold_trigger_past_read: ['a list of devices with one metric', /metric_name\s*=\s*v_metric\.name\b/],
+    stopped_reporting_trigger_read: ['a list of devices, or none, with a list of metrics', LISTS],
     telemetry_page_start: ['one device, or none', ONE_DEVICE],
     telemetry_rollup_page: ['one device, or none', ONE_DEVICE],
   };
