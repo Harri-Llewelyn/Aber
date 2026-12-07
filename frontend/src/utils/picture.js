@@ -11,7 +11,7 @@ export const PICTURE_BUCKET = 'avatars'
 export const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
 /** The bucket's limit. A picture made here is tens of KB. */
-export const PICTURE_STORED_MAX_BYTES = 524288
+export const PICTURE_STORED_MAX_BYTES = 131072
 
 /** The picker's limit, which only spares the person's own browser a huge decode. */
 export const PICTURE_PICKED_MAX_BYTES = 10 * 1024 * 1024

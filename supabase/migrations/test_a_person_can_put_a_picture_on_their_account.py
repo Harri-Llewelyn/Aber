@@ -3,8 +3,8 @@
 #   why: 0213 -- that a person's picture is theirs alone: only they set or clear avatar_path, an
 #     Administrator naming them never touches it, a picture writes no rename row and tells
 #     display_names_for() nothing, Remove Access alone forgets it as service_role, and the avatars
-#     policies, run verbatim on a stand-in table, admit the owner to their own <id>/avatar and
-#     nobody else, with a self-check that refuses a wider arm.
+#     policies, run verbatim on a stand-in table, let every role read and the owner alone write their
+#     own <id>/avatar (0365), with a self-check that refuses a wider arm.
 
 """
 A person can put a picture on their own account, and nobody else sees it (0213).
@@ -25,10 +25,11 @@ Held here:
   * a row made or cleared for a picture writes no rename row, and display_names_for() leaves a row
     with no name out, so nobody learns of a picture;
   * forget_person_picture() is service_role's alone, for a person whose access is removed;
-  * the avatars policies, verbatim on a stand-in table: the owner reads, writes, replaces and
-    deletes their own <id>/avatar and nothing else; another person, an Administrator, a machine
-    identity, a removed person and anon reach nothing; and the file's self-check refuses a wider
-    arm, a missing policy and a policy of another bucket that is not confined to it.
+  * the avatars policies, verbatim on a stand-in table: every person role reads every picture
+    (0365); the owner writes, replaces and deletes their own <id>/avatar and nothing else; another
+    person and an Administrator write none of it, and a machine identity, a removed person and anon
+    reach nothing; and the file's self-check refuses a wider arm, a missing policy and a policy of
+    another bucket that is not confined to it.
 
 Every test rolls back.
 """
@@ -329,8 +330,8 @@ class TheBucketPolicies(Base):
                      'CREATE POLICY "avatars_delete_own" ON storage.objects\n'
                      '  FOR DELETE TO authenticated\n'
                      "  USING (bucket_id = 'avatars' AND public.is_own_avatar_object(storage.objects.name));\n")
-    SELECT_ARM = ("  FOR SELECT TO authenticated\n"
-                  "  USING (bucket_id = 'avatars' AND public.is_own_avatar_object(storage.objects.name));")
+    WRITE_ARM = ("  FOR DELETE TO authenticated\n"
+                 "  USING (bucket_id = 'avatars' AND public.is_own_avatar_object(storage.objects.name));")
 
     def _section(self, edit=lambda text: text):
         """The bucket's policies and the DO block that checks them, pointed at the stand-in."""
@@ -397,10 +398,14 @@ class TheBucketPolicies(Base):
             with self.subTest(role=role):
                 self.assertTrue(self._writes(role, f"{PEOPLE[role]}/avatar"))
 
-    def test_nobody_else_reaches_it(self):
+    def test_every_role_reads_it_and_nobody_else_writes_it(self):
+        for caller in ("Other", "Administrator", "Shopfloor_Manager", "Auditor"):
+            with self.subTest(caller=caller):
+                self.assertTrue(self._sees(caller), f"{caller} does not read another person's picture")
         for caller in ("Other", "Administrator", "Shopfloor_Manager", "Auditor", "ingestion", "playback"):
             with self.subTest(caller=caller):
-                self.assertFalse(self._sees(caller), f"{caller} reads another person's picture")
+                if caller in ("ingestion", "playback"):
+                    self.assertFalse(self._sees(caller), f"{caller}, a machine identity, reads a picture")
                 self.assertFalse(self._updates(caller), f"{caller} replaces another person's picture")
                 self.assertFalse(self._deletes(caller), f"{caller} deletes another person's picture")
                 self.assertFalse(self._writes(caller, PICTURE), f"{caller} writes at another person's path")
@@ -427,8 +432,8 @@ class TheBucketPolicies(Base):
 
     def test_the_self_check_refuses_an_administrator_arm(self):
         def widen(text):
-            self.assertIn(self.SELECT_ARM, text, "the SELECT policy moved; update SELECT_ARM")
-            return text.replace(self.SELECT_ARM, self.SELECT_ARM[:-2]
+            self.assertIn(self.WRITE_ARM, text, "the DELETE policy moved; update WRITE_ARM")
+            return text.replace(self.WRITE_ARM, self.WRITE_ARM[:-2]
                                 + " OR public.has_role(ARRAY['Administrator']));")
         with self.assertRaisesRegex(pg_errors.RaiseException, "other than the picture's owner"):
             self.cur.execute(self._section(widen))

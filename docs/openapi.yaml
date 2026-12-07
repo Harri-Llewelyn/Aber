@@ -1771,11 +1771,12 @@ paths:
       summary: Record that you have a picture, or that you have none
       description: |
         Sets or clears `avatar_path` on your own `person_profiles` row (`0213`). It takes no id:
-        nobody records or clears another person's picture, an `Administrator` included. Upload the
-        picture first, with your token, to `/storage/v1/object/avatars/<your id>/avatar` (PNG, JPEG
-        or WebP, 512 KiB at most, `x-upsert: true` to replace it), then call this with `true`. To
-        remove it, delete the object, then call this with `false`. Only you can read the object.
-        Writes no audit row.
+        nobody records another person's picture, and an `Administrator` removes one through
+        `/functions/v1/manage-people`'s `remove-picture` (`0365`). Upload the picture first, with
+        your token, to `/storage/v1/object/avatars/<your id>/avatar` (PNG, JPEG or WebP, 128 KiB at
+        most, `x-upsert: true` to replace it), then call this with `true`. To remove it, delete the
+        object, then call this with `false`. Only you write the object; every signed-in person with
+        a role reads it. Writes no audit row.
 
         Refused (403, `42501`) for a caller who holds no role: a machine identity, or a person whose
         access is removed.
@@ -2118,6 +2119,36 @@ paths:
         '204': { description: Allowed, and recorded when `p_check_only` is false. }
         '400': { description: 'A machine identity, or a missing or negative count.' }
         '403': { description: 'Not an Administrator, or your own account.' }
+        '404': { description: 'No such person (`P0002`).' }
+
+  /rest/v1/rpc/remove_person_picture:
+    post:
+      tags: [Auth]
+      summary: Decide, then record, an Administrator removing a person's picture
+      description: |
+        Called twice by `/functions/v1/manage-people`'s `remove-picture` in the caller's session
+        (`0365`): with `p_check_only` true BEFORE the object is deleted from `avatars`, which checks
+        and writes nothing, and with false AFTER, which clears `person_profiles.avatar_path` and
+        writes one `PICTURE_REMOVED` row in the person's lane with their email. A null
+        `p_check_only` checks only. Administrator only, behind the second factor. The person may
+        upload another.
+
+        Refused, with the reason in the message: your own picture (403; you remove it on Profile ›
+        Account); a machine identity (400).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_user_id, p_check_only]
+              properties:
+                p_user_id:    { type: string, format: uuid }
+                p_check_only: { type: boolean, description: True to check only; false to record a removal the edge function has made. }
+      responses:
+        '204': { description: Allowed, and recorded when `p_check_only` is false. }
+        '400': { description: 'A machine identity.' }
+        '403': { description: 'Not an Administrator, or your own picture.' }
         '404': { description: 'No such person (`P0002`).' }
 
   /rest/v1/rpc/end_person_session:
@@ -5189,10 +5220,11 @@ paths:
         One row per person who has a display name, a picture or both (`0203`, `0213`). RLS returns
         your own row and nobody else's, an `Administrator` included; an empty array means you have
         neither. The name is written only through `/rest/v1/rpc/set_display_name`, so every change
-        reaches the Audit Trail, and `avatar_path` only through `/rest/v1/rpc/set_own_picture`.
-        Other people's names are read through `list_people()`, `list_user_accounts()` and
-        `display_names_for()`; nobody reads another person's picture. `anon` and `service_role`
-        hold nothing on the table.
+        reaches the Audit Trail, and `avatar_path` only through `/rest/v1/rpc/set_own_picture`, or
+        an Administrator's `remove_person_picture()`. Other people's names are read through
+        `list_people()`, `list_user_accounts()` and `display_names_for()`, and their pictures
+        straight from the `avatars` bucket, by `<their id>/avatar` (`0365`). `anon` and
+        `service_role` hold nothing on the table.
       parameters:
         - { name: user_id, in: query, schema: { type: string }, description: 'e.g. `eq.<your auth.uid()>`' }
         - $ref: '#/components/parameters/Select'
@@ -6484,9 +6516,9 @@ paths:
   /functions/v1/manage-people:
     post:
       tags: [Edge Functions]
-      summary: Add a person, remove their access, restore it, set a new password, reset their MFA or change their email address
+      summary: Add a person, remove their access, restore it, set a new password, reset their MFA, remove their picture or change their email address
       description: |
-        The GoTrue half of the People tab (`0166`, `0167`, `0207`, `0216`). A function because GoTrue's admin API takes the
+        The GoTrue half of the People tab (`0166`, `0167`, `0207`, `0216`, `0365`). A function because GoTrue's admin API takes the
         service-role key, which is not in the database. Requires `Administrator`, checked here
         before any admin call and again by the database function each act calls in the caller's
         session, which also writes the audit row.
@@ -6521,6 +6553,12 @@ paths:
           fails before any factor went, nothing changed (502). If it fails part-way, the ones that
           went are recorded and the answer is a 502 that says how many; resetting again removes
           the rest. If the record fails, the answer is a 500 that says the factors went.
+        - **`remove-picture`**: deletes the picture the person put on their account, which every
+          signed-in role sees. `remove_person_picture()` decides first (your own picture is a 403),
+          the object in `avatars` is deleted as `service_role`, then the same function clears
+          `person_profiles.avatar_path` and records `PICTURE_REMOVED`. If Storage fails, nothing
+          changed (502). If the record fails, the answer is a 500 that says the picture was
+          deleted; removing it again records it. The person may upload another.
         - **`change-email`**: `email` is trimmed and lower-cased, and refused (400) unless it is an
           address. `check_person_email_change()` decides first and answers with the address held (a
           removed person or a taken address is a 409). GoTrue's admin update then changes it with
@@ -6529,7 +6567,7 @@ paths:
           holds. If GoTrue fails, nothing changed (502). If the record fails, the answer is a 500
           that says the address did change and the sessions did not end.
 
-        Your own access, password, second factor or address is refused (403); you change your own
+        Your own access, password, second factor, picture or address is refused (403); you change your own
         password with `PUT /auth/v1/user`, and remove your own factor with
         `DELETE /auth/v1/factors/{id}`. A refusal the caller can act on (4xx) carries the database's or GoTrue's
         sentence in `details`. A failure that is not one (500, 502) answers a fixed sentence and a
@@ -6542,11 +6580,11 @@ paths:
               type: object
               required: [action]
               properties:
-                action:  { type: string, enum: [add, remove, restore, set-password, reset-mfa, change-email] }
+                action:  { type: string, enum: [add, remove, restore, set-password, reset-mfa, remove-picture, change-email] }
                 email:   { type: string, format: email, description: '`add`, and the new address for `change-email`.' }
                 role:    { type: string, enum: [Administrator, Shopfloor_Manager, Operator, Auditor], description: '`add` only.' }
                 display_name: { type: string, nullable: true, description: '`add` only, optional. Up to 80 characters after trimming, no control characters.' }
-                user_id: { type: string, format: uuid, description: '`remove`, `restore`, `set-password`, `reset-mfa` and `change-email`.' }
+                user_id: { type: string, format: uuid, description: '`remove`, `restore`, `set-password`, `reset-mfa`, `remove-picture` and `change-email`.' }
       responses:
         '200':
           description: 'Done. Sent with `Cache-Control: no-store`.'
@@ -6566,9 +6604,10 @@ paths:
                   password: { type: string, description: '`add` without a mail relay, and `set-password`. Shown once; nothing keeps a copy.' }
                   access:   { type: string, enum: [removed, active], description: '`remove` and `restore`.' }
                   factors_removed: { type: integer, description: '`reset-mfa`: how many second factors GoTrue deleted.' }
+                  picture:  { type: string, nullable: true, description: '`remove-picture`: null, the person has no picture now.' }
         '400': { description: 'Malformed request, an unknown role, or the database refused the person.' }
         '401': { description: Missing or invalid Authorization header. }
-        '403': { description: 'Requires Administrator; or your own access, password, second factor or address. While Settings requires MFA, also an Administrator or Shopfloor_Manager whose session gave no code: `code` is `mfa_required`, and `details` says to add an authenticator on Profile › MFA.' }
+        '403': { description: 'Requires Administrator; or your own access, password, second factor, picture or address. While Settings requires MFA, also an Administrator or Shopfloor_Manager whose session gave no code: `code` is `mfa_required`, and `details` says to add an authenticator on Profile › MFA.' }
         '404': { description: No such person. }
         '409': { description: 'The address is already in use, the last Administrator, a removed person, or access in the other state.' }
         '500': { $ref: '#/components/responses/FunctionFailure' }
@@ -6578,7 +6617,7 @@ paths:
             `reset-mfa` nothing was changed, or the answer says how many factors went. For
             `remove` and `restore` the database act was done but the ban was not made or lifted;
             repeat it. For `remove`, also Storage not deleting the picture, before the ban; repeat
-            it. A fixed sentence and a request id, as for a 500.
+            it. For `remove-picture`, Storage not deleting the picture; nothing was changed. A fixed sentence and a request id, as for a 500.
           headers: { X-Request-Id: { $ref: '#/components/headers/RequestId' } }
           content: { application/json: { schema: { $ref: '#/components/schemas/FunctionError' } } }
 
@@ -9614,7 +9653,7 @@ components:
           enum: [INSERT, UPDATE, DELETE, SCHEMA_REJECTION, CREDENTIAL_ISSUED, CREDENTIAL_SHOWN, TOKEN_MINTED, TOKEN_REVOKED,
                  PRINCIPAL_REVOKED, PRINCIPAL_REINSTATED, PRINCIPAL_DESCRIBED, PROPOSAL_APPLIED, EXPORTED,
                  PROPOSAL_EXPIRED, ROLE_GRANTED, ROLE_REVOKED, PERSON_ADDED, ACCESS_REMOVED, ACCESS_RESTORED,
-                 PASSWORD_SET, DISPLAY_NAME_CHANGED, EMAIL_CHANGED, SESSIONS_ENDED, MFA_RESET, FLOW_DEPLOYED, BACKUP_REQUESTED,
+                 PASSWORD_SET, DISPLAY_NAME_CHANGED, EMAIL_CHANGED, SESSIONS_ENDED, MFA_RESET, PICTURE_REMOVED, FLOW_DEPLOYED, BACKUP_REQUESTED,
                  BACKUP_CANCELLED, BACKUP_RELEASED, BACKUP_TAKEN, BACKUP_FAILED, BACKUP_PRUNED,
                  CAPTURE_STARTED, CAPTURE_STOPPED, CAPTURE_RECORDED, CAPTURE_UPLOADED,
                  CAPTURE_DOWNLOAD_ISSUED, CAPTURE_DELETED, PLAYBACK_STARTED, PLAYBACK_STOPPED,
@@ -9640,7 +9679,8 @@ components:
             sessions writes it through `end_person_session()` (0212), in the shape
             `end_my_session()` writes. `MFA_RESET` (0216) is written by `record_person_mfa_reset()`
             when an Administrator resets a person's second factor, in their lane, with how many
-            factors went. The `APP_` actions (0217) are written by triggers on GoTrue's
+            factors went, and `PICTURE_REMOVED` (0365) by `remove_person_picture()` when one removes
+            a person's picture, in their lane, with their email. The `APP_` actions (0217) are written by triggers on GoTrue's
             `auth.oauth_clients`, in the app's `oauth_clients` lane, and `auth.oauth_consents`, in
             the person's `user_roles` lane, so an act inside GoTrue is recorded too. A read-only
             broker account's creation and deletion are an `INSERT` and a `DELETE` in the

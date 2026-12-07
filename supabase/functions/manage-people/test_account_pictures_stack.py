@@ -1,13 +1,15 @@
 # suite:
 #   lanes: stack
 #   why: A person's picture through the real Storage API (0213), which the db lane has none of: the
-#     owner uploads, replaces, downloads and deletes their own <id>/avatar; every seeded role reads,
-#     lists, signs, overwrites and deletes none of it and the public URL serves nothing; the bucket
-#     refuses SVG, GIF and HTML and holds its 512 KiB limit; and Remove Access deletes the object
-#     and clears the column. Adds and deletes its own throwaway person.
+#     owner uploads, replaces, downloads and deletes their own <id>/avatar; every seeded role reads
+#     and signs it (0365), and overwrites and deletes none of it, and the public URL serves nothing;
+#     the bucket refuses SVG, GIF and HTML and holds its 128 KiB limit; an Administrator's Remove
+#     Picture and Remove Access each delete the object and clear the column. Adds and deletes its own
+#     throwaway person.
 
 """
-A person's picture through the real Storage API, and Remove Access deleting it (0213).
+A person's picture through the real Storage API, and Remove Picture and Remove Access deleting it
+(0213, 0365).
 
     python supabase/functions/manage-people/test_account_pictures_stack.py
 
@@ -17,10 +19,13 @@ db lane runs the avatars policies on a stand-in table
 decides is held here:
 
   * a throwaway person uploads, replaces, downloads and deletes their own <id>/avatar;
-  * the seeded Administrator, Shopfloor Manager, Operator and Auditor read, list, sign, overwrite
-    and delete none of it, the public URL serves nothing, and a machine identity reaches nothing on
-    the real storage.objects;
-  * the bucket refuses SVG, GIF and HTML, and holds the 512 KiB limit storage-init set;
+  * the seeded Administrator, Shopfloor Manager, Operator and Auditor read it and sign it in one
+    request with a path that has no picture, as the dashboard does, and overwrite and delete none of
+    it; the public URL serves nothing, and a machine identity reaches nothing on the real
+    storage.objects;
+  * the bucket refuses SVG, GIF and HTML, and holds the 128 KiB limit storage-init set;
+  * an Administrator's Remove Picture deletes the object, clears avatar_path and writes
+    PICTURE_REMOVED, and the person may upload another;
   * Remove Access deletes the object and clears avatar_path, and Restore Access brings the person
     back with no picture.
 
@@ -241,17 +246,20 @@ class TheOwnerAloneReachesTheirPicture(Throwaway):
         status, _ = upload(self.token, self.path, PNG, "image/png")
         self.assertEqual(status, 200)
 
-    def test_nobody_else_reads_lists_or_signs_it(self):
+    def test_every_role_reads_it_and_signs_it_with_the_dashboards_one_request(self):
+        nobody = f"{uuid.uuid4()}/avatar"
         for role, token in self.tokens.items():
             with self.subTest(role=role):
-                status, _ = download(token, self.path)
-                self.assertNotEqual(status, 200, f"{role} downloaded another person's picture")
-                status, listed = call(f"{SUPABASE_URL}/storage/v1/object/list/{BUCKET}", "POST",
-                                      {"prefix": self.user_id, "limit": 10}, token)
-                self.assertFalse(status == 200 and listed, f"{role} listed another person's picture: {listed}")
-                status, signed = call(object_url(self.path, "sign/"), "POST", {"expiresIn": 60}, token)
-                self.assertFalse(status == 200 and isinstance(signed, dict) and signed.get("signedURL"),
-                                 f"{role} signed a link to another person's picture")
+                self.assertEqual(download(token, self.path), (200, PNG), f"{role} could not read the picture")
+                # createSignedUrls(): every path the page names, one with no picture among them.
+                status, signed = call(f"{SUPABASE_URL}/storage/v1/object/sign/{BUCKET}", "POST",
+                                      {"expiresIn": 60, "paths": [self.path, nobody]}, token)
+                self.assertEqual(status, 200, f"{role} could not sign pictures: {signed}")
+                by_path = {item.get("path"): item.get("signedURL") for item in signed}
+                self.assertTrue(by_path.get(self.path), f"{role} got no link to the picture: {signed}")
+                self.assertFalse(by_path.get(nobody), f"{role} got a link to a picture nobody has: {signed}")
+                status, body = call(f"{SUPABASE_URL}/storage/v1{by_path[self.path]}", raw=True)
+                self.assertEqual((status, body), (200, PNG), f"{role}'s signed link did not serve the picture")
         status, _ = call(object_url(self.path, "public/"))
         self.assertNotEqual(status, 200, "the bucket serves pictures at a public URL")
 
@@ -293,7 +301,7 @@ class TheOwnerAloneReachesTheirPicture(Throwaway):
         # The size limit is read from the bucket, not sent: storage answers a body over it before
         # reading it and resets the connection, and kubectl port-forward then exits, taking the
         # stack lane's shared gateway forward with it.
-        self.assertEqual(bucket_limits(), (512 * 1024, ["image/jpeg", "image/png", "image/webp"]))
+        self.assertEqual(bucket_limits(), (128 * 1024, ["image/jpeg", "image/png", "image/webp"]))
         self.assertEqual(download(self.token, self.path), (200, PNG), "a refused upload changed the picture")
 
     def test_zz_the_owner_deletes_it_and_records_none(self):
@@ -326,6 +334,48 @@ class RemoveAccessDeletesThePicture(Throwaway):
         self.assertEqual(status, 200, body)
         self.assertIsNone(recorded(self.user_id))
         self.assertFalse(stored(self.path))
+
+
+class AnAdministratorRemovesThePicture(Throwaway):
+
+    def removals(self):
+        conn = owner_db()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT changed_by::text FROM public.audit_trail WHERE entity_type = 'user_roles' "
+                        "AND entity_id = %s AND action = 'PICTURE_REMOVED';", (self.user_id,))
+            return [r[0] for r in cur.fetchall()]
+        finally:
+            conn.rollback()
+            conn.close()
+
+    def test_remove_picture_deletes_the_object_records_it_and_the_person_may_upload_another(self):
+        status, body = upload(self.token, self.path, PNG, "image/png")
+        self.assertEqual(status, 200, body)
+        rpc(self.token, "set_own_picture", {"p_present": True})
+        self.assertTrue(stored(self.path))
+
+        admin = self.tokens["Administrator"]
+        status, body = manage_people(admin, {"action": "remove-picture", "user_id": self.user_id})
+        self.assertEqual(status, 200, body)
+        self.assertFalse(stored(self.path), "Remove Picture left the picture in the bucket")
+        self.assertIsNone(recorded(self.user_id), "Remove Picture left avatar_path set")
+        self.assertEqual(len(self.removals()), 1, "Remove Picture wrote no PICTURE_REMOVED row")
+
+        status, body = upload(self.token, self.path, PNG_TWO, "image/png")
+        self.assertEqual(status, 200, f"the person could not upload another picture: {body}")
+        self.assertEqual(rpc(self.token, "set_own_picture", {"p_present": True}), (200, self.path))
+
+    def test_nobody_but_an_administrator_removes_it_and_not_their_own(self):
+        for role in ("Shopfloor_Manager", "Operator", "Auditor"):
+            with self.subTest(role=role):
+                status, _ = manage_people(self.tokens[role], {"action": "remove-picture", "user_id": self.user_id})
+                self.assertEqual(status, 403)
+        status, admin_user = call(f"{SUPABASE_URL}/auth/v1/user", token=self.tokens["Administrator"])
+        self.assertEqual(status, 200, admin_user)
+        status, body = manage_people(self.tokens["Administrator"], {"action": "remove-picture", "user_id": admin_user["id"]})
+        self.assertEqual(status, 403, body)
+        self.assertEqual(self.removals(), [])
 
 
 if __name__ == "__main__":

@@ -86,6 +86,8 @@ export const AUDIT_TRAIL_ACTIONS = {
   SESSIONS_ENDED:    'Sessions ended',
   // An Administrator's Reset MFA (0216): every second factor the person held, deleted, with how many.
   MFA_RESET:         'MFA reset',
+  // An Administrator's Remove Picture (0365): the picture a person put on their account, deleted.
+  PICTURE_REMOVED:   'Picture removed',
   // An app that signs people in (0217): written by triggers on the sign-in service's own tables,
   // so an act inside it is recorded too. Registration and removal are in the app's lane, and a
   // person's approval, given or revoked, in theirs.
@@ -271,7 +273,7 @@ export const AUDIT_TRAIL_ACTION_GROUPS = [
   {
     label: 'People and access',
     actions: ['PERSON_ADDED', 'ROLE_GRANTED', 'ROLE_REVOKED', 'ACCESS_REMOVED', 'ACCESS_RESTORED',
-      'PASSWORD_SET', 'DISPLAY_NAME_CHANGED', 'EMAIL_CHANGED', 'SESSIONS_ENDED', 'MFA_RESET'],
+      'PASSWORD_SET', 'DISPLAY_NAME_CHANGED', 'EMAIL_CHANGED', 'SESSIONS_ENDED', 'MFA_RESET', 'PICTURE_REMOVED'],
   },
   {
     label: 'Apps',
@@ -344,6 +346,7 @@ export const AUDIT_TRAIL_ACTION_KINDS = [
   ['EMAIL_CHANGED', ['user_roles'], ['configuration']],
   ['SESSIONS_ENDED', ['user_roles'], ['configuration']],
   ['MFA_RESET', ['user_roles'], ['configuration']],
+  ['PICTURE_REMOVED', ['user_roles'], ['configuration']],
   ['APP_APPROVED', ['user_roles'], ['configuration']],
   ['APP_APPROVAL_REVOKED', ['user_roles'], ['configuration']],
   // Apps, in the app's lane.
