@@ -4,9 +4,9 @@
 #     instant, starts again after a breach that stopped, carries the state it starts from, waits while
 #     held back, keeps silence as it was, and writes nothing); the evaluator stepped minute by minute and
 #     the backtest over the same series raise the same occurrences, for threshold and for a planted type;
-#     the backtest refuses what the save refuses with its reasons, an unreadable or archived device, more
-#     than its bound, a condition, a type with no past read and one from a queue, a derived metric and a
-#     file of two; near misses come from each minute's minimum and maximum and from a breach shorter than
+#     the backtest refuses what the save refuses with its reasons, an unreadable or archived device, and
+#     answers cannot_try for more than its bound, a condition, a type with no past read and one from a
+#     queue, a derived metric at its metric's key and a file of two; near misses come from each minute's minimum and maximum and from a breach shorter than
 #     `for`; each device is counted, the noisiest first; and a backtest writes nothing.
 
 """
@@ -30,9 +30,10 @@ What is held here:
     hold of five minutes and of none, through quiet minutes, and for a second trigger type planted with
     a past read of its own.
   * The refusals. What the save refuses is refused with the same reasons, to the same roles; a device
-    that is not there or is archived; more pairs times minutes than the bound, with what would fit; a
-    condition; a type with no past read, and one that fires from a queue; a threshold on a derived
-    metric, at its trigger; a file of two automations; and a window with no whole minute.
+    that is not there or is archived; and a window with no whole minute. What only a backtest cannot
+    try is cannot_try, which the editor does not mark: more pairs times minutes than the bound, with
+    what would fit; a condition; a type with no past read, and one that fires from a queue; a threshold
+    on a derived metric, at its `metric`; and a file of two automations.
   * The result. Near misses from a minute whose maximum (above) or minimum (below) crossed when its last
     value did not, and from a breach shorter than `for`; occurrences with their value and length, the
     short ones counted; each device counted, the noisiest first; and nothing written anywhere.
@@ -527,26 +528,27 @@ class TheRefusals(Historian):
         minutes = most // 3 + 1
         result = self.tried(automation(triggers=[trigger([DEV_A, DEV_B, DEV_C])]),
                             start=self.at(60 - minutes + 1), end=self.at(60))
-        self.assertEqual(result["status"], "refused", result)
+        self.assertEqual(result["status"], "cannot_try", result)
         self.assertEqual(result["reasons"][0]["path"], "$[0].triggers")
         self.assertIn(f"at most {most:,}", result["reasons"][0]["message"])
         self.assertIn("Name at most 2 of them over this window", result["reasons"][0]["message"])
         fits = self.tried(automation(triggers=[trigger([DEV_A, DEV_B])]), start=self.at(60 - minutes + 1), end=self.at(60))
         self.assertEqual(fits["status"], "tried", "two devices over the same window fit")
 
-    def test_a_type_with_no_past_read_and_one_from_a_queue_are_refused(self):
+    def test_a_type_with_no_past_read_and_one_from_a_queue_cannot_be_tried(self):
         self.owner()
         self.cur.execute(EQUAL_TYPE)
         self.cur.execute("SELECT public.register_automation_past_read('test_equal', NULL);")
         doc = automation(triggers=[trigger(), {"trigger": "test_equal", "device": DEV_A, "metric": METRIC, "equals": 1}])
         result = self.tried(doc)
+        self.assertEqual(result["status"], "cannot_try", result)
         self.assertEqual(result["reasons"], [{"path": "$[0].triggers[1].trigger",
                                               "message": "A `test_equal` trigger cannot be tried against history yet."}])
         self.cur.execute("UPDATE public.automation_types SET fires_from = 'queue', read_function = NULL WHERE name = 'test_equal';")
         result = self.tried(doc)
         self.assertIn("from a queue, so it has no past to replay", result["reasons"][0]["message"])
 
-    def test_a_condition_is_refused(self):
+    def test_a_condition_cannot_be_tried(self):
         self.owner()
         self.cur.execute("""
 CREATE FUNCTION public.test_always_condition_parse(p_item jsonb, p_path text, p_context jsonb) RETURNS jsonb
@@ -565,9 +567,10 @@ SELECT public.register_automation_type('test_always', 'conditions', p_keys => AR
   p_parse => 'test_always_condition_parse', p_check => 'test_always_condition_check');
 """)
         result = self.tried(automation(conditions=[{"condition": "test_always"}]))
+        self.assertEqual(result["status"], "cannot_try", result)
         self.assertEqual([r["path"] for r in result["reasons"]], ["$[0].conditions"])
 
-    def test_a_threshold_on_a_derived_metric_is_refused_at_its_trigger(self):
+    def test_a_threshold_on_a_derived_metric_cannot_be_tried_and_names_its_metric(self):
         counter, rate = "Test_0364/Part_Count", "Test_0364/Parts_Per_Hour"
         self.owner()
         self.cur.execute("INSERT INTO public.metric_catalog (name, datatype, units) VALUES (%s, 10, 'COUNT');", (counter,))
@@ -578,12 +581,13 @@ SELECT public.register_automation_type('test_always', 'conditions', p_keys => AR
         schema = self.cur.fetchone()[0]
         self.cur.execute("INSERT INTO public.device_submodels (device_id, schema_id) VALUES (%s, %s);", (DEV_A, schema))
         result = self.tried(automation(triggers=[trigger(), trigger(metric=rate, above=None, below=5)]))
-        self.assertEqual(result["status"], "refused", result)
-        self.assertEqual(result["reasons"][0]["path"], "$[0].triggers[1]")
+        self.assertEqual(result["status"], "cannot_try", result)
+        self.assertEqual(result["reasons"][0]["path"], "$[0].triggers[1].metric")
         self.assertIn(f"`{rate}` is a derived metric", result["reasons"][0]["message"])
 
-    def test_a_file_of_two_automations_is_refused(self):
+    def test_a_file_of_two_automations_cannot_be_tried(self):
         result = self.backtest([automation("one"), automation("two")], self.at(1), self.at(60))
+        self.assertEqual(result["status"], "cannot_try", result)
         self.assertEqual(result["reasons"], [{"path": "$", "message":
                                               "A backtest tries one automation, and this file holds 2. Keep the one to try."}])
 

@@ -55,8 +55,10 @@ const MetricCell = ({ name }) => <td><div className="cut-line mono"><OverflowTex
  * Try Against History: the editor's text, saved or not, judged at every minute of a past window as
  * the evaluator would have judged it (backtest_automation(), 0364). Nothing is saved and nothing is
  * sent. It opens on the last 7 days and tries again when the window changes. The text is parsed here,
- * and a syntax error is shown with its line without asking the database; a refusal is listed with
- * its lines and handed to `onChecked`, so the editor marks them as Save's do.
+ * and a syntax error is shown with its line without asking the database. A refusal, what Save would
+ * refuse too, is listed with its lines and handed to `onChecked`, so the editor marks them as Save's
+ * do. What only a backtest cannot try (a derived metric, a condition, a window too long for its
+ * devices) is listed with its lines and marks nothing: the automation is not at fault.
  *
  * The result says how often it would have fired and for how long, what only some results have (short
  * occurrences, one still firing, nothing read), the near misses counted apart, each device's counts
@@ -64,7 +66,8 @@ const MetricCell = ({ name }) => <td><div className="cut-line mono"><OverflowTex
  *
  * @param {string} text The editor's YAML.
  * @param {string} [subject] The automation's name, which the title shows after a dash.
- * @param {Function} [onChecked] Called with a refusal's `{ path, message }` list.
+ * @param {Function} [onChecked] Called with a refusal's `{ path, message }` list, and not for what a
+ *   backtest cannot try.
  * @param {Function} onClose
  */
 export function TryAgainstHistoryModal({ text, subject = null, onChecked, onClose }) {
@@ -84,8 +87,9 @@ export function TryAgainstHistoryModal({ text, subject = null, onChecked, onClos
     api.backtestAutomation(parsed.document, from, to).then(
       result => {
         if (!live) return
-        setState({ phase: result?.status === 'refused' ? 'refused' : 'tried', result, error: null })
-        if (result?.status === 'refused') checked.current?.(result.reasons || [])
+        const phase = result?.status === 'refused' || result?.status === 'cannot_try' ? result.status : 'tried'
+        setState({ phase, result, error: null })
+        if (phase === 'refused') checked.current?.(result.reasons || [])
       },
       e => { if (live) setState({ phase: 'failed', result: null, error: e.message || 'The draft could not be tried.' }) }
     )
@@ -123,9 +127,13 @@ export function TryAgainstHistoryModal({ text, subject = null, onChecked, onClos
         </ul>
       )}
       {!unread && phase === 'trying' && <p className="apply-note" role="status">Trying it against history…</p>}
-      {phase === 'refused' && (
+      {(phase === 'refused' || phase === 'cannot_try') && (
         <>
-          <p className="apply-summary" role="status">It cannot be tried yet. Fix the lines named below first.</p>
+          <p className="apply-summary" role="status">
+            {phase === 'refused'
+              ? 'It cannot be tried yet. Fix the lines named below first.'
+              : `A backtest cannot try it, for the ${result.reasons?.length > 1 ? 'reasons' : 'reason'} below. Nothing is wrong with the automation, and Save is not affected.`}
+          </p>
           <ul className="apply-reasons" aria-label="Why it cannot be tried">
             {locateReasons(parsed, result.reasons).map((r, i) => (
               <li key={i}>

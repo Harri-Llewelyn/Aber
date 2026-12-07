@@ -13,13 +13,16 @@
 --     writes, fires and resolves is as it was.
 --   * A trigger type may name a past read: a function that judges each pair at every minute of a
 --     window, from the one-minute rollups. threshold_trigger_past_read() is threshold's. A type with
---     none, and one that fires from a queue, cannot be tried, and a draft that holds one is refused
---     with that reason.
+--     none, and one that fires from a queue, cannot be tried, and a draft that holds one is answered
+--     cannot_try with that reason.
 --   * backtest_automation(doc, from, to) checks the draft with the save's own preview,
 --     apply_automations(doc, true), so whoever may not save may not try, and a draft the save refuses
---     is refused here with the same reasons. Then it reads each type's past read, holds the verdicts
---     with automation_hold(), and answers each occurrence, a summary, the near misses and each
---     device's count. Pairs times minutes are bounded, from a measurement.
+--     is refused here with the same reasons. What only a backtest cannot try (a condition, such a type,
+--     a derived metric, more pairs times minutes than its bound) is answered cannot_try: a fault of the
+--     draft and a limit of the backtest read differently, and the editor marks only the first. Then it
+--     reads each type's past read, holds the verdicts with automation_hold(), and answers each
+--     occurrence, a summary, the near misses and each device's count. Pairs times minutes are
+--     bounded, from a measurement.
 --
 -- Reasoning: supabase/README.md, "A draft automation is tried against history (0364)". Idempotent.
 --
@@ -572,7 +575,7 @@ BEGIN
   LOOP
     IF v_metric.derived THEN
       RAISE EXCEPTION '`%` is a derived metric: its value at a run is computed from the hour before, and a backtest reads the minutes of a measured metric.', v_metric.name
-        USING ERRCODE = 'feature_not_supported', DETAIL = v_metric.first_trigger;
+        USING ERRCODE = 'feature_not_supported', DETAIL = v_metric.first_trigger || ' metric';
     END IF;
     -- Each device's newest hour before the minutes.
     SELECT coalesce(array_agg(x.asset_id), '{}'), coalesce(array_agg(x.read_at), '{}'), coalesce(array_agg(x.last_double), '{}')
@@ -696,7 +699,7 @@ COMMENT ON FUNCTION public.threshold_trigger_past_read(jsonb, timestamp with tim
   'the value its device''s metric had, the last of the minute ending then, carried through quiet minutes '
   'and into the window from the newest reading before it within 14 days, whether it breached, the comparison and threshold judged against, and a value the '
   'minute held that breached when its last did not. A row where the value is new, and one at p_from. A '
-  'derived metric is refused (feature_not_supported, with a trigger''s id as the detail) (0364).';
+  'derived metric is refused (feature_not_supported, with a trigger''s id and its key `metric` as the detail) (0364).';
 
 SELECT public.register_automation_past_read('threshold', 'threshold_trigger_past_read');
 
@@ -816,15 +819,14 @@ BEGIN
   v_checked := public.apply_automations(p_doc, true);
   SELECT coalesce(jsonb_agg(r), '[]'::jsonb) INTO v_reasons
     FROM jsonb_array_elements(v_checked) c, jsonb_array_elements(coalesce(c -> 'reasons', '[]'::jsonb)) r;
-  IF jsonb_array_length(v_reasons) = 0 THEN
-    IF jsonb_array_length(p_doc) <> 1 THEN
-      v_reasons := jsonb_build_array(public.automation_reason('$', CASE jsonb_array_length(p_doc)
-        WHEN 0 THEN 'The file holds no automation. Write the one to try.'
-        ELSE format('A backtest tries one automation, and this file holds %s. Keep the one to try.', jsonb_array_length(p_doc)) END));
-    END IF;
-  END IF;
   IF jsonb_array_length(v_reasons) > 0 THEN
     RETURN jsonb_build_object('status', 'refused', 'reasons', v_reasons);
+  END IF;
+  -- From here on, what is answered is what a backtest cannot try: the save would take the draft.
+  IF jsonb_array_length(p_doc) <> 1 THEN
+    RETURN jsonb_build_object('status', 'cannot_try', 'reasons', jsonb_build_array(public.automation_reason('$', CASE jsonb_array_length(p_doc)
+      WHEN 0 THEN 'The file holds no automation. Write the one to try.'
+      ELSE format('A backtest tries one automation, and this file holds %s. Keep the one to try.', jsonb_array_length(p_doc)) END)));
   END IF;
 
   v_canon := public.automations_parse(p_doc) -> 0 -> 'canon';
@@ -852,7 +854,7 @@ BEGIN
             JOIN public.automation_types y ON y.name = t ->> 'kind'
            WHERE y.past_read_function IS NULL) x;
   IF jsonb_array_length(v_reasons) > 0 THEN
-    RETURN jsonb_build_object('status', 'refused', 'reasons', v_reasons);
+    RETURN jsonb_build_object('status', 'cannot_try', 'reasons', v_reasons);
   END IF;
 
   -- Pairs times minutes: a trigger row with no device is every live device.
@@ -860,7 +862,7 @@ BEGIN
   SELECT coalesce(sum(CASE WHEN jsonb_typeof(t -> 'entity_id') = 'string' THEN 1 ELSE v_live END), 0)
     INTO v_series FROM jsonb_array_elements(v_triggers) t;
   IF v_series * v_minutes > c_most THEN
-    RETURN jsonb_build_object('status', 'refused', 'reasons', jsonb_build_array(public.automation_reason('$[0].triggers', format(
+    RETURN jsonb_build_object('status', 'cannot_try', 'reasons', jsonb_build_array(public.automation_reason('$[0].triggers', format(
       'This tries %s over %s minutes, %s pair-minutes, and a backtest reads at most %s. Name %s, or try %s.',
       CASE WHEN v_series = 1 THEN 'one device and metric' ELSE to_char(v_series, 'FM999,999,999') || ' devices and metrics' END,
       to_char(v_minutes, 'FM999,999,999'), to_char(v_series * v_minutes, 'FM999,999,999,999'), to_char(c_most, 'FM999,999,999'),
@@ -974,11 +976,13 @@ BEGIN
                     FROM by_device b LEFT JOIN named n ON n.id = b.entity_id))
       INTO v_result;
   EXCEPTION WHEN feature_not_supported THEN
-    -- A past read refuses a trigger it cannot read, naming the trigger's id in the detail.
+    -- A past read refuses a trigger it cannot read: the detail is the trigger's id, then, after a
+    -- space, the key the refusal is about, if it names one.
     GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT, v_detail = PG_EXCEPTION_DETAIL;
-    RETURN jsonb_build_object('status', 'refused', 'reasons', jsonb_build_array(public.automation_reason(
-      coalesce((SELECT format('$[0].triggers[%s]', t ->> 'position') FROM jsonb_array_elements(v_triggers) t
-                 WHERE t ->> 'id' = v_detail LIMIT 1), '$[0].triggers'), v_message)));
+    RETURN jsonb_build_object('status', 'cannot_try', 'reasons', jsonb_build_array(public.automation_reason(
+      coalesce((SELECT format('$[0].triggers[%s]', t ->> 'position') || coalesce('.' || nullif(split_part(v_detail, ' ', 2), ''), '')
+                  FROM jsonb_array_elements(v_triggers) t
+                 WHERE t ->> 'id' = split_part(v_detail, ' ', 1) LIMIT 1), '$[0].triggers'), v_message)));
   END;
 
   RETURN jsonb_build_object('status', 'tried', 'from', v_first, 'to', v_last, 'minutes', v_minutes,
@@ -996,8 +1000,9 @@ COMMENT ON FUNCTION public.backtest_automation(jsonb, timestamp with time zone, 
   'Tries a draft of one automation against history: judged at every whole minute from p_from to p_to, '
   'or now, as the evaluator would have judged it, through each trigger type''s past read and '
   'automation_hold(). Writes nothing and sends nothing. Checked first by apply_automations(p_doc, true), '
-  'so it refuses whom and what the save refuses, with the same reasons; refuses too a condition, a type '
-  'that cannot be replayed and more than 500,000 pairs times minutes, each as {status: refused, '
+  'so it refuses whom and what the save refuses, with the same reasons, as {status: refused, reasons}. '
+  'What only a backtest cannot try (a file of other than one automation, a condition, a type that cannot '
+  'be replayed, a derived metric, more than 500,000 pairs times minutes) is {status: cannot_try, '
   'reasons}. Otherwise {status: tried, from, to, minutes, series, read, count, seconds, short, '
   'still_firing, occurrences, near_misses, devices} (0364).';
 

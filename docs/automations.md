@@ -240,10 +240,13 @@ event. The editor's **Try Against History** calls it.
   many devices fit the window and how long a window fits the devices. The bound keeps a backtest of
   readings every minute within a few seconds, under the 8 s a signed-in call may take.
 
-A refusal is `{status: "refused", reasons}`, each reason `{path, message}` as the save's are. It also
-refuses a file of more than one automation, a condition (no condition type can check a past instant
-yet), a trigger type with no past read, a trigger that fires from a queue, and a threshold on a derived
-metric, whose value at a run is computed from the hour before it. A result is `{status: "tried"}`:
+A refusal is `{status: "refused", reasons}`, each reason `{path, message}` as the save's are, and the
+editor marks its lines. What only a backtest cannot try is `{status: "cannot_try", reasons}`, in the
+same shape, and the editor marks nothing, because the save would take the draft: a file of more than
+one automation, a condition (no condition type can check a past instant yet), a trigger type with no
+past read, a trigger that fires from a queue, a threshold on a derived metric, whose value at a run is
+computed from the hour before it, at its `metric`, and more than the bound. A result is
+`{status: "tried"}`:
 
 | Key | What it is |
 | :--- | :--- |
@@ -372,7 +375,9 @@ table refuses a function an API role may execute. Name them for the definition, 
   there. `brushed` is a value the minute held that met the rule when its last did not, for the near
   misses, or null. Read a metric once for its pairs, as a read does: one remote query a minute would cost
   the window's length. A trigger it cannot read is refused with `feature_not_supported`, the reason as the
-  message and the trigger's id as the detail. A type without one is refused a backtest, with that reason.
+  message and the trigger's id as the detail, then, after a space, the key the reason is about, if it
+  names one (threshold's names `metric` for a derived metric). A type without one cannot be tried, with
+  that reason.
 - **Words** says each breaching pair for an alert, one row each, in one call for a run's pairs:
   `words` follows the device's name in the summary (`Lathe 3: Spindle/LOAD is 82.5 %, above 80 %`), and
   `values` are the numbers the alert keeps. A pair it leaves out is said by its metric's name.

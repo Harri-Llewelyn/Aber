@@ -3061,8 +3061,10 @@ page's help is `help/pages/automations.md`.
   table of each device when it watches more than one, of each occurrence and of each near miss, a row
   each one line high with the device opening its page. Each table opens in the database's order, the
   noisiest device or the oldest first, and sorts in the dialog (`useLocalSortableRows`), as the delivery
-  log's does; a start or a length keeps one line, as the Alerts tab's times do. A refusal is listed with its lines and handed to
-  `onChecked`, which marks the editor as Save's does. History's chart is not drawn: it has no threshold
+  log's does; a start or a length keeps one line, as the Alerts tab's times do. What Save would refuse
+  (`refused`) is listed with its lines and handed to `onChecked`, which marks the editor as Save's does.
+  What only a backtest cannot try (`cannot_try`: a derived metric, a condition, a window too long for
+  its devices) is listed with its lines and marks nothing: the automation is not at fault. History's chart is not drawn: it has no threshold
   line, and a draft watches many devices. Writers alone press it, as the database's check is the save's.
 - **A refusal is marked without an edit.** `forceLinting()` runs only a lint already due, so the editor
   says a change of its refusals with an effect its linter's `needsRefresh` answers, and then forces it.

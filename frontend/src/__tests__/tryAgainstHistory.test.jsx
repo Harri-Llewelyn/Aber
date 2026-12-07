@@ -13,8 +13,9 @@ import { tooltipOf } from '../test/tooltips'
  * Try Against History, on an automation's page: an act beside Save that tries what the editor holds,
  * saved or not, over the last 7 days, or the window chosen, and writes nothing. Its dialog says how
  * often it would have fired, each device's counts, each occurrence and each near miss, a device
- * opening its page; a refusal is listed with its lines and marked in the editor, as Save's is; and a
- * reader sees it greyed with the writers named.
+ * opening its page; what Save would refuse is listed with its lines and marked in the editor, as
+ * Save's is, and what only a backtest cannot try is listed and marks nothing; and a reader sees it
+ * greyed with the writers named.
  */
 
 vi.mock('../api', async () => {
@@ -177,19 +178,51 @@ describe('Try Against History', () => {
     expect(rowsUnder('Occurrences')[0][3]).toBe('5 min so far')
   })
 
-  it('lists a refusal with its lines, and marks them in the editor as Save does', async () => {
+  /** The editor's line that holds `text`, counted from 1. */
+  const lineOf = (text) => editorView().state.doc.toString().split('\n').findIndex(l => l.includes(text)) + 1
+
+  it('lists what Save would refuse with its lines, and marks them in the editor as Save does', async () => {
     api.backtestAutomation.mockResolvedValue({
       status: 'refused',
-      reasons: [{ path: '$[0].triggers', message: 'This tries 20 devices and metrics over 43,201 minutes, 864,020 pair-minutes, and a backtest reads at most 500,000. Name at most 11 of them over this window, or try a window of at most 17 days.' }],
+      reasons: [{ path: '$[0].triggers[0].metric', message: 'No metric is named Spindle/BEARING_TEMPERATURE.' }],
     })
     await show()
     await tryIt()
     const d = dialog()
     expect(d.getByText('It cannot be tried yet. Fix the lines named below first.')).toBeInTheDocument()
-    expect(d.getByText('Line 4')).toBeInTheDocument()
-    expect(d.getByText(/a backtest reads at most 500,000/)).toBeInTheDocument()
+    expect(d.getByText(`Line ${lineOf('metric:')}`)).toBeInTheDocument()
     fireEvent.click(d.getAllByRole('button', { name: 'Close' }).at(-1))
     await waitFor(() => expect(diagnosticCount(editorView().state)).toBe(1))
+  })
+
+  it('lists what a backtest cannot try with its lines, and says the automation is not at fault', async () => {
+    api.backtestAutomation.mockResolvedValue({
+      status: 'cannot_try',
+      reasons: [{ path: '$[0].triggers[0].metric', message: '`Spindle/BEARING_TEMPERATURE` is a derived metric: its value at a run is computed from the hour before, and a backtest reads the minutes of a measured metric.' }],
+    })
+    await show()
+    await tryIt()
+    const d = dialog()
+    expect(d.getByRole('status')).toHaveTextContent('A backtest cannot try it, for the reason below. Nothing is wrong with the automation, and Save is not affected.')
+    expect(d.queryByText(/Fix the lines/)).toBeNull()
+    expect(d.getByText(`Line ${lineOf('metric:')}`)).toBeInTheDocument()
+    expect(d.getByText(/is a derived metric/)).toBeInTheDocument()
+  })
+
+  it('says reasons, plural, for more than one, as a window too long for its devices and a condition', async () => {
+    api.backtestAutomation.mockResolvedValue({
+      status: 'cannot_try',
+      reasons: [
+        { path: '$[0].triggers', message: 'This tries 20 devices and metrics over 43,201 minutes, 864,020 pair-minutes, and a backtest reads at most 500,000. Name at most 11 of them over this window, or try a window of at most 17 days.' },
+        { path: '$[0].triggers[0].trigger', message: 'A `threshold` trigger cannot be tried against history yet.' },
+      ],
+    })
+    await show()
+    await tryIt()
+    const d = dialog()
+    expect(d.getByRole('status')).toHaveTextContent('for the reasons below')
+    expect(d.getByText(`Line ${lineOf('triggers:')}`)).toBeInTheDocument()
+    expect(d.getByText(/a backtest reads at most 500,000/)).toBeInTheDocument()
   })
 
   it('says why it could not be tried when the call fails', async () => {
@@ -206,6 +239,29 @@ describe('Try Against History', () => {
     fireEvent.click(button)
     expect(document.querySelector('dialog[open]')).toBeNull()
     expect(api.backtestAutomation).not.toHaveBeenCalled()
+  })
+})
+
+describe('what the dialog hands the editor to mark', () => {
+  const YAML = '- id: one\n  alias: One\n  triggers:\n    - trigger: threshold\n      metric: Rate\n      below: 1\n  actions:\n    - action: alert\n'
+  const reasons = [{ path: '$[0].triggers[0].metric', message: '`Rate` is a derived metric.' }]
+  // The answer's status and the hand-over are one step, so once the status is shown either has happened.
+  const answered = async (status) => {
+    api.backtestAutomation.mockResolvedValue({ status, reasons })
+    const onChecked = vi.fn()
+    await act(async () => { render(<TryAgainstHistoryModal text={YAML} onChecked={onChecked} onClose={vi.fn()} />) })
+    await waitFor(() => expect(dialog().getByRole('status')).toHaveTextContent(/cannot try it|cannot be tried/))
+    return onChecked
+  }
+
+  it('hands over what Save would refuse', async () => {
+    expect(await answered('refused')).toHaveBeenCalledWith(reasons)
+  })
+
+  it('hands over nothing a backtest alone cannot try', async () => {
+    const onChecked = await answered('cannot_try')
+    expect(dialog().getByText('Line 5')).toBeInTheDocument()
+    expect(onChecked).not.toHaveBeenCalled()
   })
 })
 
