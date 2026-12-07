@@ -1034,7 +1034,12 @@ draws that order, so no page chooses its own.
   (`personUrl`, which opens a removed person too) or › Machine identities (`identityUrl`, by the
   principal id), for a viewer the rail shows Access Control to (`tabIsVisible`). For anyone else
   the name is text. The id's `CopyableId` chip sits beside the name, since a link and a copy cannot
-  share one click.
+  share one click. In the Approvals drawer, Proposed by and the decider (`ActorLabel`) are a
+  `RecordChip` to the person's drawer on People (`personUrl`) or the identity's on Machine
+  identities (`machineIdentityUrl`), "you" to your own, under the same test. A person's chip is their
+  name, with the address stamped from their token under it, since a name alone is anyone's to type.
+  Its Audit Trail row is a `copyable` field, and View in Audit Trail sets `?event=` to it
+  (`trailUrl`'s `event`), so the trail opens on that row.
 - **An entity's own page is one action away** (`entityUrl`). The Audit Trail's drawer and its List
   view's Entity chip ask one rule, `trailRecordLink()` in `utils/entityPages.js`, so the two always
   agree. A record opens on its own page (`ENTITY_PAGES`, every kind with one) while it still exists and
@@ -1316,7 +1321,9 @@ The **People** tab (`components/tabs/PeopleSection.jsx`) is offered only when `A
 status and last sign-in; a click or Enter opens the person's drawer, in the address as
 `?person=<user id>`, which holds every action. `personUrl()` writes the id and no search: People
 checks `person` against everyone it lists, filtered or not, and the id survives a change of address.
-A link from before, `?person=<email>`, opens whoever has that address now, matched without case,
+When the id names a person whose access is removed, the arrival (`useArrivalSelection`) turns Show
+removed on, so their row is in view beside the drawer; a caller such as the Approvals drawer, which
+cannot know, leaves `personUrl()`'s `removed` off. A link from before, `?person=<email>`, opens whoever has that address now, matched without case,
 and the address is rewritten to the id with replace. The drawer's View in Audit Trail is the Audit
 Trail with `?changed_by=<user id>` (`changesByUrl()`), offered when `App.jsx`'s `hasPermission`
 grants `audit_trail:read`, as the other drawers' is. The drawer
