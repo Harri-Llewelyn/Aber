@@ -19,7 +19,11 @@ import { openHelpAt } from '../help/openHelp'
 await loadHelp()
 
 const APP_CSS = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf8').replace(/\r\n/g, '\n')
-const rule = (selector) => APP_CSS.match(new RegExp(`\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? ''
+/** The declarations of the rule `selector` opens at the start of a line, or '' for none. */
+const rule = (selector) => {
+  const at = APP_CSS.indexOf(`\n${selector} {`)
+  return at === -1 ? '' : APP_CSS.slice(at + selector.length + 3, APP_CSS.indexOf('}', at))
+}
 
 /** The trail as read: each crumb's text, the current one marked. */
 const trail = (root = document) => {
