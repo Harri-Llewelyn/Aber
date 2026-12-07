@@ -18,14 +18,13 @@ import { DEFAULT_HISTORY_WINDOW } from '../../utils/history'
 
 /**
  * Below this width only one drawer shows: an open help drawer hides a page's (the media query in
- * App.css, which must match), and a page's drawer that opens or changes subject closes help. An
- * expanded help drawer does the same at every width.
+ * App.css, which must match), and a page's drawer that opens or changes subject closes help.
  */
 export const ONE_DRAWER_QUERY = '(max-width: 1439px)'
 
 /**
- * Provided by the App around the page, not around the help drawer: `{ close, expanded }`, the
- * function that closes the help drawer and whether it is expanded.
+ * Provided by the App around the page, not around the help drawer: `{ close }`, the function that
+ * closes the help drawer.
  */
 export const HelpDrawerContext = createContext(null)
 
@@ -103,7 +102,7 @@ export const HelpDrawerContext = createContext(null)
  * @param {string} className Extra classes on the <aside>; the app-level instance sits in a
  * different row (`.context-panel-app`).
  *
- * @param {node} headerActions Controls drawn in the header before the X: the help drawer's Expand.
+ * @param {node} headerActions Controls drawn in the header before the X: the help drawer's Pop out.
  */
 export function ContextPanel({ open, type, title, icon, subtitle, nav = null, alert = null, warnings = [], recordId = null, description = null, fields = [], beforeActions, children, actions = [], onCopy, onClose, subject = 'details', className = '', headerActions = null }) {
   const closeRef = useRef(null)
@@ -115,14 +114,10 @@ export function ContextPanel({ open, type, title, icon, subtitle, nav = null, al
   useEscapeKey(onClose, open)
 
   // A page's drawer opening, or turning to another entity, is what the person asked to see, so on a
-  // narrow screen, or with help expanded, it closes the help drawer that would otherwise hide it.
-  // Expanding help is not a reason to run: that hides this drawer instead (App.css).
-  const help = useContext(HelpDrawerContext)
-  const closeHelp = help?.close
-  const helpExpanded = useRef(false)
-  helpExpanded.current = Boolean(help?.expanded)
+  // narrow screen it closes the help drawer that would otherwise hide it.
+  const closeHelp = useContext(HelpDrawerContext)?.close
   useEffect(() => {
-    if (open && closeHelp && (helpExpanded.current || window.matchMedia?.(ONE_DRAWER_QUERY)?.matches)) closeHelp()
+    if (open && closeHelp && window.matchMedia?.(ONE_DRAWER_QUERY)?.matches) closeHelp()
   }, [open, type, title, closeHelp])
 
   const shownWarnings = warnings.filter(Boolean)

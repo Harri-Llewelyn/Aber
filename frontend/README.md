@@ -1834,6 +1834,8 @@ because a person may be typing in a dialog.
   rejects the import with the same error. `main.jsx` remembers each one before the first render
   (`utils/chunkLoadErrors.js`). `NewerVersionBoundary` sits round the page area in `App.jsx` and
   shows the banner for those errors alone. Any other error goes on up, as it did.
+- **The App and the help window are chunks too.** `main.jsx` loads one of them, by the path. One
+  that cannot be loaded shows *Aber could not be loaded*, with Reload, in place of a blank window.
 - **Without it the dashboard goes blank.** A lazy page that fails to load throws, and React with no
   boundary unmounts the whole tree.
 - **It says a newer version *may* have been installed.** A dropped connection fails an import the
@@ -3561,6 +3563,7 @@ The charts are History's alone so far, under [Used by one page](#used-by-one-pag
 
 | Component | What it is for | Not |
 | :--- | :--- | :--- |
+| `Breadcrumb` | Where the thing on view sits, from the top down, on one line | The way taken: Back |
 | `CardHeading` | A page's icon, title and one sentence, stated once | |
 | `DisclosureButton` | The chevron that shows or hides a list of links under the link it follows | A group of rows: `GroupHeading` |
 | `GlobalSearch` | The top bar's search: pages, settings, help and records | One list's search: `SearchInput` |
@@ -3795,7 +3798,9 @@ it, a search box, then **Back** and **Home**, two equal buttons sharing one row.
 pair of actions (`.context-buttons`, each a `.context-action`), kept two to a row at every width.
 A view is the page's help, a file at a heading, Home, or the search results (`HelpBrowser.jsx`).
 Back steps through the panel's own history, not the browser's: the panel is not a route. A view
-Back returns to gets its scroll position back. On the first view Back is greyed and
+Back returns to gets its scroll position back. A view sent to a heading is scrolled to it again once
+`document.fonts` is ready, unless the reader has scrolled since: text drawn before the web fonts
+arrive reflows when they do, and moves the heading. On the first view Back is greyed and
 `aria-disabled`, as the Audit Trail drawer's step buttons are, so its tooltip, "Nothing to go back to
 yet", shows to the pointer and the keyboard. Closing the panel forgets the history, so the top
 bar's **?** always starts on the page's help.
@@ -3804,6 +3809,29 @@ bar's **?** always starts on the page's help.
 page's help. A page added to that file is in the panel in the same section and order, with nothing
 else to edit. Help for another language (#446) would be another set of files, and Home and the
 search follow whichever set is loaded.
+
+**A breadcrumb says where a document sits**
+([#1832](https://github.com/Harri-Llewelyn/Aber/issues/1832)). It takes the panel's subtitle line,
+under the title, which stays the document's name: *Home › Site › Installing Aber*.
+
+- **The trail is the document's place, not the path taken.** It is the same however the document was
+  reached, and Back keeps the way taken. `helpSection()` (`src/help/index.js`) names the place. A
+  page's own help is under *This page* while the person is on that page. Any other file is under its
+  folder's section, *Site*, *Guides* or *Pages* (`src/help/sections.js`). Drift check 741 holds each
+  folder to a section, and each section to a `##` heading of `help/README.md`.
+- **Home opens Home, and a section opens Home at its heading.** A section is a heading on Home, not a
+  page of its own. On Home the trail is *Home* alone, and on the search results *Home › Search help*.
+- **The last crumb is the document**, as plain text with `aria-current="page"`. Each crumb before it
+  is a link, with the help window's address as its `href`, so Ctrl-click opens it in a new tab.
+- **One line at every width.** The crumbs before the last keep their width. The last is cut and
+  slides, as cut text does (`OverflowText`), and the title above it names it whole.
+- **A breadcrumb to assistive technology:** a `nav` labelled *Breadcrumb* round an ordered list. The
+  `›` between crumbs is hidden from a screen reader.
+- **The help window draws it under its title, and the help dialog over its search box**, having no
+  subtitle line. The **Home** button stays beside Back. It is a large target that never moves, where
+  the crumb is small text.
+- **`Breadcrumb`** (`components/common/Breadcrumb.jsx`) is shared, the dashboard's first, so a later
+  trail reuses it.
 
 **Search** covers every heading of every file in `help/`, and every block of prose under one: a
 paragraph, a list item, a table row. `src/help/searchIndex.js` builds the index from the trees the
@@ -3903,36 +3931,72 @@ the commonest laptop width does today, where help replaces the page's drawer, fo
 `ONE_DRAWER_QUERY` stays `(max-width: 1439px)`. The expanded rail (232px) takes 180px more at
 every width; the threshold does not move with it.
 
-**Expand widens help to half the window**, for the guides' tables and commands. The toggle sits in
-help's header before the X, in ContextPanel's `headerActions` slot. No page's drawer has one.
+**Pop out opens help in a window of its own**, so it stays in view while the person works: on
+another page, below 1440px where a row's drawer closes help, or in Node-RED's or Grafana's tab. It
+sits in help's header before the X, in ContextPanel's `headerActions` slot. No page's drawer has one.
+It replaced Expand ([#1389](https://github.com/Harri-Llewelyn/Aber/issues/1389)), which widened the
+panel to half the window and did nothing about those three. `HelpPanel` removes Expand's stored
+choice, `aber_help_expanded`, as it is drawn.
 
-- **Half the window, with the page beside it.** Expanded, help is `--context-panel-width-expanded`
-  (`50vw`), and the page narrows beside it as it does when help opens. With the rail collapsed that
-  is 720px of help and a 668px page at 1440px wide, and 683px and 631px at 1366px. Help's own
-  `<aside>` redefines `--context-panel-width` (`.context-panel-app.context-panel-expanded`), so a
-  page's drawer keeps its width. Below 800px the expanded overlay takes the whole width.
-- **Expanded help replaces a page's drawer at every width**, as docked help does below 1440px. A
-  rule beside that media query hides the drawer without closing it, and a page's drawer that opens
-  or changes subject closes help: `HelpDrawerContext` carries `{ close, expanded }` for that.
-  Pressing Expand is not such a change. It hides the details and leaves help open, and shrinking
-  help shows them again.
-- **One name for the toggle.** It is "Expand the help panel" with `aria-pressed`, as a toggle's
-  name should not change with its state. Its tooltip (the shared `useTooltip`) says "Shrink the
-  help panel" while pressed, and is not also its description.
-- **The choice is this browser's**, in localStorage under `aber_help_expanded` (`on` or `off`,
-  `hooks/useHelpExpanded.js`). It is not in the `user_settings` row: the width that suits depends
-  on the screen.
-- **Wide content still scrolls inside its own box.** A table or command wider than the panel
-  scrolls sideways in `.help-table-wrap` or `.help-code pre`, expanded or not. The inner shell holds
-  the drawer's width, so nothing on a help page can widen the drawer. A code token in a table cell
-  breaks only where its text allows, such as at a space or after a hyphen, never inside a word
-  (`overflow-wrap: normal`). With `anywhere` the tutorial's topic table fitted the docked panel by
-  showing `NBIRTH` as `NBIR` above `TH`. With `normal` alone a topic had nowhere to break, so the
-  table scrolled and its *What it is for* column started off-screen. So HelpMarkdown also puts a
-  `<wbr>` after each `/` that ends a segment of a code span in a cell: a topic wraps between its
-  parts, and the table fits the docked panel again. A `<wbr>` adds no character, so a copy is the
-  text as written, and `//` is never split.
-- **Help opened over a dialog has no Expand.** It is a `Modal` of size `lg`, and keeps that size.
+- **An act, not a toggle.** It is "Pop out help", with the tooltip "Open help in its own window",
+  and no `aria-pressed`. Its icon is a window with its title bar and an arrow (`IconPopOut`), not
+  `IconExternalLink`, which marks a link to another site.
+- **It opens what the panel shows.** That is the view, at the heading at the top of the panel
+  (`headingInView()`), so a reader who scrolled to step 5 finds step 5. Scrolled to the end, where a
+  late heading cannot reach the top, the heading the view was sent to stays the place while it is
+  in sight. A page's help opens as its
+  file, so the window stays on it while the person moves around the dashboard. The panel closes.
+- **One window.** `openHelpWindow()` (`src/help/openHelp.js`) opens the address in the window named
+  `aber-help` and brings it forward, so a second press loads into the same window. It opens 720px
+  wide, Expand's width at 1440px, as tall as the screen, at its right-hand edge. The person can
+  resize it, and the guides' tables get the width they are given. On a phone the browser opens a
+  tab instead.
+- **A blocked pop-up leaves the panel open**, with an error toast: *The browser blocked the help window*.
+  `window.open` is not given `noopener`, because its handle is how a block is seen (null, or a
+  window already closed). Both pages are this origin's, so `Cross-Origin-Opener-Policy:
+  same-origin` lets the handle work (`nginx.conf`).
+- **Help opened over a dialog has it too**, in Modal's `headerActions`. That dialog is a `Modal` of
+  size `lg`. Pop out closes it and leaves the dialog beneath. A block is said in the help dialog's
+  error box, because the toasts are behind an open dialog.
+- **The ? and a page's help links still open the panel while the window is open** (decided on
+  2026-12-03). The window keeps what the person chose to keep there, and a link they select on a
+  page does not move it.
+
+**The help window is help alone** (`src/HelpWindow.jsx`, a root beside `App.jsx`). Its address is
+the view: a file at `/help/<file>#<heading>`, a search at `/help?q=<words>`, and Home at `/help`, or
+at one of its sections at `/help#<heading>`. `routes.js` builds them, and `viewAddress()` and
+`addressView()` in `HelpBrowser.jsx` turn a view into one and back. An address it cannot read opens
+Home.
+
+- **`main.jsx` picks the root by the path.** A `/help` address loads `HelpWindow`, anything else the
+  `App`, each by a dynamic `import()`, so each root is a chunk of its own. The App's modules create
+  the Supabase client, which restores the session as it loads. So the window loads no App, and
+  starts no session restore, realtime channel or query. It stays readable after a sign-out in the
+  dashboard. Help is bundled and is the repository's public documentation, so it needs no session.
+  A root whose chunk cannot be loaded offers Reload, as
+  [a page whose file has gone](#a-page-whose-file-has-gone-offers-reload) does.
+- **It draws the panel's `HelpBrowser`**, so search, Back, Home and links work as they do in the
+  panel. It has no page of the dashboard, so Home has no *This page* section. Under the panel's header
+  band, its own body scrolls, with the panel's insets.
+- **The address keeps the place.** It follows the view, and the heading at the top of it as the reader
+  scrolls, by `history.replaceState`: Back is help's own button, and a reload opens the same place.
+  A second Pop out at another heading of the same file changes only the `#heading`, which the browser
+  does without a reload, so the window takes a `hashchange` as a step to that heading.
+- **Its title is the view's, then "Aber help"**, as *Installing Aber · Aber help*, so the taskbar
+  tells it from the dashboard.
+- **It follows the dashboard's theme.** `useFollowedTheme()` (`hooks/useTheme.js`) paints
+  `aber_theme` and repaints on the `storage` event, which a change in any dashboard tab fires. It
+  stores nothing.
+
+**Wide content scrolls inside its own box.** A table or command wider than the panel scrolls
+sideways in `.help-table-wrap` or `.help-code pre`. The inner shell holds the drawer's width, so
+nothing on a help page can widen the drawer. A code token in a table cell breaks only where its
+text allows, such as at a space or after a hyphen, never inside a word (`overflow-wrap: normal`).
+With `anywhere` the tutorial's topic table fitted the docked panel by showing `NBIRTH` as `NBIR`
+above `TH`. With `normal` alone a topic had nowhere to break, so the table scrolled and its *What
+it is for* column started off-screen. So HelpMarkdown also puts a `<wbr>` after each `/` that ends a
+segment of a code span in a cell: a topic wraps between its parts, and the table fits the docked
+panel again. A `<wbr>` adds no character, so a copy is the text as written, and `//` is never split.
 
 **Its contents are mounted only while it is open**, which the per-page drawers do not need to do.
 The panel stays in the DOM so its width can transition, but a page of prose whose first line is the

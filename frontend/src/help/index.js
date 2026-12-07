@@ -1,5 +1,8 @@
 import { TABS } from '../navigation'
 import { corpusFile, inlineCorpus } from 'virtual:help-corpus'
+import { HELP_SECTIONS, THIS_PAGE_SECTION } from './sections'
+
+export { HELP_SECTIONS, THIS_PAGE_SECTION }
 
 /**
  * The help corpus: every Markdown file in the repository's top-level help/, as frontend/helpCorpus.js
@@ -26,6 +29,16 @@ export const CONTENTS_FILE = 'README'
 
 /** The help file for a page of the dashboard: named for the page, or as its entry's `help` says. */
 export const pageHelpFile = (tabId) => `pages/${TABS.find((t) => t.id === tabId)?.help ?? tabId}`
+
+/**
+ * The section of help `file` sits in, `{ title, heading }` (./sections.js): This page for the help of
+ * the page `tabId`, else its folder's. Null for a file in no section, such as the contents.
+ */
+export function helpSection(file, tabId = null) {
+  if (tabId && HELP_FILES[file] && file === pageHelpFile(tabId)) return THIS_PAGE_SECTION
+  const slash = file.indexOf('/')
+  return slash === -1 ? null : HELP_SECTIONS.find((s) => s.folder === file.slice(0, slash)) ?? null
+}
 
 /**
  * What a file is called: its leading `# ` heading, or for a page file the page's own name, as the

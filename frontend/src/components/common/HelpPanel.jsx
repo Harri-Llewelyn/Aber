@@ -1,11 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ContextPanel } from './ContextPanel'
-import { HelpBrowser, PAGE_VIEW, plainClick, useHelpHistory, viewTitle } from './HelpBrowser'
+import { HelpBrowser, HelpTrail, PAGE_VIEW, headingInView, plainClick, useHelpHistory, viewAddress, viewTitle } from './HelpBrowser'
 import { Modal, topDialog } from './Modal'
-import { IconChevronsLeftRight, IconChevronsRightLeft, IconHelp } from './Icons'
-import { TooltipBubble, useTooltip } from './Tooltip'
-import { helpTarget, onHelpRequest } from '../../help/openHelp'
+import { IconHelp, IconPopOut } from './Icons'
+import { Tooltip } from './Tooltip'
+import { helpTarget, onHelpRequest, openHelpWindow } from '../../help/openHelp'
+
+/** What a blocked pop-up leaves on screen, in a toast or the help dialog's error box. */
+export const HELP_WINDOW_BLOCKED = 'The browser blocked the help window. Allow pop-ups for this site, then select Pop out help again.'
+
+/** Where Expand, which Pop out replaced, kept its choice. Nothing reads it; the panel removes it. */
+const RETIRED_EXPANDED_KEY = 'aber_help_expanded'
 
 /**
  * Help, in the same ContextPanel drawer the pages use. It sits in `.app-body` as a sibling of
@@ -19,11 +25,10 @@ import { helpTarget, onHelpRequest } from '../../help/openHelp'
  * inert, so then the help opens in a dialog of its own over that one. `onOpen` asks the App to open
  * the drawer. Closing forgets the history, so the ? always starts on the page's help.
  *
- * Expand, beside the X, widens it to half the window for a guide's tables and commands. `expanded`
- * is the App's (useHelpExpanded), which `onExpandedChange` sets; while expanded, help replaces a
- * page's drawer at every width, as it does below 1440px.
+ * Pop out, beside the X, opens what the panel shows in the help window (HelpWindow.jsx) and closes
+ * the panel. A blocked pop-up leaves the panel open, and `showToast` says so.
  */
-export function HelpPanel({ open, tabId, onClose, onOpen, expanded = false, onExpandedChange }) {
+export function HelpPanel({ open, tabId, onClose, onOpen, showToast }) {
   const history = useHelpHistory()
   const { go, reset } = history
   const [dialog, setDialog] = useState(null)
@@ -31,6 +36,10 @@ export function HelpPanel({ open, tabId, onClose, onOpen, expanded = false, onEx
   shown.current = { open, onOpen }
 
   useEffect(() => { if (!open) reset(PAGE_VIEW) }, [open, reset])
+
+  useEffect(() => {
+    try { window.localStorage.removeItem(RETIRED_EXPANDED_KEY) } catch { /* storage unavailable */ }
+  }, [])
 
   useEffect(() => {
     let opened = 0
@@ -62,6 +71,11 @@ export function HelpPanel({ open, tabId, onClose, onOpen, expanded = false, onEx
     }
   }, [go, reset])
 
+  const popOut = () => {
+    if (popOutHelp(history, tabId)) onClose()
+    else showToast?.(HELP_WINDOW_BLOCKED, 'error')
+  }
+
   /* The drawer stays mounted (ContextPanel needs the width transition) but its contents do not: the
      title is a <div> holding the page name, and left mounted while closed the prose would put a
      second copy of it into the document for find-in-page and for tests. */
@@ -70,11 +84,11 @@ export function HelpPanel({ open, tabId, onClose, onOpen, expanded = false, onEx
       <ContextPanel
         open={open}
         title={open ? viewTitle(history.view, tabId) : ''}
-        /* The subtitle says what kind of thing the panel is showing; the title is what it shows. */
-        subtitle="Documentation and Guide"
+        /* The title is the document; the subtitle line says where in help it sits. */
+        subtitle={open ? <HelpTrail history={history} tabId={tabId} /> : null}
         subject="help"
-        className={`context-panel-app${expanded ? ' context-panel-expanded' : ''}`}
-        headerActions={open && onExpandedChange ? <HelpExpandButton expanded={expanded} onChange={onExpandedChange} /> : null}
+        className="context-panel-app"
+        headerActions={open ? <PopOutButton className="context-panel-pop-out" size={16} onClick={popOut} /> : null}
         onClose={onClose}
       >
         {open ? <HelpBrowser history={history} tabId={tabId} /> : null}
@@ -88,36 +102,48 @@ export function HelpPanel({ open, tabId, onClose, onOpen, expanded = false, onEx
 }
 
 /**
- * A toggle, so its name stays "Expand the help panel" and `aria-pressed` says which way it is; the
- * hover text says what a press does. The bubble restates the name, so it is not also the button's
- * description.
+ * Opens what `history` shows in the help window, at the heading in view. A page's help opens as its
+ * file. Returns the window, or null where the browser blocked it.
  */
-function HelpExpandButton({ expanded, onChange }) {
-  const tooltip = useTooltip()
-  const { 'aria-describedby': describedBy, onClick: onTipClick, ...trigger } = tooltip.trigger
+const popOutHelp = (history, tabId) => openHelpWindow(viewAddress(history.view, tabId, headingInView(history.scroller.current, history.view.anchor)))
+
+/**
+ * Pop out: an act, not a toggle, so it has no `aria-pressed`. Its icon is a window, never
+ * IconExternalLink, which marks a link to another site. Drawn in the host's header style: the
+ * drawer's icon box, or a dialog's ghost icon button.
+ */
+function PopOutButton({ className, size, onClick }) {
   return (
-    <>
-      <button
-        type="button"
-        className="context-panel-expand"
-        aria-label="Expand the help panel"
-        aria-pressed={expanded}
-        {...trigger}
-        onClick={() => { onTipClick(); onChange(!expanded) }}
-      >
-        {expanded ? <IconChevronsRightLeft size={16} /> : <IconChevronsLeftRight size={16} />}
+    <Tooltip text="Open help in its own window">
+      <button type="button" className={className} aria-label="Pop out help" onClick={onClick}>
+        <IconPopOut size={size} />
       </button>
-      <TooltipBubble {...tooltip.bubble} text={expanded ? 'Shrink the help panel' : 'Expand the help panel'} />
-    </>
+    </Tooltip>
   )
 }
 
-/** Help over an open dialog: the panel's browser in a dialog of its own, on top of the other. */
+/**
+ * Help over an open dialog: the panel's browser in a dialog of its own, on top of the other. Pop
+ * out closes this dialog only; blocked, it says so in the dialog, where the toasts cannot be seen.
+ */
 function HelpDialog({ target, tabId, onClose }) {
   const history = useHelpHistory({ kind: 'file', file: target.file, anchor: target.anchor })
+  const [blocked, setBlocked] = useState(false)
+  const popOut = () => {
+    if (popOutHelp(history, tabId)) onClose()
+    else setBlocked(true)
+  }
   return (
-    <Modal title={viewTitle(history.view, tabId)} icon={<IconHelp size={18} />} size="lg" onClose={onClose} closeOnOverlay>
-      <HelpBrowser history={history} tabId={tabId} />
+    <Modal
+      title={viewTitle(history.view, tabId)}
+      icon={<IconHelp size={18} />}
+      size="lg"
+      onClose={onClose}
+      closeOnOverlay
+      headerActions={<PopOutButton className="btn btn-ghost btn-icon" size={15} onClick={popOut} />}
+      error={blocked ? HELP_WINDOW_BLOCKED : null}
+    >
+      <HelpBrowser history={history} tabId={tabId} trail />
     </Modal>
   )
 }

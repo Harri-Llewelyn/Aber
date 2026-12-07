@@ -215,6 +215,18 @@ export const deliveryLogUrl = (deliveryId = '') => pageUrl('settings', { log: tr
 /** The Metric Catalog with Unmapped on. */
 export const unmappedMetricsUrl = () => pageUrl('metrics', { unmapped: true })
 
+/**
+ * Help alone, in a window of its own (HelpWindow.jsx), which main.jsx draws in place of the
+ * dashboard: Home, or a file of help/ such as `site/install`, scrolled to a heading's id.
+ */
+export const HELP_PATH = '/help'
+export const helpUrl = (file = '', heading = '') =>
+  `${HELP_PATH}${file ? `/${file.split('/').map(encodeURIComponent).join('/')}` : ''}${heading ? `#${encodeURIComponent(heading)}` : ''}`
+/** Help's search results for `query`, in the help window. */
+export const helpSearchUrl = (query) => `${HELP_PATH}?${new URLSearchParams({ q: query })}`
+/** Whether a path is the help window's. */
+export const isHelpAddress = (pathname) => pathname === HELP_PATH || pathname.startsWith(`${HELP_PATH}/`)
+
 /** One tab of a page, as the search's cards and the rail's signals open it. */
 export const tabUrl = (page, tab = '') => pageUrl(page, {}, tab)
 

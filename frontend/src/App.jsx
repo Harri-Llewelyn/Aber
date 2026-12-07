@@ -86,7 +86,6 @@ import { Tooltip } from './components/common/Tooltip'
 import { AccountAvatar } from './components/common/AccountAvatar'
 import { HelpPanel } from './components/common/HelpPanel'
 import { HelpDrawerContext } from './components/common/ContextPanel'
-import { useHelpExpanded } from './hooks/useHelpExpanded'
 import { usePlatformAlerts } from './hooks/usePlatformAlerts'
 import { useDesktopAlerts } from './hooks/useDesktopAlerts'
 import { alertOpener } from './utils/desktopNotifications'
@@ -494,8 +493,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
   const [showHelp, setShowHelp] = useState(false)
   const closeHelp = useCallback(() => setShowHelp(false), [])
   const openHelp = useCallback(() => setShowHelp(true), [])
-  const { expanded: helpExpanded, setExpanded: setHelpExpanded } = useHelpExpanded()
-  const helpDrawer = useMemo(() => ({ close: closeHelp, expanded: helpExpanded }), [closeHelp, helpExpanded])
+  const helpDrawer = useMemo(() => ({ close: closeHelp }), [closeHelp])
 
   const { tab, setTab, handleNavClick } = useAppRouting()
 
@@ -764,8 +762,8 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
         {/* Devices' signal is the quarantine queue, so while it shows, the item opens that tab. */}
         <Sidebar tabs={navTabs} currentTab={tab} hrefFor={railHref} mode={sidebarMode} signals={navSignals} account={accountMenu} />
 
-        {/* A page's drawer closes help through this on a narrow screen, or with help expanded
-            (ContextPanel.jsx). The help drawer itself sits outside it. */}
+        {/* A page's drawer closes help through this on a narrow screen (ContextPanel.jsx). The help
+            drawer itself sits outside it. */}
         <HelpDrawerContext.Provider value={helpDrawer}>
         {/* What a page's search box reads to say whether `/` reaches it. */}
         <SingleKeyShortcutsContext.Provider value={singleKeyShortcuts}>
@@ -854,7 +852,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
 
         {/* Rendered beside the page so it survives tab switches (`tabId` follows `tab`) and is
             available on pages with no drawer of their own. See HelpPanel.jsx. */}
-        <HelpPanel open={showHelp} tabId={tab} onClose={closeHelp} onOpen={openHelp} expanded={helpExpanded} onExpandedChange={setHelpExpanded} />
+        <HelpPanel open={showHelp} tabId={tab} onClose={closeHelp} onOpen={openHelp} showToast={showToast} />
       </div>
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} onExpire={expireToast} />

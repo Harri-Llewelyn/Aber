@@ -2,7 +2,8 @@
 
 These pages are for the people who install Aber and use it. Start with the install guide. Then
 build your first machine with the tutorial. In the dashboard, the **?** button in the top bar opens
-the help for the page you are on.
+the help for the page you are on. **Pop out help**, the window beside the help panel's close
+button, opens help in a window of its own. It stays in view while you work in other pages and tabs.
 
 Everything here is written for someone new to Aber. Pages for people who change Aber's code are in
 [`docs/`](../docs/README.md), and beside the code they describe.
