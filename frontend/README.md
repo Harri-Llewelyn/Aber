@@ -3059,7 +3059,9 @@ page's help is `help/pages/automations.md`.
   dialog makes inert. It says how often the draft would have fired, what only some results have (short
   occurrences, one still firing, nothing read), the near misses apart and what a minute hides; then a
   table of each device when it watches more than one, of each occurrence and of each near miss, a row
-  each one line high with the device opening its page. A refusal is listed with its lines and handed to
+  each one line high with the device opening its page. Each table opens in the database's order, the
+  noisiest device or the oldest first, and sorts in the dialog (`useLocalSortableRows`), as the delivery
+  log's does; a start or a length keeps one line, as the Alerts tab's times do. A refusal is listed with its lines and handed to
   `onChecked`, which marks the editor as Save's does. History's chart is not drawn: it has no threshold
   line, and a draft watches many devices. Writers alone press it, as the database's check is the save's.
 - **A refusal is marked without an edit.** `forceLinting()` runs only a lint already due, so the editor
