@@ -4075,7 +4075,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | Function | Final form | Asks | Why |
 | :--- | :--- | :--- | :--- |
 | `acknowledge_alert()` | `0231` | no | An Operator's write as much as a manager's: acknowledging an alert changes no platform state. |
-| `add_site_template()` | `0353` | yes | Adds a submodel template read from an AAS file: Administrator only |
+| `add_site_template()` | `0371` | yes | Adds a submodel template read from an AAS file, or a later release of one: Administrator only |
 | `app_approvals()` | `0217` | no | A read: who allows an app. |
 | `apply_automations()` | `0256` | yes | Applies a document of automations (a preview too: the same call) |
 | `apply_derived_metrics()` | `0297` | yes | Applies a document of derived metrics: adds the new and changes a description (a preview too: the same call) |
@@ -4143,7 +4143,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `release_backup()` | `0001` | yes | Releases a kept backup |
 | `relocate_devices()` | `0165` | yes | Moves devices between cells |
 | `remove_app()` | `0217` | yes | Removes an app |
-| `remove_site_template()` | `0353` | yes | Removes a submodel template the site added, and its elements |
+| `remove_site_template()` | `0371` | yes | Removes a submodel template the site added, its elements and its earlier releases |
 | `remove_site_vocabulary()` | `0306` | yes | Removes an imported vocabulary and its concepts |
 | `request_backup()` | `0001` | yes | Takes a backup |
 | `revoke_service_principal()` | `0001` | yes | Revokes a machine identity |
@@ -9204,8 +9204,9 @@ behind the second factor, as importing a vocabulary is.
   its ordinal (its place in the template), its ids' shapes, and its parent before it. A rule of the table it
   breaks is named. At most 5,000 elements.
 - **A template the seed holds, or the site holds, is refused,** with the release that holds it. So a
-  later release of a template the site added, under the same id, is added only once the old one is
-  removed, and that is refused while a schema version is built from the old one.
+  later release of a template the site added, under the same id, was added only once the old one was
+  removed, and that is refused while a schema version is built from the old one. Since `0371` a later
+  release is added under the same id, and the earlier one is kept for the versions built from it.
 - **A template a schema version is built from is not removed.** The refusal names each version, whatever
   its status: a published version is frozen, and a draft is somebody's work. A site's copy the seed has
   set aside is no version's template, so it is removed.
