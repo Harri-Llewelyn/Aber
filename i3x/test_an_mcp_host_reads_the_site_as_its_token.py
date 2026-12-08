@@ -18,12 +18,12 @@ Trail, as an Issue Token and a Revoke on the page would.
 
     python i3x/test_an_mcp_host_reads_the_site_as_its_token.py
 """
+import http.client
 import json
 import os
 import sys
 import unittest
-import urllib.error
-import urllib.request
+from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "test-harness"))
 import stack_sign_in  # noqa: E402  -- waits out the lane's shared sign-in limit
@@ -53,13 +53,15 @@ def request(url, method="GET", token=None, body=None, headers=None, apikey=False
         sent["Content-Type"] = "application/json"
         sent["Accept"] = "application/json, text/event-stream"
     sent.update(headers or {})
-    req = urllib.request.Request(url, method=method, data=data, headers=sent)
+    parts = urlsplit(url)
+    connection = {"http": http.client.HTTPConnection, "https": http.client.HTTPSConnection}[parts.scheme]
+    conn = connection(parts.netloc, timeout=30)
     try:
-        with urllib.request.urlopen(req, timeout=30) as response:
-            status, got, text = response.status, dict(response.headers), response.read().decode()
-    except urllib.error.HTTPError as err:
-        with err:
-            status, got, text = err.code, dict(err.headers), err.read().decode()
+        conn.request(method, parts.path + (f"?{parts.query}" if parts.query else ""), body=data, headers=sent)
+        response = conn.getresponse()
+        status, got, text = response.status, dict(response.getheaders()), response.read().decode()
+    finally:
+        conn.close()
     try:
         return status, got, json.loads(text) if text else None
     except ValueError:
@@ -87,8 +89,8 @@ class AnMcpHostReadsTheSiteAsItsToken(unittest.TestCase):
     def setUpClass(cls):
         try:
             status, _, _ = request(f"{I3X_BASE_URL}/v1/info")
-        except urllib.error.URLError as exc:
-            unavailable(f"the i3X server at {I3X_BASE_URL} could not be reached: {exc.reason}")
+        except OSError as exc:
+            unavailable(f"the i3X server at {I3X_BASE_URL} could not be reached: {exc}")
         if status != 200:
             unavailable(f"the i3X server at {I3X_BASE_URL} answered {status}")
         status, _, cls.metadata = request(METADATA)
