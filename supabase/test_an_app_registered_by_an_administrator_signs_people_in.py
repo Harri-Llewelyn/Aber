@@ -6,8 +6,8 @@
 #     the access and ID tokens carry it, and the ID token verifies against the key set. The access
 #     token reaches user-info, GET /auth/v1/user, its refresh and its own local logout and is
 #     refused with the gateway's 403 on PUT /auth/v1/user, the factor routes, the approvals,
-#     PostgREST, Storage and every function; revoking the approval ends its session; and a removed
-#     app cannot start a sign-in. Only GoTrue issues these tokens and only the gateway refuses them.
+#     Storage and every function but aas-api, and with the database's on PostgREST while it has no
+#     grant; revoking the approval ends its session; and a removed app cannot start a sign-in.
 
 """
 An app an Administrator registers signs people in with Aber, against a running stack (0260).
@@ -26,7 +26,8 @@ only GoTrue and the gateway together can show:
     code verifier is refused;
   * the app's access token reaches user-info and GET /auth/v1/user, refreshes, and signs out its own
     session, and is refused with the gateway's 403 on PUT /auth/v1/user, the factor routes, the
-    approvals, a PostgREST read, a Storage read and an edge function; the ID token is not served as the
+    approvals, a Storage read and an edge function; a PostgREST read and aas-api, which the gateway
+    leaves to the app's grant, refuse it while it has none (0381); the ID token is not served as the
     person either;
   * revoking the approval ends the app's session: its refresh token and its access token are refused;
   * a removed app can no longer start a sign-in.
@@ -65,7 +66,8 @@ SCOPE = "openid email profile"
 ADMIN, PERSON = stack.ADMIN, stack.PERSON
 APP_REFUSAL = stack.APP_REFUSAL
 
-# What an outside app's token is refused on: the rest of /auth/v1/, the data APIs and the functions.
+# What the gateway refuses an outside app's token on: the rest of /auth/v1/, Storage and the
+# functions. Its reads of PostgREST and aas-api are the database's to refuse (0381).
 REFUSED = [
     ("PUT", "/auth/v1/user", {"data": {"note": "a test"}}),
     ("POST", "/auth/v1/factors", {"factor_type": "totp"}),
@@ -75,11 +77,12 @@ REFUSED = [
     ("POST", "/auth/v1/logout", None),
     ("POST", "/auth/v1/logout?scope=global", None),
     ("GET", "/auth/v1/oauth/authorizations/not-an-authorization", None),
-    ("GET", stack.API_READ, None),
     ("GET", stack.STORAGE_READ, None),
     ("GET", stack.GATED_FUNCTION, None),
-    ("GET", stack.EXEMPT_FUNCTION, None),
+    ("POST", "/rest/v1/rpc/list_my_app_approvals", {}),
 ]
+# An app given no grant reads nothing (0381), as the database says.
+NO_GRANT = "this token was issued to an app, and reaches only that app's own routes"
 
 
 def b64url(data):
@@ -381,6 +384,14 @@ class RegisteredApps(unittest.TestCase):
                 status, _, text = person_request(path, tokens["access_token"], method, body)
                 self.assertEqual(status, 403, text)
                 self.assertEqual(json.loads(text), APP_REFUSAL, "the gateway's own refusal, not an upstream's")
+
+    def test_with_no_grant_the_database_refuses_its_reads(self):
+        tokens = self.app_bearer()
+        status, _, text = person_request(stack.API_READ, tokens["access_token"])
+        self.assertEqual(status, 403, text)
+        self.assertEqual(json.loads(text)["message"], NO_GRANT, "auth_pre_request()'s refusal")
+        status, _, text = person_request("/functions/v1/aas-api/shells?limit=1", tokens["access_token"])
+        self.assertEqual(status, 401, "aas-api asks auth_probe() as its caller, which is refused")
 
     def test_a_spelling_the_gateway_does_not_name_is_refused_too(self):
         tokens = self.app_bearer()
