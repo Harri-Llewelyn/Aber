@@ -291,5 +291,9 @@ describe("the Approvals drawer's change table", () => {
     expect(declared('.trail-diff-table td', 'font-size')).toBe('12px')
     expect(declared('.trail-diff-table tbody th', 'font-size')).toBe('12px')
     expect(declared('.proposal-diff-table thead th', 'font-size')).toBe(declared('.trail-diff-table thead th', 'font-size'))
+    // Neither has a line under its last row: the Audit Trail's property name is a th, which the
+    // global `tr:last-child td` rule misses, so its table drops that line itself.
+    expect(declared('tr:last-child td', 'border-bottom')).toBe('none')
+    expect(declared('.trail-diff-table tbody tr:last-child th', 'border-bottom')).toBe('none')
   })
 })

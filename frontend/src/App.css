@@ -7896,6 +7896,10 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
 .trail-diff-table th:last-child,
 .trail-diff-table td:last-child { padding-right: 0; }
 
+/* The last row has no line under it, as in the Approvals table. The global `tr:last-child td` rule
+   drops it under the values, and the property name is a `th`, which that rule misses. */
+.trail-diff-table tbody tr:last-child th { border-bottom: none; }
+
 /* Equal thirds: the values need the room, and three even columns keep the header row and the
    divider lines reading as one grid. */
 .trail-diff-table th:nth-child(1),
