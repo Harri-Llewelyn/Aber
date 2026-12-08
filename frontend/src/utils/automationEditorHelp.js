@@ -409,6 +409,13 @@ function valueOptions(kind, key, typed, facts, object, model) {
       .filter(d => !d.archived && !taken.has(d.id) && matches(typed, `${d.name} ${d.place ?? ''} ${d.id}`))
       .map(d => ({ label: d.name, type: 'variable', detail: d.place ?? undefined, info: d.id, device: d }))
   }
+  // A property the schema marks as naming a catalogue metric: any the site holds but a derived one,
+  // which nothing publishes. A trigger's `metric` without the mark is a threshold's: a number.
+  if (propertyOf(kind, key, model, object)?.['x-completes'] === 'metric') {
+    return [...facts.metrics.values()]
+      .filter(m => !m.derived && matches(typed, m.name))
+      .map(m => ({ label: m.name, type: 'constant', detail: m.unit ?? undefined }))
+  }
   if (model.automations && kind === 'trigger' && key === 'metric') {
     const reported = devicesOf(object).reduce((all, id) => new Set([...all, ...facts.modelledOf(id)]), new Set())
     return [...facts.metrics.values()]
@@ -417,13 +424,6 @@ function valueOptions(kind, key, typed, facts, object, model) {
   }
   if (model.automations && kind === 'trigger' && key === 'for') {
     return HOLD_EXAMPLES.filter(h => h.startsWith(typed)).map(h => ({ label: h, type: 'text', detail: h === '0s' ? 'the default' : undefined }))
-  }
-  // A property the schema marks as naming a catalogue metric: any the site holds but a derived one,
-  // which nothing publishes.
-  if (propertyOf(kind, key, model, object)?.['x-completes'] === 'metric') {
-    return [...facts.metrics.values()]
-      .filter(m => !m.derived && matches(typed, m.name))
-      .map(m => ({ label: m.name, type: 'constant', detail: m.unit ?? undefined }))
   }
   const own = schemaValues(kind, key, model, object)
   // A type says what it does; any other value, what its key is.
@@ -613,8 +613,8 @@ export function hoverAt(text, pos, facts, model = AUTOMATIONS_MODEL) {
     return { ...span, title: value, lines: [words] }
   }
   if (model.automations && kind === 'trigger' && line.key === 'device') return deviceHover(value, facts, span.from, span.to)
-  if (model.automations && kind === 'trigger' && line.key === 'metric') return { ...span, ...metricHover(value, facts, devicesOf(object)) }
   if (property?.['x-completes'] === 'metric') return { ...span, ...catalogueMetricHover(value, facts, property) }
+  if (model.automations && kind === 'trigger' && line.key === 'metric') return { ...span, ...metricHover(value, facts, devicesOf(object)) }
   if (model.automations && kind === 'trigger' && (line.key === 'above' || line.key === 'below') && property) {
     const ids = devicesOf(object)
     const metric = typeof object.metric === 'string' ? object.metric : null
@@ -732,6 +732,8 @@ export function derivedWarnings(text, facts) {
     for (const trigger of triggers.items) {
       const node = isMap(trigger) ? trigger.get('metric', true) : null
       if (!isScalar(node) || typeof node.value !== 'string') continue
+      // A metric marked as any but a derived one is refused on save when derived, and its hover says so.
+      if (propertyOf('trigger', 'metric', AUTOMATIONS_MODEL, trigger.toJS(doc))?.['x-completes'] === 'metric') continue
       const lacking = lacksWords(facts, devicesOf(trigger.toJS(doc)), node.value)
       if (lacking) {
         out.push({ from: node.range[0], to: node.range[1], severity: 'warning',

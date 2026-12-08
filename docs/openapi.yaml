@@ -10887,7 +10887,8 @@ components:
       description: |
         What starts an automation, one row per trigger and device (0255). A `threshold` row compares
         the latest value of `metric_name` on the device `entity_id` with `threshold`, held for
-        `hold_seconds`.
+        `hold_seconds`. A `stopped_reporting` row watches each metric the device declared, or
+        `metric_name`, on `entity_id` or every modelled device, for `settings.intervals` (0372).
       properties:
         id: { type: string, format: uuid }
         automation_id: { type: string, format: uuid }
@@ -10899,7 +10900,7 @@ components:
         comparison: { type: string, nullable: true, enum: [above, below] }
         threshold: { type: number, nullable: true, description: 'In the metric''s catalogue unit.' }
         hold_seconds: { type: integer, minimum: 0, maximum: 3596400 }
-        settings: { type: object, description: 'The trigger type''s own keys, as the file writes them (0360). Empty for `threshold`, whose keys are the columns.' }
+        settings: { type: object, description: 'The trigger type''s own keys, as the file writes them (0360). Empty for `threshold`, whose keys are the columns. `intervals` for `stopped_reporting` when it is not 3.' }
         is_archived: { type: boolean, description: 'True while the device is archived.' }
         archived_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -10916,10 +10917,10 @@ components:
         pending_since: { type: string, format: date-time, nullable: true, description: 'When the value began to breach, while its `for` has not yet passed.' }
         firing_since: { type: string, format: date-time, nullable: true, description: 'When its alert began to fire.' }
         last_evaluated_at: { type: string, format: date-time, description: 'The run that last read a value for it.' }
-        last_value: { type: number, nullable: true, description: 'The latest value that run read, whenever it arrived.' }
+        last_value: { type: number, nullable: true, description: 'The latest value that run read, whenever it arrived. For `stopped_reporting`, the seconds since the metric was last sent.' }
         last_observed_at: { type: string, format: date-time, nullable: true, description: 'When that value arrived at the historian.' }
         breached: { type: boolean, nullable: true, description: 'The verdict of the last read: whether the pair breached its trigger''s rule (0360).' }
-        judged: { type: object, nullable: true, description: 'What the last read judged against, as its type says it: a threshold''s comparison and threshold (0360). A change of it starts the hold again.' }
+        judged: { type: object, nullable: true, description: 'What the last read judged against, as its type says it: a threshold''s comparison and threshold (0360), or a stopped_reporting trigger''s `intervals` and its device''s interval in seconds, `every` (0372). A change of it starts the hold again.' }
         comparison: { type: string, nullable: true, enum: [above, below], description: 'As that run judged it. Null for a type with no comparison.' }
         threshold: { type: number, nullable: true, description: 'As that run judged it. Null for a type with no threshold.' }
 

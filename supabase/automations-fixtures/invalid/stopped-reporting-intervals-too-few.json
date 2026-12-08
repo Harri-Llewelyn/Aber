@@ -1,0 +1,23 @@
+{
+  "about": "`intervals` below 2: one interval is a reading that is merely late.",
+  "path": "$[0].triggers[0].intervals",
+  "database": false,
+  "document": [
+    {
+      "id": "a-metric-has-stopped",
+      "alias": "Any declared metric stops reporting",
+      "triggers": [
+        {
+          "trigger": "stopped_reporting",
+          "intervals": 1
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

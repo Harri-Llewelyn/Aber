@@ -3216,8 +3216,8 @@ changes anything. Its help is `help/pages/built-in-alerts.md`, one section for e
 (`utils/automationEditorHelp.js`), laid over CodeMirror by `common/AutomationEditor.jsx`. They read the
 vocabulary from the schema file the dashboard serves, imported from `public/json-schema/`, so the
 editor and the served file cannot differ. There is no third package: `codemirror-json-schema` was
-declined, since 1.8's vocabulary is one trigger and one action, and check 322 refuses any
-dependency but CodeMirror, Lezer and `yaml`.
+declined, since the vocabulary is two triggers (`threshold` and `stopped_reporting`) and one action
+(`alert`), and check 322 refuses any dependency but CodeMirror, Lezer and `yaml`.
 
 - **Context is read from the lines' indentation**, not from a parse: text being typed is not YAML.
   It reads the block YAML the page renders; flow style is left to the database.
@@ -3231,7 +3231,8 @@ dependency but CodeMirror, Lezer and `yaml`.
   required first, one of `above` and `below`), a new trigger or action under `triggers:` and `actions:`,
   the type and severity values, `true` and `false`, common holds, a device by its name (completing to its
   id and the comment the page writes beside one), and a metric from the catalogue, measured ones only,
-  those the trigger's device models first.
+  those the trigger's device models first. A trigger whose `metric` is marked `"x-completes": "metric"`,
+  as `stopped_reporting`'s is, offers any metric but a derived one, and its hover says so of a derived one.
 - **Hover** says what a key is, from the schema; a device id's name and place; a metric's unit and the
   valid range its devices' schemas allow (`validRanges()`, the widest across a list); and a threshold's unit.
 - **A threshold outside the valid range is a warning**, never an error: it can never fire, or is

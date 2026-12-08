@@ -47,7 +47,7 @@ describe('a model of a JSON Schema', () => {
     expect(AUTOMATIONS_MODEL.rootKind).toBe('automation')
     expect(AUTOMATIONS_MODEL.itemKind).toEqual({ triggers: 'trigger', actions: 'action' })
     expect(KINDS).toBe(AUTOMATIONS_MODEL.kinds)
-    expect(AUTOMATIONS_MODEL.kinds.trigger.definition).toBe(AUTOMATIONS.$defs.thresholdTrigger)
+    expect(AUTOMATIONS_MODEL.kinds.trigger.variants.threshold).toBe(AUTOMATIONS.$defs.thresholdTrigger)
     expect(modelOf(AUTOMATIONS).kinds.action.definition).toBe(AUTOMATIONS.$defs.alertAction)
     expect(AUTOMATIONS_MODEL.automations).toBe(true)
   })

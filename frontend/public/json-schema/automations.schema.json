@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Aber automations",
-  "description": "A list of automations. An automation watches a reading and raises an alert: when a device's metric is above or below a number, held for as long as `for` says. This file describes exactly what Aber accepts. Anything else is refused, not ignored. The database is the authority: it also checks that each device and metric exists, and that no `id` is used twice in the file.",
+  "description": "A list of automations. An automation watches a reading and raises an alert: when a device's metric is above or below a number, held for as long as `for` says, or when a metric a device declared stops reporting. This file describes exactly what Aber accepts. Anything else is refused, not ignored. The database is the authority: it also checks that each device and metric exists, and that no `id` is used twice in the file.",
   "type": "array",
   "maxItems": 500,
   "items": { "$ref": "#/$defs/automation" },
@@ -43,7 +43,8 @@
           "maxItems": 100,
           "items": {
             "oneOf": [
-              { "$ref": "#/$defs/thresholdTrigger" }
+              { "$ref": "#/$defs/thresholdTrigger" },
+              { "$ref": "#/$defs/stoppedReportingTrigger" }
             ]
           }
         },
@@ -126,6 +127,46 @@
         { "required": ["above"] },
         { "required": ["below"] }
       ]
+    },
+    "stoppedReportingTrigger": {
+      "title": "stopped_reporting",
+      "description": "Fires when a metric a device declared at its last birth has sent nothing for `intervals` of the device's intervals while the device has gone on reporting. It watches devices that are online and have a schema attached. A device's interval is learned from how often it restates an unchanged value; a device that only reports changes is not judged.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trigger"],
+      "properties": {
+        "trigger": {
+          "description": "The trigger's type, which decides the other keys it takes.",
+          "const": "stopped_reporting"
+        },
+        "device": {
+          "description": "The devices to watch: one id, or a list of ids. Leave it out to watch every device that is online and has a schema attached. Each metric of each device is evaluated, and fires, on its own.",
+          "oneOf": [
+            { "$ref": "#/$defs/deviceId" },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/deviceId" }
+            }
+          ]
+        },
+        "metric": {
+          "description": "One metric to watch, by its catalogue name, such as Spindle/LOAD. Leave it out to watch every metric each device declared. It must be in the metric catalogue and not derived: no device sends a derived metric.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+(/[A-Za-z0-9_]+)*$",
+          "x-completes": "metric",
+          "x-derived-says": "A derived metric. Aber computes it and no device sends it, so it cannot stop reporting. Name one of its inputs."
+        },
+        "intervals": {
+          "description": "How many of its device's intervals a metric may send nothing for before the trigger fires: a whole number from 2 to 100. 3, the default.",
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 100,
+          "default": 3
+        }
+      }
     },
     "alertAction": {
       "title": "alert",

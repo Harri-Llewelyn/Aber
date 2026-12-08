@@ -90,6 +90,10 @@ export const TRIGGER_WORDS = {
     const direction = trigger.above != null ? `above ${trigger.above}` : trigger.below != null ? `below ${trigger.below}` : ''
     return `${trigger.metric ?? ''} ${direction}${triggerHoldWords(trigger)}${triggerDevicesWords(trigger, devices)}`
   },
+  stopped_reporting: (trigger, devices) => {
+    const intervals = typeof trigger.intervals === 'number' ? ` for ${trigger.intervals} intervals` : ''
+    return `${trigger.metric ?? 'A declared metric'} stops reporting${intervals}${triggerDevicesWords(trigger, devices) || ' on any modelled device'}`
+  },
 }
 
 /**

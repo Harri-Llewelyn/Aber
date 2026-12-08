@@ -413,8 +413,8 @@ class Applying(AutomationsBase):
     def test_every_refusal_has_a_path_and_a_sentence_and_all_of_them_are_reported(self):
         results = self.apply([{"id": "Bad", "mode": "single", "triggers": [{"trigger": "state", "above": 1, "below": 2}], "actions": []}])
         paths = sorted(r["path"] for r in results[0]["reasons"])
-        self.assertEqual(paths, ["$[0].actions", "$[0].alias", "$[0].id", "$[0].mode", "$[0].triggers[0]",
-                                 "$[0].triggers[0].device", "$[0].triggers[0].metric", "$[0].triggers[0].trigger"])
+        # With more than one trigger type, a trigger of none of them is refused at its type alone.
+        self.assertEqual(paths, ["$[0].actions", "$[0].alias", "$[0].id", "$[0].mode", "$[0].triggers[0].trigger"])
         self.assertTrue(all(r["message"] for r in results[0]["reasons"]))
         self.assertIsNone(results[0]["key"], "a bad id is not echoed as a key")
 
