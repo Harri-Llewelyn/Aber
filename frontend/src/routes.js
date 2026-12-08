@@ -22,6 +22,8 @@ export const areaUrl = (id, archived = false) => pageUrl('areas', { search: id, 
 export const schemaUrl = (uuid) => pageUrl('schemas', { search: uuid })
 /** The Schemas page listing every version that models a metric or names a derived one, superseded ones too. */
 export const schemasUsingMetricUrl = (name) => pageUrl('schemas', { metric: [name], status: 'all' })
+/** The Schemas page listing every version built from a submodel template, by its id, superseded ones too. */
+export const schemasBuiltFromTemplateUrl = (templateId) => pageUrl('schemas', { search: templateId, status: 'all' })
 
 /** Build Schema from Template on the Schemas page, with one template chosen, by its id. */
 export const schemaFromTemplateUrl = (templateId) => pageUrl('schemas', { template: templateId })
@@ -125,13 +127,15 @@ const cellEntityUrl = (id, variant, state) => cellUrl(id, state === 'archived')
 const areaEntityUrl = (id, variant, state) => areaUrl(id, state === 'archived')
 const metricEntityUrl = (id, variant) => metricUrl(id, variant === 'deprecated', variant === 'derived')
 const captureEntityUrl = (id, variant) => captureSubjectUrl(variant, id)
-const identityEntityUrl = (id, variant) => identityUrl(id, variant === 'withdrawn')
+const identityEntityUrl = (id, variant) => machineIdentityUrl(id, variant === 'withdrawn')
 const personEntityUrl = (id, variant) => personUrl(id, variant === 'removed')
 const recordingEntityUrl = (id) => captureJobUrl('capture', id)
 const playbackEntityUrl = (id) => captureJobUrl('playback', id)
 // The broker's accounts are one tab, read live, with no search of their own.
 const brokerAccountEntityUrl = () => tabUrl('access-control', 'accounts')
 const proposalEntityUrl = (id, variant) => proposalUrl(id, variant === 'decided')
+// An automation's address takes its id alone: its second argument is what the address adds.
+const automationEntityUrl = (id) => automationUrl(id)
 
 /**
  * One record by its kind, or null for a kind with no page or a record with no id to open it by. The id is
@@ -141,7 +145,7 @@ const proposalEntityUrl = (id, variant) => proposalUrl(id, variant === 'decided'
  */
 export const entityUrl = (type, id, variant = null, state = null) => {
   const url = { device: deviceEntityUrl, gateway: gatewayEntityUrl, cell: cellEntityUrl, area: areaEntityUrl, schema: schemaUrl, metric: metricEntityUrl,
-    capture: captureEntityUrl, backup: backupUrl, automation: automationUrl, identity: identityEntityUrl, person: personEntityUrl,
+    capture: captureEntityUrl, backup: backupUrl, automation: automationEntityUrl, identity: identityEntityUrl, person: personEntityUrl,
     recording: recordingEntityUrl, playback: playbackEntityUrl, vocabulary: siteVocabularyUrl, app: appUrl, broker: brokerAccountEntityUrl,
     setting: settingUrl, notifications: notificationsUrl, proposal: proposalEntityUrl }[type]
   return url && id ? url(id, variant, state) : null
@@ -230,33 +234,41 @@ export const isHelpAddress = (pathname) => pathname === HELP_PATH || pathname.st
 /** One tab of a page, as the search's cards and the rail's signals open it. */
 export const tabUrl = (page, tab = '') => pageUrl(page, {}, tab)
 
-/** The Automations page: the list, or one automation by its `id:` in the file. */
-export const automationsUrl = () => pageUrl('automations')
-/** A new automation: the editor on the example. No `?open=1`, which names a saved automation whose id is `new`. */
-export const newAutomationUrl = () => '/automations/new'
-/** `new` opens the starter and `built-in` the Built-in tab, so an automation with either id opens with `?open=1` to say it is that one. */
-export const automationUrl = (key) => (key === 'new' || key === 'built-in' ? `/automations/${key}?open=1` : `/automations/${encodeURIComponent(key)}`)
+/** The Automations page's list, with `params` such as its `search`. */
+export const automationsUrl = (params = {}) => pageUrl('automations', params)
+/** A new automation: the list, with the YAML editor open on the example. No `?open=1`, which names a saved automation whose id is `new`. */
+export const newAutomationUrl = (params = {}) => pageUrl('automations', params, 'new')
+/**
+ * One automation, by its `id:` in the file, in its drawer beside the list; `params` add to the address,
+ * as `{ edit: true }` opens its YAML. `new` opens the starter and `built-in` the Built-in tab, so an
+ * automation with either id opens with `?open=1` to say it is that one.
+ */
+export const automationUrl = (key, params = {}) =>
+  pageUrl('automations', { open: key === 'new' || key === 'built-in', ...params }, encodeURIComponent(key))
 /** Every automation that applies to one device (or any entity), and why. */
 export const automationsForEntityUrl = (id) => pageUrl('automations', { entity: id })
-/** The automation that owns a trigger, by the trigger's id: the page opens that automation. */
+/** The automation that owns a trigger, by the trigger's id: the page opens its drawer, its name in the search. */
 export const automationForTriggerUrl = (triggerId) => pageUrl('automations', { trigger: triggerId })
 
 /** The Automations page's Built-in tab: the alerts Aber raises about itself. Its id is navigation.jsx's. */
 export const builtInAlertsUrl = () => tabUrl('automations', 'built-in')
-/** One built-in alert, by its rule's uid, with its drawer open. */
-export const builtInRuleUrl = (uid) => pageUrl('automations', { rule: uid }, 'built-in')
+/** One built-in alert, by its rule's uid, with its drawer open; with its title, the search holds that. */
+export const builtInRuleUrl = (uid, title = '') => pageUrl('automations', { rule: uid, search: title }, 'built-in')
 
 /**
  * Where an alert a built-in rule raised opens in the dashboard: the rule's drawer on the Built-in
- * tab, by the `rule_uid` the row keeps. A row written before the uid was kept opens the tab searched
- * by the alert's name. An alert an automation raised is no built-in rule's, and answers null:
+ * tab, by the `rule_uid` the row keeps, with the search set to the rule's title, so the list beside it
+ * holds that rule. An instance Grafana could not evaluate carries the title in `labels.rulename`, as
+ * its name says it could not be evaluated. A row written before the uid was kept opens the tab
+ * searched by the title. An alert an automation raised is no built-in rule's, and answers null:
  * alertPage() names its page.
  */
 export const builtInAlertUrl = (alert) => {
   if (isAutomationAlert(alert)) return null
-  const { rule_uid: uid, alert_name: name } = alert ?? {}
-  if (uid) return builtInRuleUrl(uid)
-  return name ? pageUrl('automations', { search: name }, 'built-in') : builtInAlertsUrl()
+  const { rule_uid: uid, alert_name: name, labels } = alert ?? {}
+  const title = labels?.rulename || name || ''
+  if (uid) return builtInRuleUrl(uid, title)
+  return title ? pageUrl('automations', { search: title }, 'built-in') : builtInAlertsUrl()
 }
 
 /**
@@ -275,7 +287,8 @@ const JOB_LABEL = /^(capture|playback) job (\S+)$/
  * for any other alert, whose home is its rule in Grafana. The alert counter and the alert toasts
  * both link by this, so they agree.
  *
- * - A machine identity's token: the identity on Access Control, where a new token is issued.
+ * - A machine identity's token: the identity's drawer on Access Control, where a new token is issued.
+ *   The alert names one identity, by its principal id, so it opens that one rather than a search.
  * - A capture or playback job: the Capture page on the tab of its kind, narrowed to that job, both
  *   read from the `job` label. The strip above every tab shows a job in flight, with Stop; the tab
  *   lists a failed one.
@@ -284,7 +297,7 @@ const JOB_LABEL = /^(capture|playback) job (\S+)$/
  */
 export const alertPage = (alert) => {
   if (alert?.entity_type === 'service_identity' && alert.entity_id) {
-    return { to: identityUrl(alert.entity_id), title: 'Show this machine identity on Access Control' }
+    return { to: machineIdentityUrl(alert.entity_id), title: 'Show this machine identity on Access Control' }
   }
   const trigger = triggerIdOfFingerprint(alert?.fingerprint)
   if (trigger) return { to: automationForTriggerUrl(trigger), title: 'Show the automation that raised this alert' }

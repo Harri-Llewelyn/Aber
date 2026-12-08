@@ -23,7 +23,7 @@ const GATED = [
   ['tabs/EntitiesTab.jsx', 'Permanently Delete'],
   ['tabs/SchemasTab.jsx', 'Discard Draft'],
   ['tabs/DevicesTab.jsx', 'Reject Device'],
-  ['tabs/AutomationDetail.jsx', 'Delete Automation'],
+  ['tabs/AutomationDrawer.jsx', 'Delete Automation'],
   ['tabs/CaptureTab.jsx', 'Delete Capture'],
   ['modals/StartCaptureModal.jsx', 'Replace Capture'],
   ['modals/UploadCaptureModal.jsx', 'Upload Capture'],

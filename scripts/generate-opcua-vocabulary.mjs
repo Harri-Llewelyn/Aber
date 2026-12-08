@@ -52,15 +52,17 @@
  *   * each block is written from its own entries and no others;
  *   * a block is WRITTEN only while its migration is unreleased (its note is in unreleased/migrations/),
  *     and otherwise only VERIFIED: a released block that would now read differently stops the run, so a
- *     moved NodeSet or an edited entry can never rewrite a migration that has shipped. (Revising a
- *     row a released block seeded is not built yet: scripts/lib/opcua-seed-blocks.mjs says what it
- *     needs.);
+ *     moved NodeSet or an edited entry can never rewrite a migration that has shipped;
+ *   * a row a released block seeded is corrected by a later release of its specification (0370): a second
+ *     entry for it in SPECS, `{ ...the specification, release: 2, revises: 1, since: '<number>', entries }`,
+ *     whose entries are every data point of the release. Its block names the release on each row and deletes
+ *     the specification's rows of older releases; the first entry stays as it is;
  *   * a group reworded after it was registered says so in its definition (`{ description, was, since }`),
  *     and the block named by `since` carries an UPDATE guarded on the old text.
  *
  * To add the next expansion: add its block to BLOCKS, put `since('<number>', [...])` entries in SPECS,
  * create the migration with the three marked regions (0300 is the model) and its note in
- * unreleased/migrations/, and run this script.
+ * unreleased/migrations/, and run this script. A later release's block is added the same way.
  *
  * A DataType or a reference type the target NodeSet takes from another specification is resolved in
  * that specification's own NodeSet, which DEPENDENCIES pins like a target: a Machine Tools
@@ -80,6 +82,10 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { BLOCKS, applyPlan, isUnreleased, planBlocks, sqlString } from './lib/opcua-seed-blocks.mjs';
+import { FIRST_RELEASE, releaseChain, releaseRowStatement } from './lib/vocabulary-release.mjs';
+
+/** The columns a row that names its release writes, in the table's order. */
+const OPCUA_COLUMNS = ['name', 'companion_spec', 'node_id', 'description', 'datatype', 'unit', 'semantic_id'];
 
 /**
  * Pinned to a branch rather than a commit, matching the MTConnect generator's use of `master`.
@@ -827,7 +833,30 @@ for (const dependency of DEPENDENCIES) {
   dependencyDocs.set(dependency.namespaceUri, await readNodeSet(dependency, dependency.namespaceUri));
 }
 
+/**
+ * A specification's releases (0370): its first entry in SPECS, then any later one, which names `release`,
+ * `revises` and the block that seeds it (`since`). releaseChain() refuses a later one that does not name the
+ * release it revises. An entry of an earlier release seeded at or after a later release's block would be
+ * skipped by vocabulary_row_as_released(), so it stops the build.
+ */
+const blockOf = (since) => BLOCKS.find((block) => block.since === since) ?? { since, file: `(no block ${since})` };
+const latestSpec = new Map();
+for (const companionSpec of new Set(SPECS.map((spec) => spec.companionSpec))) {
+  const [first, ...later] = SPECS.filter((spec) => spec.companionSpec === companionSpec);
+  if (first.release !== undefined) throw new Error(`${companionSpec}: its first entry in SPECS is release 1, which names no release`);
+  const firstSince = first.entries.map((entry) => entry.since ?? BLOCKS[0].since).sort()[0];
+  const chain = releaseChain(later.map((spec) => ({ ...spec, file: blockOf(spec.since).file })),
+    { what: companionSpec, first: blockOf(firstSince) });
+  [first, ...later].forEach((spec, at) => {
+    const next = chain[at + 1];
+    const late = next && spec.entries.find((entry) => (entry.since ?? spec.since ?? BLOCKS[0].since) >= next.since);
+    if (late) throw new Error(`${companionSpec}/${late.name} is release ${chain[at].release}, seeded at or after release ${next.release}'s block ${next.since}`);
+  });
+  latestSpec.set(companionSpec, later.at(-1) ?? first);
+}
+
 for (const spec of SPECS) {
+  const release = spec.release ?? FIRST_RELEASE;
   const doc = await readNodeSet(spec, spec.companionSpec);
 
   for (const entry of spec.entries) {
@@ -852,20 +881,26 @@ for (const spec of SPECS) {
     if (!nodeId.startsWith(`nsu=${spec.namespaceUri};`)) {
       throw new Error(`${where}: ${nodeId} is outside ${spec.namespaceUri}; a row names a node its own specification declares`);
     }
-    if (seenIds.has(nodeId)) throw new Error(`${where}: ${nodeId} is already ${seenIds.get(nodeId)}`);
-    seenIds.set(nodeId, where);
+    // A later release of a specification names its nodes again: an id is unique within one release.
+    const seen = `${release} ${nodeId}`;
+    if (seenIds.has(seen)) throw new Error(`${where}: ${nodeId} is already ${seenIds.get(seen)}`);
+    seenIds.set(seen, where);
     const semanticId = nodeId;
     // What 0171 repoints: the namespace plus the name, the id this vocabulary carried before 1.2.0.
-    formerIds.push([`${spec.namespaceUri}${entry.name}`, semanticId]);
+    if (release === FIRST_RELEASE) formerIds.push([`${spec.namespaceUri}${entry.name}`, semanticId]);
 
+    const rowSince = entry.since ?? spec.since;
+    const values = [sqlString(entry.name), sqlString(spec.companionSpec), sqlString(nodeId), sqlString(entry.description),
+      sqlString(datatype), entry.unit ? sqlString(entry.unit) : 'NULL', sqlString(semanticId)];
     rows.push({
-      since: entry.since,
+      since: rowSince,
       spec: spec.companionSpec,
       group: entry.group,
-      statement:
-        `INSERT INTO public.opcua_vocabulary VALUES (${sqlString(entry.name)}, ` +
-        `${sqlString(spec.companionSpec)}, ${sqlString(nodeId)}, ${sqlString(entry.description)}, ` +
-        `${sqlString(datatype)}, ${entry.unit ? sqlString(entry.unit) : 'NULL'}, ${sqlString(semanticId)})\n` +
+      release,
+      // A row of a later release, or of a block written since 0370, names its release (0370).
+      statement: release > FIRST_RELEASE || (rowSince ?? BLOCKS[0].since) > '0370'
+        ? releaseRowStatement({ table: 'opcua_vocabulary', columns: OPCUA_COLUMNS, values, release })
+        : `INSERT INTO public.opcua_vocabulary VALUES (${values.join(', ')})\n` +
         `ON CONFLICT (companion_spec, name) DO UPDATE SET\n` +
         `  node_id     = EXCLUDED.node_id,\n` +
         `  description = EXCLUDED.description,\n` +
@@ -881,10 +916,12 @@ for (const spec of SPECS) {
     }
     groups.set(entry.group, spec.groups[entry.group]);
     groupOwner.set(entry.group, spec.companionSpec);
+    // The dashboard suggests the groups of a specification's latest release.
+    if (latestSpec.get(spec.companionSpec) !== spec) continue;
     if (!groupsByPoint.has(spec.companionSpec)) groupsByPoint.set(spec.companionSpec, new Map());
     groupsByPoint.get(spec.companionSpec).set(entry.name, entry.group);
   }
-  summary.push(`${spec.companionSpec}: ${spec.entries.length} rows from ${spec.path}`);
+  summary.push(`${spec.companionSpec}${release > FIRST_RELEASE ? ` release ${release}` : ''}: ${spec.entries.length} rows from ${spec.path}`);
 }
 
 const plans = planBlocks({ rows, groups, generatedSpecs: SPECS.map((spec) => spec.companionSpec) });
@@ -933,7 +970,7 @@ const groupsBody = [...groupsByPoint.keys()].sort().map((spec) => {
 }).join(',\n');
 const groupsDigest = createHash('sha256').update(groupsBody).digest('hex').slice(0, 16);
 writeFileSync(GROUPS_MODULE,
-  `// GENERATED by scripts/generate-opcua-vocabulary.mjs -- ${seenIds.size} points, sha256:${groupsDigest}\n` +
+  `// GENERATED by scripts/generate-opcua-vocabulary.mjs -- ${[...groupsByPoint.values()].reduce((sum, names) => sum + names.size, 0)} points, sha256:${groupsDigest}\n` +
   '// Do not edit: change ENTRIES in that script and re-run it. scripts/check-opcua-seed-sync.mjs\n' +
   '// holds every key to an opcua_vocabulary row and every group to an OPC UA metric_groups row.\n' +
   '//\n' +

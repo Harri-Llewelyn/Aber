@@ -12,15 +12,17 @@ import { IconGlobe, IconHistory, IconPlus, IconShieldAlert, IconTrash } from '..
 import { LoadingState } from '../common/LoadingState'
 import { OverflowText } from '../common/OverflowText'
 import { PersonName } from '../common/PersonName'
+import { RecordChip } from '../common/RecordChip'
 import { SearchInput } from '../common/SearchInput'
 import { ColumnHeader, SortHeader } from '../common/SortHeader'
+import { TagList } from '../common/TagList'
 import { Tooltip } from '../common/Tooltip'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { RegisterAppModal } from '../modals/RegisterAppModal'
 import { SUPABASE_URL } from '../../config'
 import { useUrlState } from '../../hooks/useUrlState'
 import { useSortableRows } from '../../hooks/useTableSort'
-import { appUrl, tabUrl, trailUrl } from '../../routes'
+import { appUrl, personUrl, tabUrl, trailUrl } from '../../routes'
 import { NO_VALUE, formatDateTime, plural } from '../../utils/format'
 import {
   OUTSIDE_APP_REACH, appLabel, appRegistration, clientTypeLabel, removeQuestion, revokeQuestion, siteDomainOf,
@@ -40,10 +42,19 @@ const NO_LIST = { appId: null, rows: undefined, error: null }
 /** A person as the list names them: their display name, else their email. */
 const personOf = (r) => r.display_name || r.email || r.user_id
 
+/** The first people who allow an app (`people_shown`), each a chip that opens them on People. */
+const peopleTags = (a) => (a.people_shown || []).map(p => ({
+  key: p.user_id,
+  label: personOf(p),
+  chip: <RecordChip kind="user_roles" to={personUrl(p.user_id)} name={personOf(p)}
+                    title={`Open ${personOf(p)} on Access Control › People`} />,
+}))
+
 /**
  * Access Control's Apps tab: every app that signs people in with Aber, for an Administrator
  * (`list_apps()`, 0217). Each row is the app, how and when it was registered, where it sends people
- * back to, its client type and how many people allow it. A click or Enter opens its drawer
+ * back to, its client type and the people who allow it: the first as chips to them on People
+ * (`list_app_people()`, 0366), then "and N more" to its drawer. A click or Enter opens its drawer
  * (`?app=<id>`), which lists the people who allowed it (`app_approvals()`) with Revoke for each
  * (`revoke_app_approval()`), and offers Remove App (`remove_app()`). Aber's own apps are marked
  * and cannot be removed: they are registered again each time Aber starts. Register App adds an
@@ -152,11 +163,6 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
           },
           { label: 'Client type', value: type.label, help: type.detail || undefined },
           ...(a.part_of_stack ? [] : [OUTSIDE_APP_REACH]),
-          {
-            label: 'People allowing',
-            value: String(a.people_allowing ?? 0),
-            help: 'How many people have allowed it to sign them in. Each one is listed below.',
-          },
           ...(a.client_uri ? [{ label: 'Address', value: a.client_uri, mono: true, full: true }] : []),
           {
             label: 'Sends people back to',
@@ -265,7 +271,7 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
                 <SortHeader sort={sort} column="registered" title="How the app was registered, and when.">Registered</SortHeader>
                 <ColumnHeader className="fit-880" title="Where the sign-in service may send a person back to after they sign in.">Sends people back to</ColumnHeader>
                 <SortHeader sort={sort} column="type" className="fit-700" title="Confidential: it holds a secret, on a server. Public: it holds none.">Type</SortHeader>
-                <SortHeader sort={sort} column="people" title="How many people have allowed it to sign them in.">People</SortHeader>
+                <SortHeader sort={sort} column="people" title="Who has allowed it to sign them in, newest first. It sorts by how many.">People</SortHeader>
               </tr>
             </thead>
             <tbody>
@@ -313,7 +319,21 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
                         <Tooltip text={type.detail}><span><OverflowText>{type.label}</OverflowText></span></Tooltip>
                       </div>
                     </td>
-                    <td>{a.people_allowing ?? 0}</td>
+                    <td>
+                      {/* The first who allow it, each a chip to them on People, then "and N more" to the
+                          app's drawer, which lists them all. A dash when nobody does. */}
+                      <TagList
+                        line
+                        tags={peopleTags(a)}
+                        count={a.people_allowing ?? 0}
+                        more={{
+                          to: appUrl(a.id),
+                          title: `Open ${appLabel(a.client_name)}'s details, which list everyone who allows it`,
+                          noun: 'people',
+                          onNavigate: () => setOpenApp(a.id),
+                        }}
+                      />
+                    </td>
                   </tr>
                 )
               })}

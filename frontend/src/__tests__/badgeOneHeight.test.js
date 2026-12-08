@@ -30,7 +30,7 @@ describe('a badge\'s height', () => {
   })
 
   it('keeps a page\'s closer badge inside the same outer size', () => {
-    expect(APP_CSS).toContain('.table-entities td > .badge { padding: 2px 5px;')
+    expect(APP_CSS).toContain('.table-entities td > .badge-line > .badge { padding: 2px 5px;')
     expect(APP_CSS).toContain('.table-system td .badge { padding: 2px 5px;')
   })
 })

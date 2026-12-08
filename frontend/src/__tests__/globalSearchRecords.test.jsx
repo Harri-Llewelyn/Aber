@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 import { visiblePages } from '../navigation'
 import { DEFAULT_ROLE_PERMISSIONS_MAP } from '../hooks/usePermissions'
-import { entityUrl, findEntityUrl, identityUrl, personUrl, trailUrl } from '../routes'
+import { entityUrl, findEntityUrl, machineIdentityUrl, personUrl, trailUrl } from '../routes'
 import { ENTITY_FIND_LIMIT } from '../constants'
 import { DIRECTORY_KINDS } from '../utils/entities'
 import { KNOWN_PRINCIPALS } from '../utils/serviceIdentities'
@@ -172,7 +172,7 @@ describe('each role', () => {
 
   it('opens a machine identity on Access Control for an Administrator, and on Entities for an Auditor', async () => {
     api.findEntities.mockResolvedValue([IDENTITY])
-    for (const [role, url] of [['Administrator', identityUrl(IDENTITY.id)], ['Auditor', findEntityUrl(IDENTITY.id)]]) {
+    for (const [role, url] of [['Administrator', machineIdentityUrl(IDENTITY.id)], ['Auditor', findEntityUrl(IDENTITY.id)]]) {
       const { onOpen, unmount } = show(role)
       type('line 4')
       fireEvent.click((await screen.findByText('Line 4 report')).closest('[role="option"]'))

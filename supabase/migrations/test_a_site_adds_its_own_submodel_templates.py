@@ -19,8 +19,8 @@ What is held here:
   * Access: every signed-in role reads both tables and the view, anon none; no role writes either table or calls
     the two functions but an Administrator, and with the second factor required, one whose session gave its code.
   * add_site_template(): it checks every element again (its keys, path, model type, ordinal, ids and its parent
-    before it), names a rule of the table an element breaks, refuses an id the seed holds or the site holds, and
-    files one SITE_TEMPLATE_ADDED row in the asset lane, classed created.
+    before it), names a rule of the table an element breaks, refuses an id the seed holds or a release the site
+    holds, and files one SITE_TEMPLATE_ADDED row in the asset lane, classed created.
   * template_elements: a site's template beside the seeded ones, marked, and set aside where the seed holds its id.
   * A schema: test-harness/fixtures/schema-template-elements.json's template, added by the site, fills and
     requires what the fixture says, a version built from it is saved, and a document of device schemas names it.
@@ -242,11 +242,13 @@ class Adding(Base):
         said = self.refused("23505", self.add, described(NAMEPLATE))
         self.assertEqual(said, "Aber already holds this template, as Digital Nameplate 3.0.3. The Templates tab lists it.")
 
-    def test_an_id_the_site_holds_is_refused_until_it_is_removed(self):
+    def test_a_release_the_site_holds_is_refused(self):
+        # A later release of a template the site holds is added since 0371
+        # (test_a_sites_own_template_takes_a_later_release.py).
         site_id = self.add()["id"]
-        said = self.refused("23505", self.add, described(n=2, version="1.0.1"))
-        self.assertTrue(said.startswith("This site already added this template, as Fixture Template 1.0.0 (on "), said)
-        self.assertTrue(said.endswith("Remove it first to add another release of it."), said)
+        said = self.refused("23505", self.add, described(n=2))
+        self.assertTrue(said.startswith("This site holds this release of the template already, as Fixture Template 1.0.0 (added on "), said)
+        self.assertTrue(said.endswith("A later release has another version."), said)
         self.remove(site_id)
         self.assertEqual(self.add(described(n=2, version="1.0.1"))["elements"], len(FIXTURE["elements"]))
 

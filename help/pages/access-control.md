@@ -81,7 +81,7 @@ An app such as Grafana can sign a person in with their Aber account. The first t
 - **Registered** says how the app was added, and when. **Part of Aber** marks Aber's own apps: Grafana, Node-RED and the forge, and Studio where your site runs it. **Added by an Administrator** is an app registered on this page.
 - **Sends people back to** lists the addresses the sign-in service may send a person to after they sign in. It refuses any other. The row shows them on one line, and the app's drawer lists each.
 - **Type** is **Confidential** for an app that holds a secret, on a server. A **Public** app holds none.
-- **People** is how many people allow the app now.
+- **People** names the people who allow the app now, newest first. Select a name to open that person on **People**. When they do not all fit, **and N more** opens the app's drawer, which lists everyone. A dash means nobody allows it.
 - The **search** box matches an app's name and the addresses it sends people back to. **Clear filters** empties it.
 - No app can register itself, because Aber keeps that turned off. An Administrator registers it, with **Register App**.
 

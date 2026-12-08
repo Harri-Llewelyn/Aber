@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { KIND_BASE, UNIT_BASE, UNIT_MODULE_HEADER, reachedUnitIris, unitIdsModule } from './lib/qudt-vocabulary.mjs';
+import { laterReleaseBlocks } from './lib/vocabulary-release.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MIGRATION = join(ROOT, 'supabase', 'migrations', '0304_a_quantity_kind_has_a_vocabulary.sql');
@@ -109,5 +110,11 @@ if (normalised(MODULE) !== unitIdsModule(crosswalk, UNIT_MODULE_HEADER)) {
        'the exporter would set unitId from a map that is not the one the seed was built from.');
 }
 
-console.log(`QUDT vocabulary intact: ${kinds.rows.length} quantity kinds and ${unitBlock.rows.length} units, QUDT ${kinds.version}.`);
+// A later release of the kinds, in a migration after 0304, names its release and deletes the older rows.
+const later = laterReleaseBlocks({ root: ROOT, table: 'qudt_quantity_kinds', first: '0304',
+  region: { begin: '-- >>> BEGIN GENERATED qudt_quantity_kinds', end: '-- <<< END GENERATED qudt_quantity_kinds' } });
+if (later.problems.length) fail('a later release of the quantity kinds does not follow the rule', ...later.problems);
+
+console.log(`QUDT vocabulary intact: ${kinds.rows.length} quantity kinds and ${unitBlock.rows.length} units, QUDT ${kinds.version}` +
+            `${later.blocks.map((block) => `; kinds release ${block.release} in ${block.file}`).join('')}.`);
 console.log('  Digests, row form, IRI namespaces, key uniqueness, the crosswalk\'s units and the exporter\'s unit map verified.');

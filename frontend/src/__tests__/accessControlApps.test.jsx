@@ -1,7 +1,7 @@
 /**
  * Access Control > Apps: every app that signs people in with Aber, for an Administrator. A row is
- * the app, how and when it was registered, where it sends people back to, its type and how many
- * people allow it. Its drawer lists the people who allowed it, each with Revoke, and offers Remove
+ * the app, how and when it was registered, where it sends people back to, its type and the people
+ * who allow it. Its drawer lists the people who allowed it, each with Revoke, and offers Remove
  * App, which Aber's own refuse. Each act asks first, says what ended in a toast that links to
  * the app, and reads the lists again.
  */
@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AccessControlTab } from '../components/tabs/AccessControlTab'
 import { api } from '../api'
-import { appUrl } from '../routes'
+import { appUrl, personUrl } from '../routes'
 import { removeQuestion, revokeQuestion } from '../utils/apps'
 import { tabLink, tabLinks } from '../test/tabBar'
 
@@ -54,10 +54,13 @@ const app = (id, client_name, extra = {}) => ({
   created_at: '2026-09-01T09:00:00Z', people_allowing: 0, ...extra,
 })
 
+const OPERATOR_SHOWN = { user_id: OPERATOR, email: 'operator@site.test', display_name: 'Owain Operator' }
+const OTHER_SHOWN = { user_id: OTHER, email: 'other@site.test', display_name: null }
+
 const APPS = [
-  app(GRAFANA, 'Aber Grafana', { part_of_stack: true, people_allowing: 2, redirect_uris: ['http://grafana.test/login/generic_oauth'] }),
-  app(NODE_RED, 'Aber Node-RED', { part_of_stack: true, people_allowing: 1 }),
-  app(REPORTS, 'Shift Reports', { people_allowing: 2, created_at: '2026-10-20T08:00:00Z', redirect_uris: ['https://reports.test/cb', 'https://reports.test/cb2'] }),
+  app(GRAFANA, 'Aber Grafana', { part_of_stack: true, people_allowing: 2, people_shown: [OTHER_SHOWN, OPERATOR_SHOWN], redirect_uris: ['http://grafana.test/login/generic_oauth'] }),
+  app(NODE_RED, 'Aber Node-RED', { part_of_stack: true, people_allowing: 1, people_shown: [OPERATOR_SHOWN] }),
+  app(REPORTS, 'Shift Reports', { people_allowing: 2, people_shown: [OTHER_SHOWN, OPERATOR_SHOWN], created_at: '2026-10-20T08:00:00Z', redirect_uris: ['https://reports.test/cb', 'https://reports.test/cb2'] }),
 ]
 
 const APPROVALS = [
@@ -126,14 +129,14 @@ describe('the Apps tab', () => {
     expect(screen.getByRole('button', { name: 'About apps' })).toBeInTheDocument()
   })
 
-  it('lists every app, Aber\'s own marked, with its addresses, type and how many allow it', async () => {
+  it('lists every app, Aber\'s own marked, with its addresses, type and who allows it', async () => {
     renderApps()
     const grafana = await row('Grafana')
     expect(within(grafana).getByText('Aber Grafana')).toBeInTheDocument()
     expect(within(grafana).getByText('Part of Aber')).toBeInTheDocument()
     expect(within(grafana).getByText('http://grafana.test/login/generic_oauth')).toBeInTheDocument()
     expect(within(grafana).getByText('Confidential')).toBeInTheDocument()
-    expect(within(grafana).getByText('2')).toBeInTheDocument()
+    expect(within(grafana).getByRole('link', { name: /Owain Operator/ })).toHaveAttribute('href', personUrl(OPERATOR))
     const reports = await row('Shift Reports')
     expect(within(reports).getByText('Added by an Administrator')).toBeInTheDocument()
     // Its addresses in turn, on the row's one line; the drawer lists each.

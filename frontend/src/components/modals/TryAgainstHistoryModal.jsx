@@ -57,8 +57,8 @@ const MetricCell = ({ name }) => <td><div className="cut-line mono"><OverflowTex
  * sent. It opens on the last 7 days and tries again when the window changes. The text is parsed here,
  * and a syntax error is shown with its line without asking the database. A refusal, what Save would
  * refuse too, is listed with its lines and handed to `onChecked`, so the editor marks them as Save's
- * do. What only a backtest cannot try (a derived metric, a condition, a window too long for its
- * devices) is listed with its lines and marks nothing: the automation is not at fault.
+ * do. What only a backtest cannot try (a condition, a window too long for its devices) is listed
+ * with its lines and marks nothing: the automation is not at fault.
  *
  * The result says how often it would have fired and for how long, what only some results have (short
  * occurrences, one still firing, nothing read), the near misses counted apart, each device's counts

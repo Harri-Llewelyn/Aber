@@ -8,7 +8,7 @@ import {
   alertSubjectUrl,
 } from '../utils/alertAcknowledgement'
 import { tooltipOf } from '../test/tooltips'
-import { deviceUrl, gatewayUrl, identityUrl } from '../routes'
+import { deviceUrl, gatewayUrl, machineIdentityUrl } from '../routes'
 import { pressHeld } from '../test/dialogs'
 
 /**
@@ -209,8 +209,8 @@ describe('where a message about an alert leads', () => {
     expect(alertSubjectUrl(alert())).toBe(deviceUrl('dev231000000000400080000'))
     expect(alertSubjectUrl(alert({ entity_type: 'gateway', sparkplug_id: 'gw1' }))).toBe(gatewayUrl('gw1'))
     expect(alertSubjectUrl(alert({ entity_type: 'service_identity', sparkplug_id: null, entity_id: OPERATOR })))
-      .toBe(identityUrl(OPERATOR))
+      .toBe(machineIdentityUrl(OPERATOR))
     expect(alertSubjectUrl(alert({ entity_type: 'platform', sparkplug_id: null, rule_uid: 'aber-backup-stale' })))
-      .toBe('/automations/built-in?rule=aber-backup-stale')
+      .toBe('/automations/built-in?rule=aber-backup-stale&search=Device+Offline')
   })
 })

@@ -31,6 +31,11 @@
  * nodes as a SHACL constraint message**, several per class, so a scan would silently describe
  * `s223:Fan` as "A `Fan` shall have at least one outlet using the medium `Fluid-Air`". The reader
  * is scripts/lib/turtle.mjs, which the QUDT generator shares.
+ *
+ * A LATER RELEASE OF A RELEASED ROW. 0002's block is released and stays as it is. A correction, or a new
+ * ontology release, is an entry in LATER_RELEASES.ashrae223_vocabulary (scripts/lib/vocabulary-release.mjs)
+ * naming the release it revises and the migration whose block seeds it. The generator then writes every concept
+ * into that block, each row naming its release, and ends it with a DELETE of the rows of older releases.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -38,6 +43,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { parseSubjects, valuesOf } from './lib/turtle.mjs';
+import { FIRST_RELEASE, LATER_RELEASES, olderReleasesDelete, releaseChain, releaseRowStatement } from './lib/vocabulary-release.mjs';
 
 /** Pinned by content: a different file is refused rather than read. */
 const ONTOLOGY_FILE = 'scripts/vocabularies/223p-v1.0.0-2026.ttl';
@@ -59,7 +65,13 @@ const NAMESPACE = 'http://data.ashrae.org/standard223#';
 const PREFIX = 's223:';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const MIGRATION = join(ROOT, 'supabase', 'migrations', '0002_seed_data.sql');
+const FIRST = { since: '0002', file: 'supabase/migrations/0002_seed_data.sql' };
+const COLUMNS = ['name', 'concept_kind', 'label', 'description', 'subclass_of', 'semantic_id'];
+
+// The latest release's block is the one written: 0002's while no later release is named.
+const { release, file: MIGRATION_FILE } = releaseChain(LATER_RELEASES.ashrae223_vocabulary,
+  { what: 'ashrae223_vocabulary', first: FIRST }).at(-1);
+const MIGRATION = join(ROOT, MIGRATION_FILE);
 const BEGIN_MARKER = '-- >>> BEGIN GENERATED ashrae223_vocabulary';
 const END_MARKER = '-- <<< END GENERATED ashrae223_vocabulary';
 
@@ -119,11 +131,10 @@ for (const [name, statements] of [...concepts].sort(([a], [b]) => a.localeCompar
   const comment = valuesOf(statements, 'rdfs:comment')[0] || null;
   const parent = valuesOf(statements, 'rdfs:subClassOf').find((v) => v.startsWith(PREFIX));
 
-  rows.push(
-    `INSERT INTO public.ashrae223_vocabulary VALUES (${sqlString(name)}, ${sqlString(kind)}, ` +
-    `${sqlString(label)}, ${comment ? sqlString(comment) : 'NULL'}, ` +
-    `${parent ? sqlString(parent.slice(PREFIX.length)) : 'NULL'}, ` +
-    `${sqlString(NAMESPACE + name)})\n` +
+  const values = [sqlString(name), sqlString(kind), sqlString(label), comment ? sqlString(comment) : 'NULL',
+    parent ? sqlString(parent.slice(PREFIX.length)) : 'NULL', sqlString(NAMESPACE + name)];
+  rows.push(release > FIRST_RELEASE ? releaseRowStatement({ table: 'ashrae223_vocabulary', columns: COLUMNS, values, release }) :
+    `INSERT INTO public.ashrae223_vocabulary VALUES (${values.join(', ')})\n` +
     `ON CONFLICT (name) DO UPDATE SET\n` +
     `  concept_kind = EXCLUDED.concept_kind,\n` +
     `  label        = EXCLUDED.label,\n` +
@@ -139,10 +150,11 @@ if (rows.length < 400) {
   throw new Error(`only ${rows.length} concepts parsed, which is too few to be right`);
 }
 
-const body = rows.join('\n');
+const body = rows.join('\n') +
+  (release > FIRST_RELEASE ? `\n${olderReleasesDelete({ table: 'ashrae223_vocabulary', release })}` : '');
 const digest = createHash('sha256').update(body).digest('hex').slice(0, 16);
 const header =
-  `${BEGIN_MARKER} -- ${ONTOLOGY_VERSION}, ${rows.length} rows, sha256:${digest}\n` +
+  `${BEGIN_MARKER} -- ${ONTOLOGY_VERSION}, ${release > FIRST_RELEASE ? `release ${release}, ` : ''}${rows.length} rows, sha256:${digest}\n` +
   `-- GENERATED from the open223 ontology by scripts/generate-ashrae223-vocabulary.mjs.\n` +
   `-- Do not edit these rows by hand: change the script and re-run it.\n` +
   `-- CI verifies the digest above.`;
@@ -164,6 +176,6 @@ const byKind = rows.reduce((acc, row) => {
   acc[kind] = (acc[kind] || 0) + 1;
   return acc;
 }, {});
-console.log(`ASHRAE 223P ${ONTOLOGY_VERSION}: wrote ${rows.length} rows into 0002_seed_data.sql`);
+console.log(`ASHRAE 223P ${ONTOLOGY_VERSION}: wrote ${rows.length} rows into ${MIGRATION_FILE}`);
 console.log(`  sha256:${digest}`);
 console.log(`  ${Object.entries(byKind).map(([k, v]) => `${v} ${k}`).join(', ')}`);

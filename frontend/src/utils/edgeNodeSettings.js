@@ -5,8 +5,6 @@
  * runtime config, and the root certificate from the path the dashboard's own host serves it at.
  */
 import { readSetting } from '../config'
-import { GITHUB_REPO_URL } from '../constants'
-import { APP_VERSION } from '../version'
 
 /** The broker's `directory_services` row (0002). db-init keeps it to the published broker. */
 export const BROKER_DIRECTORY_ID = 'f1111111-0000-0000-0000-000000000004'
@@ -55,17 +53,3 @@ export function primaryHostId() {
 
 /** Where the dashboard's own host serves Aber's root certificate (nginx.conf), with ingress TLS on. */
 export const ROOT_CERTIFICATE_PATH = '/.well-known/aber/ca.pem'
-
-/** The release tag this bundle was built from, or `main` for a development build. */
-export function sourceRef(version = APP_VERSION) {
-  const release = /^v?(\d+\.\d+\.\d+)$/.exec(String(version ?? '').trim())
-  return release ? `v${release[1]}` : 'main'
-}
-
-/** The help page for an engineer bringing their own edge node, as the help panel names it. */
-export const BRING_YOUR_OWN_EDGE_NODE = 'site/bring-your-own-edge-node'
-
-/** A help page on GitHub, at the release this bundle came from. */
-export function helpSourceUrl(page, version = APP_VERSION) {
-  return `${GITHUB_REPO_URL}/blob/${sourceRef(version)}/help/${page}.md`
-}

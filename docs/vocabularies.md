@@ -413,6 +413,14 @@ migration.
   entries. A block is written only while its migration has a note in `unreleased/migrations/`. After
   the release the generator only verifies it, and stops if it would now read differently. The next
   expansion adds a third block the same way: `scripts/lib/opcua-seed-blocks.mjs` has the rules.
+- **A later release of a specification corrects its released rows.** It is a second entry for the
+  specification in `SPECS`, naming its number (`release`), the release it revises (`revises`) and its block
+  (`since`), with every data point of the release. Its block, in a later migration, seeds the whole
+  specification as that release, then deletes the specification's rows of older releases. A replay of
+  `0002` or `0300` then writes none of them again (`0370`). A release changes no group: `metric_groups`
+  keeps what the first block registered, and the generated group of each point is the latest release's.
+  The generator reads every release from the `latest` branch and holds each to its pin, so a correction
+  read from a NodeSet that moved upstream needs the earlier release's file read from a pinned commit first.
 - **A group can be reworded.** `ProcessValue` was OPC 40540's group for in-process readings. OPC
   40001-2's rows joined it in `0300`, so its description now covers both. `0002` still registers the
   first text, and `0300` replaces it with an `UPDATE` guarded on that text, so a description an
@@ -935,6 +943,11 @@ is verified against a source Aber ships: the file is the site's.
    `i3x/address_space.py`, [`i3x/README.md`](../i3x/README.md#address-space)). Ids under a new
    authority are local there until it gains a case. `TestNamespaces` in `i3x/test_i3x_service.py`
    fails if an advertised URI is unused, or a standard's own is advertised without the suffix.
+10. **A released row is corrected by a later release, never in its released block.** The table carries
+    `seed_release` and the trigger `vocabulary_row_as_released` (`0370`), and the generator's entry for the
+    release names the one it revises: [A seeded row takes a later
+    release](../supabase/README.md#a-seeded-row-takes-a-later-release). Drift check 764 holds every
+    vocabulary row a migration after `0370` writes to naming its release.
 
 **A vocabulary a site imports is outside this list.** Its rows are the site's, so nothing is
 generated, nothing is verified against a source Aber ships, and no migration seeds it. What it must
