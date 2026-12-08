@@ -1,10 +1,6 @@
 {{/*
-Shared template helpers: the values several services must be handed identically.
-
-  1. Names and labels   2. Validation, which fails the render   3. Connection strings   4. Env blocks
-
-Each helper carries what a reader needs at the line. The argument and the measurements behind them
-are in docs/kubernetes-architecture.md, "What the shared helpers decide".
+Shared helpers: 1. names and labels, 2. validation, 3. connection strings, 4. env blocks. A comment
+says what is true at its line; why is in docs/kubernetes-architecture.md §12 (cited as §12.n).
 */}}
 
 {{/* ======================================================================================== */}}
@@ -14,10 +10,7 @@ are in docs/kubernetes-architecture.md, "What the shared helpers decide".
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{/*
-Release-qualified name, for objects not addressed by name from inside the stack (Secrets,
-ConfigMaps, Jobs). Services deliberately do not use it; see aber.labels.
-*/}}
+{{/* Release-qualified, for Secrets, ConfigMaps and Jobs; never a Service's name (§12.1). */}}
 {{- define "aber.fullname" -}}
 {{- if .Values.fullnameOverride -}}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
@@ -31,12 +24,7 @@ ConfigMaps, Jobs). Services deliberately do not use it; see aber.labels.
 {{- end -}}
 {{- end -}}
 
-{{/*
-SERVICE NAMES ARE NOT PREFIXED. They are the component names, so in-cluster DNS resolves
-supabase-envoy:8000, timescaledb:5432 and mosquitto:1883, the URLs grafana.ini, settings.js and the
-edge-function environment carry. Two releases in one namespace is not supported; use two
-namespaces. Do not rename a Service to tidy it.
-*/}}
+{{/* A Service is named for its component, unprefixed, and never renamed to tidy it (§12.1). */}}
 {{- define "aber.labels" -}}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 app.kubernetes.io/name: {{ include "aber.name" . }}
@@ -66,10 +54,7 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
 {{/*
-The labels on a StatefulSet's volumeClaimTemplates: the selector labels and nothing a release
-changes. Kubernetes refuses any change to a claim template once the StatefulSet exists, so the
-chart version, appVersion or global.commonLabels here fails every `helm upgrade`. The
-claim-templates pre-upgrade hook compares the live templates with these.
+A volumeClaimTemplate's labels: the selector labels, nothing a release changes (§12.1).
 Usage: (dict "ctx" $ "component" "timescaledb")
 */}}
 {{- define "aber.claimTemplateLabels" -}}
@@ -95,11 +80,8 @@ storageClassName: {{ $sc | quote }}
 {{- end -}}
 
 {{/*
-repository:tag for the images this repository BUILDS, an empty tag defaulting to the chart's
-appVersion so chart and images ship from one release tag; an explicit tag still wins. Not for
-third-party images: those pins carry couplings (realtime and storage-api migrate shared schemas on
-boot, studio is Zod-coupled to a postgres-meta version, node-red is what settings.js depends on).
-
+repository:tag for an image this repository builds, an empty tag being appVersion; never for a
+third-party pin (§12.1).
   {{ include "aber.image" (dict "image" .Values.ingestion.image "ctx" .) }}
 */}}
 {{- define "aber.image" -}}
@@ -223,9 +205,8 @@ publishes the broker's TCP ports.
 {{- end -}}
 
 {{/*
-The Prometheus the Grafana datasource points at: the chart's own when observability.enabled,
-otherwise the value, and an empty value fails the render because a datasource pointed at nothing
-gives every alert rule DatasourceError against a healthy stack. aber.lokiUrl is the same for Loki.
+Grafana's Prometheus: grafana.prometheusUrl, else the chart's own; neither fails the render
+(§12.4). aber.lokiUrl is the same for Loki.
 */}}
 {{- define "aber.prometheusUrl" -}}
 {{- if .Values.grafana.prometheusUrl -}}
@@ -238,10 +219,8 @@ http://prometheus:9090
 {{- end -}}
 
 {{/*
-The Sparkplug primary host id, validated to one topic level. REQUIRED, WITH NO DEFAULT: every
-gateway on site watches spBv1.0/STATE/<id>, so it is part of the contract with equipment this
-chart has never seen. The daemon publishes STATE under it and the broker's reconcile grants write
-on that one topic from the same value, so the two cannot drift.
+The Sparkplug primary host id: required, one topic level (§12.1). The broker grants write on
+spBv1.0/STATE/<id> from this same value.
 */}}
 {{- define "aber.primaryHostId" -}}
 {{- $id := .Values.ingestion.primaryHostId | default "" -}}
@@ -254,12 +233,7 @@ on that one topic from the same value, so the two cannot drift.
 {{- $id -}}
 {{- end -}}
 
-{{/*
-The Sparkplug group id: the second segment of every topic this site publishes, and the enterprise
-segment of its Unified Namespace. Fixed at install: the first boot seeds it into the
-sparkplug.group_id setting and a later value that differs is refused, because changing it
-re-addresses every gateway. Like primaryHostId it has no default: the site names its own.
-*/}}
+{{/* The Sparkplug group id: required, one topic level, fixed at install (§12.1). */}}
 {{- define "aber.sparkplugGroup" -}}
 {{- $g := .Values.ingestion.sparkplugGroup | default "" -}}
 {{- if not $g -}}
@@ -271,11 +245,7 @@ re-addresses every gateway. Like primaryHostId it has no default: the site names
 {{- $g -}}
 {{- end -}}
 
-{{/*
-The Directory's MQTT prefix, derived from the group unless a deployment names its own. The
-broker's ingestion role is granted <prefix>/# at reconcile time from this same value, so the two
-cannot disagree.
-*/}}
+{{/* The Directory's MQTT prefix, from the group unless named; the broker grants <prefix>/# from it (§12.1). */}}
 {{- define "aber.directoryTopicPrefix" -}}
 {{- $p := .Values.ingestion.directoryMqttTopicPrefix | default "" -}}
 {{- if not $p -}}
@@ -288,11 +258,7 @@ cannot disagree.
 {{- $p -}}
 {{- end -}}
 
-{{/*
-The Unified Namespace's MQTT root, trimmed of slashes and `uns` when empty, as uns_publish.py reads
-it. The broker's ingestion role is granted <root>/# at reconcile time from this same value, so the
-two cannot disagree.
-*/}}
+{{/* The UNS root as uns_publish.py reads it (no slashes; `uns` when empty); the broker grants <root>/# from it. */}}
 {{- define "aber.unsTopicRoot" -}}
 {{- $r := .Values.ingestion.unsMqttTopicRoot | default "" | trim | trimAll "/" | default "uns" -}}
 {{- if regexMatch "[+#[:space:]]" $r -}}
@@ -310,11 +276,7 @@ two cannot disagree.
 {{- end -}}
 {{- end -}}
 
-{{/*
-The same Loki, or nothing where there is none, for the functions' LOKI_URL (System › Logs). It never
-fails: the functions run with Grafana off, and service-logs answers an unset address as
-observability off.
-*/}}
+{{/* The same Loki or nothing, for the functions' LOKI_URL; never fails (§12.4). */}}
 {{- define "aber.lokiUrlOrNone" -}}
 {{- if .Values.grafana.lokiUrl -}}
 {{- .Values.grafana.lokiUrl -}}
@@ -337,15 +299,9 @@ prometheus.io/path: {{ .path | default "/metrics" | quote }}
 {{- end -}}
 
 {{/* ======================================================================================== */}}
-{{/* 2. Validation. Every check here FAILS THE RENDER: each misconfiguration otherwise produces a stack that reports healthy and refuses every request, or a CrashLoopBackOff whose logs name something other than the cause. */}}
+{{/* 2. Validation: every check fails the render (§12.2). */}}
 {{/* ======================================================================================== */}}
-{{/*
-The Supabase credentials are a SET: anonKey and serviceRoleKey are JWTs signed by the private key in
-jwtKeys (aber.validateSigningKeys), and publishableKey/secretKey are what callers present for the
-gateway to translate. jwtSecret is GoTrue's, which requires it and signs nothing with it. All supplied or
-none; the chart never generates them. Skipped under existingSecret, when the values are not the
-chart's to see (kubernetes-architecture.md §3.2).
-*/}}
+{{/* The Supabase credentials are a set, never generated; skipped under existingSecret (§12.2). */}}
 {{- define "aber.validateSecrets" -}}
 {{- if not .Values.secrets.existingSecret -}}
 {{- $missing := list -}}
@@ -355,9 +311,7 @@ chart's to see (kubernetes-architecture.md §3.2).
 {{- end -}}
 {{- end -}}
 {{/*
-Grafana is the only consumer of the BI reader password: the maintenance Job reads an empty value as
-"do not create the role", and Grafana's datasource initContainer refuses to start without one, so
-this is a Helm error rather than a CrashLoopBackOff.
+Grafana alone reads the BI reader password (§12.2).
 */}}
 {{- if and .Values.grafana.enabled (not .Values.secrets.biReaderPassword) -}}
 {{- $missing = append $missing "secrets.biReaderPassword (BI_READER_PASSWORD, required when grafana.enabled)" -}}
@@ -366,11 +320,7 @@ this is a Helm error rather than a CrashLoopBackOff.
 {{- $missing = append $missing "secrets.ingestWriterPassword (INGEST_WRITER_PASSWORD, required while ingestion.dbUser is ingest_writer -- the role does not exist without it, and the only other historian credential is the superuser)" -}}
 {{- end -}}
 {{/*
-  The two machine-principal keys, both required on every install. Without the ingestion key helm
-  install reports success while the daemon halts itself rather than run fail-open, and the only
-  symptom is 0 of 1 updated replicas are available. The playback key is required even while
-  playback.enabled is off; the worker refuses to start without it. mqttPlaybackCredentials is not
-  required: no broker credential is correct for a stack that has issued no playback targets yet.
+  The two machine-principal keys, on every install; mqttPlaybackCredentials is not required (§12.2).
   */}}
 {{- if not .Values.secrets.ingestionKey -}}
 {{- $missing = append $missing "secrets.ingestionKey (SUPABASE_INGESTION_KEY, required -- the ingestion daemon halts rather than start its MQTT loop without it, so the stack installs and then never becomes ready)" -}}
@@ -382,23 +332,19 @@ this is a Helm error rather than a CrashLoopBackOff.
 {{- $missing = append $missing "secrets.fdwReaderPassword (FDW_READER_PASSWORD, required -- Supabase's postgres_fdw mapping authenticates as fdw_reader, and the only alternative is the historian superuser)" -}}
 {{- end -}}
 {{/*
-The credential service exits 2 on anything shorter than 32 characters rather than running open,
-and it is a sidecar in the broker's pod, so the pod never reaches Ready and the rollout error
-names i3x-service.
+The credential service exits 2 on a token under 32 characters (§12.2).
 */}}
 {{- if and .Values.gatewayCredential.enabled (lt (len (.Values.secrets.mqttCredentialServiceToken | default "")) 32) -}}
 {{- $missing = append $missing "secrets.mqttCredentialServiceToken (MQTT_CREDENTIAL_SERVICE_TOKEN, 32+ characters, required when gatewayCredential.enabled)" -}}
 {{- end -}}
 {{/*
-The plugin's admin: the broker's initContainer exits 1 without it, the same rollout timeout as
-above. The credential service authenticates as it; nothing else does.
+The plugin's admin, which the credential service alone signs in as (§12.2).
 */}}
 {{- if and .Values.mosquitto.enabled (not .Values.secrets.mqttDynsecAdminPassword) -}}
 {{- $missing = append $missing "secrets.mqttDynsecAdminPassword (MQTT_DYNSEC_ADMIN_PASSWORD, required -- the account the credential service administers the broker's Dynamic Security plugin as)" -}}
 {{- end -}}
 {{/*
-Conditional, because the release check is off by default: without the key every run fails at the
-gate, and the only sign is a menu that never says anything.
+Only while the release check is on (§12.2).
 */}}
 {{- if and .Values.releaseCheck.enabled (not .Values.secrets.releaseCheckKey) -}}
 {{- $missing = append $missing "secrets.releaseCheckKey (SUPABASE_RELEASE_CHECK_KEY, required when releaseCheck.enabled -- a JWT signed by the key in jwtKeys for subject b0000000-0000-4000-8000-000000000004, Service_ReleaseCheck)" -}}
@@ -407,10 +353,7 @@ gate, and the only sign is a menu that never says anything.
 {{- fail (printf "\n\naber: required credentials are not set:\n  - %s\n\nThese are a SET, not independent values: anonKey and serviceRoleKey are JWTs signed by the\nkey pair in jwtKeys and publishableKey and secretKey are the keys the gateway translates to them, so\nsupplying some and not others yields a stack that reports healthy and rejects every request\nat the gateway. The chart deliberately does not generate them.\n\nFor a local k3s stack:   helm install ... -f values-dev.yaml\nFor anything else:       copy values-prod.yaml.example and supply a matching set.\n" (join "\n  - " $missing)) -}}
 {{- end -}}
 {{/*
-The demo credentials are refused on anything that is not plainly local. values-dev.yaml carries the
-published demo secret and demonstration key pair and CI installs with it, so the values alone
-cannot be banned; their combination with a public hostname has no innocent reading. node
-scripts/setup.mjs mints a matching set.
+The published demo credentials, refused on a host that is not plainly local (§12.2).
 */}}
 {{- $demoJwtSecret := "super-secret-jwt-token-with-at-least-32-characters" -}}
 {{- $demoKid := "aber-development-demonstration-key" -}}
@@ -425,12 +368,8 @@ scripts/setup.mjs mints a matching set.
 {{- end -}}
 
 {{/*
-Every token is signed ES256 by the private key in jwtKeys and verified against jwtJwks, which hold
-EC keys alone: an `oct` key there would verify a token signed with jwtSecret. Realtime and Storage
-verify HS256 with secrets of their own, each different from jwtSecret and from the other. Every
-render, including supabaseAuth.es256Signing false. Under existingSecret the Secret is read with
-`lookup`, which answers on install and upgrade and is empty under `helm template` and GitOps
-renders; there the pods' required keys and the gateway's initContainer refuse instead.
+The signing set: one ES256 pair of EC keys alone, and Realtime's and Storage's own secrets, on every
+render; under existingSecret read with `lookup` where Helm can (§12.2).
 */}}
 {{- define "aber.validateSigningKeys" -}}
 {{- $problems := list -}}
@@ -519,12 +458,7 @@ renders; there the pods' required keys and the gateway's initContainer refuse in
 {{- end -}}
 {{- end -}}
 
-{{/*
-The signing set as a pod annotation, so a pod that reads it from the Secret restarts when it
-changes: a Secret's change alone restarts nothing. From the values, or under existingSecret from the
-Secret `lookup` reads (nothing under `helm template`). The leading marker rolls every reader once on
-the upgrade that ended HS256, where GoTrue's and PostgREST's specs need not change at all.
-*/}}
+{{/* The signing set's checksum, a pod annotation, so a reader restarts when it changes (§12.4). */}}
 {{- define "aber.signingChecksum" -}}
 {{- $s := .Values.secrets -}}
 {{- $parts := list ($s.jwtKeys | default "") ($s.jwtJwks | default "") ($s.realtimeJwtSecret | default "") ($s.storageJwtSecret | default "") -}}
@@ -536,11 +470,7 @@ the upgrade that ended HS256, where GoTrue's and PostgREST's specs need not chan
 {{- prepend $parts "ES256 alone" | join "\n" | sha256sum -}}
 {{- end -}}
 
-{{/*
-Realtime's two keys have lengths enforced by the container (dbEncKey exactly 16, secretKeyBase at
-least 64), asserted here so the failure is one Helm error instead of a restarting pod with an
-Elixir stack trace. Only when realtime is enabled and the chart owns the secret.
-*/}}
+{{/* Realtime's secrets, in the shapes its container enforces (§12.2). */}}
 {{- define "aber.validateRealtime" -}}
 {{- if and .Values.realtime.enabled (not .Values.secrets.existingSecret) -}}
 {{- $enc := .Values.secrets.realtimeDbEncKey | default "" -}}
@@ -552,8 +482,7 @@ Elixir stack trace. Only when realtime is enabled and the chart owns the secret.
 {{- fail (printf "\n\naber: secrets.realtimeSecretKeyBase must be AT LEAST 64 characters (got %d).\nsupabase/realtime refuses to boot otherwise. Generate one with:  openssl rand -hex 32\n" (len $base)) -}}
 {{- end -}}
 {{/*
-  The third secret realtime refuses to boot without: METRICS_JWT_SECRET is System.fetch_env! as of
-  v2.102.3, and the only clue is an Elixir stack trace. No length rule; it only has to exist.
+  METRICS_JWT_SECRET: any length, but it must exist (§12.2).
   */}}
 {{- if not .Values.secrets.realtimeMetricsJwtSecret -}}
 {{- fail "\n\naber: secrets.realtimeMetricsJwtSecret is required (METRICS_JWT_SECRET).\nsupabase/realtime v2.102.3 refuses to boot otherwise. Generate one with:  openssl rand -hex 32\n\nDeliberately NOT secrets.jwtSecret: it signs the bearer token realtime's /metrics endpoint\nrequires, and sharing the API signing key would let anyone holding it mint metrics tokens.\n" -}}
@@ -576,11 +505,7 @@ openssl. A list item, so a probe's `command` includes it after `/bin/sh -c`.
   curl -sf -H "Authorization: Bearer $head.$body.$sig" http://localhost:{{ .Values.realtime.port }}/api/tenants/{{ .Values.realtime.serviceName }}/health
 {{- end -}}
 
-{{/*
-Realtime's Service name must lead with realtime-dev: it reads the tenant from the leading Host
-label, which the gateway rewrites to the Service name, so any other name fails every WebSocket
-handshake with a bare 403 that names nothing.
-*/}}
+{{/* Realtime's Service name leads with realtime-dev, its tenant (§12.2). */}}
 {{- define "aber.validateRealtimeServiceName" -}}
 {{- if .Values.realtime.enabled -}}
 {{- $name := .Values.realtime.serviceName | default "" -}}
@@ -590,12 +515,7 @@ handshake with a bare 403 that names nothing.
 {{- end -}}
 {{- end -}}
 
-{{/*
-A browser-facing URL resolving to the empty string is worse than a missing one: GoTrue builds
-every user-facing redirect from GOTRUE_SITE_URL, so both SSO flows fail at the consent step with
-nothing naming the cause, and the registered redirect_uris would be empty too. Gated on
-supabaseAuth, because a data-tier-only install needs no domain.
-*/}}
+{{/* The browser-facing URLs GoTrue needs, with supabaseAuth on (§12.2). */}}
 {{- define "aber.validatePublicUrls" -}}
 {{- if .Values.supabaseAuth.enabled -}}
 {{- $missing := list -}}
@@ -607,11 +527,7 @@ supabaseAuth, because a data-tier-only install needs no domain.
 {{- end -}}
 {{- end -}}
 
-{{/*
-TLS on the ingress with scheme: http fails as an OAuth error: every browser-facing URL, and so
-every registered redirect_uri, is composed from global.scheme, so the browser presents https while
-GoTrue holds http. Nothing crashes; only sign-in breaks.
-*/}}
+{{/* TLS on the ingress needs global.scheme https (§12.2). */}}
 {{- define "aber.validateScheme" -}}
 {{- if and .Values.ingress.enabled .Values.ingress.tls.enabled (ne .Values.global.scheme "https") -}}
 {{- fail (printf "\n\naber: ingress.tls.enabled is true but global.scheme is %q.\n\nEvery browser-facing URL -- and therefore every OAuth redirect_uri db-init registers -- is composed\nfrom global.scheme. With TLS terminating at the ingress the browser arrives over https and presents\nan https redirect_uri, while GoTrue holds the http one: /oauth/authorize answers `invalid\nredirect_uri`, and it reads as a Grafana or Node-RED fault. Grafana's root_url would send users to\nhttp as well, losing the session cookie.\n\nNothing crashes -- only sign-in breaks. Set global.scheme: https.\n" .Values.global.scheme) -}}
@@ -619,20 +535,15 @@ GoTrue holds http. Nothing crashes; only sign-in breaks.
 {{- end -}}
 
 {{/*
-The Strict-Transport-Security value every host the chart serves sends when global.scheme is https,
-and empty otherwise (an empty header is not sent). One year; no includeSubDomains, because the
-hosts are siblings under publicBaseDomain and the site's other names are not the chart's to pin.
+Every host's Strict-Transport-Security under https, else empty and not sent. One year, without
+includeSubDomains (docs/gateway.md, "Response headers").
 */}}
 {{- define "aber.hstsMaxAgeSeconds" -}}31536000{{- end -}}
 {{- define "aber.strictTransportSecurity" -}}
 {{- if eq .Values.global.scheme "https" -}}max-age={{ include "aber.hstsMaxAgeSeconds" . }}{{- end -}}
 {{- end -}}
 
-{{/*
-An Ingress with empty host: fields is accepted by the API server and then matches every request,
-so unrelated traffic reaches the dashboard while no intended hostname routes. Checked here rather
-than in ingress.yaml so validation runs in one ordered place.
-*/}}
+{{/* An Ingress whose hosts are empty matches every request (§12.2). */}}
 {{- define "aber.validateIngress" -}}
 {{- if .Values.ingress.enabled -}}
 {{- $hosts := list -}}
@@ -651,10 +562,8 @@ than in ingress.yaml so validation runs in one ordered place.
 {{- end -}}
 
 {{/*
-The single-writer workloads, and why each one is. ONE LIST, READ RATHER THAN RESTATED:
-aber.validateAutoscaling and CI's replica/strategy check both parse it (a duplicate once omitted
-i3x-service, issue #27). Parsed as YAML: name: reason, continuation lines indented. The key is the
-name autoscaling.components takes, unprefixed for the Supabase components.
+The single-writer workloads, one list that aber.validateAutoscaling and CI both parse (§12.2). YAML,
+`name: reason`, continuation lines indented; the name is the one autoscaling.components takes.
 */}}
 {{- define "aber.singleWriterWorkloads" -}}
 ingestion: a plain paho subscribe with no shared-subscription group -- every replica consumes every
@@ -681,11 +590,7 @@ loki: single-binary mode with filesystem storage on a ReadWriteOnce PVC -- the i
   and the chunks are all local files
 {{- end -}}
 
-{{/*
-The workloads that MAY autoscale, and why each is safe to run more than one of. An allow-list
-rather than the complement of the block above, because "not single-writer" also admits every name
-that does not exist (issue #31).
-*/}}
+{{/* The workloads that may autoscale: an allow-list, not the complement of the list above (§12.2). */}}
 {{- define "aber.autoscalableWorkloads" -}}
 supabase-rest: PostgREST is stateless and holds a connection pool per replica
 supabase-envoy: the gateway is configured declaratively and holds no state between requests
@@ -693,11 +598,7 @@ supabase-functions: the edge runtime is a request router whose workers are per-r
 frontend: NGINX serving static files
 {{- end -}}
 
-{{/*
-An HPA on a workload that must not have one: a single-writer workload, whose damage from scaling
-is silent, or a name in neither list, which used to install cleanly and never scale (issues #27
-and #31). Forbidden is checked first, so a single-writer workload keeps its own explanation.
-*/}}
+{{/* Refuses an HPA on a single-writer workload or on a name in neither list (§12.2). */}}
 {{- define "aber.validateAutoscaling" -}}
 {{- if .Values.autoscaling.enabled -}}
 {{- $single := include "aber.singleWriterWorkloads" . | fromYaml -}}
@@ -705,30 +606,26 @@ and #31). Forbidden is checked first, so a single-writer workload keeps its own 
 {{- $allowed := keys (include "aber.autoscalableWorkloads" . | fromYaml) -}}
 {{- if lt (len $allowed) 4 -}}
 {{/*
-  The parse trap in the direction that fails closed: an unparseable allow-list would refuse every
-  component, the correct four included.
+  An unparseable allow-list would refuse every component.
 */}}
 {{- fail (printf "\n\naber: the autoscalable workload list did not parse -- got %d entries: %v.\n\nThis guard derives its allow-list from `aber.autoscalableWorkloads` in _helpers.tpl, which\nis read as YAML. Check that block for a broken indent or a stray colon.\n" (len $allowed) $allowed) -}}
 {{- end -}}
 {{- if lt (len $forbidden) 9 -}}
 {{/*
-  A parse failure must not read as "nothing is forbidden": fromYaml answers a map carrying an Error
-  key rather than failing. A floor rather than an exact count, so adding a workload does not mean
-  editing two places.
+  fromYaml answers an Error key rather than failing; a floor, not a count (§12.2).
   */}}
 {{- fail (printf "\n\naber: the single-writer workload list did not parse -- got %d entries: %v.\n\nThis guard derives its refusal set from `aber.singleWriterWorkloads` in _helpers.tpl, which\nis read as YAML. An unparseable block would leave the guard EMPTY and every single-writer\nworkload autoscalable, with no error, so it fails here instead. Check that block for a broken\nindent or a stray colon.\n" (len $forbidden) $forbidden) -}}
 {{- end -}}
 {{- range .Values.autoscaling.components -}}
 {{- if has . $forbidden -}}
 {{/*
-  The component's own reason is printed, not a representative one: the message used to explain
-  ingestion whatever had been asked for.
+  The component's own reason.
 */}}
 {{- fail (printf "\n\naber: autoscaling.components includes %q, which is a SINGLE-WRITER workload.\n\nWhy this one cannot be scaled:\n  %s\n\nRefused rather than warned about, because the damage is SILENT -- no error, no crash, just wrong\ndata or a split fleet. An autoscaler makes that happen under load, which is the worst moment to\ndiscover it.\n\nOnly these may autoscale: %s.\n" . (get $single .) (join ", " $allowed)) -}}
 {{- end -}}
 {{- if not (has . $allowed) -}}
 {{/*
-  Issue #31: the name is in neither list, the case that used to render nothing and say nothing.
+  A name in neither list.
 */}}
 {{- fail (printf "\n\naber: autoscaling.components includes %q, which is not a component this chart can scale.\n\nIt is neither in the allow-list nor among the single-writer workloads, so it would previously have\nrendered NO HPA AND NO ERROR -- indistinguishable from a correct value that happened to produce\nnothing. A typo such as `superbase-rest` installed cleanly and then never scaled, and the symptom\narrived months later under load with nothing logged at install time to search for.\n\nOnly these may autoscale: %s.\n\nIf %q is a real workload that SHOULD scale, add it to `aber.autoscalableWorkloads` in\n_helpers.tpl with the reason it is safe to run more than one of -- and to hpas.yaml's dispatch\ntable, which is checked against that same list.\n" . (join ", " $allowed) .) -}}
 {{- end -}}
@@ -736,14 +633,7 @@ and #31). Forbidden is checked first, so a single-writer workload keeps its own 
 {{- end -}}
 {{- end -}}
 
-{{/*
-Broker TLS: the two ways of asking for a broker nobody can reach, refused because both produce a
-stack that reports healthy. (1) external.plaintext false with TLS off is a Service with no ports,
-which the API server refuses as spec.ports: Required value, naming neither setting. (2) TLS on
-with an external LoadBalancer and no IP or DNS SAN a gateway could match: in-cluster clients
-verify, every gateway fails on a hostname mismatch the broker never logs. publicBaseDomain alone
-does not satisfy it; an IP SAN or an explicit DNS SAN does.
-*/}}
+{{/* Broker TLS: the two ways of asking for a broker nobody can reach (§12.2). */}}
 {{- define "aber.validateBrokerTls" -}}
 {{- if .Values.mosquitto.enabled -}}
 {{- if and .Values.mosquitto.external.enabled (not .Values.mosquitto.external.plaintext) (not .Values.mosquitto.tls.enabled) -}}
@@ -758,11 +648,8 @@ does not satisfy it; an IP SAN or an explicit DNS SAN does.
 {{- end -}}
 
 {{/*
-The gateway MQTT usernames must be well-formed sparkplug_ids, and the monitor, ingestion and i3X
-accounts must have passwords. A friendly username authenticates and then has every message silently
-dropped, since the role confines it to spBv1.0/+/+/<username>/# and verify_gateway_binding()
-requires the same segment; an empty monitor password leaves the broker permanently NotReady, and
-an empty ingestion or i3X password stops its init container. Skipped under existingSecret.
+Gateway usernames are sparkplug_ids, and the monitor, ingestion and i3X accounts have passwords
+(§12.2). Skipped under existingSecret.
 */}}
 {{- define "aber.validateMqttPrincipals" -}}
 {{- if not .Values.secrets.existingSecret -}}
@@ -783,10 +670,7 @@ an empty ingestion or i3X password stops its init container. Skipped under exist
 {{- end -}}
 {{- end -}}
 
-{{/*
-postgres-meta serves Studio's database pages and nothing else. Studio without it opens to pages
-that fail, and postgres-meta without Studio is SQL as supabase_admin, with no login, for nobody.
-*/}}
+{{/* Studio and postgres-meta are on or off together (§12.2). */}}
 {{- define "aber.validateStudioMeta" -}}
 {{- if ne (.Values.supabaseStudio.enabled | toString) (.Values.supabaseMeta.enabled | toString) -}}
 {{- fail (printf "\n\naber: supabaseStudio.enabled is %v but supabaseMeta.enabled is %v.\n\npostgres-meta serves Studio's database pages and nothing else, so the two are on or off together.\nWithout it Studio's Table and SQL editors fail; without Studio it runs SQL as supabase_admin, with no\nlogin, for no one. Set both to true or both to false.\n" .Values.supabaseStudio.enabled .Values.supabaseMeta.enabled) -}}
@@ -794,11 +678,8 @@ that fail, and postgres-meta without Studio is SQL as supabase_admin, with no lo
 {{- end -}}
 
 {{/*
-Publishing Studio requires the credentials that make it a door rather than a hole. With the secrets
-unset the gateway substitutes credentials that cannot authenticate and no client is registered, so
-the route publishes a hostname whose every request ends at a login nobody can complete, which
-reads as a broken proxy rather than two empty values. Skipped under existingSecret, which then
-holds both keys out of the chart's sight.
+Studio's route needs Studio, and the two secrets that make it a door (§12.2); the secrets are not
+checked under existingSecret.
 */}}
 {{- define "aber.validateStudioRoute" -}}
 {{- if and .Values.ingress.enabled (eq (index .Values.ingress.routes "studio") true) (not .Values.supabaseStudio.enabled) -}}
@@ -811,12 +692,7 @@ holds both keys out of the chart's sight.
 {{- end -}}
 {{- end -}}
 
-{{/*
-A Secure-cookie login published over plain http on a host a browser will not keep the cookie for:
-Envoy's oauth2 filter sets every cookie Secure, which a browser keeps only on https or on
-localhost, so the callback arrives holding no state and answers 401 CSRF token validation failed.
-The URL is judged, not global.scheme, because a publicUrls.* override carries its own scheme.
-*/}}
+{{/* A Secure-cookie login on a plain-http host that is not localhost (§12.2). */}}
 {{- define "aber.validateSecureCookieRoutes" -}}
 {{- if .Values.ingress.enabled -}}
 {{- range (include "aber.ingressRoutes" . | fromYamlArray) -}}
@@ -830,16 +706,7 @@ The URL is judged, not global.scheme, because a publicUrls.* override carries it
 {{- end -}}
 {{- end -}}
 
-{{/*
-Single entry point, included once from NOTES.txt so every render runs every check. Order is
-deliberate, most fundamental first: a stack with no credentials is told that, not about the
-hostnames it also lacks.
-*/}}
-{{/*
-The first administrator. A malformed address, or a password the chart can see is missing or short,
-would otherwise fail the db-init hook after the install had created everything else. With
-existingSecret the password is not the chart's to see, and 0163 refuses an empty one itself.
-*/}}
+{{/* The first administrator's address and password, before the db-init hook fails on them (§12.2). */}}
 {{- define "aber.validateFirstAdministrator" -}}
 {{- $email := dig "firstAdministrator" "email" "" .Values.supabaseAuth -}}
 {{- if $email -}}
@@ -852,6 +719,7 @@ existingSecret the password is not the chart's to see, and 0163 refuses an empty
 {{- end -}}
 {{- end -}}
 
+{{/* Every check, included once from NOTES.txt, most fundamental first (§12.2). */}}
 {{- define "aber.validate" -}}
 {{- include "aber.validateSecrets" . -}}
 {{- include "aber.validateSigningKeys" . -}}
@@ -872,9 +740,8 @@ existingSecret the password is not the chart's to see, and 0163 refuses an empty
 {{- end -}}
 
 {{/*
-Broker client transport, shared by the ingestion daemon, i3X, Node-RED, playback and the e2e
-validator. Defined once because all five read the same variable names against one contract, so a
-port set for one and not another is unrepresentable.
+The broker's transport for its five in-cluster clients (ingestion, i3X, Node-RED, playback, the e2e
+validator), defined once so no client can be given another's port.
 */}}
 {{- define "aber.brokerClientEnv" -}}
 {{- $tls := .Values.mosquitto.tls -}}
@@ -934,11 +801,7 @@ is not published or no host resolves. db-init passes it for the Directory's brok
 {{- end -}}
 {{- end -}}
 
-{{/*
-The CA-only projection of the broker certificate Secret. Only ca.crt is projected: the
-kubernetes.io/tls Secret also holds tls.key, the broker's private key, and items restricts the
-projection at the kubelet so the key is never written into a client pod's filesystem.
-*/}}
+{{/* The broker certificate Secret's ca.crt alone, never its tls.key (§12.3). */}}
 {{- define "aber.brokerClientCaVolume" -}}
 - name: broker-ca
   secret:
@@ -956,13 +819,9 @@ projection at the kubelet so the key is never written into a client pod's filesy
 {{- end -}}
 
 {{/* ======================================================================================== */}}
-{{/* 3. Connection strings. Written once; every one targets the in-cluster Service name and the standard port, never a published port. */}}
+{{/* 3. Connection strings: in-cluster Service names and standard ports, never a published port. */}}
 {{/* ======================================================================================== */}}
-{{/*
-M2. TimescaleDB is reached at timescaledb:5432, never the host-published 5433, which exists only
-to keep the dev loop's forwarded port off a developer's local PostgreSQL. A wrong port in the
-baseline schema's postgres_fdw server reads as a schema fault; helm test (M6) pins it.
-*/}}
+{{/* TimescaleDB at timescaledb:5432, never the host-published 5433 (§12.3, M2). */}}
 {{- define "aber.timescale.host" -}}timescaledb{{- end -}}
 {{- define "aber.timescale.port" -}}5432{{- end -}}
 
@@ -975,7 +834,7 @@ The gateway as reached from inside the cluster. The browser-facing address is pu
 {{- define "aber.supabase.internalUrl" -}}http://supabase-envoy:8000{{- end -}}
 
 {{/* ======================================================================================== */}}
-{{/* TLS to the databases (postgresTls). One issuer for both, so one CA verifies either; clients project ca.crt alone, since the Secret also holds the server's key. */}}
+{{/* TLS to the databases (postgresTls): one issuer, one CA; clients project ca.crt alone (§12.3). */}}
 {{/* ======================================================================================== */}}
 {{- define "aber.dbTlsSecretName" -}}{{ printf "%s-tls" . }}{{- end -}}
 {{- define "aber.dbCaSecretName" -}}
@@ -1046,10 +905,8 @@ Usage: (dict "ctx" . "name" "DATABASE_SSL_ROOT_CERT")
 {{- end -}}
 
 {{/*
-The certificate reload sidecar for a database pod. cert-manager renews the leaf in place and
-nothing restarts a StatefulSet for it; Postgres re-reads its certificate on a reload, so this
-watches the mounted certificate and asks for one over loopback, which pg_hba trusts. `runAs`
-(dict "uid" N "gid" N) states its user where the pod states none.
+A database pod's certificate reload sidecar (§12.3). `runAs` (dict "uid" N "gid" N) names its user
+where the pod names none.
 Usage: (dict "ctx" . "image" "<repo:tag>" "pullPolicy" "IfNotPresent" "user" "postgres" "db" "postgres")
 */}}
 {{- define "aber.dbCertificateReload" -}}
@@ -1093,13 +950,8 @@ Usage: (dict "ctx" . "image" "<repo:tag>" "pullPolicy" "IfNotPresent" "user" "po
 {{- end -}}
 
 {{/*
-The postgres_exporter sidecar for both database pods; db names the component (the job label),
-database the database it connects to. THE DSN CARRIES NO PASSWORD AND NO sslmode: metrics_reader
-has none and can authenticate only from loopback, which is the argument for its pg_monitor, and
-without sslmode libpq's prefer negotiates TLS when postgresTls is on and plaintext when off, so one
-DSN is correct under both. NO READINESS PROBE, deliberately: a readinessProbe on any container
-gates the whole pod's Service endpoints, and a metrics sidecar must never be able to take the
-database out of service. Whether it works is the scrape's question.
+Both database pods' postgres_exporter sidecar; db names the component (the job label), database
+what it connects to. No password or sslmode in the DSN, and no readiness probe (§12.3).
 */}}
 {{- define "aber.dbMetricsExporter" -}}
 {{- $m := .ctx.Values.databaseMetrics -}}
@@ -1113,25 +965,13 @@ database out of service. Whether it works is the scrape's question.
     - --no-collector.stat_user_tables
     - --no-collector.statio_user_tables
     {{- if $m.statementStats }}
-    {{- /*
-           Off by default in the exporter because the extension may not be there; it is, on both. Bounded
-           at the exporter's own top-100, and labelled by queryid, not the statement text.
-           */}}
+    {{- /* On both databases; the exporter's top-100, by queryid (§12.3). */}}
     - --collector.stat_statements
     {{- end }}
-    {{- /*
-      Two collectors the exporter leaves off, each on for a specific reader: database_wraparound
-      (age(datfrozenxid), the only warning of transaction-ID exhaustion; 4 series) and
-      stat_checkpointer (PG17 moved the checkpoint counters out of pg_stat_bgwriter; 11 series). 255
-      series to 272 on the historian. The wraparound series' _seconds suffix is an upstream misnomer
-      for a transaction count, verified, and the alert rule says so too.
-    */}}
+    {{- /* Off in the exporter, each on for a reader (§12.3). */}}
     - --collector.database_wraparound
     - --collector.stat_checkpointer
-    {{- /*
-           The custom queries: deprecated upstream and functional, v0.20.1 says so at startup;
-           files/database-exporter/common.yaml records the fallback.
-           */}}
+    {{- /* Deprecated upstream, still read (§12.3); files/database-exporter/common.yaml has the fallback. */}}
     - --extend.query-path=/etc/postgres-exporter/queries.yaml
     {{- range $m.extraArgs }}
     - {{ . | quote }}
@@ -1199,8 +1039,7 @@ group-readable by the database user and world-readable by nobody; hba is the cha
 {{- end -}}
 
 {{/*
-DSN builder. The password is urlquery-escaped: one containing @ or / silently truncates the DSN
-and the failure reads as a bad hostname.
+DSN builder; the password is urlquery-escaped (§12.3).
   {{ include "aber.dsn" (dict "user" "authenticator" "password" $pw "host" "supabase-db" "port" 5432 "db" "postgres" "params" (include "aber.dsnSslParams" .)) }}
 */}}
 {{- define "aber.dsn" -}}
@@ -1211,12 +1050,7 @@ and the failure reads as a bad hostname.
 {{/* ======================================================================================== */}}
 {{/* 4. Environment blocks */}}
 {{/* ======================================================================================== */}}
-{{/*
-Browser-facing URLs, each falling back to <sub>.<publicBaseDomain> so a deployment sets one value.
-NEVER THE IN-CLUSTER ADDRESS: auth_url is followed by the browser, token_url and userinfo are
-called by the container, and using one for both fails in a way that names neither. In-cluster
-URLs are constants.
-*/}}
+{{/* Browser-facing URLs, each defaulting to <sub>.<publicBaseDomain>; never in-cluster (§12.4). */}}
 {{- define "aber.publicUrl" -}}
 {{- $explicit := index .ctx.Values.publicUrls .key -}}
 {{- if $explicit -}}
@@ -1235,12 +1069,8 @@ URLs are constants.
 {{- define "aber.mqttUrl" -}}{{ include "aber.publicUrl" (dict "ctx" . "key" "mqtt" "sub" "mqtt") }}{{- end -}}
 
 {{/*
-The browser origins the gateway echoes, as a JSON array for __CORS_ORIGINS__, and the i3X server
-(I3X_CORS_ORIGINS), whose route bypasses the gateway. DERIVED, NOT CONFIGURED: this is the stack's
-only statement of origin policy (the edge functions carry none), built from the dashboard's and
-Swagger UI's own URL helpers so it cannot name a host the chart does not serve or miss one it does;
-corsExtraOrigins is appended for what the chart cannot know. Empty is refused: origins: [] is a
-gateway that starts and refuses every browser request.
+The browser origins, a JSON array for the gateway's __CORS_ORIGINS__ and I3X_CORS_ORIGINS: derived,
+with corsExtraOrigins appended (§12.4).
 */}}
 {{- define "aber.corsOrigins" -}}
 {{- $origins := list -}}
@@ -1252,25 +1082,17 @@ gateway that starts and refuses every browser request.
 {{- $origins = append $origins (. | trimSuffix "/") -}}
 {{- end -}}
 {{/*
-Refused only when there is something to refuse for: an install with no public surface is already
-refused, more specifically, by the URL and hostname guards, and failing here first would mask
-them. CI's guard-rail suite asserts each guard's own message.
+Empty is refused only where there is a browser-facing API (§12.4).
 */}}
 {{- if and (not $origins) (include "aber.supabaseUrl" .) -}}
 {{- fail "\n\naber: the gateway would be given an EMPTY browser-origin list.\n\npublicUrls.supabase names a browser-facing API, but no origin could be derived for the\ndashboard or for Swagger UI -- so the gateway would start cleanly and then refuse every browser\nrequest to it, returning 200 with no Access-Control-Allow-Origin. That presents as a\ndashboard which signs in and then shows empty tables, with nothing failing anywhere you\nwould think to look.\n\nSet global.publicBaseDomain, or publicUrls.frontend / publicUrls.docs, or\nglobal.corsExtraOrigins if this deployment is reached only through a proxy whose hostname\nthe chart cannot derive.\n" -}}
 {{- end -}}
 {{- $origins | uniq | toJson -}}
 {{- end -}}
-{{/*
-The i3X server's URL, derived like the others because it has several consumers: the Ingress rule,
-NOTES.txt, and I3X_BASE_URL for the conformance suite and the MCP server.
-*/}}
+{{/* The i3X server's URL, for its Ingress rule, NOTES.txt and I3X_BASE_URL (§12.4). */}}
 {{- define "aber.i3xUrl" -}}{{ include "aber.publicUrl" (dict "ctx" . "key" "i3x" "sub" "i3x") }}{{- end -}}
 
-{{/*
-The forge's URL, derived like the others. Gitea's ROOT_URL prints it as the clone command, so the
-address an engineer copies cannot disagree with the address the Ingress routes.
-*/}}
+{{/* The forge's URL, which Gitea's ROOT_URL prints as the clone command (§12.4). */}}
 {{- define "aber.giteaUrl" -}}{{ include "aber.publicUrl" (dict "ctx" . "key" "gitea" "sub" "git") }}{{- end -}}
 
 {{/*
@@ -1282,10 +1104,7 @@ integration turned off.
 {{- if and .Values.gitea.enabled .Values.gitea.machineUser -}}{{ printf "%s-forge-token" (include "aber.fullname" .) }}{{- end -}}
 {{- end -}}
 
-{{/*
-Host only, for an Ingress rule. host is a DNS name and rejects a scheme; a URL there yields a rule
-matching nothing, accepted, failing as a 404 from the controller's default backend.
-*/}}
+{{/* The host alone, for an Ingress rule (§12.4). */}}
 {{- define "aber.hostOf" -}}
 {{- $url := include (printf "aber.%sUrl" .name) .ctx -}}
 {{- if $url -}}
@@ -1312,10 +1131,7 @@ Read by ingress.yaml, NOTES.txt and the NetworkPolicies, so the public surface h
 {{- $routes = append $routes (dict "name" "grafana" "host" (include "aber.hostOf" (dict "ctx" . "name" "grafana")) "service" "grafana" "port" 3000) -}}
 {{- end -}}
 {{/*
-     Studio is published through the gateway, never directly, and this line is the whole control:
-     supabase-studio:3000 is a database console with no login running as the owner, and the gateway's
-     studio listener on 8001 is the same console behind an OAuth flow and an Administrator check.
-     Gated on the gateway too, so the route is absent rather than pointed somewhere unauthenticated.
+     Studio through the gateway's studio listener only; this line is the whole control (§12.4).
      */}}
 {{- if and .Values.supabaseStudio.enabled .Values.supabaseEnvoy.enabled -}}
 {{- $routes = append $routes (dict "name" "studio" "host" (include "aber.hostOf" (dict "ctx" . "name" "studio")) "service" "supabase-envoy" "port" 8001) -}}
@@ -1325,24 +1141,19 @@ Read by ingress.yaml, NOTES.txt and the NetworkPolicies, so the public surface h
 {{- end -}}
 {{- if .Values.i3xService.enabled -}}
 {{/*
-     i3X is browser- and client-facing (the MCP server, the Explorer, conformance runs), so it needs a
-     route of its own. GET /info is unauthenticated by spec and exposes a capabilities document, which
-     is intended and is why nothing about the address space is in it.
+     i3X's own route; GET /info is open by specification (§12.4).
      */}}
 {{- $routes = append $routes (dict "name" "i3x" "host" (include "aber.hostOf" (dict "ctx" . "name" "i3x")) "service" "i3x-service" "port" 8090) -}}
 {{- end -}}
 {{- if and .Values.gitea.enabled .Values.supabaseEnvoy.enabled -}}
 {{/*
-     The web half of the forge only, through the gateway's forge listener (8002), and this line is the
-     whole control: Gitea signs in whoever X-WEBAUTH-USER names, from any peer (measured), so a route
-     naming gitea:3000 would let a request choose its own identity. Git over SSH is gitea-external's.
+     The forge's web half through the gateway's forge listener only; this line is the whole control (§12.4).
      */}}
 {{- $routes = append $routes (dict "name" "gitea" "host" (include "aber.hostOf" (dict "ctx" . "name" "gitea")) "service" "supabase-envoy" "port" 8002) -}}
 {{- end -}}
 {{- if .Values.mosquitto.enabled -}}
 {{/*
-     MQTT over WebSockets only, port 9001. Raw MQTT is TCP and cannot ride an HTTP Ingress; that is
-     mosquitto-external.
+     MQTT over WebSockets only; raw MQTT is mosquitto-external (§12.4).
      */}}
 {{- $routes = append $routes (dict "name" "mqtt" "host" (include "aber.hostOf" (dict "ctx" . "name" "mqtt")) "service" "mosquitto" "port" 9001) -}}
 {{- end -}}
@@ -1384,11 +1195,7 @@ is skipped. Read by ingress.yaml and NOTES.txt.
 {{- end -}}
 
 {{/*
-Wait-for initContainer. Kubernetes has no depends_on, so these loops make ordering explicit and
-leave the pod in Init: with a legible reason; bounded, because an unbounded wait is Init: forever
-with nothing to alert on. command and describe are REQUIRED and the render fails without them:
-omitting them produced `until ; do`, valid YAML holding a shell syntax error that helm lint, helm
-template and kubeconform all passed.
+A bounded wait-for initContainer; without command and describe the render fails (§12.4).
   (dict "ctx" $ "name" "wait-for-db" "command" "<shell test>" "describe" "supabase-db")
 */}}
 {{- define "aber.waitFor" -}}
@@ -1397,10 +1204,7 @@ template and kubeconform all passed.
 - name: {{ .name | required "aber.waitFor: `name` is required (it names the initContainer in kubectl output)." }}
   image: {{ .image | default "busybox:1.36" }}
   imagePullPolicy: IfNotPresent
-  {{- /*
-         Optional env, for a probe that needs a credential, passed as rendered YAML so no secret value
-         reaches a command line where kubectl describe would show it.
-         */ -}}
+  {{- /* Optional env, as rendered YAML, so no secret reaches a command line (§12.4). */ -}}
   {{- with .env }}
   env:
     {{- . | nindent 4 }}
@@ -1426,12 +1230,7 @@ template and kubeconform all passed.
       drop: ["ALL"]
 {{- end -}}
 
-{{/*
-Wait for a Postgres to accept a QUERY, not merely a connection: pg_isready answers during
-supabase/postgres's own bootstrap while queries are still refused. Optional query waits for a
-schema rather than a server, since psql -c exits non-zero on a missing relation exactly as on a
-refused connection; optional describe names what is waited for.
-*/}}
+{{/* Waits for a Postgres to answer a query, or `query` for a schema; `describe` names it (§12.4). */}}
 {{- define "aber.waitForPostgres" -}}
 - name: {{ .name }}
   image: "{{ .ctx.Values.supabaseDb.image.repository }}:{{ .ctx.Values.supabaseDb.image.tag }}"
@@ -1474,11 +1273,7 @@ One key from the chart's Secret as an env var.
       key: {{ .key }}
 {{- end -}}
 
-{{/*
-The same with optional: true, for a key the Secret may not carry. A second helper rather than a
-flag so the default stays fail-closed: a container that boots without its credential fails later,
-further away, and reads as a broken upstream.
-*/}}
+{{/* The same, optional: true, for a key the Secret may lack; a helper of its own (§12.4). */}}
 {{- define "aber.optionalSecretEnv" -}}
 - name: {{ .name }}
   valueFrom:
@@ -1489,10 +1284,8 @@ further away, and reads as a broken upstream.
 {{- end -}}
 
 {{/*
-The MQTT principals the chart provisions, as env for the broker's assemble-config initContainer;
-the set must match PLATFORM_PRINCIPALS in scripts/lib/mosquitto-dynsec.mjs. An empty password
-skips that account (the validator is a fixture a production install leaves unset). Consumers take
-only their own pair, so this is deliberately not used there.
+The MQTT principals, as env for the broker's assemble-config initContainer alone; the set matches
+PLATFORM_PRINCIPALS in scripts/lib/mosquitto-dynsec.mjs (§12.4).
 */}}
 {{- define "aber.mqttPrincipals" -}}
 INGESTION I3X VALIDATOR MONITOR
@@ -1506,12 +1299,7 @@ INGESTION I3X VALIDATOR MONITOR
 {{- end }}
 {{- end -}}
 
-{{/*
-Node-RED authentication environment, one definition included in two places and load-bearing for
-that: the container and its init container must receive it identically, because node-red-init.mjs
-evaluates the settings.js it wrote, which resolves every value from process.env, and a value absent
-when read makes the settings look wrong and get rewritten on every boot, silently.
-*/}}
+{{/* Node-RED's authentication env, which the container and its init container get identically (§12.4). */}}
 {{- define "aber.noderedAuthEnv" -}}
 {{- $secretName := include "aber.secretName" . -}}
 {{- $nodered := .Values.publicUrls.nodered | default (printf "%s://nodered.%s" .Values.global.scheme .Values.global.publicBaseDomain) -}}
@@ -1526,8 +1314,7 @@ when read makes the settings look wrong and get rewritten on every boot, silentl
 - name: NODERED_OAUTH_CLIENT_ID
   value: {{ .Values.nodeRed.oauthClientId | default "c0ffee00-0000-4000-8000-000000000002" | quote }}
 {{/*
-     auth_url is followed by the browser, so it is the ingress address; token_url and userinfo are
-     called by the container, so they are in-cluster.
+     auth_url is the browser's; token_url and userinfo are the container's (§12.4).
      */}}
 - name: NODERED_OAUTH_AUTH_URL
   value: {{ printf "%s/auth/v1/oauth/authorize" $supabase | quote }}
@@ -1557,11 +1344,7 @@ is short enough, and check 9 quotes the rebirth window, so both must see the dae
   value: {{ .Values.ingestion.rebirthRequestIntervalSeconds | quote }}
 {{- end -}}
 
-{{/*
-Kubernetes quantity parsers, which Helm lacks. The capacity guard compares strings from .Values
-("100m", "256Mi") and the kubelet's status.allocatable ("16", "15890m", "...Ki"); integers,
-millicores and bytes, so the comparison never touches floating point.
-*/}}
+{{/* Kubernetes quantities to integer millicores and bytes, for the capacity guard (§12.2). */}}
 {{- define "aber.cpuMillis" -}}
 {{- $v := . | toString -}}
 {{- if hasSuffix "m" $v -}}
@@ -1587,11 +1370,8 @@ millicores and bytes, so the comparison never touches floating point.
 {{- end -}}
 
 {{/*
-The chart's scheduling floor: the sum of the requests it will ask for, as "<millicores> <bytes>".
-Derived from .Values rather than written down, since a floor edited in a second place is wrong,
-and wrong high refuses an install that would have worked. Counted: every continuously running,
-enabled component, times its replicas. Not counted: Jobs and CronJobs, and init containers, since
-a pod's effective request is max(init, sum(containers)).
+The scheduling floor, "<millicores> <bytes>": each running component's requests times its
+replicas, from .Values; no Jobs or init containers (§12.2).
 */}}
 {{- define "aber.requestFloor" -}}
 {{- $cpu := 0 -}}
@@ -1638,20 +1418,10 @@ a pod's effective request is max(init, sum(containers)).
 {{- printf "%d %d" $cpu $mem -}}
 {{- end -}}
 
-{{/*
-Refuses an install onto a cluster that cannot schedule the stack; otherwise helm install reports
-success and the pods sit Pending forever with nothing in any container log. Four things it
-deliberately does not do, each erring towards allowing a tight install: not on upgrade (a running
-stack has proved it fits); nothing when lookup returns nothing (helm template, --dry-run, a
-credential that may not list nodes); no exclusion of tainted nodes (the databases accept
-tolerations); no multiplying the DaemonSet by the node count.
-*/}}
+{{/* Refuses an install onto a cluster that cannot schedule the stack, and errs towards allowing it (§12.2). */}}
 {{- define "aber.validateCapacity" -}}
 {{/*
-  .Release.IsInstall is tested first and preflight is read through default dict: helm upgrade
-  --reuse-values replays the previous revision's stored values, which for a release installed before
-  this guard exists has no preflight key, and reading it directly is a nil-pointer panic at
-  NOTES.txt naming interface{} and nothing about capacity.
+  IsInstall first, and preflight through default dict: stored values may have no preflight (§12.2).
 */}}
 {{- if .Release.IsInstall -}}
 {{- if (.Values.preflight | default dict).capacityCheck -}}
@@ -1687,11 +1457,8 @@ tolerations); no multiplying the DaemonSet by the node count.
 {{- end -}}
 
 {{/*
-The ingress rule for git over SSH on the Gitea pod, shared by the always-on forge policy and the M4
-layer so the two cannot disagree. At the default it emits no from at all rather than ipBlock
-0.0.0.0/0: a rule with no peers matches every source in every CNI, whereas an ipBlock is matched
-against an address, which a CNI resolving node traffic by identity need not do, and covers no
-IPv6; appliance traffic arrives SNAT'd by ServiceLB. (deploy/k8s/README.md, "NetworkPolicies (M4)")
+Git over SSH to the Gitea pod, one rule for the forge policy and the M4 layer; no `from` at the
+default (§12.4).
 */}}
 {{- define "aber.giteaSshIngressRule" -}}
 {{- $cidrs := .Values.networkPolicy.giteaSshAllowedCidrs | default list -}}
@@ -1711,21 +1478,12 @@ IPv6; appliance traffic arrives SNAT'd by ServiceLB. (deploy/k8s/README.md, "Net
 {{- end -}}
 {{- end -}}
 
-{{/*
-The historian's raw retention window, timescaledb.retention.retainFor; an empty value stored by an
-older chart means the 14-day default. Archiving is not consulted: retention.sql's job protects
-unverified chunks while it is on.
-*/}}
+{{/* The historian's raw retention window; empty is 14 days (§12.4). */}}
 {{- define "aber.timescaleRetainFor" -}}
 {{- .Values.timescaledb.retention.retainFor | default "14 days" -}}
 {{- end -}}
 
-{{/*
-The raw hypertable's chunk span: timescaledb.retention.chunkInterval, or derived from
-expectedRowsPerDay as a quarter of the historian's memory limit at 367 bytes a row, in whole hours
-clamped to 1 hour .. 7 days, whole days written as days. Values stored by an older chart have no
-expectedRowsPerDay and keep the 7 days they ran with.
-*/}}
+{{/* The raw hypertable's chunk span: chunkInterval, or derived from expectedRowsPerDay (§12.4). */}}
 {{- define "aber.timescaleChunkInterval" -}}
 {{- $r := .Values.timescaledb.retention -}}
 {{- if $r.chunkInterval -}}
