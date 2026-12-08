@@ -6,6 +6,10 @@ specifications, the testing and release guides, and the security model.
 To install Aber or use it, start in [`help/`](../help/README.md) instead. It holds the install
 guide, the tutorial, the glossary and the dashboard's help.
 
+[`index.yaml`](index.yaml) names every document here and in `help/`, what it covers, and whether
+it is current or a historical record. It is for a tool that retrieves passages to answer a
+question, such as an assistant.
+
 The [architecture overview](architecture.md#repository-map) lists every folder in the repository
 and what each covers. Each component's own README sits beside its code. The
 overview also says [how Aber identifies things](architecture.md#how-aber-identifies-things): the key and
