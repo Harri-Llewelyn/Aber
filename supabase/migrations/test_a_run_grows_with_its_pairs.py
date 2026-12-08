@@ -1,0 +1,223 @@
+# suite:
+#   lanes: db
+#   why: 0378 -- a run looks each pair up in an object keyed by pair, trigger or fingerprint: with many
+#     pairs breaching at once, at the runs that raise, confirm and resolve their alerts and where a
+#     condition holds them back, no statement of the run compares the pairs with each other (auto_explain
+#     counts the rows its filters threw away), and the alerts are raised, confirmed and resolved as before.
+
+"""
+A run grows with its pairs (0378).
+
+    python supabase/migrations/test_a_run_grows_with_its_pairs.py
+
+Requires a migrated Supabase database (54322 by default; `npm run test:db` starts a throwaway one).
+The db lane has no historian, so a local table stands in for the foreign telemetry_latest inside the
+transaction, as the evaluator's suite does. Every test rolls back.
+
+The work is counted, not timed. auto_explain, which the database image preloads, gives every statement
+of a run its plan with the rows it threw away: by a join filter, and by a filter in a node run once for
+each row of another. A statement that compares every pair with every other throws away about the pairs
+squared; one that looks each pair up throws away none, or a few rows of a small table for each. Between
+runs the pairs' states are analysed, as autovacuum would in the minute between, so the planner knows
+them as a site's does: the run's instant, which no statistic has seen, is estimated at a row.
+
+What is held here:
+
+  * The work. At the run that raises the pairs' alerts, the run that confirms them and the run that
+    resolves them, every statement of the run together throws away fewer than ten rows for each pair.
+    So does a run where a condition holds every pair back.
+  * The verdicts. Each pair's alert fires at the first run, is confirmed by the next and resolves at the
+    one that finds it well, and a pair a condition holds back waits, pending, with no alert.
+"""
+import collections
+import json
+import os
+import unittest
+from datetime import timedelta
+
+import psycopg2
+from psycopg2.extras import Json
+
+DB_HOST = os.getenv("SUPABASE_DB_HOST", os.getenv("DB_HOST", "localhost"))
+DB_PORT = os.getenv("SUPABASE_DB_PORT", "54322")
+DB_NAME = os.getenv("SUPABASE_DB_NAME", "postgres")
+DB_USER = os.getenv("SUPABASE_DB_USER", "postgres")
+DB_PASSWORD = os.getenv("SUPABASE_DB_PASSWORD", os.getenv("DB_PASSWORD", "postgres"))
+
+MANAGER_ID = "a0d17378-0000-4000-8000-0000000378a2"
+SWITCH = "security.require_mfa_for_managers"
+METRIC = "Test_0378/Spindle_Temperature"
+# Pairs enough that the pairs squared is far from the pairs: 300 squared is 90,000.
+PAIRS = 300
+# What a run may throw away for each pair it reads: a few rows of a small table, such as the types.
+PER_PAIR = 10
+
+# A condition type that passes no pair, so every pair due to fire is held back.
+NEVER_TYPE = """
+CREATE FUNCTION public.test_never_condition_parse(p_item jsonb, p_path text, p_context jsonb) RETURNS jsonb
+    LANGUAGE sql STABLE SET search_path TO 'public' AS $$
+  SELECT jsonb_build_object('reasons', '[]'::jsonb, 'rows', jsonb_build_array(jsonb_build_object('settings', '{}'::jsonb)));
+$$;
+CREATE FUNCTION public.test_never_condition_check(p_pairs jsonb, p_at timestamp with time zone)
+RETURNS TABLE (condition_id uuid, trigger_id uuid, entity_id uuid, metric_name text)
+    LANGUAGE sql STABLE SET search_path TO 'public' AS $$
+  SELECT p.condition_id, p.trigger_id, p.entity_id, p.metric_name
+    FROM jsonb_to_recordset(p_pairs) AS p(condition_id uuid, trigger_id uuid, entity_id uuid, metric_name text)
+   WHERE p_at IS NULL;
+$$;
+REVOKE ALL ON FUNCTION public.test_never_condition_parse(jsonb, text, jsonb) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.test_never_condition_check(jsonb, timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+SELECT public.register_automation_type('test_never', 'conditions', p_keys => ARRAY['condition'],
+  p_parse => 'test_never_condition_parse', p_check => 'test_never_condition_check');
+"""
+
+
+def get_connection():
+    conn = psycopg2.connect(host=DB_HOST, port=DB_PORT, dbname=DB_NAME, user=DB_USER, password=DB_PASSWORD)
+    conn.autocommit = False
+    return conn
+
+
+def removed_by_filters(node):
+    """
+    The rows a plan compared and threw away, over every loop of every node: what its join filters
+    removed, and what a filter removed in a node run more than once, the inner side of a loop.
+    """
+    loops = max(node.get("Actual Loops", 1), 1)
+    own = node.get("Rows Removed by Join Filter", 0) * loops
+    if loops > 1:
+        own += node.get("Rows Removed by Filter", 0) * loops
+    return own + sum(removed_by_filters(child) for child in node.get("Plans", []))
+
+
+class ManyPairs(unittest.TestCase):
+    def setUp(self):
+        self.conn = get_connection()
+        # Every plan of a run arrives as a notice; a deque keeps them all, where a list keeps 50.
+        self.conn.notices = collections.deque()
+        self.cur = self.conn.cursor()
+        self.cur.execute("SELECT to_regprocedure('public.automation_hold(jsonb, jsonb, interval)') IS NOT NULL,"
+                         "       current_setting('auto_explain.log_min_duration', true) IS NOT NULL;")
+        held, explained = self.cur.fetchone()
+        if not held:
+            self.skipTest("0364 is not applied to this database")
+        if not explained:
+            self.skipTest("auto_explain is not loaded in this database, so a run's work cannot be counted")
+        # The evaluator's lock, so pg_cron's run does nothing while this transaction runs its own.
+        self.cur.execute("SET LOCAL lock_timeout = '30s';"
+                         "SELECT pg_advisory_xact_lock(hashtextextended('evaluate_automations', 0));"
+                         "SET LOCAL lock_timeout = 0;")
+        self.cur.execute("INSERT INTO auth.users (id, email, encrypted_password, created_at)"
+                         " VALUES (%s, '78a2@pairs.test', 'not-a-real-hash', now()) ON CONFLICT (id) DO NOTHING;", (MANAGER_ID,))
+        self.cur.execute("INSERT INTO public.user_roles (user_id, role_id)"
+                         " SELECT %s, id FROM public.roles WHERE name = 'Shopfloor_Manager' ON CONFLICT DO NOTHING;", (MANAGER_ID,))
+        self.cur.execute("UPDATE public.system_settings SET value = 'false'::jsonb WHERE key = %s;", (SWITCH,))
+        self.cur.execute("INSERT INTO public.metric_catalog (name, datatype) VALUES (%s, 10);", (METRIC,))
+        self.cur.execute("INSERT INTO public.areas (name) VALUES ('Test_0378_Machining') RETURNING id;")
+        area = self.cur.fetchone()[0]
+        self.cur.execute("INSERT INTO public.cells (name, area_id) VALUES ('Test_0378_Cell', %s) RETURNING id;", (area,))
+        cell = self.cur.fetchone()[0]
+        # Each id differs in its first block: a device's sparkplug_id is its uuid's first 21 hex characters.
+        self.cur.execute("INSERT INTO public.devices (id, name, cell_id, location_scope)"
+                         " SELECT (lpad(to_hex(n), 8, '0') || '-0378-4000-8000-000000000378')::uuid,"
+                         "        format('Test_0378_%%s', lpad(n::text, 4, '0')), %s, 'cell'"
+                         "   FROM generate_series(1, %s) n RETURNING id::text;", (cell, PAIRS))
+        self.devices = sorted(r[0] for r in self.cur.fetchall())
+        self.cur.execute("DROP FOREIGN TABLE timescale.telemetry_latest CASCADE;"
+                         "CREATE TABLE timescale.telemetry_latest ("
+                         ' "time" timestamptz NOT NULL, asset_id text NOT NULL, metric_name text NOT NULL,'
+                         " val_double double precision, val_string text, val_bool boolean);")
+        self.cur.execute("SELECT date_trunc('minute', now()) - interval '1 hour';")
+        self.t0 = self.cur.fetchone()[0]
+
+    def tearDown(self):
+        self.conn.rollback()
+        self.conn.close()
+
+    def owner(self):
+        self.cur.execute("RESET ROLE;")
+        self.cur.execute("SELECT set_config('request.jwt.claims', '', true);")
+
+    def apply(self, conditions=()):
+        self.cur.execute("SELECT set_config('request.jwt.claims', %s, true);",
+                         (json.dumps({"sub": MANAGER_ID, "role": "authenticated", "aal": "aal1"}),))
+        self.cur.execute("SET LOCAL ROLE authenticated;")
+        document = [{"id": "many", "alias": "Spindle hot", "conditions": list(conditions),
+                     "triggers": [{"trigger": "threshold", "device": self.devices, "metric": METRIC, "above": 80}],
+                     "actions": [{"action": "alert", "severity": "warning"}]}]
+        self.cur.execute("SELECT public.apply_automations(%s::jsonb, false);", (Json(document),))
+        results = self.cur.fetchone()[0]
+        self.owner()
+        self.assertEqual([r["status"] for r in results], ["new"], results)
+
+    def readings(self, value, seconds):
+        """Every device's newest reading, at an instant relative to t0."""
+        self.owner()
+        self.cur.execute("DELETE FROM timescale.telemetry_latest;"
+                         "INSERT INTO timescale.telemetry_latest (\"time\", asset_id, metric_name, val_double)"
+                         " SELECT %s, d.sparkplug_id, %s, %s FROM public.devices d WHERE d.id::text = ANY (%s);",
+                         (self.at(seconds), METRIC, value, self.devices))
+
+    def at(self, seconds):
+        return self.t0 + timedelta(seconds=seconds)
+
+    def evaluate(self, seconds):
+        """One run, and the rows its join filters removed. Its states are analysed after, as a site's are."""
+        self.owner()
+        self.cur.execute("SET LOCAL auto_explain.log_min_duration = 0;"
+                         "SET LOCAL auto_explain.log_nested_statements = on;"
+                         "SET LOCAL auto_explain.log_analyze = on;"
+                         "SET LOCAL auto_explain.log_timing = off;"
+                         "SET LOCAL auto_explain.log_format = json;"
+                         "SET LOCAL auto_explain.log_level = notice;")
+        self.conn.notices.clear()
+        self.cur.execute("SELECT public.evaluate_automations(%s);", (self.at(seconds),))
+        read = self.cur.fetchone()[0]
+        self.cur.execute("SET LOCAL auto_explain.log_min_duration = -1;")
+        plans = [json.loads(n.split("plan:", 1)[1]) for n in self.conn.notices if "plan:" in n]
+        self.assertTrue(plans, "auto_explain gave no plan of the run")
+        self.cur.execute("ANALYZE public.automation_trigger_states; ANALYZE public.platform_alerts;")
+        return read, sum(removed_by_filters(p["Plan"]) for p in plans)
+
+    def statuses(self):
+        self.owner()
+        self.cur.execute("SELECT a.status, a.last_confirmed_at, count(*) FROM public.platform_alerts a"
+                         "  JOIN public.automation_triggers t ON a.fingerprint LIKE 'condition:' || t.id::text || ':%%'"
+                         " GROUP BY 1, 2 ORDER BY 1, 2;")
+        return self.cur.fetchall()
+
+    def test_many_pairs_raise_confirm_and_resolve_without_comparing_each_with_each(self):
+        self.apply()
+        self.readings(50, -30)
+        self.assertEqual(self.evaluate(0)[0], PAIRS)
+        self.readings(90, 30)
+        read, removed = self.evaluate(60)
+        self.assertEqual(read, PAIRS)
+        self.assertEqual(self.statuses(), [("firing", self.at(60), PAIRS)])
+        self.assertLess(removed, PAIRS * PER_PAIR, "the run that raises compares the pairs with each other")
+        read, removed = self.evaluate(120)
+        self.assertEqual(self.statuses(), [("firing", self.at(120), PAIRS)])
+        self.assertLess(removed, PAIRS * PER_PAIR, "the run that confirms compares the pairs with each other")
+        self.readings(50, 150)
+        read, removed = self.evaluate(180)
+        self.assertEqual(self.statuses(), [("resolved", self.at(120), PAIRS)])
+        self.assertLess(removed, PAIRS * PER_PAIR, "the run that resolves compares the pairs with each other")
+        self.cur.execute("SELECT count(*) FROM public.automation_trigger_states"
+                         " WHERE pending_since IS NULL AND firing_since IS NULL AND NOT breached;")
+        self.assertEqual(self.cur.fetchone()[0], PAIRS)
+
+    def test_pairs_a_condition_holds_back_wait_without_comparing_each_with_each(self):
+        self.cur.execute(NEVER_TYPE)
+        self.apply(conditions=[{"condition": "test_never"}])
+        self.readings(50, -30)
+        self.evaluate(0)
+        self.readings(90, 30)
+        read, removed = self.evaluate(60)
+        self.assertEqual(self.statuses(), [])
+        self.assertLess(removed, PAIRS * PER_PAIR, "the run that holds pairs back compares them with each other")
+        self.cur.execute("SELECT pending_since, firing_since, count(*) FROM public.automation_trigger_states GROUP BY 1, 2;")
+        self.assertEqual(self.cur.fetchall(), [(self.at(60), None, PAIRS)], "each waits, pending since the breach began")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
