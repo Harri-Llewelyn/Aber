@@ -286,5 +286,10 @@ describe("the Approvals drawer's change table", () => {
     expect(declared('.proposal-diff-table :is(th, td)', 'overflow-wrap')).toBe('anywhere')
     expect(declared('.proposal-diff-table :is(th, td)', 'vertical-align')).toBe('top')
     expect(declared('.proposal-diff-table :is(th, td)', 'padding')).toBe('6px 12px')
+    // The two tables' rows are one size, names and values alike, under the same 11px headings.
+    expect(declared('.proposal-diff-table td', 'font-size')).toBe('12px')
+    expect(declared('.trail-diff-table td', 'font-size')).toBe('12px')
+    expect(declared('.trail-diff-table tbody th', 'font-size')).toBe('12px')
+    expect(declared('.proposal-diff-table thead th', 'font-size')).toBe(declared('.trail-diff-table thead th', 'font-size'))
   })
 })

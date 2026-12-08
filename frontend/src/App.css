@@ -7860,7 +7860,6 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
   width: 100%;
   margin-top: 8px;
   border-collapse: collapse;
-  font-size: 11px;
   /* Fixed, so the columns are decided by the rule below rather than by whichever row holds the
      longest UUID. */
   table-layout: fixed;
@@ -7934,13 +7933,16 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
    lands on. */
 .trail-diff-table tbody th {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
 }
 
+/* The rows are 12px, names and values alike, as the Approvals drawer's change table's are. The
+   global `th` and `td` rules set their own sizes, so each cell says it rather than the table. */
 .trail-diff-table td {
   font-family: var(--font-mono);
+  font-size: 12px;
   color: var(--text-primary);
 }
 
@@ -7960,9 +7962,10 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
 
 /* ===== Approvals: the change table in the drawer (ApprovalsTab.jsx, DiffTable) =====
    Its sibling's grid: the columns in equal thirds (Field, Now or Before, Proposed or After), or the
-   field 130px beside its one value; the same padding, dividers and muted field name; and a long value
-   (a URL, an id) wraps anywhere rather than spill past its cell. Its values are names and pictures,
-   not stored text, so they are not mono, and Now is not struck through: it is still true. */
+   field 130px beside its one value; the same padding, dividers, 12px rows and muted field name;
+   and a long value (a URL, an id) wraps anywhere rather than spill past its cell. Its values are
+   names and pictures, not stored text, so they are not mono, and Now is not struck through: it is
+   still true. */
 .proposal-diff-table td { font-size: 12px; }
 .proposal-diff-table :is(th, td) {
   vertical-align: top;
