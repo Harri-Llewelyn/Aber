@@ -45,6 +45,7 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
   const [vdaVocabulary, setVdaVocabulary] = useState([])
   const [templateElements, setTemplateElements] = useState([])
   const [siteTemplates, setSiteTemplates] = useState([])
+  const [templateReleases, setTemplateReleases] = useState([])
   const [schemas, setSchemas] = useState([])
   const [addingTemplate, setAddingTemplate] = useState(false)
   const [removingTemplate, setRemovingTemplate] = useState(null)
@@ -67,9 +68,10 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
       // rather than blanking the reference; so are the site's templates and the schema versions.
       api.get('/api/v1/metric-catalog').catch(() => []),
       api.get('/api/v1/site-templates').catch(() => []),
-      api.get('/api/v1/schemas').catch(() => [])
+      api.get('/api/v1/schemas').catch(() => []),
+      api.get('/api/v1/site-template-releases').catch(() => [])
     ])
-      .then(([mt, iso, opcua, s223, qudt, vda, templates, cat, site, versions]) => {
+      .then(([mt, iso, opcua, s223, qudt, vda, templates, cat, site, versions, releases]) => {
         if (cancelled) return
         setVocabulary(mt || [])
         setIsoVocabulary(iso || [])
@@ -80,6 +82,7 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
         setTemplateElements(templates || [])
         setSiteTemplates(site || [])
         setSchemas(versions || [])
+        setTemplateReleases(releases || [])
         setCatalog(cat || [])
         setLoading(false)
       })
@@ -96,8 +99,10 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
   const canOpenPeople = useAccessControl(userRole).people
   // After an add or a removal, which has toasted already: a read that fails leaves the list as it was.
   const reloadTemplates = useCallback(() => Promise.all([
-    api.get('/api/v1/idta-template-elements'), api.get('/api/v1/site-templates')
-  ]).then(([templates, site]) => { setTemplateElements(templates || []); setSiteTemplates(site || []) }, () => {}), [])
+    api.get('/api/v1/idta-template-elements'), api.get('/api/v1/site-templates'), api.get('/api/v1/site-template-releases')
+  ]).then(([templates, site, releases]) => {
+    setTemplateElements(templates || []); setSiteTemplates(site || []); setTemplateReleases(releases || [])
+  }, () => {}), [])
   // The versions built from a template the site added keep it. A copy a later release set aside is no
   // version's template: the seeded one is.
   const setAside = (template) => templateElements.some(e => e.template_id === template.template_id && !e.site_template_id)
@@ -175,6 +180,8 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
             idtaTemplateTab({
               elements: templateElements,
               siteTemplates,
+              releases: templateReleases,
+              schemas,
               onNotify: showToast,
               deniedTitle: canUse ? null : requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE),
               canManage: canUse,
@@ -195,6 +202,7 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
         <AddTemplateModal
           elements={templateElements}
           siteTemplates={siteTemplates}
+          releases={templateReleases}
           showToast={showToast}
           onAdded={() => { setAddingTemplate(false); reloadTemplates() }}
           onClose={() => setAddingTemplate(false)}
@@ -229,8 +237,9 @@ export function VocabularyTab({ onUseEntry, hasPermission, showToast, userRole =
           subject={`${removingTemplate.name} ${removingTemplate.version}`}
           icon={<IconTrash size={18} />}
           message={<>
-            This removes <strong>{removingTemplate.name} {removingTemplate.version}</strong> and its elements from
-            this site. {setAside(removingTemplate)
+            This removes <strong>{removingTemplate.name} {removingTemplate.version}</strong>
+            {templateReleases.some(r => r.template_id === removingTemplate.template_id)
+              ? ', its elements and its earlier releases' : ' and its elements'} from this site. {setAside(removingTemplate)
               ? 'Aber seeds a template with its id, so nothing uses this copy.'
               : 'No schema version is built from it.'} It can be added again from its file.
           </>}

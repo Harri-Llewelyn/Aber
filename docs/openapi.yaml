@@ -52,8 +52,8 @@ info:
     `idta_submodel_templates`, `idta_template_elements`) and the `concept_definitions` and
     `concept_sources` views over them are `SELECT`-only for `authenticated`; `anon` is revoked. So are a
     site's own vocabularies and templates (`site_vocabularies`, `site_vocabulary_concepts`,
-    `site_templates`, `site_template_elements`) and `template_elements`, which an Administrator
-    changes only through their functions.
+    `site_templates`, `site_template_elements`, `site_template_releases`) and `template_elements`, which an
+    Administrator changes only through their functions.
 
     ### PostgREST conventions
 
@@ -4399,6 +4399,27 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/SiteTemplateElement' } }
         '401': { description: 'Not authenticated; `anon` is revoked.' }
 
+  /rest/v1/site_template_releases:
+    get:
+      tags: [Registry]
+      summary: Read the earlier releases of the submodel templates a site added
+      description: |
+        One row for each release of a site's template that a later one replaced (`0371`): `SiteTemplate`'s
+        columns, when it was replaced, and its elements as the template held them, in its order. A schema
+        version built from one names it in `template_version`. Every signed-in role reads it; the table has no
+        write policy, and `add_site_template()` is its only writer. Removing the template removes them.
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+        - { name: template_id, in: query, schema: { type: string }, description: 'e.g. `eq.https://example.com/templates/Robot/1/0`' }
+      responses:
+        '200':
+          description: The earlier releases.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SiteTemplateRelease' } }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
   /rest/v1/rpc/add_site_template:
     post:
       tags: [Registry]
@@ -4412,10 +4433,16 @@ paths:
         not store: an unknown key, text with a space at either end or over its limit, an id that is not an
         IRI, an element out of its place in the template or before its parent, a semantic id whose shape is
         not its declared type, a rule of the table an element breaks (named), no element or more than 5,000.
-        The message names up to five elements. **An id Aber seeds, or one the site already added, is refused
-        (`23505`)**, naming the release that holds it.
+        The message names up to five elements. **An id Aber seeds is refused (`23505`)**, naming the release
+        that holds it.
 
-        **Writes one `SITE_TEMPLATE_ADDED` row in the Audit Trail**, in the asset lane under `site_templates`.
+        **A template the site added takes a later release** (`0371`), under the same id: the release it was at
+        goes to `/rest/v1/site_template_releases` with its elements, and a schema version built from it keeps
+        it. A release the site holds already, or one whose numbers come before the one the template is at, is
+        refused (`23505`), saying which.
+
+        **Writes one `SITE_TEMPLATE_ADDED` row in the Audit Trail**, in the asset lane under `site_templates`,
+        with the release a later one follows in `revises`.
       requestBody:
         content:
           application/json:
@@ -4449,18 +4476,20 @@ paths:
                   id: { type: string, format: uuid }
                   template_id: { type: string }
                   elements: { type: integer, description: 'How many were stored.' }
+                  revises: { type: string, description: 'The release a later one replaced. Absent for a template the site did not hold.' }
         '400': { description: 'A description or an element the database would not store (`22023`).' }
         '401': { description: 'Not authenticated; `anon` may not call it.' }
         '403': { description: 'Not an Administrator, or no second factor while it is required (`42501`).' }
-        '409': { description: 'Aber seeds the template, or the site already added it (`23505`).' }
+        '409': { description: 'Aber seeds the template, the site holds that release, or it comes before the one the template is at (`23505`).' }
 
   /rest/v1/rpc/remove_site_template:
     post:
       tags: [Registry]
       summary: Remove a submodel template the site added
       description: |
-        Removes the template and its elements (`0353`). **A template a schema version is built from is not
-        removed (`23503`)**: the message names each version, whatever its status. A site's copy of an id the
+        Removes the template, its elements and its earlier releases (`0353`, `0371`). **A template a schema
+        version is built from is not removed (`23503`)**: the message names each version, whatever its status,
+        and the earlier release it is built from where it is one. A site's copy of an id the
         seed holds is no version's template, so it is removed. An Administrator behind the second factor only
         (`42501`). An id that is not held is `404`, code `P0002`. Writes one `SITE_TEMPLATE_REMOVED` row.
         `SECURITY DEFINER`.
@@ -10165,6 +10194,27 @@ components:
         sha256: { type: string, description: 'The file''s SHA-256, lowercase hex.' }
         added_by: { type: string, format: uuid, nullable: true }
         added_at: { type: string, format: date-time }
+
+    SiteTemplateRelease:
+      type: object
+      readOnly: true
+      description: 'An earlier release of a template the site added, which a later one replaced (`0371`).'
+      properties:
+        id: { type: string, format: uuid }
+        template_id: { type: string, maxLength: 2000 }
+        name: { type: string, maxLength: 200 }
+        number: { type: string, nullable: true, maxLength: 100 }
+        version: { type: string, maxLength: 100, example: '1.1.1', description: 'Unique for its template.' }
+        source_format: { type: string, enum: [aasx, aas-json, aas-xml] }
+        sha256: { type: string, description: 'The file''s SHA-256, lowercase hex.' }
+        added_by: { type: string, format: uuid, nullable: true }
+        added_at: { type: string, format: date-time }
+        replaced_at: { type: string, format: date-time }
+        elements:
+          type: array
+          minItems: 1
+          description: 'Its elements as the template held them, in its order.'
+          items: { $ref: '#/components/schemas/SiteTemplateElement' }
 
     SiteTemplateElement:
       type: object

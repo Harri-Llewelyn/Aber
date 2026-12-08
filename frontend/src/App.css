@@ -2886,6 +2886,8 @@ main:focus { outline: none; }
 .schema-editor-fields > * { min-width: 0; }
 /* A template's name and IDTA number are long: its field takes the row, where it stands alone at every width. */
 .schema-editor-fields > .schema-editor-template { grid-column: 1 / -1; }
+/* A draft built from an earlier release of its template: the box that moves it to the release the template is at. */
+.schema-editor-release { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; }
 .schema-editor-metrics { display: flex; flex-direction: column; }
 .modal-body-fill > .schema-editor-metrics { min-height: 210px; }
 
@@ -9367,6 +9369,24 @@ ol.gateway-steps {
   margin: 0 0 8px;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* A template's releases and the schema versions built from each, as chips: a release to a line, its name in the
+   first column (wrapping past 40%, as a replaced release's date is long) and its chips wrapping in the second.
+   Stacked where the elements stack, as the card is narrow there with the sidebar open. */
+.template-releases {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: 6px 16px;
+  align-items: baseline;
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.template-releases dt { color: var(--text-muted); }
+.template-releases dd { margin: 0; min-width: 0; }
+@media (max-width: 800px) {
+  .template-releases { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .template-releases dd { margin-bottom: 6px; }
 }
 
 .template-elements { margin: 0; padding: 0; list-style: none; }

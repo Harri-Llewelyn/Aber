@@ -22,6 +22,8 @@ export const areaUrl = (id, archived = false) => pageUrl('areas', { search: id, 
 export const schemaUrl = (uuid) => pageUrl('schemas', { search: uuid })
 /** The Schemas page listing every version that models a metric or names a derived one, superseded ones too. */
 export const schemasUsingMetricUrl = (name) => pageUrl('schemas', { metric: [name], status: 'all' })
+/** The Schemas page listing every version built from a submodel template, by its id, superseded ones too. */
+export const schemasBuiltFromTemplateUrl = (templateId) => pageUrl('schemas', { search: templateId, status: 'all' })
 
 /** Build Schema from Template on the Schemas page, with one template chosen, by its id. */
 export const schemaFromTemplateUrl = (templateId) => pageUrl('schemas', { template: templateId })

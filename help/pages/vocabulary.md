@@ -117,9 +117,13 @@ Add a template IDTA published after this release, or one of your own. Only an Ad
 5. Press **Add Template**.
 
 - **It is read as Aber reads its own templates.** A file Aber cannot read is refused, and the message names the element it stopped at. The texts IEC CDD and ECLASS wrote are left out, and the ids stay.
-- **A template is added once.** One Aber comes with is refused, and so is one your site added already. To take a later release of one you added, remove it first.
+- **A template Aber comes with is refused.** So is a release of your site's template that your site holds already, and one whose version comes before the release it is at.
+- **A later release of a template your site added is added the same way,** from its file. The dialog says which release it follows. It takes the place of the one before, under the same id, and the one before is kept:
+  - A schema version built from the earlier release keeps it: its metrics, the checks the editor shows and its export do not change. So does a new version made from it with **Create Version**.
+  - A new schema is built from the later release. A draft built from the earlier release offers **Build it from**, with the later release's version, under its **Template** field. A draft saved with other metrics or another template is built from the later release too. The editor says so before it is saved.
+- **Each template lists the schema versions built from it,** as links to them. One with an earlier release lists each release, newest first, with the versions built from it. **and N more** opens the rest on the Schemas page.
 - **Your site's templates are listed after the others, marked "added here".** Open one to see who added it, and when.
-- **Remove Template** is inside an added template's section. A template that a schema version is built from stays. The dialog names each version, a link to it on the Schemas page.
+- **Remove Template** is inside an added template's section. It removes the earlier releases too. A template that a schema version is built from stays, whichever release the version is built from. The dialog names each version, a link to it on the Schemas page.
 - **"Set aside"** marks a template your site added that a later release of Aber now comes with. Aber's copy is the one used, so nothing uses yours. Remove it.
 - **Adding and removing are in the Audit Trail,** with who did it.
 

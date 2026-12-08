@@ -4105,6 +4105,17 @@ const apiMethods = {
       return data || [];
     }
 
+    if (path.startsWith('/api/v1/site-template-releases')) {
+      // The earlier releases of the site's templates (0371), each with its elements as the template held them:
+      // what a schema version built from one reads its checks from. Every signed-in role reads them.
+      const { data, error } = await supabase
+        .from('site_template_releases')
+        .select('*')
+        .order('added_at', { ascending: true });
+      if (error) throw error;
+      return data || [];
+    }
+
     if (path.startsWith('/api/v1/idta-template-elements')) {
       // Every element of every template Aber holds (template_elements, 0353): the ones generated from IDTA's
       // submodel templates (0320, CC BY 4.0), then the ones the site added, each with `site_template_id`.
@@ -4221,6 +4232,8 @@ const apiMethods = {
         // The submodel template it is built from, and the element each metric fills (0342), or null.
         template_id: s.template_id ?? null,
         template_elements: s.template_elements ?? null,
+        // The release of a site's template it is built from (0371), or null.
+        template_version: s.template_version ?? null,
         semantic_id: s.semantic_id ?? null,
         semantic_id_type: s.semantic_id_type ?? null,
         // Defaulted here as well as in the column, so a client against a database that has not
@@ -4905,6 +4918,9 @@ const apiMethods = {
       // A draft moved to another template, or to none: trg_schemas_template (0342) works out the element
       // each metric fills again, or clears them.
       if ('template_id' in body) patch.template_id = body.template_id || null;
+      // A draft moved to the release its template is at: any other release than its own is replaced by that
+      // one, and the elements worked out again (0371).
+      if ('template_version' in body) patch.template_version = body.template_version;
 
       const { data, error } = await supabase.from('schemas').update(patch).eq('id', id).select();
       if (error) throw error;
