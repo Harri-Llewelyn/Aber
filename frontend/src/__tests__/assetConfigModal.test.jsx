@@ -70,13 +70,13 @@ const widthOf = (col) => {
 const colWidths = () => [...table().querySelectorAll('colgroup col')].map(widthOf)
 
 describe('Configuration Parameters modal width', () => {
-  it('is the wide step, like the other dialog holding a table', async () => {
+  it('is the window step, like the other dialogs whose point is a table', async () => {
     await show()
 
     const modal = document.querySelector('.modal')
-    expect(modal.className).toMatch(/\bmodal-wide\b/)
-    // And not still carrying the step it outgrew.
-    expect(modal.className).not.toMatch(/\bmodal-lg\b/)
+    expect(modal.className).toMatch(/\bmodal-window\b/)
+    // And not still carrying the steps it outgrew.
+    expect(modal.className).not.toMatch(/\bmodal-(?:lg|wide)\b/)
   })
 
   it('sets no width of its own, so it stays on the scale', async () => {
@@ -91,10 +91,10 @@ describe('Configuration Parameters modal width', () => {
     expect(base).toMatch(/max-height:\s*calc\(100vh - 48px\)/)
     // The body scrolls, not the dialog, so the header and footer stay in view.
     expect(base).not.toMatch(/overflow/)
-    // The wide step must not redeclare either and quietly drop them.
-    const wide = APP_CSS.match(/\n\.modal-wide \{([^}]*)\}/)[1]
-    expect(wide).not.toMatch(/max-height/)
-    expect(wide).not.toMatch(/overflow-y/)
+    // The window step must not redeclare either and quietly drop them.
+    const step = APP_CSS.match(/\n\.modal-window \{([^}]*)\}/)[1]
+    expect(step).not.toMatch(/max-height/)
+    expect(step).not.toMatch(/overflow-y/)
   })
 })
 

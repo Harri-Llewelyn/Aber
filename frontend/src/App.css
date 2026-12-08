@@ -3005,10 +3005,15 @@ main:focus { outline: none; }
    Metric, which build a metric's name from a row of short fields. */
 .modal-xl { max-width: 720px; }
 
-/* A table, or content that needs a table's width: a device's configuration parameters, the token
-   inventory, Play back capture's device map, the schema editor's metric list, the derived metrics'
-   YAML editor, and Keyboard shortcuts' groups two to a row. */
+/* A table, or content that needs a table's width: the token inventory, Play back capture's device
+   map, the schema editor's metric list, the derived metrics' YAML editor, and Keyboard shortcuts'
+   groups two to a row. */
 .modal-wide { max-width: 900px; }
+
+/* A table whose columns need the room: the window less the page's gutter (`.modal`'s width), with
+   no maximum, and as tall as its content up to `.modal`'s height cap. The Delivery Log, Try Against
+   History, a device's Configuration Parameters, and a drawer's table opened by its Expand button. */
+.modal-window { max-width: none; }
 
 /* The window less a margin, in height as well: for a view that is the dialog's whole point, an
    area's plan or a device's 3D model. Used with `fill`, so the viewer takes what the header leaves.
@@ -5331,6 +5336,17 @@ td > .chip-link { width: fit-content; }
 /* On the Site Map card, the space under the header: it takes the card's spare height, and the
    plan's auto margins centre the plan in it, as they did in the card. */
 .expand-frame-fill { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+
+/* On a drawer's table (the Audit Trail's Changed properties, the Approvals drawer's change table),
+   the button ends the section's heading row: the table's own corner is its last heading, which a
+   narrow drawer's column fills. The same ground and border as in a corner, so it reads as one button. */
+.expand-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.expand-heading-row > .context-panel-section-label { min-width: 0; margin-bottom: 0; }
+.btn-icon.expand-heading {
+  flex: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
 
 /* In the Areas and Cells panels, the card the preview and its button share. The card draws the
    frame the plan drew, across the panel's width, and the plan is centred on it. */
@@ -7941,6 +7957,28 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
   font-style: italic;
   font-family: inherit;
 }
+
+/* ===== Approvals: the change table in the drawer (ApprovalsTab.jsx, DiffTable) =====
+   Its sibling's grid: the columns in equal thirds (Field, Now or Before, Proposed or After), or the
+   field 130px beside its one value; the same padding, dividers and muted field name; and a long value
+   (a URL, an id) wraps anywhere rather than spill past its cell. Its values are names and pictures,
+   not stored text, so they are not mono, and Now is not struck through: it is still true. */
+.proposal-diff-table td { font-size: 12px; }
+.proposal-diff-table :is(th, td) {
+  vertical-align: top;
+  padding: 6px 12px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.proposal-diff-table :is(th, td):first-child { padding-left: 0; }
+.proposal-diff-table :is(th, td):last-child { padding-right: 0; }
+.proposal-diff-table thead th { font-size: 11px; letter-spacing: 0.7px; }
+.proposal-diff-table :is(th, td):nth-child(1) { width: 33.34%; }
+.proposal-diff-table :is(th, td):nth-child(2) { width: 33.33%; }
+.proposal-diff-table tbody td:not(:last-child) { border-right: 1px solid var(--border); }
+.proposal-diff-table tbody td:first-child { font-weight: 600; color: var(--text-muted); }
+.proposal-diff-onesided :is(th, td):nth-child(1) { width: 130px; }
+.proposal-diff-onesided :is(th, td):nth-child(2) { width: auto; }
 
 /* ===== Audit Trail: the raw payload accordion ===== */
 .trail-raw { margin-top: 4px; }

@@ -505,7 +505,8 @@ window and is not needed any more.
 
 **A dialog keeps a margin from the window's edge** at every width: the page's `--gutter`, the same
 on both sides. A step wider than the window narrows to the window less that margin, so at 600 wide
-the `wide` step is 576px. `full` sets its own margin.
+the `wide` step is 576px. `window` is that width at every window size, with no maximum: 1896px at
+1920 wide. `full` sets its own margin.
 
 **A table in the body keeps its header row in view** while its rows scroll, with its sort buttons.
 `.modal-body thead tr` is sticky at the top of the body, so every dialog with a table gets it: the
@@ -581,7 +582,10 @@ draft and of a read-only version, so a person meets one form. Drift check 592 ho
 `Modal`'s `size` is a step of one scale in `App.css`, named by what earns it: `sm` 400px for a
 question with no field, the default 480px for stacked form fields, `md` 560px for a form with a list
 in it, `lg` 640px for content rather than input, `xl` 720px for two columns of fields, and `wide`
-900px for a table. `full` is the window, for a viewer. A form is never `sm`. A dialog with steps
+900px for a table. `window` is the window less the gutter, with no maximum and as tall as its
+content, for a table whose columns need the room: the Delivery Log, Try Against History, a device's
+Configuration Parameters and a drawer's table expanded. `full` is the window, for a viewer. A form
+is never `sm`. A dialog with steps
 keeps its widest step from first to last, so one that ends by showing a secret is `lg` throughout.
 Sibling dialogs share a step: an asset's create and edit forms are all `md`, both Add Metric dialogs
 are `xl`, and the dialogs that build a schema and show a version are `wide`. Drift check 530 holds the
@@ -892,6 +896,26 @@ its drawer ([A device's 3D model opens on request](#a-devices-3d-model-opens-on-
   page's legend is repeated in the dialog's header. The dialog is rendered outside the grid and the
   cards, whose click and `--pin-size` are not its own. The Areas and Cells dialogs draw the
   preview's marks (`previewPins` in `AreaPlanPreview.jsx`) at full size.
+
+### A drawer's table opens expanded
+
+A drawer is at most 560px, so a table in it wraps a long value over many lines. Two have the same
+Expand button as a plan, with the hover text **Expand table** (`ExpandButton`'s `tip`): the Audit
+Trail's change (**Changed properties**, **Initial properties** and the rest, `EventDiff`) and the
+Approvals drawer's (**What would change**, **What changed**, **What was proposed**, `ProposalDiff`).
+
+- **It opens the same table** in `Modal` at size `window`, the window less the page's gutter. The
+  drawer's element (`EventDiff`) or component (`DiffTable`) is drawn again, never a copy. The dialog
+  is a viewer: its title is the section's heading in Title Case, the record is its `subject`, its
+  icon is the button's, and it has Close and closes on the backdrop.
+- **The button ends the section's heading row** (`.expand-heading-row`, `corner={false}`), not the
+  table's corner. A table's corner is its last column's heading, and in a 320px drawer that heading
+  fills its third of the table. The accessible name says which table: "Expand table: Changed
+  properties". It is drawn only while there is a table.
+- **The two tables read alike.** The Approvals table (`.proposal-diff-table`) takes the Audit Trail's
+  grid: equal thirds, or the field 130px beside one value, its padding and dividers, the field name
+  muted, and a long value wrapping anywhere. Its values are names and pictures rather than stored
+  text, so they are not mono, and Now is not struck through, since it is still true.
 
 ### A device's 3D model opens on request
 
@@ -3082,7 +3106,7 @@ page's help is `help/pages/automations.md`.
   the act and the count (**Save 1 Automation**, **Apply 3 Automations**) and applies the same document with
   `false`, all or nothing. An upload is the same dialog with the file as its first step, in a drop zone,
   and never deletes. The dialog toasts the success itself, because it makes the call.
-- **Try Against History** sits before Save and opens `TryAgainstHistoryModal`, a `wide` viewer with no act
+- **Try Against History** sits before Save and opens `TryAgainstHistoryModal`, a `window` viewer with no act
   of its own. It parses the editor's text, saved or not, and calls `backtest_automation()` (`0364`) over the
   last 7 days, or the last 24 hours or 30 days from a `SegmentedControl` of the time control's rolling
   ranges (`utils/automationBacktest.js`): `TimeWindowControl`'s popover is drawn in `<body>`, which an open
@@ -3580,7 +3604,7 @@ The charts are History's alone so far, under [Used by one page](#used-by-one-pag
 | `AccountAvatar` | The account's round mark: its picture, initials or icon | Someone named in a list: `PersonName` |
 | `AreaPlan` | An area's plan, with an `AreaPlanPin` for each pin | |
 | `AreaPlanPreview` | A plan in a drawer, read-only, with Expand | |
-| `ExpandButton` | The corner button that opens a plan window-sized | |
+| `ExpandButton` | The button that opens a plan, or a drawer's table, window-sized | |
 | `Icons` | Every icon, each with what it stands for | |
 | `PlanViewer` | A plan window-sized, to zoom and move | |
 

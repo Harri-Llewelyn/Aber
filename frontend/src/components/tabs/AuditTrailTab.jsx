@@ -12,7 +12,7 @@ import { shortcutAllowed } from '../../shortcuts'
 import {
   IconHistory, IconDownload, IconLayoutDashboard, IconFactory, IconRadio, IconCpu, IconTrash,
   IconShieldCheck, IconLock, IconClipboardList, IconSettings, IconTag, IconChevronRight,
-  IconRecord, IconFileText, IconRefreshCw, IconGlobe, IconX, IconServer, IconFileCode
+  IconRecord, IconFileText, IconRefreshCw, IconGlobe, IconX, IconServer, IconFileCode, IconMaximize2
 } from '../common/Icons'
 import { CardHeading } from '../common/CardHeading'
 import { SearchInput } from '../common/SearchInput'
@@ -29,6 +29,8 @@ import { SegmentedControl } from '../common/SegmentedControl'
 import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { LoadingState } from '../common/LoadingState'
 import { EmptyState } from '../common/EmptyState'
+import { ExpandButton } from '../common/ExpandButton'
+import { Modal } from '../common/Modal'
 import {
   AUDIT_TRAIL_ACTIONS, AUDIT_TRAIL_ACTION_GROUPS, AUDIT_TRAIL_ACTION_KINDS, AUDIT_TRAIL_CLASSES,
   AUDIT_TRAIL_ENTITY_GROUPS, AUDIT_TRAIL_ENTITY_TYPES, ENTITY_KIND_BY_TABLE, ENTITY_TABLE_BY_KIND,
@@ -44,7 +46,7 @@ import {
   ALL_TIME, TIME_PRESETS, bandWindow, bandWords, timeWindow, windowBounds, windowEndsWords
 } from '../../utils/timeWindow'
 import { TICK_SHIFT, timelineTicks } from '../../utils/timelineAxis'
-import { NO_VALUE } from '../../utils/format'
+import { NO_VALUE, titleCase } from '../../utils/format'
 import { AxisNowRow } from '../common/AxisNowRow'
 import CopyableId from '../common/CopyableId'
 import { RecordChip } from '../common/RecordChip'
@@ -994,9 +996,10 @@ const EXPORT_ACT_LABELS = {
 
 /**
  * The property diff, passed to ContextPanel through `beforeActions`. ContextPanel is presentational
- * and knows nothing about audit payloads.
+ * and knows nothing about audit payloads. Expand table opens the same table in a `window` dialog,
+ * titled by the section's heading with the record (`subject`) after it.
  */
-function EventDiff({ event, diff }) {
+function EventDiff({ event, diff, subject = null }) {
   const action = String(event.event_type || event.action || '').toUpperCase()
   const captureAct = CAPTURE_ACT_LABELS[action] || APP_ACT_LABELS[action] || EXPORT_ACT_LABELS[action]
   // These acts are one-sided (INSERT, DELETE, SCHEMA_REJECTION, TOKEN_MINTED, BACKUP_REQUESTED,
@@ -1007,11 +1010,11 @@ function EventDiff({ event, diff }) {
     || action === 'PERSON_ADDED' || action === 'PASSWORD_SET' || action === 'SESSIONS_ENDED'
     || action === 'MFA_RESET' || action === 'SERVICE_LOGS_READ' || Boolean(captureAct)
   const rows = shownRows(action, diff)
+  const [expanded, setExpanded] = useState(false)
 
-  return (
-    <div className="trail-diff">
-      <div className="context-panel-section-label">
-        {captureAct ? captureAct[0]
+  // The section's heading, which titles the expanded table's dialog too.
+  const heading = (
+        captureAct ? captureAct[0]
           : action === 'INSERT' ? 'Initial properties'
           : action === 'DELETE' ? 'Final properties'
             : action === 'SCHEMA_REJECTION' ? 'Rejected payload'
@@ -1028,10 +1031,10 @@ function EventDiff({ event, diff }) {
                 // Two-sided, unlike TOKEN_MINTED: a revocation carries the original mint in
                 // `old_data` so the row stays readable after the denylist entry is pruned.
                 : action === 'TOKEN_REVOKED' ? 'Token withdrawn'
-                  : 'Changed properties'}
-      </div>
+                  : 'Changed properties')
 
-      {rows.length === 0 ? (
+  // The table, drawn in the drawer and again, the same element, in the expanded dialog.
+  const table = rows.length === 0 ? (
         /* Either an UPDATE whose only changed column was on the noise denylist, or a row without
            snapshots. Neither is an error. */
         <div className="trail-diff-none">
@@ -1082,6 +1085,27 @@ function EventDiff({ event, diff }) {
             })}
           </tbody>
         </table>
+      )
+
+  return (
+    <div className="trail-diff">
+      <div className="expand-heading-row">
+        <div className="context-panel-section-label">{heading}</div>
+        {rows.length > 0 && <ExpandButton tip="Expand table" name={heading} corner={false} onClick={() => setExpanded(true)} />}
+      </div>
+      {table}
+      {expanded && (
+        <Modal
+          title={titleCase(heading)}
+          subject={subject}
+          icon={<IconMaximize2 size={18} />}
+          size="window"
+          onClose={() => setExpanded(false)}
+          dismiss="Close"
+          closeOnOverlay
+        >
+          {table}
+        </Modal>
       )}
     </div>
   )
@@ -2941,7 +2965,7 @@ export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }
               onShowTransaction={showWholeTransaction}
               isolated={isTransactionIsolated}
             />
-            <EventDiff event={selected} diff={selectedAnalysis.diff} />
+            <EventDiff event={selected} diff={selectedAnalysis.diff} subject={drawerName} />
           </>
         )}
       >

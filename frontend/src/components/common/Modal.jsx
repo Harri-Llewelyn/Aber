@@ -5,7 +5,7 @@ import { IconAlertTriangle, IconX } from './Icons'
 import { Tooltip } from './Tooltip'
 
 /** The width steps App.css defines. `default` is the bare `.modal`, as leaving `size` out is. */
-const SIZES = { sm: 'modal-sm', default: '', md: 'modal-md', lg: 'modal-lg', xl: 'modal-xl', wide: 'modal-wide', full: 'modal-full' }
+const SIZES = { sm: 'modal-sm', default: '', md: 'modal-md', lg: 'modal-lg', xl: 'modal-xl', wide: 'modal-wide', window: 'modal-window', full: 'modal-full' }
 
 /** The open dialogs, oldest first. The last is on top, and everything outside it is inert. */
 const openDialogs = []
@@ -111,13 +111,15 @@ function returnFocus(dialog) {
  * frontend/README.md's *A dialog's header names its act* says which. Every dialog has one; drift
  * check 612 holds it.
  *
- * @param {'sm'|'default'|'md'|'lg'|'xl'|'wide'|'full'} [size] A step of the width scale in App.css,
+ * @param {'sm'|'default'|'md'|'lg'|'xl'|'wide'|'window'|'full'} [size] A step of the width scale in App.css,
  * named by the content that earns it: sm 400px for a question with no field, default 480px for
  * stacked form fields, md 560px for a form with a list in it, lg 640px for content rather than input,
  * xl 720px for two columns of fields, wide 900px for a table. Leaving it out is the default step.
- * `full` is the window less a margin, in height as well, for a view that is the dialog's whole point
- * (an area's plan, a device's 3D model); pass `fill` with it. A form is never sm, and sibling dialogs
- * share a step: drift check 530 holds both.
+ * `window` is the window less the page's gutter, with no maximum and as tall as its content, for a
+ * table whose columns need the room (a log, a result, a drawer's table expanded). `full` is the
+ * window less a margin, in height as well, for a view that is the dialog's whole point (an area's
+ * plan, a device's 3D model); pass `fill` with it. A form is never sm, and sibling dialogs share a
+ * step: drift check 530 holds both.
  *
  * @param {Function} onClose Called by Escape, the close button, the dismiss button, a close request
  * from the browser (Android's back gesture) and (when enabled) the backdrop.

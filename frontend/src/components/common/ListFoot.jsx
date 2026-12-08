@@ -1,13 +1,11 @@
 import React from 'react'
 import { ActionButton } from './ActionButton'
+import { titleCase } from '../../utils/format'
 
 /** A count with its noun, as the foot says it: "1 run", "18,431 events". */
 export function countWords(n, noun, plural = `${noun}s`) {
   return `${Number(n).toLocaleString('en-GB')} ${n === 1 ? noun : plural}`
 }
-
-/** A noun in Title Case, for the button: "machine identities" reads "Machine Identities". */
-const titleCase = (words) => words.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 
 /**
  * The foot of a list that loads in steps, naming what it counts: **Show 30 More Runs** while rows

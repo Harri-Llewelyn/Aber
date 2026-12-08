@@ -48,7 +48,7 @@ export function DeliveryLogModal({ rows, error, foundId = '', onRead, onClose })
     <Modal
       title="Delivery Log"
       icon={<IconClipboardList size={18} />}
-      size="wide"
+      size="window"
       onClose={onClose}
       lead={`The newest ${DELIVERY_LOG_LIMIT} messages, newest first. A message that fails is tried again, for about three hours, before it is marked failed.`}
       dismiss="Close"

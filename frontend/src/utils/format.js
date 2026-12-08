@@ -97,6 +97,9 @@ export function formatBytes(n) {
   return `${value.toFixed(1)} ${BYTE_UNITS[unit]}`
 }
 
+/** Words in Title Case, for a button or a dialog's title: "machine identities" reads "Machine Identities". */
+export const titleCase = (words) => words.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+
 /**
  * The count with its noun: plural(1, 'cell') is "1 cell", plural(3, 'cell') is "3 cells". Pass the
  * plural for irregular words: plural(2, 'entity', 'entities'). A count that is not a number

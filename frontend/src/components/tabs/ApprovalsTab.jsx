@@ -5,7 +5,7 @@ import { POLL_INTERVAL_MS, ENTITY_KIND_BY_TABLE } from '../../constants'
 import { usePolling } from '../../hooks/usePolling'
 import { useDisplayNames } from '../../hooks/useDisplayNames'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
-import { IconPencil, IconCheck, IconX, IconArchive, IconHistory, IconInbox } from '../common/Icons'
+import { IconPencil, IconCheck, IconX, IconArchive, IconHistory, IconInbox, IconMaximize2 } from '../common/Icons'
 import { CardHeading } from '../common/CardHeading'
 import { TabStrip } from '../common/TabStrip'
 import { useUrlList, useUrlState, useUrlTab } from '../../hooks/useUrlState'
@@ -24,11 +24,12 @@ import { ClearFilters } from '../common/ClearFilters'
 import { LoadingState } from '../common/LoadingState'
 import { EmptyState } from '../common/EmptyState'
 import { Modal } from '../common/Modal'
+import { ExpandButton } from '../common/ExpandButton'
 import { ActionButton } from '../common/ActionButton'
 import { FieldError, fieldErrorProps } from '../common/FieldError'
 import { useFormCheck } from '../../hooks/useFormCheck'
 import { RequiredMark } from '../common/RequiredMark'
-import { formatDateTime, formatRelative } from '../../utils/format'
+import { formatDateTime, formatRelative, titleCase } from '../../utils/format'
 import { canDecide } from '../../utils/proposalAuthority'
 import { cellIconEntry } from '../../utils/cellIcon'
 import { areaIconEntry } from '../../utils/areaIcon'
@@ -285,7 +286,7 @@ function DiffTable({ proposal, names, replaced }) {
       {applied && !replaced && (
         <p className="form-hint">You cannot read the audit record this change wrote, so its old values are not shown.</p>
       )}
-      <table className="modal-table">
+      <table className={`modal-table proposal-diff-table${before ? '' : ' proposal-diff-onesided'}`}>
         <thead>
           <tr><th>Field</th>{before && <th>{before}</th>}<th>{after}</th></tr>
         </thead>
@@ -307,6 +308,40 @@ function DiffTable({ proposal, names, replaced }) {
         </tbody>
       </table>
     </>
+  )
+}
+
+/**
+ * The diff's section in the drawer: its heading, then the table. While there is a table, Expand table
+ * ends the heading's row and opens the same DiffTable in a `window` dialog, titled by the heading with
+ * the proposal's subject after it.
+ */
+function ProposalDiff({ proposal, names, replaced }) {
+  const [expanded, setExpanded] = useState(false)
+  const heading = diffHeading(proposal.status)
+  const drawsTable = diffRows(proposal).length > 0 && !(proposal.status === 'applied' && replaced === undefined)
+  const table = <DiffTable proposal={proposal} names={names} replaced={replaced} />
+  return (
+    <div>
+      <div className="expand-heading-row">
+        <div className="context-panel-section-label">{heading}</div>
+        {drawsTable && <ExpandButton tip="Expand table" name={heading} corner={false} onClick={() => setExpanded(true)} />}
+      </div>
+      {table}
+      {expanded && (
+        <Modal
+          title={titleCase(heading)}
+          subject={proposal.target_label}
+          icon={<IconMaximize2 size={18} />}
+          size="window"
+          onClose={() => setExpanded(false)}
+          dismiss="Close"
+          closeOnOverlay
+        >
+          {table}
+        </Modal>
+      )}
+    </div>
   )
 }
 
@@ -885,12 +920,7 @@ export function ApprovalsTab({
             help: 'The audit row this approval wrote, naming both the proposer and the approver. View in Audit Trail opens it.'
           }] : [])
         ] : []}
-        beforeActions={selected && (
-          <div>
-            <div className="context-panel-section-label">{diffHeading(selected.status)}</div>
-            <DiffTable proposal={selected} names={locationNames} replaced={replaced} />
-          </div>
-        )}
+        beforeActions={selected && <ProposalDiff proposal={selected} names={locationNames} replaced={replaced} />}
         actions={panelActions}
       />
 
