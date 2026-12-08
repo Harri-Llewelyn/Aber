@@ -205,7 +205,7 @@ publishes the broker's TCP ports.
 {{- end -}}
 
 {{/*
-Grafana's Prometheus: grafana.prometheusUrl, else the chart's own; neither fails the render
+Grafana's Prometheus: grafana.prometheusUrl, else the chart's own, else the render fails
 (§12.4). aber.lokiUrl is the same for Loki.
 */}}
 {{- define "aber.prometheusUrl" -}}
