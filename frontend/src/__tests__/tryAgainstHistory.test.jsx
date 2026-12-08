@@ -198,7 +198,7 @@ describe('Try Against History', () => {
   it('lists what a backtest cannot try with its lines, and says the automation is not at fault', async () => {
     api.backtestAutomation.mockResolvedValue({
       status: 'cannot_try',
-      reasons: [{ path: '$[0].triggers[0].metric', message: '`Spindle/BEARING_TEMPERATURE` is a derived metric: its value at a run is computed from the hour before, and a backtest reads the minutes of a measured metric.' }],
+      reasons: [{ path: '$[0].triggers[0].metric', message: '`Spindle/BEARING_TEMPERATURE` is a derived metric of a kind a backtest cannot replay yet.' }],
     })
     await show()
     await tryIt()
