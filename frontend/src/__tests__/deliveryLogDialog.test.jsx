@@ -42,6 +42,7 @@ vi.mock('../api', async () => {
       notificationEmail: vi.fn(),
       notificationDeliveries: vi.fn(),
       sendTestNotification: vi.fn(),
+      eventSubscriptions: vi.fn().mockResolvedValue([]),
     },
   }
 })
@@ -107,7 +108,8 @@ describe('the Delivery Log button', () => {
   it('ends an Administrator\'s toolbar', async () => {
     await show({ log: ALL_SENT })
     await waitFor(() => expect(within(toolbar()).getAllByRole('button').map(b => b.textContent.trim())).toEqual(
-      ['Rotate Signing Key', 'Send a Test', 'Change Webhook', 'Change Email', 'Email a Test', 'Delivery Log']))
+      ['Rotate Signing Key', 'Send a Test', 'Change Webhook', 'Change Email', 'Email a Test', 'Add Subscription',
+        'Delivery Log']))
   })
 
   it('stands beside the note for every other role, whose only button it is', async () => {
