@@ -5,6 +5,10 @@
 # async runtime, an ASGI server and a dependency-injection framework to an edge container. The
 # conformance suite itself is written to the same standard -- "zero runtime dependencies".
 #
+# The MCP endpoint is served by hand on the same server, not with the MCP SDK: a read-only server
+# answers six JSON-RPC methods over plain POSTs, and the SDK brings Starlette, uvicorn and pydantic.
+# The SDK's own client tests the endpoint; it is pinned in test-harness/requirements.txt, not here.
+#
 # paho-mqtt is pinned to the v1 line for the same reason ingestion.py is: the v2 callback signatures
 # are a breaking change, and running the two consumers on different API versions would mean the
 # alias-handling code mirrored between them was no longer literally comparable.
