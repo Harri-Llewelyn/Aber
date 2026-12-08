@@ -408,7 +408,7 @@ class Applying(AutomationsBase):
         # Asked for by key, and only those.
         self.assertEqual([a["id"] for a in self.document(["press-2-hot"])["automations"]], ["press-2-hot"])
         self.assertEqual(list(self.document(["press-2-hot"])["devices"]), [])
-        self.assertEqual(self.document(["no-such-automation"]), {"automations": [], "devices": {}})
+        self.assertEqual(self.document(["no-such-automation"]), {"automations": [], "expanded": {}, "devices": {}})
 
     def test_every_refusal_has_a_path_and_a_sentence_and_all_of_them_are_reported(self):
         results = self.apply([{"id": "Bad", "mode": "single", "triggers": [{"trigger": "state", "above": 1, "below": 2}], "actions": []}])

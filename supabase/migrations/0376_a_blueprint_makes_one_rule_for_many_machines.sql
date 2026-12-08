@@ -575,7 +575,9 @@ BEGIN
       END IF;
       v_article := CASE WHEN v_type.name ~ '^[aeiou]' THEN 'an' ELSE 'a' END;
       v_pitem := '{}'::jsonb;
-      FOR v_key, v_val IN SELECT e.key, e.value FROM jsonb_each(v_item) e LOOP
+      -- In the order the type lists its keys, so the inputs are kept in the order a person reads them.
+      FOR v_key, v_val IN SELECT e.key, e.value FROM jsonb_each(v_item) e
+                           ORDER BY array_position(v_type.keys, e.key) NULLS LAST, e.key LOOP
         v_kpath := public.automation_path(v_itpath, v_key);
         v_marker := public.automation_input_marker(v_val);
         IF v_key = v_tell AND (v_marker IS NOT NULL OR jsonb_path_exists(v_val, '$.**."!input"')) THEN
@@ -614,13 +616,13 @@ BEGIN
             v_pitem := v_pitem || jsonb_build_object(v_key, coalesce(v_decl -> 'default', v_decl -> 'selector' -> 'number' -> 'min',
                                                                      v_decl -> 'selector' -> 'number' -> 'max', '0'::jsonb));
           END IF;
-        ELSIF v_key = 'device' THEN
-          v_reasons := v_reasons || public.automation_reason(v_kpath,
-            'A blueprint never names a device. Give `device` an input with a device selector, as `device: !input machines`.');
-          v_taken := v_taken || jsonb_build_object('path', v_kpath);
         ELSIF jsonb_path_exists(v_val, '$.**."!input"') THEN
           v_reasons := v_reasons || public.automation_reason(v_kpath, format(
             'An input fills a whole value, never part of one. Write `%s: !input <name>`.', v_key));
+          v_taken := v_taken || jsonb_build_object('path', v_kpath);
+        ELSIF v_key = 'device' THEN
+          v_reasons := v_reasons || public.automation_reason(v_kpath,
+            'A blueprint never names a device. Give `device` an input with a device selector, as `device: !input machines`.');
           v_taken := v_taken || jsonb_build_object('path', v_kpath);
         ELSE
           v_pitem := v_pitem || jsonb_build_object(v_key, v_val);
