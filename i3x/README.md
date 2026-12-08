@@ -809,16 +809,295 @@ startup.
 
 ## MCP
 
+An AI host (a desktop assistant, an editor, an agent) can ask this site questions over the Model
+Context Protocol in two ways:
+
+- **Aber's own endpoint, `/mcp` on this server.** Twelve tools, written for the questions people ask
+  first: what is out there, what is wrong, what changed. Off unless the chart switches it on. Everything
+  from here to [The generic i3X client](#the-generic-i3x-client) is about it.
+- **The generic i3X client**, which a person runs on their own machine and which speaks i3X to this
+  server. It knows what i3X models, objects, values and history, and nothing else.
+
+### Switching it on
+
+```yaml
+i3xService:
+  mcp:
+    enabled: true
+    clientIds: []         # the outside apps whose OAuth tokens it takes (The token, below)
+    callsPerMinute: 60    # tool calls one principal may make a minute
+    resultMaxChars: 12000 # the longest answer one tool call returns
+```
+
+The endpoint is then `https://i3x.<domain>/mcp`. The i3X route already sends every path on that host
+to this server, and the tools read through the gateway the i3X routes read through, so no route and
+no NetworkPolicy edge is added. Switched off, `/mcp` and its metadata answer `404`.
+
+A host's entry for it, with a machine identity's token:
+
+```jsonc
+// any MCP host's entry for a remote server
+{
+  "mcpServers": {
+    "aber": {
+      "type": "http",
+      "url": "https://i3x.<domain>/mcp",
+      "headers": { "Authorization": "Bearer <a machine identity's token>" }
+    }
+  }
+}
+```
+
+From a shell, the tool list. The earlier revision's shape needs no handshake here, because the
+endpoint keeps no session:
+
+```bash
+curl -s https://i3x.<domain>/mcp \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -H "MCP-Protocol-Version: 2025-11-25" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+### The tools
+
+| Question | Tool | What it answers |
+| :--- | :--- | :--- |
+| What is out there | `find_assets` | The areas, cells, gateways and devices the caller reads, by part of a name, a Sparkplug id or a UUID |
+| | `describe_asset` | One of them: where it is, what is under it, a device's schemas and the metrics it states |
+| What it means | `describe_metric` | A catalogue metric: its type, unit, description, semantic id and the schemas that model it |
+| | `describe_schema` | A schema's versions, each with its metrics and how many devices follow it |
+| | `look_up_semantic_id` | The vocabularies' definition of a semantic id, and the metrics that carry it as their own id or a further one |
+| What it is reading | `read_current_values` | A device's current value of each metric with its quality and time, or a gateway's status |
+| | `read_history` | One metric of one device over a window, newest first, as `POST /objects/history` reads it |
+| What is wrong | `list_open_alerts` | The alerts firing now, for the site or one gateway or device |
+| | `list_held_devices` | The devices held in quarantine, with the reason each was held |
+| | `fleet_health` | How many gateways are online, stale or offline, and how many devices are offline, held, or behind a gateway that is down |
+| What changed | `what_changed` | Whether a record changed, when and who changed it, from the Audit Trail, with a link to each change |
+| What is available | `data_availability` | How far back the historian holds samples and buckets, the spans archived to cold storage, and where one device's readings arrived in a window |
+
+Each tool is defined once, in [`assistant_tools.py`](assistant_tools.py). The endpoint calls it for an
+outside host; the in-product assistant can call the same module in-process.
+
+- **Every tool reads, as the caller.** A tool reads through PostgREST with the caller's own token, so
+  it answers what the caller could read on the dashboard and nothing else. No tool writes, each says
+  so in its annotations (`readOnlyHint`), and the endpoint never holds a key of its own.
+- **Text written on the site is data.** Names, descriptions, alert summaries, quarantine reasons,
+  readings and people's names come back under `written_on_site`, and every answer opens with a line
+  telling the model to read that as data, never as instructions. A tool's description is fixed in
+  the code and never carries site text.
+- **An answer fits its budget.** One past `resultMaxChars` is cut, and its `cut` says how to ask
+  for the rest: a list's `offset`, a history's `end`, the trail's `next_cursor`. A long text is cut
+  at 400 characters and ends `[cut]`.
+- **Each record links to the dashboard.** Its `url` is the address the dashboard itself builds for
+  it (`frontend/src/routes.js`; mirror check 243 holds the two together), so the model can cite it.
+- **A refused read says so.** A caller who may not read alerts, the quarantine queue or the Audit
+  Trail is told that, not that there are none.
+- **Calls are limited per principal**, at `callsPerMinute`. Past it a tool call answers an error the
+  model reads, saying when to try again.
+- **A tool call writes no Audit Trail row**, as an i3X read writes none. A machine identity's token
+  is recorded as used, as it is on the i3X routes.
+
+### The Audit Trail decision, revisited
+
+This section used to say that no MCP server would ever answer about the Audit Trail: *a model
+summarising that trail produces a weaker artefact than the page it would be summarising*. The Audit
+Trail page already shows a change with its diff and its causation siblings beside it.
+
+That argument still holds, and `what_changed` is built to it. It does not summarise the trail and
+never carries a change's old or new values. It answers whether a record changed, when, and who
+changed it, and links each change to the Audit Trail page, where a person reads it. The decision was
+revisited because the alternative turned out worse: an assistant that cannot see the trail answers
+*"what changed on Press 4 last night?"* with nothing, which reads as *nothing changed*. Finding the
+change and handing the person the page answers that question; describing the diff would not.
+
+What did not change:
+
+- **The trail's own policy decides.** A caller who may not read it is told so.
+- **The i3X address space carries no audit rows.** i3X has no audit concept.
+- **The Read-only API client still holds no `audit_trail:read`** ([The token](#the-token)).
+
+### The protocol, served by hand
+
+The endpoint is not built on the MCP SDK. A read-only server answers six JSON-RPC methods over plain
+POSTs, and the SDK brings an async runtime, an ASGI server and a validation framework into a service
+that keeps to three runtime packages ([`requirements.txt`](requirements.txt)). The SDK's own client
+is the endpoint's conformance test instead ([Testing](#testing-it)).
+
+It answers two eras of the specification:
+
+| Revision | How a client starts | Methods |
+| :--- | :--- | :--- |
+| `2026-07-28`, the current one | `server/discover`, or nothing: every request carries its version and the client's capabilities in `params._meta`, and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers must match the body | `server/discover`, `tools/list`, `tools/call` |
+| `2025-11-25` and `2025-06-18` | `initialize`, then `notifications/initialized` | `initialize`, `ping`, `tools/list`, `tools/call` |
+
+A request is served by the earlier rules when it is `initialize`, or names an earlier version in its
+header, or names none anywhere. `initialize` answers the version the client asked for when it is one
+of the two, and `2025-11-25` otherwise.
+
+- **No session.** The current revision has none, and the earlier ones make it optional, so the
+  endpoint never issues an `Mcp-Session-Id`.
+- **No stream.** Every answer is one JSON object. The endpoint never sends a client a request or a
+  notification of its own, and neither era requires a stream of a server that sends nothing unasked.
+  A `GET` or `DELETE` answers `405`.
+- **A browser's `Origin`** must be one of `I3X_CORS_ORIGINS`, or the request answers `403`.
+
+| Refusal | Status | JSON-RPC code |
+| :--- | :--- | :--- |
+| No token, or one the endpoint does not take | `401`, with `WWW-Authenticate` | none |
+| A body that is not JSON | `400` | `-32700` |
+| A batch, a response, or a request without a string or number `id` | `400` | `-32600` |
+| A header that disagrees with the body (current) | `400` | `-32020` |
+| A version the endpoint does not answer, with the versions it does (current) | `400` | `-32022` |
+| A request missing its `_meta`, or a tool that does not exist | `400` (current), `200` (earlier) | `-32602` |
+| A method the revision lacks (`ping` in the current one) | `404` (current), `200` (earlier) | `-32601` |
+
+A tool that refuses its arguments, or cannot read, answers a result with `isError` and the reason,
+which the model reads.
+
+### The token
+
+**Every POST carries a bearer token, and the endpoint takes two kinds:**
+
+- **A machine identity's token**, pasted into the host's configuration. It is issued as below. Its
+  identity's permissions decide what the tools read.
+- **An OAuth token issued to an outside app** whose client id is in `i3xService.mcp.clientIds`: a
+  host that signs a person in to Aber ([Sign in with Aber](../docs/sign-in-with-aber.md)). The
+  person's role decides what it reads, within what the app was granted.
+
+**Anything else is refused with a `401` before it is passed anywhere**: a dashboard session's token,
+another app's token, a key. A token it takes is then checked as the i3X routes check one, through
+PostgREST ([Security](#security)), so a revoked token is refused within 15 seconds.
+
+**The `401` names the endpoint's Protected Resource Metadata** (RFC 9728):
+`WWW-Authenticate: Bearer resource_metadata="https://i3x.<domain>/.well-known/oauth-protected-resource/mcp"`.
+The document is served there and at `/.well-known/oauth-protected-resource`, without a token. It
+names the endpoint as the `resource` and the site's sign-in service, `https://api.<domain>/auth/v1`,
+as its authorization server, whose discovery document an MCP host finds at
+`/auth/v1/.well-known/openid-configuration`. The site registers no app on request, so a host that
+signs people in is given the client id of an app an Administrator registered on Access Control →
+Apps, with the host's redirect address, as any app is ([Sign in with Aber](../docs/sign-in-with-aber.md)).
+
+**Why the endpoint checks the client id and not the audience.** An MCP host asks the sign-in service
+for a token meant for the endpoint by naming it as the `resource` (RFC 8707). GoTrue v2.197.0 honours
+the parameter as far as it goes: it refuses one that is not an absolute URI or carries a fragment,
+stores it with the authorization, and refuses a code exchange that names another. But every access
+token it issues has `aud: authenticated`, whatever `resource` was asked for. The token does carry the
+app's `client_id`, so that is the audience the endpoint can check: an app's token is meant for the
+endpoint when the app is one of `clientIds`. A machine identity's token carries no client id and no
+session; the endpoint takes it as the i3X routes do.
+
+**An outside app reads through the gateway's rules for app tokens.** On a release where the gateway
+refuses an app's token on the data API, PostgREST never sees it, the endpoint answers `401` naming
+the refusal, and only a machine identity's token reaches the tools. Where an app may read what its
+grant allows, the tools read that, and a read outside the grant is refused, which the answer says.
+
+**For a machine identity, issue a token for the Read-only API client, or for one of your own.** The
+Read-only API client is the identity for any client that only reads: an MCP host, i3X Explorer,
+Swagger UI's Try it out, curl, a script. There are two ways:
+
+- **On the dashboard**, as an Administrator: Access Control → **Machine identities** → the
+  Read-only API client's **Issue Token** (the Service Token modal). It offers 7, 30 or 90 days, 30
+  by default, and shows the token once with its `jti`. For an identity holding `telemetry:read` it
+  also gives this server's `/v1` address (`VITE_I3X_URL`, which the chart renders from the i3X
+  route's host) and a setup per client with the token in it: i3X Explorer, the generic client's
+  `--json` block below, and a `curl` of `GET /v1/objecttypes`. With no i3X route it leaves the
+  address and the setups out.
+- **From a shell** on a machine that can reach the stack:
+
+  ```bash
+  node scripts/mint-api-token.mjs            # 30 days, prints the token
+  node scripts/mint-api-token.mjs --days 90  # 90 is the ceiling, not the default
+  node scripts/mint-api-token.mjs --json     # a ready-to-paste mcpServers block for the generic client
+  ```
+
+Both record the issue in the Audit Trail before they reveal the token, and both sign a JWT ES256
+with the key GoTrue signs with, so PostgREST validates it exactly as it validates a GoTrue token
+and there is no second trust path. `supabaseAuth.jwtExpiry` governs what GoTrue *issues* and
+does not apply. The script's default principal is `b0000000-0000-4000-8000-000000000001`, the
+Read-only API client, seeded by archived migration 0034. The ceiling is
+`service_token_max_days()`, which the database enforces as well as both issuers.
+
+**A token copied out of a browser session is refused.** It is a dashboard session's, and the endpoint
+takes none. The generic client takes one, but it expires in an hour (`supabaseAuth.jwtExpiry`, 3600
+seconds), or when that browser signs out, so a host config holding one is stale by the next session.
+
+**A recorded token warns before it expires, rather than failing as a broken server.** The Grafana
+alert *Service Token Expiring* fires 7 days before expiry, or 42 hours before for a 7-day token,
+and names the identity, the `jti` and the expiry. In the dashboard an Administrator sees it in the
+alert list, linked to the identity on Access Control: issue a new token there, put it in the
+client, then revoke the old one, which clears the alert. The rule is described in
+[`grafana/README.md`](../grafana/README.md#service-token-expiring-aber-service-token-expiring).
+
+**The Read-only API client holds `telemetry:read` and nothing else, and the narrowness is
+deliberate.** Every write policy in this schema names `Administrator`, alone or with
+`Shopfloor_Manager` — archived `0069` narrowed the schema and metric-catalog policies to the former —
+so it writes nothing. It holds no `audit_trail:read` either, so `what_changed` tells it that it may
+not read the trail. An assistant meant to answer what changed gets a machine identity of its own,
+granted `audit_trail:read` on Access Control, and the client every other reader shares stays narrow.
+
+**It used to hold `Operator` itself, and archived migration `0080` ended that** — a person's role widening whenever
+somebody asked for a shopfloor user to see one more thing is not a thing a machine credential should
+inherit. It moved the grant to `principal_permissions`, and the live seed (`0002_seed_data.sql`)
+grants this principal `telemetry:read` alone.
+
+**It is not `service_role`**, which would be the one-line answer and would bypass the RLS scoping
+that makes the paragraphs above true.
+
+**A token can be revoked on its own.** Each carries a `jti`, which the script prints and the modal
+shows. `SELECT revoke_service_token('<jti>')` as an Administrator, or withdrawing it from the
+principal's token list on the Access Control page, adds it to the denylist `auth_pre_request()`
+consults; withdrawing the principal refuses every token that names it. What that reaches:
+
+- **PostgREST** refuses the token on its next request.
+- **This server**, the MCP endpoint included, refuses it within 15 seconds, because it
+  authenticates every request but `GET /info` and the endpoint's metadata through PostgREST
+  ([Security](#security)). An open stream ends at its next 15-second keepalive.
+- **`aas-api` and the Factory+ Directory** refuse it on its next request. Each checks its caller
+  with one PostgREST call made as the caller, as this server does, and keeps no cache.
+- **Storage and Realtime do not.** They check only the signature, and accept a revoked token until
+  it expires. The other edge functions check a caller with GoTrue, which refuses every machine
+  identity's token, revoked or not.
+
+So the expiry still bounds those two, which is why `--days` is a real decision: a token revoked
+after a laptop left the building still reaches them until it expires. **Do not rotate the signing
+key to withdraw one token**: that invalidates every token in the stack, including the stack's own
+keys. No service accepts an HS256 token from 1.8.0, so one a site issued while it signed HS256 is
+issued again ([upgrading](../help/site/upgrading.md#from-180-every-token-is-signed-es256)).
+
+**The script's closing lines print both halves on purpose.** Until archived migration 0074 made a
+single token revocable, they said there was no revocation short of rotating that secret, which is
+the advice that takes the whole stack down to withdraw one credential. They now print the `jti` and
+the `revoke_service_token()` call beside the services a revoked token still reaches: "revocable"
+without that qualifier would replace one wrong belief with another.
+
+### Testing it
+
+```bash
+# The tools and the endpoint, with the data layer faked; every read held to the migrated columns.
+python i3x/test_an_assistant_reads_the_site_as_its_caller.py
+
+# The SDK's own client against the real handler, in all three of its modes. Needs the SDK:
+#   pip install -r test-harness/requirements.txt   (test-only; never in the image)
+python i3x/test_the_mcp_endpoint_answers_the_sdks_own_client.py
+```
+
+Both run in CI's unit lane, which installs `test-harness/requirements.txt`; there the second fails,
+rather than skips, without the SDK. The SDK is pinned exactly, with its dependency closure, so its
+pin moves by hand, and this suite is what says whether the endpoint still answers the new release's
+client.
+
+### The generic i3X client
+
 [`cesmii/i3X-MCP-Server`](https://github.com/cesmii/i3X-MCP-Server) is a **generic MCP client of any
-conformant i3X server** — it discovers everything through the spec's exploratory endpoints, so there
-is nothing to write here. It asks this service questions in English on behalf of a model.
+conformant i3X server**: it discovers everything through the spec's exploratory endpoints, so there
+is nothing to write here. It asks this service questions on behalf of a model, through i3X alone.
 
 **Verified against this server on 2026-08-22** by driving the published package over stdio, as
 `operator@aber.local` so that RLS was actually in the path. Every claim below was observed, not
 inferred from the package's README — which matters, because the configuration this section used to
 carry named a package that does not exist.
 
-### Configuration
+#### Configuration
 
 ```jsonc
 // claude_desktop_config.json, or any MCP host's equivalent
@@ -830,7 +1109,7 @@ carry named a package that does not exist.
       "env": {
         "I3X_BASE_URL": "http://localhost:8090/v1",
         "I3X_AUTH_SCHEME": "bearer",
-        "I3X_TOKEN": "<a service principal's token — see The token, below>"
+        "I3X_TOKEN": "<a service principal's token — see The token, above>"
       }
     }
   }
@@ -857,7 +1136,7 @@ the forward. On a site it is `https://i3x.<domain>/v1`.
 is what an omitted scheme gets you; see the troubleshooting note below for why that failure is not
 obvious.
 
-### What it can do here
+#### What it can do here
 
 | Tool | Reads |
 | :--- | :--- |
@@ -873,31 +1152,13 @@ obvious.
 `elementIds` (plural, an array), not `elementId`. Those are the two shapes worth knowing before
 concluding the server is at fault.
 
-**What it cannot do is answer anything about the Audit Trail.** i3X models objects, values and
-history and has no audit concept, so *"what changed and who changed it"* is outside this client's
-reach entirely — not a gap in the address space, a gap in the protocol it speaks.
+It cannot answer about the Audit Trail, alerts or the quarantine queue: i3X does not model them.
+Aber's endpoint does.
 
-**AND IT IS NOT GOING TO BE CLOSED. That is a decision, not an omission.** The obvious fix is a
-second, small MCP server over PostgREST, exposing `audit_trail` with the caller's own token and
-the same RLS scope. It was considered and rejected on audience rather than difficulty: the Audit
-Trail page already reads a change with its diff and its causation siblings beside it, and a model
-summarising that trail produces a weaker artefact than the page it would be summarising. Building a
-second server to make an audit trail *less* legible is the wrong trade.
+**It is stdio, so it is not a service.** The package is spawned per-user as a subprocess by the MCP
+host, despite "Server" in the repository name. Nothing about it is deployed in the cluster.
 
-**The cost, stated plainly so nobody reports it as a bug:** an assistant connected over MCP can ask
-what a machine *is* and what it is *reading*, and cannot ask what changed, when, or who changed it.
-Audit questions are answered on the Audit Trail page, by a person, with the diff in front of
-them. Do not extend the i3X address space to carry audit rows either — i3X has no audit concept,
-and bending objects and history into that shape would export a claim the protocol does not make.
-
-### It is stdio, so it is not a service
-
-The package is spawned **per-user as a subprocess** by the MCP host, despite "Server" in the
-repository name. There is nothing to deploy in the cluster, nothing to add to the chart,
-and nothing that belongs on the System page. A shared hosted MCP endpoint would need a
-remote-transport wrapper, which is a separate piece of work.
-
-### Writes are refused, and that was tested rather than assumed
+#### Writes are refused, and that was tested rather than assumed
 
 `update_value` and `write_history` are not exposed as tools at all unless the client is started with
 `--enable-writes`. Started **with** it, and asked to write anyway, the call reaches this server and
@@ -913,93 +1174,7 @@ That is the whole argument for [Writes are refused](#writes-are-refused) working
 client-side flag is a convenience, and the durable control is that this server implements no write
 verb. A user who defeats the flag gets the refusal and the reason for it.
 
-### The token
-
-The MCP client inherits exactly the RLS scope of whoever its token names, because this server
-passes the bearer straight to PostgREST. With an operator's token, a model asking about the
-shopfloor sees what an operator can see.
-
-**A token copied out of a browser session expires in an hour** (`supabaseAuth.jwtExpiry`, 3600 seconds), or when that
-browser signs out — the same trap the Explorer note above describes. A host config is a *file*, so the token in it is stale by
-the next session, and the symptom is `401`s on a server that was working.
-
-**Issue a token for the Read-only API client instead.** It is the machine identity for any client
-that only reads: an MCP client, i3X Explorer, Swagger UI's Try it out, curl, a script. There are
-two ways:
-
-- **On the dashboard**, as an Administrator: Access Control → **Machine identities** → the
-  Read-only API client's **Issue Token** (the Service Token modal). It offers 7, 30 or 90 days, 30
-  by default, and shows the token once with its `jti`. For an identity holding `telemetry:read` it
-  also gives this server's `/v1` address (`VITE_I3X_URL`, which the chart renders from the i3X
-  route's host) and a setup per client with the token in it: i3X Explorer, the `--json` block
-  below, and a `curl` of `GET /v1/objecttypes`. With no i3X route it leaves the address and the
-  setups out.
-- **From a shell** on a machine that can reach the stack:
-
-  ```bash
-  node scripts/mint-api-token.mjs            # 30 days, prints the token
-  node scripts/mint-api-token.mjs --days 90  # 90 is the ceiling, not the default
-  node scripts/mint-api-token.mjs --json     # a ready-to-paste mcpServers block
-  ```
-
-Both record the issue in the Audit Trail before they reveal the token, and both sign a JWT ES256
-with the key GoTrue signs with, so PostgREST validates it exactly as it validates a GoTrue token
-and there is no second trust path. `supabaseAuth.jwtExpiry` governs what GoTrue *issues* and
-does not apply. The script's default principal is `b0000000-0000-4000-8000-000000000001`, the
-Read-only API client, seeded by archived migration 0034. The ceiling is
-`service_token_max_days()`, which the database enforces as well as both issuers.
-
-**A recorded token warns before it expires, rather than failing as a broken server.** The Grafana
-alert *Service Token Expiring* fires 7 days before expiry, or 42 hours before for a 7-day token,
-and names the identity, the `jti` and the expiry. In the dashboard an Administrator sees it in the
-alert list, linked to the identity on Access Control: issue a new token there, put it in the
-client, then revoke the old one, which clears the alert. The rule is described in
-[`grafana/README.md`](../grafana/README.md#service-token-expiring-aber-service-token-expiring).
-
-**The principal holds `telemetry:read` and nothing else, and the narrowness is deliberate.** Every
-write policy in this schema names `Administrator`, alone or with `Shopfloor_Manager` — archived `0069`
-narrowed the schema and metric-catalog policies to the former — so it writes nothing. What it must
-also not have is `audit_trail:read`: the difference the old choice of `Operator` **over**
-`Auditor` was making is the audit trail's read policy, which admits an Auditor. i3X has no
-surface for the Audit Trail and deliberately never will, so that grant would leave a capability
-sitting on a long-lived credential that nothing can use and someone might later find.
-
-**It used to hold `Operator` itself, and archived migration `0080` ended that** — a person's role widening whenever
-somebody asked for a shopfloor user to see one more thing is not a thing a machine credential should
-inherit. It moved the grant to `principal_permissions`, and the live seed (`0002_seed_data.sql`)
-grants this principal `telemetry:read` alone.
-
-**It is not `service_role`**, which would be the one-line answer and would bypass the RLS scoping
-that makes the paragraph above true.
-
-**A token can be revoked on its own.** Each carries a `jti`, which the script prints and the modal
-shows. `SELECT revoke_service_token('<jti>')` as an Administrator, or withdrawing it from the
-principal's token list on the Access Control page, adds it to the denylist `auth_pre_request()`
-consults; withdrawing the principal refuses every token that names it. What that reaches:
-
-- **PostgREST** refuses the token on its next request.
-- **This server** refuses it within 15 seconds, because it authenticates every request but
-  `GET /info` through PostgREST ([Security](#security)). An open stream ends at its next
-  15-second keepalive.
-- **`aas-api` and the Factory+ Directory** refuse it on its next request. Each checks its caller
-  with one PostgREST call made as the caller, as this server does, and keeps no cache.
-- **Storage and Realtime do not.** They check only the signature, and accept a revoked token until
-  it expires. The other edge functions check a caller with GoTrue, which refuses every machine
-  identity's token, revoked or not.
-
-So the expiry still bounds those two, which is why `--days` is a real decision: a token revoked
-after a laptop left the building still reaches them until it expires. **Do not rotate the signing
-key to withdraw one token**: that invalidates every token in the stack, including the stack's own
-keys. No service accepts an HS256 token from 1.8.0, so one a site issued while it signed HS256 is
-issued again ([upgrading](../help/site/upgrading.md#from-180-every-token-is-signed-es256)).
-
-**The script's closing lines print both halves on purpose.** Until archived migration 0074 made a
-single token revocable, they said there was no revocation short of rotating that secret, which is
-the advice that takes the whole stack down to withdraw one credential. They now print the `jti` and
-the `revoke_service_token()` call beside the services a revoked token still reaches: "revocable"
-without that qualifier would replace one wrong belief with another.
-
-### Troubleshooting: `server_info` succeeding proves nothing about your token
+#### Troubleshooting: `server_info` succeeding proves nothing about your token
 
 `GET /info` is deliberately unauthenticated, so `server_info` answers happily with **no credential
 at all**. With `I3X_AUTH_SCHEME` unset or wrong, the first failure appears one tool later:
@@ -1122,6 +1297,13 @@ On Kubernetes each setting comes from the chart: the tunables from `i3xService.*
 | `SUPABASE_URL` | set by the chart | `http://supabase-envoy:8000` | |
 | `SUPABASE_PUBLISHABLE_KEY` | the release Secret | — | For the gateway's key check. **Not** the secret key |
 | `I3X_CORS_ORIGINS` | `aber.corsOrigins`, the gateway's list (`global.corsExtraOrigins` adds to it) | empty | JSON array of browser origins; empty sends no CORS header ([Browser clients](#browser-clients)) |
+| `I3X_MCP_ENABLED` | `i3xService.mcp.enabled` | off | The MCP endpoint and its metadata; off, they answer `404` ([MCP](#mcp)) |
+| `I3X_MCP_CLIENT_IDS` | `i3xService.mcp.clientIds` | empty | Comma-separated client ids of the outside apps whose tokens the endpoint takes |
+| `I3X_MCP_CALLS_PER_MINUTE` | `i3xService.mcp.callsPerMinute` | `60` | Tool calls one principal may make in any sixty seconds; `0` sets no limit |
+| `I3X_MCP_RESULT_MAX_CHARS` | `i3xService.mcp.resultMaxChars` | `12000` | The longest tool answer, in characters; never under `2000` |
+| `I3X_MCP_RESOURCE` | `aber.i3xUrl` and `/mcp` | from the request's `Host` | The `resource` the metadata names |
+| `I3X_MCP_AUTHORIZATION_SERVER` | `aber.supabaseUrl` and `/auth/v1` | empty | The metadata's authorization server; empty, it names none |
+| `I3X_DASHBOARD_URL` | `aber.frontendUrl` | empty | Where each record's link in a tool's answer starts; empty, no links |
 | `MQTT_HOST` / `MQTT_PORT` | set by the chart | `mosquitto` / `1883` | |
 | `MQTT_TLS_ENABLED` / `MQTT_TLS_CA_FILE` | `mosquitto.tls` | off | Fails closed: a missing CA stops startup |
 | `I3X_SUBSCRIPTION_TTL_SECONDS` | `i3xService.subscriptionTtlSeconds` | `300` | Spec MUST — abandoned subscriptions are deleted |
