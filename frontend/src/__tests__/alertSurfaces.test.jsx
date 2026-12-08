@@ -68,9 +68,9 @@ describe('context drawer alert banner', () => {
       expect(screen.queryByRole('link', { name: /Grafana/i })).not.toBeInTheDocument()
     })
 
-    it('opens the rule by its uid when the row carries one', () => {
+    it('opens the rule by its uid when the row carries one, with its name in the search', () => {
       panel({ alert: { ...alert, rule_uid: 'aber-gateway-stale' } })
-      expect(screen.getByRole('link', { name: /View rule/i })).toHaveAttribute('href', '/automations/built-in?rule=aber-gateway-stale')
+      expect(screen.getByRole('link', { name: /View rule/i })).toHaveAttribute('href', '/automations/built-in?rule=aber-gateway-stale&search=Thermal+Excursion')
     })
 
     it('searches the Built-in tab by the rule name for a row written before the uid was kept', () => {

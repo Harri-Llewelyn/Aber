@@ -1,14 +1,61 @@
 import React from 'react'
 import {
   IDTA_ATTRIBUTION, IDTA_LICENCE_URL, TEMPLATES_LABEL, cardinalityLabel, elementDepth, elementKey, elementName,
-  elementTooltip, elementType, templateSections
+  elementTooltip, elementType, templateReleases, templateSections
 } from '../../utils/idtaTemplates'
 import { formatDateTime } from '../../utils/format'
 import CopyableId from './CopyableId'
 import { ActionButton } from './ActionButton'
 import { IconFileCode, IconPlus, IconTrash } from './Icons'
+import { RecordChip } from './RecordChip'
 import { RouteLink } from './RouteLink'
-import { schemaFromTemplateUrl } from '../../routes'
+import { TagList } from './TagList'
+import { schemaFromTemplateUrl, schemaUrl, schemasBuiltFromTemplateUrl } from '../../routes'
+
+/** How many versions a release lists as chips before "and N more", which opens them all on the Schemas page. */
+const VERSIONS_SHOWN = 4
+
+/**
+ * A template's releases, the one it is at first, each with the schema versions built from it as chips that open
+ * them (templateReleases()). A template with one release says only what is built from it, and nothing when
+ * nothing is: that is the norm. An earlier release of a site's template says when it was replaced, and that
+ * nothing is built from it where nothing is.
+ */
+function TemplateReleases({ template, releases }) {
+  const several = releases.length > 1
+  if (!several && releases[0].versions.length === 0) return null
+  const built = (release) => (release.versions.length === 0
+    ? <span className="cell-meta">No schema version is built from it.</span>
+    : (
+      <TagList
+        limit={VERSIONS_SHOWN}
+        more={{
+          to: schemasBuiltFromTemplateUrl(template.id),
+          title: `Open every schema version built from ${template.name} on the Schemas page`,
+          noun: 'schema versions'
+        }}
+        tags={release.versions.map(s => ({
+          key: s.schema_uuid,
+          label: `${s.lineage_name} v${s.version}`,
+          chip: <RecordChip kind="schemas" to={schemaUrl(s.schema_uuid)} name={`${s.lineage_name} v${s.version}`} />
+        }))}
+      />
+    ))
+  return (
+    <dl className="template-releases">
+      {releases.map(release => (
+        <React.Fragment key={release.version}>
+          <dt>
+            {!several ? 'Built from it' : release.current
+              ? <>Release <span className="mono">{release.version}</span>, the one it is at</>
+              : <>Release <span className="mono">{release.version}</span>, replaced on {formatDateTime(release.replacedAt)}</>}
+          </dt>
+          <dd>{built(release)}</dd>
+        </React.Fragment>
+      ))}
+    </dl>
+  )
+}
 
 /**
  * Who added a template the site holds and when, and its Remove: the act on it that is the Administrator's.
@@ -40,13 +87,14 @@ function SiteTemplateAbout({ template, addedBy, onRemove, canManage, deniedTitle
  * the template says of it and the example it gives. `sr-only` says in words what the step shows. Over them,
  * the template's id, and for one the site added who added it and its Remove (`site`).
  */
-function TemplateElements({ template, items, onNotify, site = null }) {
+function TemplateElements({ template, items, onNotify, site = null, releases = null }) {
   return (
     <>
       <p className="template-about">
         Template id <CopyableId value={template.id} label="template id" onNotify={onNotify} truncate="start" />
         {site}
       </p>
+      {releases}
       <ul className="template-elements">
         {items.map(({ id, name, element }) => (
           <li key={id} className="template-element" style={{ '--template-depth': elementDepth(element) }}>
@@ -110,12 +158,16 @@ function BuildSchemaAction({ template, deniedTitle }) {
  * where it belongs. The tab credits IDTA under CC BY 4.0, as the licence asks.
  *
  * `siteTemplates` are the site's rows of site_templates. Add Template (`onAdd`) and a template's Remove
- * (`onRemove`) are the Administrator's (`canManage`, or `manageDeniedTitle` says who may). A template the site
- * added whose id a later release seeds is listed "set aside", with no elements, so it can be removed.
+ * (`onRemove`) are the Administrator's (`canManage`, or `manageDeniedTitle` says who may). Add Template adds
+ * a later release of a template the site added too. A template the site added whose id a later release seeds
+ * is listed "set aside", with no elements, so it can be removed.
+ *
+ * Each template names the schema versions built from it (`schemas`), and a site's template with earlier
+ * releases (`releases`, site_template_releases' rows) lists each, with the versions built from it.
  */
 export function idtaTemplateTab({
-  elements, siteTemplates = [], onNotify, deniedTitle = null, canManage = false, manageDeniedTitle = null,
-  onAdd, onRemove, addedBy
+  elements, siteTemplates = [], releases = [], schemas = [], onNotify, deniedTitle = null, canManage = false,
+  manageDeniedTitle = null, onAdd, onRemove, addedBy
 }) {
   const siteById = new Map(siteTemplates.map(t => [t.id, t]))
   const held = new Set((elements || []).map(e => e.template_id))
@@ -155,7 +207,13 @@ export function idtaTemplateTab({
     parentOf: item => items.get(elementKey(item.element.template_id, item.element.parent_path)),
     renderItems: section => (section.template.aside
       ? <p className="template-about">{section.hint}{' '}{about(section)}</p>
-      : <TemplateElements template={section.template} items={section.items} onNotify={onNotify} site={about(section)} />),
+      : <TemplateElements
+          template={section.template}
+          items={section.items}
+          onNotify={onNotify}
+          site={about(section)}
+          releases={<TemplateReleases template={section.template} releases={templateReleases(section.template, releases, schemas)} />}
+        />),
     actionFor: section => !section.template.aside && <BuildSchemaAction template={section.template} deniedTitle={deniedTitle} />,
     actions: (
       <ActionButton className="btn btn-primary" permitted={canManage} deniedTitle={manageDeniedTitle} onClick={onAdd}>

@@ -9,7 +9,7 @@ import {
   useToast, readStoredHistory, clearStoredHistory,
   HISTORY_LIMIT, HISTORY_STORAGE_KEY, MAX_VISIBLE_TOASTS
 } from '../hooks/useToast'
-import { identityUrl, deviceUrl, builtInAlertUrl } from '../routes'
+import { machineIdentityUrl, deviceUrl, builtInAlertUrl } from '../routes'
 import { alertToastUrl } from '../hooks/usePlatformAlerts'
 
 /**
@@ -440,7 +440,7 @@ describe('a firing platform alert', () => {
     expect(hook.history).toEqual([])
   })
 
-  it('links an alert about a machine identity to the identity on Access Control, firing and resolved', async () => {
+  it('links an alert about a machine identity to its drawer on Access Control, firing and resolved', async () => {
     const principal = '5e000000-0204-4000-8000-0000000000a1'
     const token = {
       ...row, fingerprint: 'f3', alert_name: 'Service Token Expiring',
@@ -448,14 +448,14 @@ describe('a firing platform alert', () => {
     }
     const firing = await mountAlerts([token])
     const link = screen.getByRole('link', { name: /Service Token Expiring/ })
-    expect(link).toHaveAttribute('href', `/access-control/identities?search=${principal}`)
-    expect(link).toHaveAttribute('href', identityUrl(principal))
+    expect(link).toHaveAttribute('href', `/access-control/identities?identity=${principal}`)
+    expect(link).toHaveAttribute('href', machineIdentityUrl(principal))
     expect(link).not.toHaveAttribute('target')
     expect(link).toHaveAccessibleDescription('Go to Access Control › Identities')
 
     await firing([])
     const resolved = hook.toasts.find(t => t.msg === 'Resolved — Service Token Expiring')
-    expect(resolved.to).toBe(identityUrl(principal))
+    expect(resolved.to).toBe(machineIdentityUrl(principal))
     expect(hook.history).toEqual([])
   })
 
@@ -476,7 +476,7 @@ describe('a firing platform alert', () => {
     expect(alertToastUrl({ ...failed, labels: { job: 'capture job 7d2c' } })).toBe('/capture/captures?job=7d2c')
     expect(alertToastUrl({ ...failed, rule_uid: 'aber-playback-worker-stale', labels: {} })).toBe('/capture/playbacks')
     // A row written before 0220 has no labels, and its link stays the rule's Built-in entry.
-    expect(alertToastUrl({ ...failed, labels: null })).toBe('/automations/built-in?rule=aber-job-failed')
+    expect(alertToastUrl({ ...failed, labels: null })).toBe('/automations/built-in?rule=aber-job-failed&search=Capture+or+Playback+Failed')
   })
 
   it("leads an automation's alert to its device, and to nowhere when it names none", () => {
@@ -492,7 +492,7 @@ describe('a firing platform alert', () => {
 
   it("links straight to the rule's drawer by its uid, firing and resolved", async () => {
     const firing = await mountAlerts([{ ...row, rule_uid: 'aber-backup-stale' }])
-    const ruleView = '/automations/built-in?rule=aber-backup-stale'
+    const ruleView = '/automations/built-in?rule=aber-backup-stale&search=Historian+Backup+Stale'
     expect(screen.getByRole('link', { name: /Historian Backup Stale/ })).toHaveAttribute('href', ruleView)
     await firing([])
     expect(hook.toasts.find(t => t.msg === 'Resolved — Historian Backup Stale').to).toBe(ruleView)

@@ -58,7 +58,7 @@ export function HelpPanel({ open, tabId, onClose, onOpen, showToast }) {
       if (!plainClick(e)) return
       const link = e.target.closest?.('a[data-help]')
       const target = link && helpTarget(link.getAttribute('data-help'))
-      // A file this bundle does not carry: the link's href, on GitHub, is the fallback.
+      // A file this bundle does not carry: the link's href is the fallback.
       if (!target) return
       e.preventDefault()
       show(target)

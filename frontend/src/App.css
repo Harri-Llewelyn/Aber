@@ -2138,7 +2138,7 @@ table td.fit-name { max-width: 0; }
    700px a System header may take two lines, so the five columns left fit a 600px window's card. */
 @container table (max-width: 879px) {
   .table-system td .badge { padding: 2px 5px; letter-spacing: 0; }
-  .table-entities td > .badge { padding: 2px 5px; letter-spacing: 0; }
+  .table-entities td > .badge-line > .badge { padding: 2px 5px; letter-spacing: 0; }
 }
 @container table (max-width: 699px) {
   .table-system th { white-space: normal; }
@@ -2886,6 +2886,8 @@ main:focus { outline: none; }
 .schema-editor-fields > * { min-width: 0; }
 /* A template's name and IDTA number are long: its field takes the row, where it stands alone at every width. */
 .schema-editor-fields > .schema-editor-template { grid-column: 1 / -1; }
+/* A draft built from an earlier release of its template: the box that moves it to the release the template is at. */
+.schema-editor-release { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; }
 .schema-editor-metrics { display: flex; flex-direction: column; }
 .modal-body-fill > .schema-editor-metrics { min-height: 210px; }
 
@@ -4775,11 +4777,12 @@ td > .chip-link { width: fit-content; }
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0 6px;
-  /* 28px, the same as the other four controls on the right (the bell, the shortcuts and help keys,
-     and the account avatar), so the five are one row of one size. */
+  padding: 0 5px;
+  /* The shape of the bar's other controls (`.topbar-icon-button`: the bell, the shortcuts and help
+     keys): 28px high with their corners, and at rest 28px square, so the row is one shape. Firing,
+     it widens to hold the count. */
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.3px;
@@ -4787,9 +4790,7 @@ td > .chip-link { width: fit-content; }
   border: 1px solid transparent;
   background: none;
   font-family: var(--font-display);
-  /* A fixed floor, so the bar does not resize as the count arrives, clears or crosses 9, and the
-     account button beside it does not step sideways. */
-  min-width: 34px;
+  min-width: 28px;
   justify-content: center;
 }
 
@@ -8674,7 +8675,8 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 
 /* Badges on one line, so a row is no taller for an alert or a finding beside its status: the Gateways
    and Devices tables' Status, and System's endpoint, reach and liveness. One line of text high, as the
-   name's line is, so a dash, a chip or Not observed in its place stands as tall. */
+   name's line is, so a dash, a chip or Not observed in its place stands as tall. A badge alone in a
+   table's cell stands on one too: a badge's border makes it a little taller than the text. */
 .badge-line {
   display: flex;
   align-items: center;
@@ -9119,8 +9121,8 @@ ol.gateway-steps {
 .schema-detail-modal .modal-actions { flex-wrap: wrap; }
 
 /* AUTOMATIONS. The list's select and switch columns, the chip that names the entity a list is
-   narrowed to, the page of one automation, the editor's frame and the apply dialog's results. Every
-   colour is a theme token. The editor itself is drawn in a shadow root (AutomationEditor.jsx), which
+   narrowed to, an automation's drawer and its Edit YAML and Recent Firings dialogs, the editor's frame
+   and the apply dialog's results. Every colour is a theme token. The editor itself is drawn in a shadow root (AutomationEditor.jsx), which
    inherits these tokens, so only its frame is styled here. */
 .automation-select { width: 36px; padding-right: 0; }
 .automation-select input,
@@ -9166,20 +9168,22 @@ ol.gateway-steps {
 .automation-chip-clear:focus-visible { background: var(--bg-glass); color: var(--text-primary); }
 .automation-chip-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.automation-body {
+/* The drawer's Watches: a trigger a line, each wrapped whole. */
+.automation-watches { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+/* Edit YAML's editor and what is said around it, spaced as the Derived tab's editor is. */
+.automation-editor-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* In their dialogs (`<Modal fill>`, the stack its `.modal-fill`), both YAML editors take the height the
+   rest leaves, and a long text scrolls inside the editor while the dialog's body stays put. Below
+   200px of editor the body scrolls instead. */
+.automation-editor-stack > *,
+.derived-editor-stack > * { flex-shrink: 0; }
+.automation-editor-stack > .automation-editor,
+.derived-editor-stack > .automation-editor { flex: 1 1 auto; min-height: 200px; }
+.automation-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.automation-note code { font-family: var(--font-mono); font-size: 11px; color: var(--text-primary); }
+.automation-editor {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: var(--inset);
-}
-.automation-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.automation-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
-.automation-hint,
-.automation-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
-.automation-note code,
-.automation-hint code { font-family: var(--font-mono); font-size: 11px; color: var(--text-primary); }
-.automation-editor {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -9195,9 +9199,14 @@ ol.gateway-steps {
   font-size: 12px;
   color: var(--text-muted);
 }
+/* The line is the dialog's last. The copy chip's negative margin (`.copyable-id`) would put its edge
+   2px past the body's, and the body would scroll for those 2px. */
+.automation-schema-line .copyable-id { margin-block: 0; }
 .automation-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .automation-section-title { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
-.automation-pairs { max-width: 260px; font-size: 12px; color: var(--text-muted); }
+/* Recent Firings: a start is one line, as Try Against History's are, so every row is one height. */
+.recent-firings-table td.cell-meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.apply-note.recent-firings-note { margin: 12px 0 0; }
 /* Try Against History: the window's switch above the result, and the result's sentences and tables. */
 .backtest-window { display: flex; margin-bottom: 12px; }
 .backtest-result { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -9227,7 +9236,7 @@ ol.gateway-steps {
 .apply-none { color: var(--text-muted); font-style: italic; }
 
 /* The Automations page's Built-in tab: its rows' state, and the rule drawer (tabs/BuiltInAlerts.jsx,
-   tabs/BuiltInAlertDrawer.jsx). New colours here would have to pass themeContrast.test.js; none are. */
+   tabs/BuiltInAlertDrawer.jsx), whose Firing now is an automation's drawer's too (common/FiringNow.jsx). New colours here would have to pass themeContrast.test.js; none are. */
 .built-in-state,
 .built-in-subtitle { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 /* In the table the state is one line, whole: the column it stays in gives way to nothing. */
@@ -9254,10 +9263,10 @@ ol.gateway-steps {
 }
 .built-in-pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .built-in-labels > div { overflow-wrap: anywhere; }
-.built-in-occurrences { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.built-in-occurrences > .context-panel-section-label { margin-bottom: 0; }
-.built-in-occurrence-list { list-style: none; margin: 0; padding: 0; width: 100%; }
-.built-in-occurrence {
+.firing-now { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.firing-now > .context-panel-section-label { margin-bottom: 0; }
+.firing-now-list { list-style: none; margin: 0; padding: 0; width: 100%; }
+.firing-now-item {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -9265,13 +9274,10 @@ ol.gateway-steps {
   border-top: 1px solid var(--border);
   font-size: 11px;
 }
-.built-in-occurrence:first-child { border-top: none; padding-top: 2px; }
-.built-in-occurrence-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.built-in-occurrence-subject { font-size: 11px; color: var(--text-primary); overflow-wrap: anywhere; }
-.built-in-occurrence-meta { color: var(--text-muted); line-height: 1.35; }
-.built-in-occurrences-link { font-size: 12px; font-weight: 500; color: var(--accent-text); text-decoration: none; }
-.built-in-occurrences-link:hover,
-.built-in-occurrences-link:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+.firing-now-item:first-child { border-top: none; padding-top: 2px; }
+.firing-now-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.firing-now-subject { font-size: 12px; color: var(--text-primary); overflow-wrap: anywhere; }
+.firing-now-meta { color: var(--text-muted); line-height: 1.35; overflow-wrap: anywhere; }
 
 /* VOCABULARY. `.vocab-sections` is the card's scroller (`.card-fill-scroll`). A section header is a
    GroupHeading; the strip behind it is the header colour, and pins to the top of the scroller for as
@@ -9366,6 +9372,24 @@ ol.gateway-steps {
   margin: 0 0 8px;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* A template's releases and the schema versions built from each, as chips: a release to a line, its name in the
+   first column (wrapping past 40%, as a replaced release's date is long) and its chips wrapping in the second.
+   Stacked where the elements stack, as the card is narrow there with the sidebar open. */
+.template-releases {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: 6px 16px;
+  align-items: baseline;
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.template-releases dt { color: var(--text-muted); }
+.template-releases dd { margin: 0; min-width: 0; }
+@media (max-width: 800px) {
+  .template-releases { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .template-releases dd { margin-bottom: 6px; }
 }
 
 .template-elements { margin: 0; padding: 0; list-style: none; }

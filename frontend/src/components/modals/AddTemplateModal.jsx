@@ -5,6 +5,7 @@ import { usePendingAction } from '../../hooks/usePendingAction'
 import { readSubmodelTemplateFile, AasFileRefusal } from '../../utils/aasReader'
 import { templatesUrl } from '../../routes'
 import { plural } from '../../utils/format'
+import { compareReleases } from '../../utils/idtaTemplates'
 import { SOURCE_FORMAT_LABELS } from '../../utils/siteVocabulary'
 import { ActionButton } from '../common/ActionButton'
 import { DropZone } from '../common/DropZone'
@@ -16,17 +17,33 @@ import { RequiredMark } from '../common/RequiredMark'
 /** The longest text each field takes: site_templates' CHECKs. */
 const LIMITS = Object.freeze({ name: 200, number: 100, version: 100 })
 
+/** The day a release was added, as add_site_template() names it: its UTC date. */
+const addedOn = (row) => String(row.added_at).slice(0, 10)
+
 /**
- * Why a template the file holds cannot be added, in the words add_site_template() (0353) refuses it with, or
- * null: an id Aber seeds, or one the site added already. `elements` are every template's rows and `siteTemplates`
- * the site's own, as the Templates tab has them.
+ * Why a template the file holds cannot be added, in the words add_site_template() (0353, 0371) refuses it with,
+ * or null: an id Aber seeds. `elements` are every template's rows, as the Templates tab has them. One the site
+ * added takes a later release (releaseProblem()).
  */
-export function heldProblem(templateId, elements, siteTemplates) {
+export function heldProblem(templateId, elements) {
   const seeded = (elements || []).find(e => e.template_id === templateId && !e.site_template_id)
   if (seeded) return `Aber already holds this template, as ${seeded.template_name} ${seeded.template_version}. The Templates tab lists it.`
-  const added = (siteTemplates || []).find(t => t.template_id === templateId)
-  if (added) {
-    return `This site already added this template, as ${added.name} ${added.version} (on ${String(added.added_at).slice(0, 10)}). Remove it first to add another release of it.`
+  return null
+}
+
+/**
+ * Why `version` cannot be added as a later release of `held`, the site's template with the file's id, in the words
+ * add_site_template() (0371) refuses it with, or null: a release the site holds, the one the template is at or an
+ * earlier one (`releases`, site_template_releases' rows), or one whose numbers come before the one it is at.
+ */
+export function releaseProblem(held, version, releases) {
+  if (!held || !version) return null
+  const same = [held, ...(releases || []).filter(r => r.template_id === held.template_id)].find(r => r.version === version)
+  if (same) {
+    return `This site holds this release of the template already, as ${same.name} ${same.version} (added on ${addedOn(same)}). A later release has another version.`
+  }
+  if (compareReleases(version, held.version) < 0) {
+    return `Release ${version} comes before ${held.version}, the release of ${held.name} this site holds. Only a later release is added.`
   }
   return null
 }
@@ -38,12 +55,13 @@ export function heldProblem(templateId, elements, siteTemplates) {
  * with (utils/submodelTemplate.js), which refuses a file it does not read with the element it stops at. Import
  * Vocabulary's dialog is the model.
  *
- * The name, IDTA number and version start as the file suggests them. A template Aber seeds, or one the site
- * added already, is said at once. Once the database has stored it the dialog toasts, with a link to the
- * Templates tab, and calls `onAdded({ id, template_id, elements })`. A refusal stays in the dialog, as it was
- * worded.
+ * The name, IDTA number and version start as the file suggests them. A template Aber seeds is said at once. A
+ * template the site added takes a later release: the dialog says which release it revises, and a release the
+ * site holds, or an earlier one, is said at the version. `releases` are site_template_releases' rows. Once the
+ * database has stored it the dialog toasts, with a link to the Templates tab, and calls
+ * `onAdded({ id, template_id, elements, revises })`. A refusal stays in the dialog, as it was worded.
  */
-export function AddTemplateModal({ elements = [], siteTemplates = [], showToast, onAdded, onClose }) {
+export function AddTemplateModal({ elements = [], siteTemplates = [], releases = [], showToast, onAdded, onClose }) {
   const uid = useId()
   const [fileName, setFileName] = useState(null)
   const [reading, setReading] = useState(false)
@@ -68,7 +86,10 @@ export function AddTemplateModal({ elements = [], siteTemplates = [], showToast,
     }
   }
 
-  const held = preview ? heldProblem(preview.templateId, elements, siteTemplates) : null
+  const held = preview ? heldProblem(preview.templateId, elements) : null
+  // The site's template the file is a later release of, which the release it is at goes beside.
+  const revises = preview ? (siteTemplates || []).find(t => t.template_id === preview.templateId) ?? null : null
+  const versionProblem = held ? null : releaseProblem(revises, version.trim(), releases)
   const top = preview ? preview.rows.filter(r => r.parent_path === null).length : 0
 
   const check = useFormCheck({
@@ -78,7 +99,7 @@ export function AddTemplateModal({ elements = [], siteTemplates = [], showToast,
       wrong: fileProblem || held,
     },
     name: { id: `${uid}-name`, missing: !name.trim() && 'Give the template a name.' },
-    version: { id: `${uid}-version`, missing: !version.trim() && 'Give its version.' },
+    version: { id: `${uid}-version`, missing: !version.trim() && 'Give its version.', wrong: versionProblem },
   })
 
   const confirm = () => runAdd(async () => {
@@ -94,7 +115,7 @@ export function AddTemplateModal({ elements = [], siteTemplates = [], showToast,
       }
       const result = await api.addSiteTemplate(described, preview.rows)
       showToast?.(
-        `Template '${described.name} ${described.version}' added: ${plural(result.elements, 'element')}`,
+        `Template '${described.name} ${described.version}' added${result.revises ? `, a later release of ${result.revises}` : ''}: ${plural(result.elements, 'element')}`,
         'success', { to: templatesUrl() }
       )
       onAdded(result)
@@ -110,7 +131,7 @@ export function AddTemplateModal({ elements = [], siteTemplates = [], showToast,
       size="md"
       busy={pending}
       onClose={onClose}
-      lead="Read a submodel template from an AAS file and keep it beside the ones Aber seeds. Nothing is written until you add it."
+      lead="Read a submodel template from an AAS file, or a later release of one this site added, and keep it beside the ones Aber seeds. Nothing is written until you add it."
       problem={check.problem}
       error={error}
       dismiss="Cancel"
@@ -155,6 +176,16 @@ export function AddTemplateModal({ elements = [], siteTemplates = [], showToast,
             </dd>
             <dt>IEC CDD and ECLASS texts</dt>
             <dd>{preview.dictionaryTexts === 0 ? 'None.' : `${preview.dictionaryTexts} left out. The ids stay.`}</dd>
+            {revises && !held && (
+              <>
+                <dt>Release</dt>
+                <dd>
+                  A later release of {revises.name} {revises.version}, which this site added on {addedOn(revises)}.
+                  The versions built from {revises.version} keep it. A new schema, or a draft moved to the
+                  template, is built from this one.
+                </dd>
+              </>
+            )}
           </dl>
         </div>
       )}

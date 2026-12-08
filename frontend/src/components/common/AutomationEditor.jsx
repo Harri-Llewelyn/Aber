@@ -83,10 +83,13 @@ const theme = EditorView.theme({
     color: 'var(--text-primary)',
     backgroundColor: 'var(--bg-card)',
     fontSize: '13px',
-    maxHeight: '60vh',
+    // As tall as the host lets it be (App.css, `.automation-editor`): in its dialog, the height the rest
+    // leaves. Text taller than that scrolls inside the editor, not the dialog.
+    flex: '1 1 auto',
+    minHeight: 0,
   },
   '&.cm-focused': { outline: '2px solid var(--accent)', outlineOffset: '-2px' },
-  '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6', overflow: 'auto' },
+  '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6', overflow: 'auto', flex: '1 1 auto', minHeight: 0 },
   '.cm-content': { caretColor: 'var(--text-primary)', minHeight: '240px', padding: '8px 0' },
   '.cm-gutters': { backgroundColor: 'var(--bg-base)', color: 'var(--text-muted)', border: 'none', borderRight: '1px solid var(--border)' },
   '.cm-activeLine': { backgroundColor: 'var(--bg-glass)' },
@@ -192,11 +195,10 @@ export function AutomationEditor({ value, onChange, facts = null, refusals = nul
   useEffect(() => {
     const host = hostRef.current
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' })
-    const parent = document.createElement('div')
-    shadow.appendChild(parent)
 
+    // Straight into the shadow root, so the editor is a box of the host's and takes the host's height.
     const view = new EditorView({
-      parent,
+      parent: shadow,
       root: shadow,
       state: EditorState.create({
         doc: value,
@@ -242,7 +244,6 @@ export function AutomationEditor({ value, onChange, facts = null, refusals = nul
     return () => {
       host.removeEventListener('keydown', stopShortcuts)
       view.destroy()
-      parent.remove()
       viewRef.current = null
     }
     // Made once: the props the editor follows are read through `latest` and the effects below.

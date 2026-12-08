@@ -1,12 +1,7 @@
-# The gateway (docs/gateway.md; supabase/README.md, "API Gateway"). A TEMPLATE, not a config: eighteen
-# __UPPER_SNAKE__ placeholders are substituted at boot by the initContainer, and check-gateway-surface.mjs
-# asserts that the substituter knows every one and that they are still placeholders. Four listeners:
-# the API on 8000, which admits the opaque sb_publishable_* / sb_secret_* keys and hands each upstream
-# the JWT it requires; Studio's login on 8001; the forge's login on 8002; the forge's API for the edge
-# runtime on 8003, which no browser reaches. Route order is first-match. Studio's listener and cluster sit
-# between `# studio:begin` and `# studio:end` lines, which the chart removes when Studio is off.
-# i3X, Node-RED and Grafana have no cluster here; they are published on their own ports.
-# Required by SDS (the listeners' client secrets and cookie keys); labels only.
+# The gateway (docs/gateway.md): a template whose __UPPER_SNAKE__ placeholders the initContainer
+# substitutes at boot. Route order is first-match. The chart removes each `# studio:begin` to
+# `# studio:end` span when Studio is off.
+# SDS requires a node; labels only.
 node:
   id: aber-gateway
   cluster: aber
@@ -16,8 +11,7 @@ admin:
   address:
     socket_address: { address: 0.0.0.0, port_value: 9901 }
 
-# RE2 refuses a regex over 100 program instructions by default. The API listener's two multipart
-# refusals compile to about 460 and 410 (Envoy 1.39), since each counts 71 or 191 characters.
+# RE2's default refuses the multipart refusals' regexes (docs/gateway.md).
 layered_runtime:
   layers:
     - name: static
@@ -35,23 +29,18 @@ static_resources:
               typed_config:
                 "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
                 stat_prefix: gateway
-                # Dot segments (../, %2e%2e) are resolved before a route is chosen. The edge runtime resolves them
-                # itself after routing, so a raw ../ would carry a request out of an exempt prefix past the key check.
+                # Dot segments resolved before a route is chosen (docs/gateway.md).
                 normalize_path: true
-                # The client's address, read from X-Forwarded-For past the trusted proxies (Traefik is one); a caller
-                # with no forwarded header is its connection's address. The sign-in limits key on it.
+                # The client's address, which the sign-in limits key on (docs/gateway.md).
                 use_remote_address: true
                 xff_num_trusted_hops: __XFF_TRUSTED_HOPS__
-                # use_remote_address makes every request an edge request, whose X-Request-Id Envoy would replace,
-                # and pack_trace_reason rewrites one character of a 36-character id. A caller's id is kept as sent.
+                # A caller's X-Request-Id is kept as sent (docs/gateway.md).
                 preserve_external_request_id: true
                 request_id_extension:
                   typed_config:
                     "@type": type.googleapis.com/envoy.extensions.request_id.uuid.v3.UuidRequestIdConfig
                     pack_trace_reason: false
-                # One line per request. The path without its query (which can carry the apikey), and no header that
-                # carries a credential; key= is the kind of key a gated route admitted, app= the client_id of a
-                # verified token GoTrue issued to an app.
+                # One line per request, with no query and no credential (docs/gateway.md).
                 access_log:
                   - name: envoy.access_loggers.stdout
                     typed_config:
@@ -63,8 +52,7 @@ static_resources:
                               "@type": type.googleapis.com/envoy.extensions.formatter.req_without_query.v3.ReqWithoutQuery
                         text_format_source:
                           inline_string: "aber-api method=%REQ(:METHOD)% path=%REQ_WITHOUT_QUERY(X-ENVOY-ORIGINAL-PATH?:PATH)% status=%RESPONSE_CODE% flags=%RESPONSE_FLAGS% upstream=%UPSTREAM_CLUSTER% duration_ms=%DURATION% request_id=%REQ(X-REQUEST-ID)% client=%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT% key=%DYNAMIC_METADATA(aber:key)% app=%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:jwt_payload:client_id)%\n"
-                # The sign-in limit's 429 in GoTrue's shape, so a client reads it as the limit it already knows. Only
-                # the limit answers 429 from the gateway itself.
+                # The sign-in limit's 429 in GoTrue's shape; nothing else here answers 429.
                 local_reply_config:
                   mappers:
                     - filter:
@@ -76,10 +64,7 @@ static_resources:
                         text_format_source:
                           inline_string: '{"code":429,"error_code":"over_request_rate_limit","msg":"Request rate limit reached"}'
                         content_type: application/json
-                    # An app's token off its own routes, in the key check's shape: the gateway's own 403 to a
-                    # verified token carrying a client_id, which only the rbac filter below answers. Matched on the
-                    # token, because the rbac filter's verdict is not yet in the metadata when its reply is mapped
-                    # (measured).
+                    # rbac's 403 to an app's token, matched on the token (docs/gateway.md).
                     - filter:
                         and_filter:
                           filters:
@@ -97,9 +82,7 @@ static_resources:
                         text_format_source:
                           inline_string: '{"message":"This token was issued to an app, and reaches only that app''s own routes"}'
                         content_type: application/json
-                    # The consent step's own failure, when consent-gate gave no answer or a 5xx, in GoTrue's shape
-                    # so the consent page shows it. UAEX is the flag only the ext_authz filter sets; its refusals
-                    # are consent-gate's 403s, which keep their body.
+                    # consent-gate unanswered or a 5xx, in GoTrue's shape (docs/gateway.md).
                     - filter:
                         and_filter:
                           filters:
@@ -117,8 +100,7 @@ static_resources:
                   - upgrade_type: websocket
                 route_config:
                   name: supabase
-                  # Every routed response, the gateway's own refusals included. Strict-Transport-Security is empty, and
-                  # so not sent, unless global.scheme is https.
+                  # Every response, refusals included (docs/gateway.md).
                   response_headers_to_add:
                     - header: { key: x-content-type-options, value: nosniff }
                       append_action: OVERWRITE_IF_EXISTS_OR_ADD
@@ -128,9 +110,7 @@ static_resources:
                     - name: supabase
                       domains: ["*"]
                       typed_per_filter_config:
-                        # CORS: the only statement of origin policy in the stack; the edge functions declare none. An
-                        # origin missing from the list presents as a dashboard that logs in and shows empty tables while
-                        # the gateway returns 200.
+                        # The stack's only origin policy (docs/kubernetes-architecture.md §12.4).
                         envoy.filters.http.cors:
                           "@type": type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy
                           allow_origin_string_match: __CORS_ORIGINS__
@@ -138,14 +118,8 @@ static_resources:
                           allow_headers: "*"
                           allow_credentials: true
                       routes:
-                        # Exemption 1 of 5: sign-in must work before a session exists. Not gated, but a bearer that is one
-                        # of the two keys is translated to its JWT (Studio presents the secret key as the bearer). Both
-                        # routes hand GoTrue the client's address alone as X-Forwarded-For, which its own limits key on.
-                        #
-                        # This first one is the sign-in limit: every POST to /token and /recover, each client address its
-                        # own bucket and a total bucket under all of them. A refresh is exempt only in the one spelling the
-                        # clients send, so a re-encoded or reordered query lands on the limited side. A port-forward
-                        # arrives from loopback, the operator's own path, and has only the total bucket.
+                        # Exemption 1 of 5, sign-in: not gated, a key as the bearer becomes its JWT, and GoTrue is
+                        # handed the client's address. This route is the sign-in limit (docs/gateway.md).
                         - name: auth-v1-limited-routes
                           match:
                             safe_regex: { regex: "/auth/v1/+(token|recover)/*" }
@@ -198,10 +172,7 @@ static_resources:
                                     fill_interval: 60s
                               max_dynamic_descriptors: 1000
 
-                        # The consent step: the consent page's GET of an app's sign-in request and its POST of the
-                        # approval, which GoTrue serves under this prefix and no other. The one route consent-gate
-                        # is asked on (the ext_authz filter below is off everywhere else); a plain prefix, so it
-                        # holds on any path the router sees. The rest is auth-v1-routes'.
+                        # The consent step, the one route consent-gate is asked on (docs/gateway.md).
                         - name: auth-v1-consent-routes
                           match: { prefix: "/auth/v1/oauth/authorizations/" }
                           route:
@@ -221,9 +192,7 @@ static_resources:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute
                               check_settings: {}
 
-                        # Any other spelling of that prefix: a doubled slash, another case, an encoded slash. GoTrue
-                        # routes none of them to its consent handler (its router matches the path as sent), and the
-                        # gateway answers them itself, so none reaches GoTrue past the step above.
+                        # Any other spelling of that prefix, answered here (docs/gateway.md).
                         - name: auth-v1-consent-spellings
                           match:
                             safe_regex: { regex: "(?i)/auth/v1/+oauth(?:/|%2f)+authorizations(?:/|%2f).*" }
@@ -247,11 +216,7 @@ static_resources:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.LuaPerRoute
                               name: translate_bearer
 
-                        # Multipart that storage-api's parser (busboy) must not see, refused above every route to it. A
-                        # boundary is 1 to 70 characters (RFC 2046 5.1.1), so no conforming client meets either rule. The
-                        # first refuses a longer one as clients write it. The second refuses a Content-Type over 200
-                        # characters or outside printable ASCII, which bounds every other spelling busboy reads (spaces,
-                        # quotes, boundary*=charset'') below the 252-byte boundary that stalls it. The key check runs first.
+                        # Multipart storage-api's parser must not see, refused after the key check (docs/gateway.md).
                         - name: storage-v1-long-boundary
                           match:
                             prefix: "/storage/v1/"
@@ -272,8 +237,7 @@ static_resources:
                             status: 400
                             body: { inline_string: "A multipart Content-Type must be printable ASCII and at most 200 characters.\n" }
 
-                        # Exemption 2 of 5: an AAS File URL must resolve with no session. Before /storage/v1/; the
-                        # upstream path keeps /object/public/.
+                        # Exemption 2 of 5: public objects, before /storage/v1/.
                         - name: storage-v1-public-routes
                           match: { prefix: "/storage/v1/object/public/" }
                           route:
@@ -296,8 +260,7 @@ static_resources:
                             cluster: rest-v1
                             prefix_rewrite: "/"
 
-                        # Realtime: gated, key preserved, Host rewritten. It reads its tenant from the leading Host label
-                        # and parses the apikey, so the key is replaced with its JWT rather than stripped.
+                        # Realtime: gated, the key replaced rather than stripped, the Host rewritten (docs/gateway.md).
                         - name: realtime-v1-ws
                           match: { prefix: "/realtime/v1/" }
                           route:
@@ -311,8 +274,7 @@ static_resources:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.LuaPerRoute
                               name: keyauth_preserve
 
-                        # Exemption 3 of 5: an OAuth client sends client credentials, never a Supabase apikey. Exact
-                        # paths, before /functions/v1/, so a function added later is gated by default.
+                        # Exemption 3 of 5: OAuth userinfo, exact paths before /functions/v1/.
                         - name: functions-v1-grafana-userinfo-route
                           match: { path: "/functions/v1/grafana-userinfo" }
                           route:
@@ -333,11 +295,7 @@ static_resources:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.LuaPerRoute
                               disabled: true
 
-                        # Exemption 5 of 5: aas-api, whose standard clients send a bearer token and never a Supabase apikey.
-                        # Before /functions/v1/, and the rewrite keeps the function's name. /description is open by
-                        # specification; the function refuses every other route without an Authorization header. The cost:
-                        # anyone who reaches the gateway can start an aas-api worker without a key. The publishable key is no
-                        # secret (every browser gets it in /config.js), so the gate kept out only clients unaware of Aber.
+                        # Exemption 5 of 5: aas-api, before /functions/v1/ (docs/gateway.md).
                         - name: functions-v1-aas-api-routes
                           match: { prefix: "/functions/v1/aas-api/" }
                           route:
@@ -348,16 +306,14 @@ static_resources:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.LuaPerRoute
                               disabled: true
 
-                        # The edge runtime boots with VERIFY_JWT=false (each function checks its own role), so this gate is
-                        # what stops an unauthenticated request starting any other worker.
+                        # The runtime runs VERIFY_JWT=false, so this gate is all that stops a keyless worker start.
                         - name: functions-v1-routes
                           match: { prefix: "/functions/v1/" }
                           route:
                             cluster: functions-v1
                             prefix_rewrite: "/"
 
-                        # Exemption 4 of 5: the Factory+ Directory adapter, whose clients hold no apikey. /ping is open by
-                        # specification; /v1/ is authenticated by the function, which queries as the caller.
+                        # Exemption 4 of 5: the Factory+ Directory, whose function authenticates /v1/.
                         - name: fplus-directory-ping
                           match: { prefix: "/ping" }
                           route:
@@ -384,34 +340,28 @@ static_resources:
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors
 
-                  # The sign-in limit. Off here and configured per route (auth-v1-limited-routes); after CORS, so a
-                  # preflight never spends a token.
+                  # The sign-in limit, set per route; after CORS, so a preflight spends nothing.
                   - name: envoy.filters.http.local_ratelimit
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
                       stat_prefix: sign_in_limit
 
-                  # key-auth: an exact string match of the presented key against the registered ones; no signature
-                  # is verified. default_source_code gates and strips; keyauth_preserve gates and keeps, for Realtime
-                  # alone; exempt routes set disabled: true. A query-string apikey reaching PostgREST is parsed as a
-                  # column filter, so both the header and the query are stripped.
+                  # The key check (docs/gateway.md): default_source_code gates and strips, keyauth_preserve gates and
+                  # keeps (Realtime), and an exempt route sets disabled: true.
                   - name: envoy.filters.http.lua
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
                       default_source_code:
                         inline_string: |
-                          -- The keys callers present. Not JWTs (PostgREST answers PGRST301 to one):
-                          -- matched as strings, and each stands for the JWT below.
+                          -- The keys callers present, matched as strings; each stands for a JWT below.
                           local PUBLISHABLE = "__SUPABASE_PUBLISHABLE_KEY__"
                           local SECRET = "__SUPABASE_SECRET_KEY__"
 
-                          -- The JWTs the upstreams require. Presenting one of these IS refused: they
-                          -- are the gateway's to substitute, not a caller's credential.
+                          -- The JWTs the upstreams require; presented as a key, one is refused.
                           local ANON = "__SUPABASE_ANON_KEY__"
                           local SERVICE = "__SUPABASE_SERVICE_ROLE_KEY__"
 
-                          -- The JWT a registered key stands for, or nil for anything else. The
-                          -- initContainer refuses an empty key, so an empty apikey matches nothing.
+                          -- A registered key's JWT, or nil; no key is empty, so an empty apikey matches nothing.
                           local function translated(key)
                             if key == PUBLISHABLE then return ANON end
                             if key == SECRET then return SERVICE end
@@ -459,12 +409,8 @@ static_resources:
                             end
                           end
 
-                          -- Synthesise the bearer when Authorization is absent, and translate it when
-                          -- it carries either registered key (Studio sends the publishable key as the
-                          -- apikey and the secret key as the bearer). A caller's own JWT (i3X and the
-                          -- edge functions pass the caller's token as the bearer) is never touched.
-                          -- Note `apikey: <secret key>` with no Authorization reaches PostgREST as
-                          -- `service_role`; the secret key IS the credential.
+                          -- The bearer: synthesised when absent, translated when a key, otherwise
+                          -- untouched (docs/gateway.md).
                           local function synthesise_bearer(handle, jwt)
                             local auth = handle:headers():get("authorization")
                             if auth == nil or auth == "" then
@@ -485,8 +431,7 @@ static_resources:
                             end
                             local jwt = translated(key)
                             if jwt == nil then
-                              -- A different message from the missing-key one: two faults, two
-                              -- names, and clients log them.
+                              -- Not the missing-key message: two faults, two names.
                               handle:respond(
                                 { [":status"] = "401", ["content-type"] = "application/json" },
                                 '{"message":"Unauthorized"}'
@@ -496,8 +441,7 @@ static_resources:
                             -- The kind of key, never the key, for the access log.
                             handle:streamInfo():dynamicMetadata():set("aber", "key", jwt == SERVICE and "secret" or "publishable")
                             synthesise_bearer(handle, jwt)
-                            -- Strip the key from BOTH the header and the query: a query-string apikey
-                            -- reaching PostgREST is parsed as a column filter (PGRST100).
+                            -- From the header and the query: PostgREST reads a query apikey as a filter.
                             handle:headers():remove("apikey")
                             strip_query_key(handle)
                           end
@@ -521,8 +465,7 @@ static_resources:
                                 handle:headers():replace("authorization", "Bearer " .. jwt)
                               end
                             end
-                        # Realtime's copy: the key is replaced, in the header and the query, never removed; stripping it
-                        # breaks the handshake.
+                        # Realtime's: the key is replaced in the header and the query, never removed.
                         keyauth_preserve:
                           inline_string: |
                             local PUBLISHABLE = "__SUPABASE_PUBLISHABLE_KEY__"
@@ -551,9 +494,7 @@ static_resources:
                               return nil
                             end
 
-                            -- Replaced rather than stripped: Realtime PARSES the apikey (tenant and RLS
-                            -- claims), so a new-format key must be substituted with the JWT it stands
-                            -- for. A JWT needs no escaping in a query string.
+                            -- Realtime parses the apikey, so it gets the JWT; a JWT needs no escaping.
                             local function replace_key(handle, jwt)
                               if handle:headers():get("apikey") ~= nil then
                                 handle:headers():replace("apikey", jwt)
@@ -604,11 +545,7 @@ static_resources:
                               end
                             end
 
-                  # AN APP'S TOKEN REACHES ONLY ITS OWN ROUTES. A token GoTrue's OAuth server issued carries the
-                  # app's client_id. This verifies the bearer and records its claims, and refuses nothing: no
-                  # token, a key, an expired or unverifiable token all go on as before, to be answered upstream.
-                  # After the key check, so its refusals keep their 401. No audience or issuer, so the client_id
-                  # alone decides. Every spelling an upstream reads a bearer in: any scheme, a tab, or none.
+                  # An app's token: verifies the bearer and records its claims, refusing nothing (docs/gateway.md).
                   - name: envoy.filters.http.jwt_authn
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
@@ -625,14 +562,7 @@ static_resources:
                       rules:
                         - match: { prefix: "/" }
                           requires: { allow_missing_or_failed: {} }
-                  # The decision, on the verified client_id: a token without one passes everywhere. One of the
-                  # stack's four apps passes on /auth/v1/ and on the functions its own app calls. A token issued
-                  # to any other app, one an Administrator registered, passes on the sign-in endpoints alone: the
-                  # two token endpoints, userinfo, GET /user, a local logout, discovery and the key set. Neither
-                  # reaches anything else, so an outside app cannot change the person's password, email or
-                  # second factors, or approve a sign-in. The Studio and forge doors call theirs from their own
-                  # listeners, so they have none here. Plain paths, matched as the routes match them; an
-                  # unlisted spelling is a 403, never a pass. Mirror check 48 holds the ids to stack_app_ids().
+                  # The decision, on the verified client_id (docs/gateway.md). An unlisted spelling is a 403.
                   - name: envoy.filters.http.rbac
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC
@@ -676,8 +606,7 @@ static_resources:
                                     filter: envoy.filters.http.jwt_authn
                                     path: [{ key: jwt_payload }, { key: client_id }]
                                     value: { string_match: { exact: c0ffee00-0000-4000-8000-000000000004 } }
-                          # Any app's token, and only these. GoTrue's logout ends every session of the person
-                          # unless the scope is local, so that is the one spelling admitted.
+                          # Any app's token; the logout's local scope alone (docs/gateway.md).
                           outside-apps-sign-in:
                             permissions:
                               - and_rules: { rules: [{ header: { name: ":method", string_match: { exact: POST } } }, { url_path: { path: { exact: "/auth/v1/token" } } }] }
@@ -708,12 +637,7 @@ static_resources:
                                     path: [{ key: jwt_payload }, { key: client_id }]
                                     value: { string_match: { exact: c0ffee00-0000-4000-8000-000000000002 } }
 
-                  # THE CONSENT STEP. While Settings requires MFA, a manager or an Administrator approves an
-                  # app's sign-in only from a session that gave its code: consent-gate reads their role, the
-                  # token's aal, the switch and the sign-in's app on every call, and lets Grafana's through.
-                  # Off here, and on for auth-v1-consent-routes alone. It fails closed: a 5xx or no answer
-                  # refuses the consent, Grafana's too, as no claim here can stand in for the check (the doors
-                  # fail open because rbac has checked one). The dashboard and open app sessions go on.
+                  # The consent step: off here, on for auth-v1-consent-routes alone; fails closed (docs/gateway.md).
                   - name: envoy.filters.http.ext_authz
                     disabled: true
                     typed_config:
@@ -741,12 +665,7 @@ static_resources:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
 
     # studio:begin -- the chart drops this listener when supabaseStudio.enabled is false.
-    # STUDIO'S LOGIN (supabase/README.md, "The second listener"). Studio has no authentication of its
-    # own and runs as the database owner, so: an OAuth 2.1 code flow against this stack's GoTrue, a
-    # session cookie, and an Administrator check. Its own listener because machine principals on 8000
-    # cannot complete a browser login. The role claim in the access token is checked first, then
-    # user_roles on every request (studio-admission). No openid scope: the door needs the access token
-    # alone. Minimum Envoy 1.34 (PKCE).
+    # Studio's login, Administrator only (supabase/README.md, "The second listener").
     - name: studio
       address:
         socket_address: { address: 0.0.0.0, port_value: 8001 }
@@ -756,12 +675,9 @@ static_resources:
               typed_config:
                 "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
                 stat_prefix: studio
-                # Dot segments are resolved before any filter runs. The edge runtime resolves them itself and
-                # answers for the first segment left, so a raw /../<function> would ask another function to admit.
+                # Dot segments resolved before any filter runs (docs/gateway.md).
                 normalize_path: true
-                # Who opened the console, from the verified token, so a 403 line names the refused identity.
-                # %REQ_WITHOUT_QUERY% because the callback carries the authorization code in its query string; it
-                # is an extension and must be registered below, or Envoy refuses the whole config.
+                # Who was let in or refused, and the path without its query, which carries the code (docs/gateway.md).
                 access_log:
                   - name: envoy.access_loggers.stdout
                     typed_config:
@@ -773,8 +689,7 @@ static_resources:
                               "@type": type.googleapis.com/envoy.extensions.formatter.req_without_query.v3.ReqWithoutQuery
                         text_format_source:
                           inline_string: "aber-studio method=%REQ(:METHOD)% path=%REQ_WITHOUT_QUERY(:PATH)% status=%RESPONSE_CODE% flags=%RESPONSE_FLAGS% user=%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:jwt_payload:email)% role=%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:jwt_payload:app_metadata:role)% downstream=%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%\n"
-                # Nothing upgrades here today (Studio's one websocket goes to the API listener); kept so a future
-                # Studio that opens one does not fail with a 426.
+                # Nothing upgrades here today; kept for a Studio that opens a socket (supabase/README.md).
                 upgrade_configs:
                   - upgrade_type: websocket
                 route_config:
@@ -787,15 +702,14 @@ static_resources:
                     - name: studio
                       domains: ["*"]
                       routes:
-                        # One route, no exemptions: /api/mcp (an unauthenticated MCP server running execute_sql as the
-                        # owner) is deliberately behind the door.
+                        # One route, no exemptions: /api/mcp stays behind the door.
                         - match: { prefix: "/" }
                           route:
                             cluster: studio
                             timeout: 0s
                 http_filters:
-                  # 1. THE DOOR: the authorization-code flow and the session cookies. The browser follows the
-                  # authorization endpoint (host-facing); the token exchange is made by Envoy against the container.
+                  # 1. The door: the code flow and the session cookies. The browser follows the public
+                  # authorization endpoint; Envoy exchanges the code in-cluster.
                   - name: envoy.filters.http.oauth2
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.oauth2.v3.OAuth2
@@ -813,12 +727,9 @@ static_resources:
                         auth_scopes: [email, profile]
                         forward_bearer_token: true
                         use_refresh_token: true
-                        # The session cap. This cookie is verified locally and outlives a dashboard sign-out; Envoy's
-                        # default is seven days. 3600s matches GOTRUE_JWT_EXP, and scoping it to this door rather than
-                        # stack-wide keeps the wall-mounted dashboards signed in.
+                        # The session cap, this door's alone (supabase/README.md).
                         default_refresh_token_expires_in: 3600s
-                        # SameSite=Lax: the callback is a top-level GET, which Lax admits; a cross-site subrequest
-                        # carries none of these cookies.
+                        # Lax admits the callback, a top-level GET; a cross-site subrequest carries none.
                         cookie_configs:
                           bearer_token_cookie_config: { same_site: LAX }
                           oauth_hmac_cookie_config: { same_site: LAX }
@@ -829,8 +740,7 @@ static_resources:
                           code_verifier_cookie_config: { same_site: LAX }
                         credentials:
                           client_id: c0ffee00-0000-4000-8000-000000000003
-                          # Two files, one secret each: a path config source carrying two resources is accepted at boot and
-                          # rejected at runtime.
+                          # One secret per file (supabase/README.md).
                           token_secret:
                             name: studio-oauth-client-secret
                             sds_config:
@@ -839,10 +749,8 @@ static_resources:
                             name: studio-proxy-hmac-secret
                             sds_config:
                               path_config_source: { path: /etc/envoy/studio-hmac-secret.yaml }
-                  # 2. THE TOKEN: verifies what GoTrue signed, ES256 by kid, against the JWKS the initContainer
-                  # renders (it refuses an `oct` key). No issuer check, because a token GoTrue signed before
-                  # its issuer was set carries no iss. Forwarded after verification for step 4; step 5 strips it, so
-                  # Studio never sees a Supabase JWT.
+                  # 2. The token, ES256 by kid; no issuer check (supabase/README.md). Forwarded for step 4,
+                  # stripped by step 5.
                   - name: envoy.filters.http.jwt_authn
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
@@ -876,10 +784,8 @@ static_resources:
                                       - { key: app_metadata }
                                       - { key: role }
                                     value: { string_match: { exact: Administrator } }
-                  # 4. THE ROLE NOW: the claim above was true when the token was signed; studio-admission reads
-                  # user_roles on every request, so a removed or demoted Administrator is refused on the next one.
-                  # Its 403 and its 302 (a session GoTrue ended, to /oauth2/signout) are honoured; a 5xx or no
-                  # answer admits on the claim step 3 checked (failure_mode_allow), as at the forge's door.
+                  # 4. The role now: studio-admission reads user_roles on every request; a 5xx admits on
+                  # step 3's claim (supabase/README.md).
                   - name: envoy.filters.http.ext_authz
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
@@ -914,16 +820,9 @@ static_resources:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
     # studio:end
 
-    # THE FORGE'S LOGIN (supabase/README.md, "The forge's door"). Gitea cannot be an OIDC client of
-    # GoTrue, so the oauth2, jwt_authn and rbac filters Studio's listener also runs do the code flow,
-    # verify the token locally, and hand the identity to Gitea as X-WEBAUTH-* headers through its
-    # reverse-proxy authentication; Administrator and Shopfloor_Manager get in, and what a person may
-    # do inside is Gitea's team model. The headers are the credential: Gitea signs in whoever
-    # X-WEBAUTH-USER names, so the control is that only this gateway can reach
-    # Gitea's HTTP port (the NetworkPolicy), the routes overwrite or remove the headers, and the API
-    # ignores them. Two paths pass without a session, written in all three of those filters because
-    # they share no matcher: /api/ and /assets/ssh_host_key.pub. Smart-HTTP clone ends at a redirect
-    # by design; clones are SSH, through gitea-external.
+    # The forge's login (supabase/README.md, "The forge's door"). The identity reaches Gitea as the
+    # X-WEBAUTH-* headers, which every route overwrites or removes. /api/ and /assets/ssh_host_key.pub
+    # pass without a session, written in each of the three filters, which share no matcher.
     - name: forge
       address:
         socket_address: { address: 0.0.0.0, port_value: 8002 }
@@ -970,9 +869,7 @@ static_resources:
                             envoy.filters.http.ext_authz:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute
                               disabled: true
-                        # Gitea's own sign-out is a no-op under reverse-proxy authentication, so it routes to
-                        # forge-signout, which ends the door's GoTrue session and answers 302 to the dashboard's
-                        # /sign-out. The token is kept on this route because the sign-out names that session.
+                        # Sign-out goes to forge-signout, with the token that names the session (supabase/README.md).
                         - match: { path: "/user/logout" }
                           route:
                             cluster: functions-v1
@@ -1071,8 +968,7 @@ static_resources:
                             name: forge-proxy-hmac-secret
                             sds_config:
                               path_config_source: { path: /etc/envoy/forge-hmac-secret.yaml }
-                          # Distinct from Studio's: browsers scope cookies by host, not port, so on localhost the two doors
-                          # would otherwise sign each other out.
+                          # Not Studio's names: cookies are scoped by host, not port (supabase/README.md).
                           cookie_names:
                             bearer_token: ForgeBearerToken
                             oauth_hmac: ForgeOauthHMAC
@@ -1135,12 +1031,8 @@ static_resources:
                             permissions:
                               - url_path: { path: { exact: "/assets/ssh_host_key.pub" } }
                             principals: [{ any: true }]
-                  # 4. THE PLACEMENT. Gitea auto-registers a login and stops; forge-membership puts the person in the
-                  # team their user_roles row warrants, or takes them out and answers 403 if the role has gone since
-                  # the token was signed. After RBAC. failure_mode_allow: a 5xx lets the request through, since the
-                  # role in the token was already admitted; 403 and 302 (a dead session, to /oauth2/signout, or a
-                  # first visit, to /user/login) are honoured. The method, the path and the three headers below
-                  # travel, and nothing the function answers reaches Gitea.
+                  # 4. The placement: forge-membership puts the person in the team their role warrants, or
+                  # answers 403; a 5xx admits on step 3's claim (supabase/README.md, "The forge's door").
                   - name: envoy.filters.http.ext_authz
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
@@ -1170,11 +1062,8 @@ static_resources:
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
 
-    # THE FORGE'S API, FOR THE EDGE RUNTIME (forge/README.md, "How the platform reaches the forge"). Gitea
-    # signs in whoever X-WEBAUTH-USER names on its web routes, from any peer on port 3000, so the edge
-    # functions never reach port 3000 themselves. This listener serves Gitea's API and the published host key,
-    # answers 403 to everything else, and removes the identity headers from every request. Internal only:
-    # no Ingress route names it, and under networkPolicy.enabled only supabase-functions reaches it.
+    # The forge's API for the edge functions alone, never Gitea's web routes (forge/README.md). No
+    # Ingress route names it.
     - name: forge-api
       address:
         socket_address: { address: 0.0.0.0, port_value: 8003 }
@@ -1211,9 +1100,8 @@ static_resources:
                           inline_string: "aber-forge-api method=%REQ(:METHOD)% path=%REQ_WITHOUT_QUERY(:PATH)% status=%RESPONSE_CODE% flags=%RESPONSE_FLAGS% duration_ms=%DURATION% downstream=%DOWNSTREAM_DIRECT_REMOTE_ADDRESS_WITHOUT_PORT%\n"
                 route_config:
                   name: forge-api
-                  # From every request, whichever route it takes: the identity headers, and every address header
-                  # Gitea would record in its audit log in place of the caller's own (X-Real-IP first; measured).
-                  # X-Forwarded-For is then the connection's peer and nothing a caller wrote.
+                  # The identity headers and every address header Gitea would log in the caller's place
+                  # (forge/README.md); X-Forwarded-For is the connection's peer.
                   request_headers_to_remove:
                     - x-webauth-user
                     - x-webauth-email

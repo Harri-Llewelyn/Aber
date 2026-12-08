@@ -1,3 +1,5 @@
+# Built-in alerts
+
 ## What this page is for
 
 Aber raises alerts about itself. This page says what each one means and what to check first. The **Built-in** tab of the **Automations** page lists them all, and each alert's drawer links here.

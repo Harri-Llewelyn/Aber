@@ -10,7 +10,8 @@ import { HelpPanel } from '../components/common/HelpPanel'
 import { HelpLink, RepoLink } from '../components/common/HelpLink'
 import { Modal } from '../components/common/Modal'
 import { openHelpAt, helpTarget } from '../help/openHelp'
-import { helpFileUrl, repoUrl } from '../help/links'
+import { repoUrl } from '../help/links'
+import { helpUrl } from '../routes'
 import { AccessControlTab } from '../components/tabs/AccessControlTab'
 import { api } from '../api'
 
@@ -46,9 +47,14 @@ describe('a[data-help] anywhere in the app', () => {
   it('opens the panel at that file instead of following its href', () => {
     render(<Harness><HelpLink to="site/install">the install guide</HelpLink></Harness>)
     const link = screen.getByRole('link', { name: 'the install guide' })
-    expect(link.getAttribute('href')).toBe(helpFileUrl('site/install'))
+    expect(link.getAttribute('href')).toBe(helpUrl('site/install'))
     expect(fireEvent.click(link)).toBe(false) // default prevented
     expect(title()).toBe('Installing Aber')
+  })
+
+  it("carries the file's address in the help window, at its heading, for a new tab", () => {
+    render(<HelpLink to="guides/glossary#quarantine">what quarantine is</HelpLink>)
+    expect(screen.getByRole('link', { name: 'what quarantine is' }).getAttribute('href')).toBe('/help/guides/glossary#quarantine')
   })
 
   it('takes a hand-written link as well, and scrolls to its heading', () => {

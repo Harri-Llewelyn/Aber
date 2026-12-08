@@ -8,7 +8,7 @@ import { useOpenGroups } from '../../hooks/useOpenGroups'
 import { useSortableRows } from '../../hooks/useTableSort'
 import { useUrlState } from '../../hooks/useUrlState'
 import { metricUrl, personUrl, siteVocabularyUrl } from '../../routes'
-import { TABS, tabIsVisible } from '../../navigation'
+import { useAccessControl } from '../../hooks/useMayOpenPage'
 import { formatDateTime, plural } from '../../utils/format'
 import {
   vocabularyLabel, conceptTooltip, metricsUsing, SOURCE_FORMAT_LABELS
@@ -38,14 +38,6 @@ import { ImportVocabularyModal } from '../modals/ImportVocabularyModal'
 export const ImportedBy = ({ id, name, linked }) => (linked && id && name
   ? <RecordChip kind="user_roles" to={personUrl(id)} name={name} />
   : <PersonName name={name} id={id} emailOnHover fallback="someone" />)
-
-/** Whether `ImportedBy` opens the person on Access Control: whether the rail lets this role open it. */
-export function useCanOpenPeople(userRole) {
-  return useMemo(() => {
-    const page = TABS.find(t => t.id === 'access-control')
-    return Boolean(page) && tabIsVisible(page, () => true, userRole)
-  }, [userRole])
-}
 
 /** A catalog metric that uses a file, as a chip that opens it on the Metrics page. */
 const MetricInUse = ({ metric }) => (
@@ -117,7 +109,7 @@ function SiteVocabularyPanel({ canManage, onUseEntry, showToast, drawerHost = nu
 
   const names = useDisplayNames(files.map(f => f.imported_by))
   // Whether Imported by opens the person on Access Control, as the rail decides who may open it.
-  const canOpenPeople = useCanOpenPeople(userRole)
+  const canOpenPeople = useAccessControl(userRole).people
   const deniedTitle = requiresRolesTitle(PERMISSION_UUIDS.SCHEMA_MANAGE)
 
   // The ids a catalog metric carries, as its own or a further one: a concept with one is in use.

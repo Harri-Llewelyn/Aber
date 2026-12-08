@@ -1455,7 +1455,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                               )
                               // A line of its own, as a chip is, so the row is no taller for a badge.
                               return (
-                                <div className="device-location device-location-line">
+                                <div className="device-location device-location-line badge-line">
                                   {area && <RecordChip kind="areas" to={areaUrl(area.area_id)} onNavigate={() => onSelectArea?.(area.area_id)} icon={<AreaIcon area={area} size={11} />} name={area.area_name} />}
                                   {lane}
                                 </div>
@@ -1463,7 +1463,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
                             }
                             if (!cell) {
                               return (
-                                <div className="device-location device-location-line">
+                                <div className="device-location device-location-line badge-line">
                                   <Badge tone="warning" size="sm"
                                          icon={<IconAlertTriangle size={10} />}
                                          title={unassignedHint(a, gw) || 'No cell resolved'}>

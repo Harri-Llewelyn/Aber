@@ -132,6 +132,26 @@ describe('a one-line chip column', () => {
     expect(screen.getByRole('link', { name: 'and 2 more devices' })).toBeInTheDocument()
   })
 
+  it('counts the records it was not given, where it holds only the first of them (count)', () => {
+    rowPx = 300
+    render(<TagList line tags={chips(6)} count={9} more={MORE} />)
+    expect(shown()).toEqual(['Chip 1', 'Chip 2'])
+    expect(screen.getByRole('link', { name: 'and 7 more devices' })).toHaveAttribute('href', '/devices?area=a1')
+  })
+
+  it('is the count alone, as the link, when it holds none of them; and a dash when there are none', () => {
+    const PEOPLE = { ...MORE, noun: 'people' }
+    const { unmount } = render(<TagList line tags={[]} count={4} more={PEOPLE} />)
+    expect(screen.getByRole('link', { name: '4 people' })).toHaveAttribute('href', '/devices?area=a1')
+    unmount()
+    const one = render(<TagList line tags={undefined} count={1} more={PEOPLE} />)
+    expect(screen.getByRole('link', { name: '1 person' })).toBeInTheDocument()
+    one.unmount()
+    render(<TagList line tags={[]} count={0} more={PEOPLE} />)
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByText('—')).toHaveClass('cell-meta')
+  })
+
   it('asks its column for room for three chips and the link, at their natural width', () => {
     rowPx = 300
     render(<TagList line tags={chips(5)} more={MORE} />)

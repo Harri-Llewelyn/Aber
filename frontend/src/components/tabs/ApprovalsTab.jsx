@@ -10,7 +10,8 @@ import { CardHeading } from '../common/CardHeading'
 import { TabStrip } from '../common/TabStrip'
 import { useUrlList, useUrlState, useUrlTab } from '../../hooks/useUrlState'
 import { FilterDropdown } from '../common/FilterChecklist'
-import { APPROVALS_TABS, TABS, tabIsVisible } from '../../navigation'
+import { APPROVALS_TABS } from '../../navigation'
+import { useAccessControl } from '../../hooks/useMayOpenPage'
 import { useSortableRows } from '../../hooks/useTableSort'
 import { severityRank } from '../../utils/tableSort'
 import { Badge } from '../common/Badge'
@@ -448,9 +449,9 @@ function ProposalTable({ rows, selectedId, onSelect, loading, filtered, emptyMes
                     )}
                   </div>
                 </td>
-                <td className="fit-880"><Badge size="sm">{kind?.label || p.entity_type}</Badge></td>
+                <td className="fit-880"><div className="badge-line"><Badge size="sm">{kind?.label || p.entity_type}</Badge></div></td>
                 <td className="cell-meta fit-700"><div className="cut-line"><OverflowText>{summary}</OverflowText></div></td>
-                <td><ProposalStatus status={p.status} /></td>
+                <td><div className="badge-line"><ProposalStatus status={p.status} /></div></td>
                 <Tooltip text={formatDateTime(p.decided_at || p.proposed_at)}>
                   <td className="cell-meta"><div className="cut-line"><OverflowText>{formatRelative(p.decided_at || p.proposed_at)}</OverflowText></div></td>
                 </Tooltip>
@@ -576,10 +577,7 @@ export function ApprovalsTab({
   const mayReadAccounts = userRole === 'Administrator' || userRole === 'Auditor'
   // Whether the drawer's proposer and decider open on Access Control: whether the rail lets this
   // role open it.
-  const canOpenAccessControl = useMemo(() => {
-    const page = TABS.find(t => t.id === 'access-control')
-    return Boolean(page) && tabIsVisible(page, () => true, userRole)
-  }, [userRole])
+  const canOpenAccessControl = useAccessControl(userRole).open
   const needsCurrentAddress = useMemo(() => proposals.some(p => p.decided_by && !p.decided_by_email), [proposals])
   const [currentAddresses, setCurrentAddresses] = useState(() => new Map())
   useEffect(() => {

@@ -125,6 +125,8 @@ device has none.
   has no value, so it never fires.
 - **`for` and the hold work as for any metric.** Each run judges the current value again. The alert
   says the window: "Controller/PARTS_PER_HOUR is 4.2 over the last hour, below 5".
+- **A draft can be [tried against history](#trying-a-draft-against-history).** Each past minute is
+  judged by the same rule, from the inputs' minutes.
 - **A time in state's threshold is a fraction from 0 to 1.** The dashboard shows the value as a
   percentage, but the file holds the fraction: `below: 0.9` is 90%. An alert on one reads
   "Press 1: Controller/UPTIME is 42% over the last hour, below 90% for 10m".
@@ -219,7 +221,7 @@ confirming them.
 
 `backtest_automation(p_doc, p_from, p_to)` replays a file of one automation, saved or not, over a past
 window, and says when it would have fired. It writes nothing, sends nothing, and is not an Audit Trail
-event. The editor's **Try Against History** calls it.
+event. **Try Against History**, beside **Save** in an automation's Edit YAML dialog, calls it.
 
 - **It is checked as the save checks it**, by `apply_automations(p_doc, true)`. An Administrator or a
   Shopfloor Manager may call it, with the second factor where the switch asks for one. A draft the save
@@ -232,20 +234,29 @@ event. The editor's **Try Against History** calls it.
   alone cannot say which that is, because a stop longer than its refresh reaches back leaves the last
   hours before the stop unrolled. So where a device's hours stop short, the past read takes its latest
   reading, or its newest minute since its newest hour if it has read since.
+- **A derived metric's value at an instant is the one a run would have judged then**: a rate or a time
+  in state over the hour before it, a sum at the minute before it, as
+  [a threshold on a derived metric](#a-threshold-on-a-derived-metric) says. It is computed from the
+  inputs' minutes, read once for the window and the hour before it, the first value carried in as
+  History carries it. A derived metric has no near miss inside a minute: its value comes from whole
+  minutes.
 - **The hold is the evaluator's**, `automation_hold()`, so `for`, the firing and the end are judged as a
   run judges them, a minute apart.
 - **The window reaches as far back as the one-minute rollups do**, 180 days by default.
 - **It is bounded.** The devices and metrics it watches, times the minutes of the window, may be at most
-  500,000: a week on 49 devices, a day on 346, or eight hours on 1,000. Above it, the refusal says how
-  many devices fit the window and how long a window fits the devices. The bound keeps a backtest of
-  readings every minute within a few seconds, under the 8 s a signed-in call may take.
+  500,000: a week on 49 devices, a day on 346, or eight hours on 1,000. A derived metric counts each of
+  its inputs twice, over the window and, for a rate or a time in state, the hour before it: an input's
+  minute costs two to three times a measured one to read and compute, and gives a row only where the
+  value changes. So a rate fits a week on 24 devices or three hours on 1,000, and a sum of two inputs a
+  week on 12 or two hours on 1,000. Above it, the refusal says how many devices fit the window and how
+  long a window fits the devices. The bound keeps a backtest of readings every minute within a few
+  seconds, under the 8 s a signed-in call may take.
 
 A refusal is `{status: "refused", reasons}`, each reason `{path, message}` as the save's are, and the
 editor marks its lines. What only a backtest cannot try is `{status: "cannot_try", reasons}`, in the
 same shape, and the editor marks nothing, because the save would take the draft: a file of more than
 one automation, a condition (no condition type can check a past instant yet), a trigger type with no
-past read, a trigger that fires from a queue, a threshold on a derived metric, whose value at a run is
-computed from the hour before it, at its `metric`, and more than the bound. A result is
+past read, a trigger that fires from a queue, and more than the bound. A result is
 `{status: "tried"}`:
 
 | Key | What it is |
@@ -279,8 +290,8 @@ it twice: once with `p_dry_run` true for the preview, once with it false when th
   holds at most 500 automations and 10,000 devices across its triggers.
 - **All or nothing.** With any refusal, nothing is written. A preview writes nothing either.
 - **A file never deletes.** An automation the file leaves out is left alone. Deleting one is a
-  separate act on the page. Home Assistant's `automations.yaml` is the whole set; an Aber file is a
-  batch of changes.
+  separate act, its drawer's **Delete Automation**. Home Assistant's `automations.yaml` is the whole
+  set; an Aber file is a batch of changes.
 - **An automation is found by its `id`.** A changed one keeps the trigger rows of the same type that
   still name the same device and metric, or name none, so an alert already firing for them keeps its
   fingerprint.
@@ -376,8 +387,8 @@ table refuses a function an API role may execute. Name them for the definition, 
   misses, or null. Read a metric once for its pairs, as a read does: one remote query a minute would cost
   the window's length. A trigger it cannot read is refused with `feature_not_supported`, the reason as the
   message and the trigger's id as the detail, then, after a space, the key the reason is about, if it
-  names one (threshold's names `metric` for a derived metric). A type without one cannot be tried, with
-  that reason.
+  names one (threshold's names `metric` for a derived metric of a kind it cannot replay). A type
+  without one cannot be tried, with that reason.
 - **Words** says each breaching pair for an alert, one row each, in one call for a run's pairs:
   `words` follows the device's name in the summary (`Lathe 3: Spindle/LOAD is 82.5 %, above 80 %`), and
   `values` are the numbers the alert keeps. A pair it leaves out is said by its metric's name.

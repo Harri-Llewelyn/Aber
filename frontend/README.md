@@ -500,7 +500,8 @@ a lead under them. `dialogFooters.test.js` and drift check 612 read every dialog
 (`.modal-actions`) keep their size; only `.modal-body` (the lead and the children) scrolls, so Save
 never scrolls away and an error never pushes it down. `.modal` itself must not scroll. A dialog
 whose list should take the leftover height passes `fill` and marks that child `modal-fill`; the
-schema editor's metric list does. A fixed `max-height` on a list inside a dialog is a guess at the
+schema editor's metric list does, and so do the two YAML editors (Edit YAML and the Derived tab's),
+whose text scrolls inside the editor. A fixed `max-height` on a list inside a dialog is a guess at the
 window and is not needed any more.
 
 **A dialog keeps a margin from the window's edge** at every width: the page's `--gutter`, the same
@@ -1052,10 +1053,10 @@ draws that order, so no page chooses its own.
   stopped short of the close button.
 - **A person or a machine identity links where the viewer can follow it.** In the Audit Trail's
   drawer, User ID and Machine identity are the name as a link to Access Control › People
-  (`personUrl`, which opens a removed person too) or › Machine identities (`identityUrl`, by the
-  principal id), for a viewer the rail shows Access Control to (`tabIsVisible`). For anyone else
-  the name is text. The id's `CopyableId` chip sits beside the name, since a link and a copy cannot
-  share one click. In the Approvals drawer, Proposed by and the decider (`ActorLabel`) are a
+  (`personUrl`, which opens a removed person too) or the identity's drawer on › Machine identities
+  (`machineIdentityUrl`, which opens a withdrawn one too), for a viewer the rail shows Access
+  Control to (`tabIsVisible`). For anyone else the name is text. The id's `CopyableId` chip sits
+  beside the name, since a link and a copy cannot share one click. In the Approvals drawer, Proposed by and the decider (`ActorLabel`) are a
   `RecordChip` to the person's drawer on People (`personUrl`) or the identity's on Machine
   identities (`machineIdentityUrl`), "you" to your own, under the same test. A person's chip is their
   name, with the address stamped from their token under it, since a name alone is anyone's to type.
@@ -1373,11 +1374,16 @@ by `PasswordShownOnce` and lives in its dialog's state until it closes, as a min
 The **Apps** tab (`components/tabs/AppsSection.jsx`), after People and gated as it is, lists the
 apps that sign people in: GoTrue's OAuth clients, from `list_apps()` (`supabase/README.md`
 `0217`). A row is the app by the name the Sessions list uses (`appLabel()` in `utils/apps.js`),
-how and when it was registered, the addresses it sends people back to, its client type and how many
-people allow it. A click or Enter opens its drawer, `?app=<id>` (`appUrl()`), into the same host
-as a person's. The drawer reads `app_approvals()` when it opens and draws the people in
-`components/common/AppApprovalsTable.jsx`, the table Profile's list of approvals shares; Revoke calls
-`revoke_app_approval()` and Remove App `remove_app()`, each after a dialog that says what ends.
+how and when it was registered, the addresses it sends people back to, its client type and the
+people who allow it: one line of chips, each opening the person on People (`personUrl()`), then
+"and N more" to the app's drawer (`TagList`'s `line`, with `count`). `api.listApps()` reads the
+first six of each with `list_app_people()` (`0366`) beside `list_apps()`, whose `people_allowing`
+counts them all, so the table reads no app's approvals one at a time; an app nobody allows has a
+dash. The drawer has no count of them: the list in it names them. A click or Enter opens its
+drawer, `?app=<id>` (`appUrl()`), into the same host as a person's. The drawer reads
+`app_approvals()` when it opens and draws the people in `components/common/AppApprovalsTable.jsx`,
+the table Profile's list of approvals shares; Revoke calls `revoke_app_approval()` and Remove App
+`remove_app()`, each after a dialog that says what ends.
 Remove App is disabled for Aber's own apps, which db-init registers again on every boot.
 
 **Register App** (`components/modals/RegisterAppModal.jsx`) adds an app that signs people in:
@@ -1394,8 +1400,14 @@ The **Machine identities** tab lists `list_service_principals()`. A row is the i
 principal ID, what it holds and reaches, and how many of its tokens are active, a count it sorts by.
 A click or Enter opens its drawer (`components/tabs/MachineIdentityDrawer.jsx`), in the address as
 `?identity=<principal id>` (`machineIdentityUrl()`), which the tab checks against every identity it
-read, filtered or not; a withdrawn one's link shows the withdrawn. The drawer gives the facts, then
-the tokens, then the actions: Issue Token or Reinstate, Copy Command, Edit Details for an identity
+read, filtered or not; a withdrawn one's link shows the withdrawn. When the id names a withdrawn
+identity, the arrival (`useArrivalSelection`) turns Show withdrawn on, once both reads are in, so its
+row is in view beside the drawer, as People does for a removed person; the Audit Trail and the
+Approvals drawer, which cannot know, leave `machineIdentityUrl()`'s `withdrawn` off. A token alert
+opens its identity's drawer too (`alertPage()`), since it names one identity by its principal id.
+So does `entityUrl('identity', …)`, which the search bar, the Entities drawer and the Audit Trail's
+record links use, since `entity_directory` names an identity by its principal id as well.
+The drawer gives the facts, then the tokens, then the actions: Issue Token or Reinstate, Copy Command, Edit Details for an identity
 created here, View in Audit Trail (`changesByUrl()`, what it changed, offered as People's is), and
 Withdraw. The tokens are each mint the Audit Trail recorded, the expired left off until **Show expired
 (N)** is on, the tab's Show withdrawn drawn in the section's grid and kept in the address as
@@ -1450,9 +1462,9 @@ already learns it (`utils/edgeNodeSettings.js`):
 - **The root certificate** from `/.well-known/aber/ca.pem` on the dashboard's own host, which
   `nginx.conf` serves when ingress TLS is on. It is offered as a download and an address to copy.
 
-The link to *Bringing your own edge node* is an `a[data-help]` naming `site/bring-your-own-edge-node`,
-whose `href` is the page on GitHub at the running release's tag, or `main` for a development build
-(`sourceRef()`). The help panel takes over such a click; without it, the link opens GitHub.
+The link to *Bringing your own edge node* is a `HelpLink` to `site/bring-your-own-edge-node`, as
+every link into help is: a plain click opens the help panel there, and a new tab opens the help
+window at `/help/site/bring-your-own-edge-node`, which reads offline.
 
 Saving a new Third-party gateway opens the dialog with `confirmFirst={false}`, which issues on open
 once, as the setup dialog does for a new Remote gateway: there is nothing yet to replace. The drawer
@@ -1819,9 +1831,12 @@ each refusal. `npm run dev` sends no policy, and nor does the image without the 
   names stay the same (the icons, the 3D decoders). An upgrade is seen on the next load. `/config.js`
   keeps its `no-store`.
 
-The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It is now 312 kB in
-2.9 s, and help's 263 kB follow in the background. `test-harness/frontend-delivery.mjs` checks
-each rule above through the ingress, in CI's stack job.
+The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It is now about
+314 kB, gzipped as nginx sends it: 282 kB for the page, the entry chunk, the dashboard's chunk that
+`main.jsx` imports, the chunks those import and their styles, and 32 kB for the Latin face of the
+text font. At *Slow 4G* the form shows in about 4.1 s, after three requests in turn: the page, the
+entry chunk, then the dashboard's chunk and its imports. Help's 277 kB follow once it is drawn.
+`test-harness/frontend-delivery.mjs` checks each rule above through the ingress, in CI's stack job.
 
 ### A page whose file has gone offers Reload
 
@@ -1948,7 +1963,7 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | Audit Trail | | `search`, `type`, `action`, `changed_by`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)), `deleted`; `view` (`list`) and the list's `sort` (`time`, `-time`); `event` |
 | Schemas | | `search`, `status`, `metric`, `sort`; `schema` |
 | Metrics | `derived`, `deprecated`, `uncatalogued` | `search`, `standard`, `unmapped`, `sort`; `metric`. Derived: `derived-search`, `sort`. Uncatalogued: `name`, `sort`; `declared`, the name a row's drawer is open on |
-| Automations | `<id>`, an automation's `id:` (`/automations/lathe-3-spindle-hot`); `new` for the starter; `built-in` for the Built-in tab | `search`, `entity` (a device's id), `sort`; `trigger`, which opens the automation that owns an alert's trigger; `open`, on `/automations/new` and `/automations/built-in`, for an automation whose id is `new` or `built-in`. Built-in: `search`, `sort`, `rule` (a built-in alert's uid, which opens its drawer) |
+| Automations | `<id>`, an automation's `id:`, which opens its drawer (`/automations/lathe-3-spindle-hot`); `new`, Edit YAML on the starter; `built-in` for the Built-in tab | `search`, `entity` (a device's id), `sort`; `trigger`, which opens the drawer of the automation that owns an alert's trigger, its name in `search`; `edit` (Edit YAML) and `firings` (Recent Firings), the drawer's dialogs; `open`, on `/automations/new` and `/automations/built-in`, for an automation whose id is `new` or `built-in`. Built-in: `search`, `sort`, `rule` (a built-in alert's uid, which opens its drawer), `firings` (its Recent Firings) |
 | Vocabulary | the standard, as a slug (`opc-ua`), or `templates` or `imported` | `search`; on Imported, `sort` and `file`, an imported vocabulary's id, which opens its drawer and its concepts |
 | Approvals | `decided` | `kind`, `search`, `sort`; `proposal` |
 | Capture | `device`, `captures`, `playbacks` | Gateways and Devices: `stored`, `search`, `gateway`, `sort`; `subject`. Captures and Playbacks: `search`, `sort`; `job` |
@@ -2102,7 +2117,7 @@ const [view, setView, viewHref] = useUrlTab('devices', DEVICES_TABS.map(t => t.i
 | `GatewaysTab` | Every action is in the details drawer, with one primary listed first; **Restore replaces Edit** on an archived gateway. The toolbar is Devices': search, Status and the page's toggles in the row, and Lifecycle, Type and the Playback check in the Filters panel, so it keeps to one line at 1366px. The seeded Playback gateway, found by `is_shadow`, is left off the list until **Show Playback gateway** is on (`utils/playbackGateway.js`), as History's replay lanes are; the Devices page lists its lanes on a Replay tab of their own. Its drawer opening turns that on. Something wrong with it lists it with the check off, and the check says so. It is taken out after the facets have counted, so every count includes it. It reads Playing back or Idle rather than Offline. **Has quarantined devices** lists the gateways a held device names. **Release waiting** lists the gateways with a platform release to approve (`releaseWaits()`, which the drawer's Platform row reads too). Each is a facet of one value, so its count is of those the other filters let through. Release waiting is drawn only while that is above zero or it is on |
 | `DevicesTab` | One card, tabs **Registered**, **Quarantine** and **Replay**. A device in the Quarantine queue renders **on the Quarantine tab only** — `filteredAssets` excludes it (`isInQueue()`) before every other filter, so no filter combination can list one twice. An archived device is not in the queue, whose births it no longer holds, and is listed with the archived. A replay lane (`shadow_of`) renders **on the Replay tab only**, so Registered's facets, Needs attention and Status count the plant's devices alone. The Replay tab's toolbar is the search and Filters (Lifecycle, and Status without Awaiting first birth (24h+), which a lane never is); its table is the name, **Machine** (the device the lane plays back, `deviceChipProps()`; `fit-520`, and the drawer's Machine row has it) and the status, drawn by `statusCell()` as Registered's is, and a row opens the lane's drawer, the Registered drawer with that one row more. A link to a lane lands on that tab: `deviceUrl()` by `useArrivalSelection`, which moves a lane's arrival there as it moves a held device's to Quarantine, and `replayLaneUrl()`, `replayLanesUrl()` and `devicesOnGatewayUrl(id, true)` name it directly. A `?device=` opens a drawer only on the tab that lists that device. An old `?replay=1`, from when Registered showed the lanes behind a check, opens the Replay tab. `suggestMatches()` offers no lane as a merge target. A Quarantine row opens a drawer of its own (`QuarantineDrawer`, by `?device=` on that tab, where a link to a held device lands): every field the row has, each metric its birth declared (a catalogued one a link to its entry), its suggested match, and the row's acts. The row keeps **Approve & Onboard** until the narrowest step; Reject is the drawer's. A registered device held again has **Archive Device** in that drawer for Reject, the Registered drawer's `ArchiveModal`, and is then deleted from Entities. **Approve & Onboard** starts from the device's own location and gateway when it was registered before (`requarantined_at`), and from Follow Gateway when nobody registered it (`utils/quarantineHold.js`). For a `GATEWAY_MISMATCH` it names the gateway the device came through under the picker, which stays on the one it is bound to. The Filters panel's **Area** is the device's `effective_area_id`: its cell's area, or the one it or its gateway is Area-Wide in, so the Areas table's devices' "and N more" opens on it (`devicesInAreaUrl()`). The panel's **Export…** opens `modals/DeviceExportModal.jsx` (AAS JSON, AASX or Bundle), which Entities opens too. The panel's **Unified Namespace Topic** is the device's row in `device_uns_paths` (0214) under the chart's root, or the reason it has none in words (`utils/unsPath.js`); while the bridge is off (`VITE_UNS_MQTT_ENABLED`) it says so, and no page reads the view. Its **Sparkplug Topic Path** is the device's `ddata_topic` in `device_sparkplug_topics` (0346, `/api/v1/sparkplug-topics`), never built in the browser, so it names the group the gateway last published under, as the shell's Asset Interfaces Description does; a device with no gateway has wildcards for the group and the edge node (`sparkplugTopicField()`, `utils/sparkplugId.js`). A metric group, in the Metric groups column and the drawer's row, sets the Metric groups filter (`?group=`) to that group alone (`devicesInGroupUrl()`) |
 | `SchemasTab` | The schema registry: each schema, its versions and the devices on it. **Building from the catalog is the form for a schema, and Upload the file** ([Schemas read and write YAML](#schemas-read-and-write-yaml)); changing one is versioning, not editing. **Metric**, under Filters, lists the versions that model a metric or name a derived one (`?metric=`), and a line under the toolbar names it, as Devices names its schema; the Metrics drawer's "and N more" opens on it |
-| `AutomationsTab` | The Automations page (tab id `automations`), ungated: rules that watch a device's readings and raise an alert, written as YAML ([Automations and its editor](#automations-and-its-editor)). The list shows each automation's alias, its triggers in words, whether it is enabled, firing now and last fired. `AutomationDetail` is one automation in the YAML editor, or a new one on an example. The page's second tab, **Built-in**, is `BuiltInAlerts` and its drawer `BuiltInAlertDrawer`: the alerts Aber raises about itself, read-only ([The Built-in tab](#the-built-in-tab-lists-the-alerts-aber-raises-about-itself)) |
+| `AutomationsTab` | The Automations page (tab id `automations`), ungated: rules that watch a device's readings and raise an alert, written as YAML ([Automations and its editor](#automations-and-its-editor)). The list shows each automation's alias, its triggers in words, whether it is enabled, firing now and last fired, and a row opens `AutomationDrawer`. Its dialogs are `AutomationEditorModal` (Edit YAML, and a new one on an example) and `RecentFiringsModal`. The page's second tab, **Built-in**, is `BuiltInAlerts` and its drawer `BuiltInAlertDrawer`: the alerts Aber raises about itself, read-only ([The Built-in tab](#the-built-in-tab-lists-the-alerts-aber-raises-about-itself)) |
 | `AuditTrailTab` | Audit trail. The log records what was true when each row was written, and the UI says so |
 | `SystemTab` | The read-only registry of the services this deployment runs, a tab per group, with each one's version, address and reach. A service's row opens its drawer (`ServiceDrawer`, `?service=<uuid>`) with every field, the columns a narrow card hides among them, and Open Endpoint or Copy Endpoint URL pinned; Liveness's *Not observed* is the shared `NotObserved`. The Ingestion & Messaging tab opens with `SystemFigures`: what the stack is doing now, from `directory_figures_fresh` and two live counts (`utils/systemFigures.js`), each figure *Not observed* (`NotObserved`) when it has no fresh value (a Prometheus figure older than 3 minutes, `FIGURE_FRESH_MINUTES`, or a live count that could not be read), and each with a Grafana panel linked to it when this browser can reach Grafana. **Logs**, an Administrator's alone, is `SystemLogs`: a service's newest lines from `service-logs`, rendered as text, each with a copy button. The filter is read once typing settles, since each new read writes an Audit Trail row. The window is the shared `TimeWindowControl` with Day and Week only: a rolling window is sent as its range and any other as its `from` and `to`, so a refresh repeats a fixed window exactly and writes no row. The Service list follows the window, read again when it moves, and a chosen service the new list lacks is kept and said so |
 | `EntitiesTab` | The Entities page (tab id `entities`), ungated: one card, a tab for each state of one lifecycle, and one search over the three ([The Entities page](#the-entities-page-lists-every-kind-and-finds-any-id)). Each tab's rows are groups by kind, with `EntityDrawer` for the open row. **Active**: everything in service this reader may see, of every kind. **Archived**: areas, cells, gateways and devices taken out of commission, with Restore, Permanent Delete (behind a [typed gate](#typed-text-guards-removing-access-and-what-cannot-be-undone)) and, on a device, Export Bundle in the drawer, which downloads the AASX with its history (`/api/v1/devices/asset-export`). **Retired**: the tombstones `retired_entities` holds for rows that were archived and then deleted, each drawer linking to what survives it: the Audit Trail page with deleted entities shown, a gateway's forge repository, and any bundle taken while it was alive (`api.assetExportDownloadUrl`) |
@@ -3050,21 +3065,26 @@ chart through `plugins`, and carries the bands it shades (`bands`, read by `band
 ## Automations and its editor
 
 **The Automations page writes each automation as YAML and keeps it as rows**
-(`tabs/AutomationsTab.jsx`, `tabs/AutomationDetail.jsx`, `/automations`). The rows are the record, so
-the YAML is never stored: the page renders it from `automations_document()` and parses it back into
-one `apply_automations()` call (`0255`-`0257`). The format is `docs/automations.md`'s, and the
-page's help is `help/pages/automations.md`.
+(`tabs/AutomationsTab.jsx`, `tabs/AutomationDrawer.jsx`, `modals/AutomationEditorModal.jsx`,
+`/automations`). The rows are the record, so the YAML is never stored: the page renders it from
+`automations_document()` and parses it back into one `apply_automations()` call (`0255`-`0257`). The
+format is `docs/automations.md`'s, and the page's help is `help/pages/automations.md`.
 
-- **The routes** ([Routing](#routing)): `/automations` is the list, `/automations/<id>` one automation
-  in the editor, `/automations/new` the editor on an example, and `/automations?entity=<uuid>` the list of
-  those that apply to one device. An automation whose id is `new` opens with `?open=1`, which
-  `automationUrl()` writes. `/automations?trigger=<trigger id>` is an alert's link: the fingerprint
-  names a trigger and not an automation, so the page finds the owner (`api.automationOfTrigger()`)
-  and replaces the address with its page.
+- **The routes** ([Routing](#routing)): `/automations` is the list, `/automations/<id>` the list with one
+  automation's drawer open (#1727), `?edit=1` its Edit YAML and `?firings=1` its Recent Firings, each a
+  dialog, `/automations/new` the list with Edit YAML open on an example, and `/automations?entity=<uuid>`
+  the list of those that apply to one device. Opening or closing a drawer keeps the list's `search`,
+  `entity` and `sort`, and a dialog closes to the drawer it was opened from. An id no automation has opens
+  the list with a notice. An automation whose id is `new` or `built-in` opens with `?open=1`, which
+  `automationUrl()` writes. `/automations?trigger=<trigger id>` is an alert's link: the fingerprint names a
+  trigger and not an automation, so the page finds the owner (`api.automationOfTrigger()`) and replaces
+  the address with its drawer and its name in the search. **Clear filters** gives the whole list back, and
+  closing the drawer leaves the search.
 - **Who may write.** The page is ungated, since every role reads the tables. An Administrator or a
   Shopfloor Manager writes (`AUTOMATION_WRITE_ROLES`, mirror check 85 holds it to the three
-  writers), and for anyone else each write control is greyed with that sentence in its tooltip, the
-  editor is read-only, and the list's switch is disabled. The page waits for the role (`App.jsx`),
+  writers), and for anyone else each write control is greyed with that sentence in its tooltip (the
+  drawer's Disable and **Delete Automation**, Edit YAML's **Save** and **Try Against History**), Edit
+  YAML's editor is read-only, and the list's switch is disabled. The page waits for the role (`App.jsx`),
   as Settings does.
 - **The list** is `api.readAutomations()`: the document (alias, triggers, devices' names), each
   automation's row and trigger ids, the alerts firing now (`platform_alerts_active`) and the newest
@@ -3073,18 +3093,34 @@ page's help is `help/pages/automations.md`.
   87). Search is `search`, in the browser; the sort is `sort`. A row's switch calls
   `set_automation_enabled()` and ends with a toast that links to the automation. The toolbar is
   search, then **Upload**, **Export** and **New Automation** last. **Export** writes the rows ticked,
-  or every automation when none is.
-- **One automation** is the YAML in the editor and its recent firings with each alert's labels and
-  values. Its toolbar's acts are Enable or Disable, Export, **View in Audit Trail** (its history by
-  its row's uuid, for a reader of the trail, drawn as the buttons beside it), Delete and Save. **Save** opens
-  `ApplyAutomationsModal`, which parses the text, calls `apply_automations(doc, true)` and lists each
+  or every automation when none is. A row opens the automation's drawer, as a row of every list with a
+  drawer does (a press anywhere on it but its box and its switch, or Enter), and a second press closes
+  it; its name is no link. Its firing count, a badge, sits on a `.badge-line`, so the row is one height.
+- **The drawer** (`AutomationDrawer`) reads as a built-in rule's does: the automation's id and
+  description, **Watches** (each trigger in words), **Enabled**, **Applies To** (the devices its triggers
+  name, as chips, or Site-wide when one names none) and **Last Fired**, then **Firing now**
+  (`common/FiringNow.jsx`), one row an alert with its severity, device, metric and start, and no act on
+  it. Its actions are **Edit YAML**, **Recent Firings**, Disable or Enable (at once, with a toast that
+  links to it), **Export** (this one alone), **View in Audit Trail** (its history by its row's uuid, for
+  a reader of the trail) and **Delete Automation**, which asks for the name and ends on the list.
+- **Edit YAML** is `AutomationEditorModal`, a `wide` dialog as the Derived tab's editor is: the YAML in the
+  editor, rendered from `automations_document([key])` as it opens, the note on comments and the schema
+  line. Its footer is Cancel, **Try Against History** and **Save**. **Save** opens
+  `ApplyAutomationsModal` over it, which parses the text, calls `apply_automations(doc, true)` and lists each
   automation as new, changed, unchanged or refused with every reason and its line. Its confirm repeats
   the act and the count (**Save 1 Automation**, **Apply 3 Automations**) and applies the same document with
   `false`, all or nothing. An upload is the same dialog with the file as its first step, in a drop zone,
-  and never deletes. The dialog toasts the success itself, because it makes the call.
-- **Try Against History** sits before Save and opens `TryAgainstHistoryModal`, a `wide` viewer with no act
-  of its own. It parses the editor's text, saved or not, and calls `backtest_automation()` (`0364`) over the
-  last 7 days, or the last 24 hours or 30 days from a `SegmentedControl` of the time control's rolling
+  and never deletes. The dialog toasts the success itself, because it makes the call. Pressed before an
+  edit, Save says **Nothing has changed.** (`useFormCheck`). Once saved, Edit YAML closes to the drawer,
+  read again, or to the drawer of an automation saved under another id. **New Automation** opens the same
+  dialog on the example, which a save leaves for the new automation's drawer.
+- **Closing on an edit nobody saved asks first** (`hooks/useUnsavedEdits.js`): Cancel, the header's close
+  and Escape open **Discard Changes** over the editor (`modals/DiscardChangesModal.jsx`), whose Cancel goes
+  back to the edits as they were. While an edit is unsaved, a reload or a closed tab asks the browser's own
+  question (`beforeunload`). The Derived tab's editor asks the same, of what was typed into it.
+- **Try Against History** sits beside Save in Edit YAML and opens `TryAgainstHistoryModal` over it, a
+  `wide` viewer with no act of its own. It parses the editor's text, saved or not, and calls
+  `backtest_automation()` (`0364`) over the last 7 days, or the last 24 hours or 30 days from a `SegmentedControl` of the time control's rolling
   ranges (`utils/automationBacktest.js`): `TimeWindowControl`'s popover is drawn in `<body>`, which an open
   dialog makes inert. It says how often the draft would have fired, what only some results have (short
   occurrences, one still firing, nothing read), the near misses apart and what a minute hides; then a
@@ -3093,15 +3129,21 @@ page's help is `help/pages/automations.md`.
   noisiest device or the oldest first, and sorts in the dialog (`useLocalSortableRows`), as the delivery
   log's does; a start or a length keeps one line, as the Alerts tab's times do. What Save would refuse
   (`refused`) is listed with its lines and handed to `onChecked`, which marks the editor as Save's does.
-  What only a backtest cannot try (`cannot_try`: a derived metric, a condition, a window too long for
-  its devices) is listed with its lines and marks nothing: the automation is not at fault. History's chart is not drawn: it has no threshold
+  What only a backtest cannot try (`cannot_try`: a condition, a window too long for its devices) is
+  listed with its lines and marks nothing: the automation is not at fault. History's chart is not drawn: it has no threshold
   line, and a draft watches many devices. Writers alone press it, as the database's check is the save's.
+- **Recent Firings** is `modals/RecentFiringsModal.jsx`, a `wide` viewer: the newest 20 times the
+  automation raised an alert, from the list's read, each with its device, metric, severity, whether it is
+  firing still and how long it fired, and the labels and values it kept. Each column but those two sorts
+  in the dialog (`useLocalSortableRows`), every row is one line (the severity on a `.badge-line`), and
+  narrower than 700px the labels and values go, narrower than 520px the metric. A built-in rule's drawer
+  opens the same dialog.
 - **A refusal is marked without an edit.** `forceLinting()` runs only a lint already due, so the editor
   says a change of its refusals with an effect its linter's `needsRefresh` answers, and then forces it.
 - **The text is rendered, never kept.** `renderAutomationsYaml()` puts each automation's keys in
   the order a file reads best (the database's jsonb has its own), leaves an empty `description` out, and
-  writes a comment beside each device id from the document's `devices`. The page says in one line
-  that comments typed here are not kept. A refusal's JSON path (`$[0].triggers[1].above`) is read by
+  writes a comment beside each device id from the document's `devices`. Edit YAML says in one line
+  that comments typed there are not kept. A refusal's JSON path (`$[0].triggers[1].above`) is read by
   `pathSegments()` and located in the text by `locatePath()`, through `yaml`'s node positions.
 - **A file is parsed in the browser** by `yaml` in its YAML 1.2 core schema, so `on` and `yes` stay text
   and the database says `enabled` is true or false. A syntax error is shown with its line and the
@@ -3126,7 +3168,8 @@ changes anything. Its help is `help/pages/built-in-alerts.md`, one section for e
   fires it and what evaluates it (`evaluator`, Grafana for every rule today; when the rules move, only this
   value changes). The default order is the file's, group by group. Search matches the name, uid, group, subject
   and description. With the drawer open, the columns it repeats are dropped (as the Gateways table drops
-  its own) and the table keeps the name, the severity and the state.
+  its own) and the table keeps the name, the severity and the state. The severity and the state sit on a
+  `.badge-line`, so a row is one line high whichever badges it holds.
 - **Its state is honest.** `api.readBuiltInAlerts()` reads every row of `platform_alerts_active` that has a
   `rule_uid`, acknowledged and suppressed ones too, and `builtInStates()` counts them by rule. **Firing** has a
   count. **Could not be evaluated** is an instance whose `labels.alertname` is `DatasourceError` or
@@ -3137,16 +3180,20 @@ changes anything. Its help is `help/pages/built-in-alerts.md`, one section for e
 - **The drawer** is `?rule=<uid>`, beside the table like every drawer. Its fields are the uid, the
   description, the query (read-only, monospace, each query under what runs it), the threshold (`last(A) above
   0`: the condition read off the file), the hold, the labels and the summary, then the group and what
-  evaluates it. Under them are the rule's newest occurrences (`api.readBuiltInOccurrences()`, five), and the
-  actions **View Help**, which opens `pages/built-in-alerts` at the heading that is the rule's title, and
-  **View in Grafana**, offered while `evaluator` is `grafana`. A uid this release does not ship, such as a
-  rule a site wrote itself or one a release has retired, opens the tab with a notice and no drawer, and the
+  evaluates it. Under them is what the rule is firing now, as an automation's drawer says it (`FiringNow`,
+  from the tab's own read of the open alerts), and the actions **View Help**, which opens
+  `pages/built-in-alerts` at the heading that is the rule's title, **Recent Firings**, the rule's newest
+  twenty occurrences (`api.readBuiltInOccurrences()`) in an automation's dialog (`RecentFiringsModal`,
+  `?firings=1`), and **View in Grafana**, offered while `evaluator` is `grafana`. A uid this release does
+  not ship, such as a rule a site wrote itself or one a release has retired, opens the tab with a notice and no drawer, and the
   notice offers **View in Grafana** for that uid, where a site's own rules live.
 - **Every surface that shows a platform alert opens its drawer**, by `builtInAlertUrl()` in `routes.js`:
   the toast (`alertToastUrl()`), the counter's platform-wide rows, the drawer banner's **View rule**, the
-  message about an alert (`alertSubjectUrl()`) and the desktop notification (`alertOpener()`). A row written
-  before `rule_uid` (0220) opens the tab searched by the alert's name. An automation's alert answers null, and
-  keeps its own page. **View in Grafana**, in the drawer and in the notice for an unlisted uid, is the only
+  message about an alert (`alertSubjectUrl()`) and the desktop notification (`alertOpener()`). The link
+  puts the rule's title in the search (`labels.rulename` for an instance that could not be evaluated, whose
+  name says so), so the list beside the drawer holds that rule, and **Clear filters** gives them all back.
+  A row written before `rule_uid` (0220) opens the tab searched by the alert's name. An automation's alert
+  answers null, and keeps its own page. **View in Grafana**, in the drawer and in the notice for an unlisted uid, is the only
   place that builds a Grafana address for a platform alert (`grafanaAlertUrl()`, offered while
   `grafanaEvaluatesBuiltIns`); `builtInAlertSurfaces.test.jsx` reads the source for any other, and check 464
   holds the five surfaces.
@@ -3225,7 +3272,8 @@ or every derived metric listed with none ticked. The format is `docs/derived-met
   as its schema, and **New in YAML** opens it empty. **Apply Derived Metrics** opens `ApplyDerivedMetricsModal` over it, which is
   `ApplySchemasModal`'s pattern on the same parts (`useApplyPreview()`, `describeApply()`, `ApplyResults`).
   A refused line is marked in the editor when the preview is closed (`onChecked`), as the Automations page
-  marks the lines of its Save. The editor's text is lost with the dialog.
+  marks the lines of its Save. Closing the dialog on text typed since it opened asks first, as Edit YAML
+  does (`useUnsavedEdits`); a file chosen is still on disk, so its own text closes at once.
 - **A property says what a derived metric cannot do there.** `x-derived-says`, on a property marked
   `"x-completes": "metric"`, is what its hover says when the name is a derived metric. The device schemas'
   hover says a schema names one under `derived_metrics`. This file's says no derived metric is built on another.
@@ -3272,7 +3320,8 @@ paragraph together.
 
 ### An alert opens its automation, a device its automations
 
-- **An alert's link** is `alertPage()`'s: a `condition:` alert opens `/automations?trigger=<id>`, from the
+- **An alert's link** is `alertPage()`'s: a `condition:` alert opens `/automations?trigger=<id>`, which
+  opens the automation's drawer with its name in the search, from the
   counter (a row with a page of its own goes there, not to its device), the toast that announces it, and
   the messages about it (`alertSubjectUrl()`). History's Alerts tab and the device drawer's alert banner
   are unchanged: the first is about a device, and the second links the rule's Built-in entry, **View rule**.
@@ -3594,6 +3643,7 @@ second page uses one of these, its row moves to the group it belongs to.
 | :--- | :--- | :--- | :--- |
 | Areas | `AreaPlanPanel` | An area's plan in its drawer: attach, turn, replace, remove | |
 | Automations | `BuiltInStateBadge` | A built-in alert's state, in words | |
+| Automations | `FiringNow` | What an automation or a built-in rule is raising now, in its drawer | What it raised before: `RecentFiringsModal` |
 | Cells | `CellPlacementPicker` | A cell's place, by clicking its area's plan | Which cell or area: `LocationPicker` |
 | Devices | `DeviceDerivedValues` | The drawer's derived metrics, with their values now | |
 | Devices | `Model3DUploader` | A device's 3D model in a dialog: the viewer, or the drop zone | |
@@ -3642,6 +3692,7 @@ mounts, what one page uses, and what a component above calls for you.
 | `useClockTick` | Draws again on an interval, for words such as "12s ago" | Reading again: `usePolling` |
 | `useDisplayNames` | The names of the people whose ids a page shows | |
 | `useFormCheck` | What a form still needs, said by the press that asks for it | |
+| `useMayOpenPage` | Whether the viewer may open a page; `useAccessControl`, Access Control and which of its tabs | |
 | `useOpenGroups` | Which groups of a list are open, for `GroupHeading` | |
 | `usePendingAction` | One button's running state, started once; `usePendingKey` for a list's | |
 | `usePermissions` | What the role may do; `requiresRolesTitle` says who may | |
@@ -3651,6 +3702,7 @@ mounts, what one page uses, and what a component above calls for you.
 | `useTableSort` | A table's sort, in the address; `useLocalTableSort` in a dialog | |
 | `useTimeWindow` | A page's time window, in the address | |
 | `useTrackWidth` | A timeline track's width, as it mounts and as it changes | |
+| `useUnsavedEdits` | A dialog asks before closing on edits nobody saved, as a reload does | |
 | `useUrlState` | A filter, tab or open record in the address (`useUrlList`, `useUrlTab`) | |
 | `useYamlFile` | The YAML file a dialog reads, for its `DropZone` | |
 
@@ -3776,7 +3828,7 @@ to one file of its own, `assets/help-<hash>.json`, named by its content, so a re
 no help sends none. `prefetchHelp()` (`main.jsx`) fetches it once the browser is idle after the
 first page is drawn, and `JSON.parse` reads it, five times faster than the same data as a script.
 The trees then stay in memory for the page's life, so help opens with the server unreachable.
-nginx sends the file gzipped (263 kB) and the browser keeps it a year (*Configuration*, below).
+nginx sends the file gzipped (277 kB) and the browser keeps it a year (*Configuration*, below).
 
 - **Opened first**, the panel says *Loading help…*. If the trees did not arrive, it says so and
   offers **Try Again**; opening the panel again tries too. The titles, the drawer's title and a
@@ -3879,8 +3931,9 @@ devices and 2,000 tombstones, the records were in 250 to 310 ms after the last k
 - **From markup:** a plain click on any `<a data-help="site/install">` or
   `data-help="guides/glossary#quarantine"`, anywhere in the app, opens the panel there instead of
   following the link. `HelpPanel.jsx` takes it at the document. Give the link a real `href` as the
-  fallback; `HelpLink` (`components/common/HelpLink.jsx`) renders one, the file on GitHub at this
-  release. A Ctrl, Shift or middle click, and a file the bundle does not carry, follow the href.
+  fallback; `HelpLink` (`components/common/HelpLink.jsx`) renders one, the file's address in the help
+  window (`helpUrl(file, heading)`), which reads offline and in the dashboard's theme. A Ctrl, Shift or
+  middle click, and a file the bundle does not carry, follow the href.
 - **From inside a dialog**, by either route: a modal dialog makes the rest of the page inert, so the
   panel could be neither read nor reached. The help opens in a dialog of its own over that one,
   with the same search, Back and Home, and closing it returns to the dialog beneath.
@@ -4314,7 +4367,10 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     letters; under 520px a tag with an icon (Archived) is its icon and Derived its letter, the
     word still its text and its tooltip saying what it means. Any other text is one line,
     cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`),
-    a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`).
+    a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`),
+    and so is a badge alone in a cell, a type, a state or a severity: its border makes it about a
+    pixel taller than the text. The Automations page's firing counts and the Built-in alerts'
+    severities and states are not on one yet.
     The Devices tables' Status is such a line of badges, a firing alert first, then the state and the
     findings (Gateways' status line puts its alert first too): at a 342px card a state, an alert and both findings are wider than the room the name
     leaves, and the line has room for one badge and "and N more", which opens the device's drawer. A row's button (End, Revoke, Delete) takes no more height than a line of
@@ -4370,8 +4426,9 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     Field, Now and Proposed in its Approvals drawer or a change in the Audit Trail's, and a dialog's
     preview of one record, such as a device's configuration. Its rows are the record's fields, not a
     list. Settings' and Profile's settings tables are forms, a field and what it does a row, and stack
-    below 1000px. An automation's own page keeps its tables until a drawer replaces it (#1727). A
-    machine identity's tokens, in its drawer, were one line each already.
+    below 1000px. An automation's recent firings, once a table on its own page, are a dialog's rows of
+    one line each since its drawer replaced the page (#1727). A machine identity's tokens, in its
+    drawer, were one line each already.
   - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below, and each table
     outside the list pages to the table above: its header and every cell of a column carry the same
     step, and the steps are App.css's. `tableRowsAreOneHeight.test.jsx` holds each one's name cell to
@@ -4406,7 +4463,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
   | History | Cell | Cell, Area, Machines | | | | | | |
   | History | Area | Area, Cells, Machines | | | | | | |
 
-  Automations' rows open the automation's own page, which has every field.
+  Automations' rows open the automation's drawer, which has every field.
   History's pickers open no drawer, so every column stays: a name is a link to its charts, and the
   other columns are a line of chips or a unit cut to one line.
   A Quarantine row's name has one line of flags under it (why the device is held, a possible match,

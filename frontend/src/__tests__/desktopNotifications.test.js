@@ -154,7 +154,7 @@ describe('where a click leads', () => {
     const open = alertOpener(h)
     open({ entity_type: 'platform', rule_uid: 'aber-backup-stale', alert_name: 'Backup Stale' })
     expect(h.navigate).toHaveBeenCalledTimes(1)
-    expect(h.navigate.mock.calls[0][0]).toBe('/automations/built-in?rule=aber-backup-stale')
+    expect(h.navigate.mock.calls[0][0]).toBe('/automations/built-in?rule=aber-backup-stale&search=Backup+Stale')
     open({ entity_type: 'device', sparkplug_id: null, rule_uid: 'aber-device-offline' })
     expect(h.navigate).toHaveBeenCalledTimes(2)
     expect(h.navigate.mock.calls[1][0]).toBe('/automations/built-in?rule=aber-device-offline')

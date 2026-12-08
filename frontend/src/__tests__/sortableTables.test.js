@@ -30,6 +30,7 @@ const TABLES = {
   'components/common/SiteVocabularyPanel.jsx': { sortable: 1 },
   'components/modals/AssetConfigModal.jsx': { sortable: 2 },
   'components/modals/DeliveryLogModal.jsx': { sortable: 1 },
+  'components/modals/RecentFiringsModal.jsx': { sortable: 1 },
   'components/modals/StartPlaybackModal.jsx': {
     sortable: 0,
     fixed: ['A form: each device in the capture, in the capture\'s order, mapped onto a target device.']
@@ -52,10 +53,6 @@ const TABLES = {
       Who: 'A person\'s or a machine identity\'s name, resolved in the browser; Filters › Changed by chooses them.',
       'Changed fields': 'Worked out in the browser from the two snapshots, so the server has nothing to order an event by.'
     }
-  },
-  'components/tabs/AutomationDetail.jsx': {
-    sortable: 0,
-    fixed: ["An automation's recent firings, newest first, as they happened: a handful, in the order the alerts were raised."]
   },
   'components/tabs/AutomationsTab.jsx': { sortable: 1 },
   'components/tabs/BackupsTab.jsx': {

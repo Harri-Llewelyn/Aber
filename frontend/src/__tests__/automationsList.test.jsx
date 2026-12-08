@@ -8,10 +8,11 @@ import { tooltipOf } from '../test/tooltips'
 
 /**
  * The Automations list: each automation's alias, what its triggers watch in words, whether it is
- * enabled, whether it is firing now and when it last fired. Search narrows it, `?entity=` narrows it
- * to the automations that apply to one device, a row's switch enables or disables it, ticking rows
- * picks what Export writes, and for a role that may not write the page offers no control that would
- * be refused.
+ * enabled, whether it is firing now and when it last fired. A row opens the automation's drawer
+ * (automationDrawer.test.jsx). Search narrows it, `?entity=` narrows it to the automations that apply
+ * to one device, a row's switch enables or disables it, ticking rows picks what Export writes, an
+ * alert's link opens its automation with its name in the search, and for a role that may not write
+ * the page offers no control that would be refused.
  */
 
 vi.mock('../api', async () => {
@@ -26,9 +27,6 @@ vi.mock('../api', async () => {
       setAutomationEnabled: vi.fn(),
       applyAutomations: vi.fn(),
       automationOfTrigger: vi.fn(),
-      // What the editor page reads when an alert's link opens an automation.
-      automationRow: vi.fn(),
-      readAutomationAlerts: vi.fn(),
       deleteAutomation: vi.fn(),
       get: vi.fn(),
     },
@@ -76,7 +74,7 @@ const show = async ({ role = 'Shopfloor_Manager', toast = vi.fn(), url = '/autom
   return toast
 }
 
-const row = (alias) => screen.getByText(alias).closest('tr')
+const row = (alias) => screen.getByText(alias, { selector: 'tbody strong *, tbody strong' }).closest('tr')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -89,8 +87,6 @@ beforeEach(() => {
   api.setAutomationEnabled.mockResolvedValue({})
   api.get.mockResolvedValue([])
   api.automationsDocument.mockResolvedValue({ automations: [hot], devices: read().devices })
-  api.automationRow.mockResolvedValue({ id: 'row-hot', key: hot.id, automation_triggers: [{ id: TRIGGER_A }] })
-  api.readAutomationAlerts.mockResolvedValue({ active: [], history: [] })
 })
 afterEach(() => { vi.useRealTimers() })
 
@@ -108,9 +104,13 @@ describe('the list', () => {
     expect(row('Press cycle slow')).toHaveTextContent('Off')
   })
 
-  it('links each alias to its automation', async () => {
+  it('opens an automation from its whole row, as a list with a drawer does, so its name is no link', async () => {
     await show()
-    expect(screen.getByRole('link', { name: 'Lathe 3 spindle bearing hot' })).toHaveAttribute('href', '/automations/lathe-3-spindle-hot')
+    expect(screen.queryByRole('link', { name: 'Lathe 3 spindle bearing hot' })).toBeNull()
+    expect(row('Lathe 3 spindle bearing hot')).toHaveClass('row-selectable')
+    expect(row('Lathe 3 spindle bearing hot')).toHaveAttribute('tabindex', '0')
+    fireEvent.click(row('Lathe 3 spindle bearing hot'))
+    expect(window.location.pathname).toBe('/automations/lathe-3-spindle-hot')
   })
 
   it('shows what is firing now, from the alerts of its triggers, and when each last fired', async () => {
@@ -344,17 +344,42 @@ describe('New Automation', () => {
 })
 
 describe('an alert opens its automation', () => {
-  it('finds the automation by the trigger the alert names, and opens it in place of the redirect', async () => {
-    api.automationOfTrigger.mockResolvedValue({ key: hot.id })
+  const searched = () => new URLSearchParams(window.location.search).get('search')
+  const names = () => [...document.querySelectorAll('tbody tr strong')].map(el => el.textContent)
+  const opened = async () => {
+    api.automationOfTrigger.mockResolvedValue({ key: hot.id, alias: hot.alias })
     await show({ url: `/automations?trigger=${TRIGGER_A}` })
     await waitFor(() => expect(window.location.pathname).toBe('/automations/lathe-3-spindle-hot'))
+  }
+
+  it('finds the automation by the trigger the alert names, opens its drawer, and puts its name in the search', async () => {
+    await opened()
     expect(api.automationOfTrigger).toHaveBeenCalledWith(TRIGGER_A)
+    expect(searched()).toBe('Lathe 3 spindle bearing hot')
+    expect(new URLSearchParams(window.location.search).has('trigger')).toBe(false)
+    expect(document.querySelector('.context-panel-open')).toHaveAttribute('aria-label', 'Lathe 3 spindle bearing hot automation details')
+    expect(names()).toEqual(['Lathe 3 spindle bearing hot'])
   })
 
-  it('says the automation has been deleted when none owns the trigger any more', async () => {
+  it('gives the whole list back on Clear filters, with the drawer still open', async () => {
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/ }))
+    expect(names()).toEqual(['Lathe 3 spindle bearing hot', 'Press cycle slow'])
+    expect(window.location.pathname).toBe('/automations/lathe-3-spindle-hot')
+    expect(document.querySelector('.context-panel-open')).not.toBeNull()
+  })
+
+  it('keeps the search when the drawer closes', async () => {
+    await opened()
+    fireEvent.click(within(document.querySelector('.context-panel')).getByRole('button', { name: /^Close/ }))
+    expect(window.location.pathname).toBe('/automations')
+    expect(searched()).toBe('Lathe 3 spindle bearing hot')
+  })
+
+  it('says the automation has been deleted, over the list, when none owns the trigger any more', async () => {
     api.automationOfTrigger.mockResolvedValue(null)
     await show({ url: `/automations?trigger=${TRIGGER_A}` })
-    expect(await screen.findByText(/has been deleted/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Show every automation' })).toHaveAttribute('href', '/automations')
+    expect(await screen.findByRole('status')).toHaveTextContent('The automation that raised this alert has been deleted.')
+    expect(names()).toEqual(['Lathe 3 spindle bearing hot', 'Press cycle slow'])
   })
 })

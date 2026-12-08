@@ -152,3 +152,86 @@ export function elementTooltip(element) {
   if (!element) return ''
   return element.definition ? `${element.path} — ${element.definition}` : element.path
 }
+
+/**
+ * Two releases of a template in order, as idta_template_release() (0354) puts them: numbers joined by dots, as
+ * whole numbers, so 1.0.10 comes after 1.0.9 and 1.0 before 1.0.0. Negative, zero or positive, or null for a
+ * version that is not numbers joined by dots, which is not put in order. check-mirror-drift.mjs holds the shape
+ * to the function's.
+ */
+export const RELEASE_SHAPE = /^[0-9]{1,9}([.][0-9]{1,9})*$/
+export function compareReleases(a, b) {
+  if (!RELEASE_SHAPE.test(a ?? '') || !RELEASE_SHAPE.test(b ?? '')) return null
+  const [x, y] = [a, b].map(v => v.split('.').map(Number))
+  for (let i = 0; i < Math.min(x.length, y.length); i += 1) {
+    if (x[i] !== y[i]) return x[i] - y[i]
+  }
+  return x.length - y.length
+}
+
+/**
+ * The earlier releases of a site's template, oldest first, from site_template_releases' rows (0371): each a
+ * release a later one replaced, with its elements as the template held them.
+ */
+export const earlierReleases = (releases, templateId) => (releases || [])
+  .filter(r => r.template_id === templateId)
+  .sort((a, b) => String(a.added_at).localeCompare(String(b.added_at)))
+
+/**
+ * The release of a site's template a version is built from, where it is an earlier one than the template is at:
+ * `{ release, current, title }`, `release` its site_template_releases row and `current` the version the template
+ * is at. Null for a version built from the release the template is at, from a seeded template or from none. A
+ * version that names no release was built before releases were kept, from the first one the site holds (0371).
+ */
+export function versionRelease(schema, elements, releases) {
+  const id = schema?.template_id
+  const head = id ? (elements || []).find(e => e.template_id === id) : null
+  if (!head?.site_template_id) return null
+  const earlier = earlierReleases(releases, id)
+  const version = schema.template_version ?? earlier[0]?.version ?? head.template_version
+  if (version === head.template_version) return null
+  const release = earlier.find(r => r.version === version)
+  return release ? { release, current: head.template_version, title: `${release.name} ${release.version}` } : null
+}
+
+/** An earlier release's elements in template_elements' columns, as the template held them. */
+export function releaseRows(release, siteTemplateId) {
+  return (release?.elements || []).map(e => ({
+    ...e,
+    template_id: release.template_id,
+    template_name: release.name,
+    template_number: release.number ?? null,
+    template_version: release.version,
+    site_template_id: siteTemplateId
+  }))
+}
+
+/**
+ * Every template's rows, with the template a version is built from at the release it is built from
+ * (versionRelease()'s `built`): what the version's checks and the element each metric fills are read from.
+ */
+export function elementsBuiltFrom(elements, built) {
+  if (!built) return elements || []
+  const id = built.release.template_id
+  const site = (elements || []).find(e => e.template_id === id)?.site_template_id ?? null
+  return [...(elements || []).filter(e => e.template_id !== id), ...releaseRows(built.release, site)]
+}
+
+/**
+ * A template's releases for the Templates tab, the one it is at first: `{ version, current, addedAt,
+ * replacedAt, versions }`, `versions` the schema versions built from each. A seeded template and a site's with
+ * no earlier release have the one.
+ */
+export function templateReleases(template, releases, schemas) {
+  const built = (schemas || []).filter(s => s.template_id === template.id)
+  const earlier = template.site ? earlierReleases(releases, template.id) : []
+  const first = earlier[0]?.version ?? template.version
+  const releaseOf = (s) => (template.site ? (s.template_version ?? first) : template.version)
+  return [
+    { version: template.version, current: true, versions: built.filter(s => releaseOf(s) === template.version) },
+    ...earlier.slice().reverse().map(r => ({
+      version: r.version, current: false, addedAt: r.added_at, replacedAt: r.replaced_at,
+      versions: built.filter(s => releaseOf(s) === r.version)
+    }))
+  ]
+}

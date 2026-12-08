@@ -24,10 +24,19 @@
  * in unreleased/migrations/ (the release folds the note into supabase/README.md and deletes it). A
  * released block is only verified: the generator builds what the block would hold now, and a block
  * that differs stops the run with the regions that moved. So a corrected description or a NodeSet that
- * changed under its pin can never rewrite a migration that has shipped. A row a released block seeded is
- * revised by the rule supabase/README.md's "A seeded row takes a later release" settles, which the IDTA
- * templates follow (scripts/lib/idta-template.mjs, 0354). The vocabulary's rows carry no release yet, so it
- * does not take it here: that is the first thing a correction of a released row adds.
+ * changed under its pin can never rewrite a migration that has shipped.
+ *
+ * A ROW A RELEASED BLOCK SEEDED TAKES A LATER RELEASE of its companion specification (0370,
+ * scripts/lib/vocabulary-release.mjs). The release is a second entry for the specification in the generator's
+ * SPECS, with `release`, `revises` and `since`: its entries are every data point of that release, and its block
+ * writes them naming the release, then deletes the specification's rows of older releases. The earlier entry
+ * stays as it is, because its blocks are released. A row of release 1 in a block after 0370 names its release
+ * too, so that every row written since the rule says which release it is.
+ *
+ * WHAT A RELEASE DOES TO THE GROUPS: nothing. A group is a metric_groups row, which metrics file under and an
+ * Administrator may reword, not a row of the vocabulary. A release's entries register a group they use first,
+ * `ON CONFLICT DO NOTHING`, as any block's do; a group whose data points a release drops stays registered; and a
+ * group's description changes only by its own `{ description, was, since }`.
  *
  * A GROUP is registered by the first block that has an entry in it, `ON CONFLICT DO NOTHING`, with
  * the description it had then. Its description can change after that. The change is a `{ description,
@@ -39,6 +48,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { COMMENT_BEGIN, COMMENT_END, tableCommentStatement } from './opcua-vocabulary-comment.mjs';
+import { FIRST_RELEASE, olderReleasesDelete } from './vocabulary-release.mjs';
 
 export const BLOCKS = [
   { since: '0002', file: 'supabase/migrations/0002_seed_data.sql' },
@@ -151,8 +161,9 @@ function normaliseGroup(name, definition, blocks) {
 
 /**
  * What each block holds, from the entries and the groups. Pure: `rows` are the resolved entries, in
- * the order they are written (`{ since, spec, group, statement }`, the statement being the
- * INSERT), `groups` maps a group's name to its definition, and `generatedSpecs` names the
+ * the order they are written (`{ since, spec, group, statement, release }`, the statement being the
+ * INSERT and `release` the specification's, 1 when absent; a specification's rows of a later release
+ * are followed by the DELETE of its older ones), `groups` maps a group's name to its definition, and `generatedSpecs` names the
  * specifications the generator verifies. Returns one plan per block, in BLOCKS order, each region
  * as the `{ header, body, rows }` it is written as.
  */
@@ -192,7 +203,13 @@ export function planBlocks({ rows, groups, generatedSpecs, blocks = BLOCKS }) {
   return blocks.map((block, at) => {
     const own = rows.filter((row) => sinceOf(row) === block.since);
     const upTo = rows.filter((row) => index(sinceOf(row)) <= at);
-    const vocabularyBody = own.map((row) => row.statement).join('\n');
+    const vocabularyBody = own.flatMap((row, i) => {
+      const release = row.release ?? FIRST_RELEASE;
+      const lastOfSpec = own[i + 1]?.spec !== row.spec;
+      return lastOfSpec && release > FIRST_RELEASE
+        ? [row.statement, olderReleasesDelete({ table: 'opcua_vocabulary', release, scope: row.spec })]
+        : [row.statement];
+    }).join('\n');
     const groupStatements = [...inserts[at], ...updates[at]];
     const groupsBody = groupStatements.join('\n');
     return {

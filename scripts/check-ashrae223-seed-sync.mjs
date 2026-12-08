@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { laterReleaseBlocks } from './lib/vocabulary-release.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MIGRATION = join(ROOT, 'supabase', 'migrations', '0002_seed_data.sql');
@@ -88,5 +89,10 @@ if ([...names].some((n) => n.includes('/') || n.includes('#'))) {
   fail('a concept name carries a path or fragment separator, which suggests a foreign namespace');
 }
 
-console.log(`ASHRAE 223P vocabulary intact: ${statements.length} concepts, ${version}, sha256:${actualDigest}.`);
+// A later release's block, in a migration after 0002, names its release and deletes the older rows.
+const later = laterReleaseBlocks({ root: ROOT, table: 'ashrae223_vocabulary', region: { begin: BEGIN_MARKER, end: END_MARKER }, first: '0002' });
+if (later.problems.length) fail('a later release of the vocabulary does not follow the rule', ...later.problems);
+
+console.log(`ASHRAE 223P vocabulary intact: ${statements.length} concepts, ${version}, sha256:${actualDigest}` +
+            `${later.blocks.map((block) => `; release ${block.release} in ${block.file}`).join('')}.`);
 console.log('  Digest, semantic-id namespace, concept kinds, name uniqueness and subclass links verified.');

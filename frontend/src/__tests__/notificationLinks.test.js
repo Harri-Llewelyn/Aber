@@ -156,8 +156,10 @@ describe('where a notification links to', () => {
     expect(entityUrl('capture', 'g-1', 'gateway')).toBe(captureSubjectUrl('gateway', 'g-1'))
     expect(entityUrl('backup', 'run-1')).toBe(backupUrl('run-1'))
     expect(entityUrl('automation', 'coolant-low', 'disabled')).toBe('/automations/coolant-low')
-    expect(entityUrl('identity', 'p-1')).toBe(identityUrl('p-1'))
-    expect(entityUrl('identity', 'p-1', 'withdrawn')).toBe(identityUrl('p-1', true))
+    // An identity by its principal id, as entity_directory names it: its drawer, not a search.
+    const principal = 'b2b2b2b2-0000-4000-8000-000000000001'
+    expect(entityUrl('identity', principal)).toBe(`/access-control/identities?identity=${principal}`)
+    expect(entityUrl('identity', principal, 'withdrawn')).toBe(`/access-control/identities?withdrawn=1&identity=${principal}`)
     expect(entityUrl('person', 'u-1', 'removed')).toBe(personUrl('u-1', true))
     expect(entityUrl('telemetry', 'x')).toBeNull()
     expect(entityUrl('cell', undefined)).toBeNull()
@@ -224,7 +226,7 @@ describe('where a notification links to', () => {
   it("opens a platform alert on its rule's entry on Automations › Built-in, by its uid, or by its name for an older row", () => {
     expect(builtInAlertsUrl()).toBe('/automations/built-in')
     expect(builtInRuleUrl('aber-backup-stale')).toBe('/automations/built-in?rule=aber-backup-stale')
-    expect(builtInAlertUrl({ rule_uid: 'aber-backup-stale', alert_name: 'Backup Stale' })).toBe(builtInRuleUrl('aber-backup-stale'))
+    expect(builtInAlertUrl({ rule_uid: 'aber-backup-stale', alert_name: 'Backup Stale' })).toBe('/automations/built-in?rule=aber-backup-stale&search=Backup+Stale')
     expect(builtInAlertUrl({ rule_uid: null, alert_name: 'Backup Stale' })).toBe('/automations/built-in?search=Backup+Stale')
     // An alert an automation raised is no built-in rule's: alertPage() names its page.
     expect(builtInAlertUrl({ fingerprint: 'condition:5d1f0c1e:dev22:Spindle/LOAD' })).toBeNull()

@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { CopyField } from '../common/CopyField'
-import { IconDownload, IconExternalLink } from '../common/Icons'
+import { HelpLink } from '../common/HelpLink'
+import { IconDownload } from '../common/Icons'
 import { Tooltip } from '../common/Tooltip'
 import {
-  BRING_YOUR_OWN_EDGE_NODE, ROOT_CERTIFICATE_PATH, brokerAddress, brokerRow, helpSourceUrl,
-  primaryHostId,
+  ROOT_CERTIFICATE_PATH, brokerAddress, brokerRow, primaryHostId,
 } from '../../utils/edgeNodeSettings'
 
 /**
@@ -119,14 +119,7 @@ export function EdgeNodeSettings({ gateway, credential }) {
       </div>
       <p className="form-hint gateway-settings-help">
         What the node must do is on the help page{' '}
-        <a
-          data-help={BRING_YOUR_OWN_EDGE_NODE}
-          href={helpSourceUrl(BRING_YOUR_OWN_EDGE_NODE)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Bringing your own edge node <IconExternalLink size={10} />
-        </a>. Meeting it is the engineer’s responsibility: Aber does not test or certify the node.
+        <HelpLink to="site/bring-your-own-edge-node">Bringing your own edge node</HelpLink>. Meeting it is the engineer’s responsibility: Aber does not test or certify the node.
       </p>
     </>
   )
