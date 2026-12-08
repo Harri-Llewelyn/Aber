@@ -1867,9 +1867,13 @@ each refusal. `npm run dev` sends no policy, and nor does the image without the 
 The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It is now about
 314 kB, gzipped as nginx sends it: 282 kB for the page, the entry chunk, the dashboard's chunk that
 `main.jsx` imports, the chunks those import and their styles, and 32 kB for the Latin face of the
-text font. At *Slow 4G* the form shows in about 4.1 s, after three requests in turn: the page, the
-entry chunk, then the dashboard's chunk and its imports. Help's 277 kB follow once it is drawn.
-`test-harness/frontend-delivery.mjs` checks each rule above through the ingress, in CI's stack job.
+text font. The index page preloads the dashboard's chunk and the chunks it imports, with a
+`<link rel="modulepreload">` for each that `appPreload.js` writes at build. So they load with the
+entry chunk, not after it has run. At *Slow 4G* the form shows in about 3.9 s, after two requests in
+turn: the page, then every file the page names, together. Over plain HTTP, as the chart's ingress
+serves by default, a browser fetches six of them at a time. Help's 277 kB follow once the form is drawn.
+`test-harness/frontend-delivery.mjs` checks each rule above and the preload through the ingress, in
+CI's stack job.
 
 ### A page whose file has gone offers Reload
 
@@ -4057,8 +4061,9 @@ Home.
 
 - **`main.jsx` picks the root by the path.** A `/help` address loads `HelpWindow`, anything else the
   `App`, each by a dynamic `import()`, so each root is a chunk of its own. The App's modules create
-  the Supabase client, which restores the session as it loads. So the window loads no App, and
-  starts no session restore, realtime channel or query. It stays readable after a sign-out in the
+  the Supabase client, which restores the session as it loads. So the window runs no App, and
+  starts no session restore, realtime channel or query. The index page preloads the App's chunks,
+  and a preload fetches a module without running it. It stays readable after a sign-out in the
   dashboard. Help is bundled and is the repository's public documentation, so it needs no session.
   A root whose chunk cannot be loaded offers Reload, as
   [a page whose file has gone](#a-page-whose-file-has-gone-offers-reload) does.

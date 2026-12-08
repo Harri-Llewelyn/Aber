@@ -11,9 +11,10 @@ import './App.css'
 // gone since the tab was opened is told apart from any other error (NewerVersion.jsx says so).
 watchChunkLoadErrors()
 
-// A `/help` address is the help window (HelpWindow.jsx), help alone: it never loads the App, whose
+// A `/help` address is the help window (HelpWindow.jsx), help alone: it never runs the App, whose
 // modules restore the session as they load. Each root is a chunk of its own; one that could not be
-// loaded offers Reload, as a page does.
+// loaded offers Reload, as a page does. The built index.html preloads the App's chunks
+// (appPreload.js), and a preload fetches without running.
 const root = ReactDOM.createRoot(document.getElementById('root'))
 const element = isHelpAddress(window.location.pathname)
   ? import('./HelpWindow.jsx').then(({ HelpWindow }) => <HelpWindow />)
