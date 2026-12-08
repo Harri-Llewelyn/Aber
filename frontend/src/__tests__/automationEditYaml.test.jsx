@@ -5,17 +5,17 @@ import { EditorView } from '@codemirror/view'
 import { diagnosticCount } from '@codemirror/lint'
 import { AutomationsTab } from '../components/tabs/AutomationsTab'
 import { AUTOMATION_EXAMPLE, AUTOMATION_WRITE_TITLE } from '../utils/automations'
-import { PERMISSION_UUIDS } from '../constants'
 import { api } from '../api'
 import { pressHeld } from '../test/dialogs'
 import { tooltipOf } from '../test/tooltips'
 
 /**
- * One automation: its YAML in the editor, rendered from the database with a comment beside each
- * device id; Save checks the text and shows what it would do before it changes anything; Delete
- * asks; Enable and Disable act at once; the recent firings with their labels and values; a link to
- * its history in the Audit Trail; a new automation starts from the example; and for a role that may
- * not write the editor is read-only and no control would be refused.
+ * Edit YAML, the dialog an automation's drawer opens: its YAML in the editor, rendered from
+ * the database with a comment beside each device id; Save checks the text and shows what it would do
+ * before it changes anything, and closes to the drawer; closing on an edit nobody saved asks first,
+ * and so does a reload; a new automation opens the same dialog on the example; and for a role that may
+ * not write the editor is read-only and Save and Try Against History are held with who may. The
+ * list's Upload shares Save's check.
  */
 
 vi.mock('../api', async () => {
@@ -25,8 +25,6 @@ vi.mock('../api', async () => {
     api: {
       readAutomations: vi.fn(),
       automationsDocument: vi.fn(),
-      automationRow: vi.fn(),
-      readAutomationAlerts: vi.fn(),
       applyAutomations: vi.fn(),
       setAutomationEnabled: vi.fn(),
       deleteAutomation: vi.fn(),
@@ -34,9 +32,6 @@ vi.mock('../api', async () => {
     },
   }
 })
-
-const download = vi.hoisted(() => ({ blobs: [] }))
-vi.mock('../utils/downloadBlob', () => ({ downloadBlob: (blob, name) => download.blobs.push({ blob, name }) }))
 
 beforeAll(() => {
   const rect = { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) }
@@ -71,30 +66,19 @@ const rendered = [
   '',
 ].join('\n')
 
-const firings = {
-  active: [{ id: 'f2', fingerprint: `condition:${TRIGGER}:${LATHE}:Spindle/BEARING_TEMPERATURE`, severity: 'warning', starts_at: '2026-11-09T11:00:00Z' }],
-  history: [
-    {
-      id: 'f2', fingerprint: `condition:${TRIGGER}:${LATHE}:Spindle/BEARING_TEMPERATURE`, status: 'firing', ends_at: null,
-      starts_at: '2026-11-09T11:00:00Z', entity_id: LATHE, sparkplug_id: 'devlathe', severity: 'warning',
-      labels: { severity: 'warning', metric: 'Spindle/BEARING_TEMPERATURE' }, values: { value: 83.5, threshold: 80 },
-    },
-    {
-      id: 'f1', fingerprint: `condition:${TRIGGER}:${LATHE}:Spindle/BEARING_TEMPERATURE`, status: 'resolved',
-      starts_at: '2026-11-08T08:00:00Z', ends_at: '2026-11-08T08:30:00Z', entity_id: LATHE, sparkplug_id: 'devlathe', severity: 'warning',
-      labels: { severity: 'warning' }, values: { value: 81, threshold: 80 },
-    },
-    // Another automation's alert: not this one's firing.
-    {
-      id: 'f9', fingerprint: `condition:bbbbbbbb-0000-4000-8000-000000000002:${LATHE}:Press/CYCLE_TIME`, status: 'resolved',
-      starts_at: '2026-11-08T07:00:00Z', ends_at: '2026-11-08T07:30:00Z', entity_id: LATHE, severity: 'critical', labels: {}, values: {},
-    },
-  ],
-}
+/** What the list reads, which the drawer and its dialogs are opened from. */
+const listed = (automation = stored) => ({
+  automations: [automation],
+  devices,
+  rows: [{ id: 'row-1', key: automation.id, updated_at: '2026-11-01T00:00:00Z', automation_triggers: [{ id: TRIGGER, is_archived: false }] }],
+  active: [],
+  history: [],
+})
 
-const show = async ({ role = 'Shopfloor_Manager', toast = vi.fn(), url = '/automations/lathe-3-spindle-hot', permitted = () => true } = {}) => {
+const EDIT = '/automations/lathe-3-spindle-hot?edit=1'
+const show = async ({ role = 'Shopfloor_Manager', toast = vi.fn(), url = EDIT } = {}) => {
   window.history.replaceState(null, '', url)
-  await act(async () => { render(<AutomationsTab showToast={toast} userRole={role} hasPermission={permitted} />) })
+  await act(async () => { render(<AutomationsTab showToast={toast} userRole={role} hasPermission={() => true} />) })
   return toast
 }
 
@@ -102,127 +86,103 @@ const editorView = () => EditorView.findFromDOM(document.querySelector('.automat
 const editorText = () => editorView().state.doc.toString()
 /** Replaces the editor's whole text, as typing would. */
 const type = (text) => act(() => { const v = editorView(); v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text } }) })
-const dialog = () => within(document.querySelector('dialog[open]'))
+/** The open dialogs, oldest first: Save's check and the question open over the editor's. */
+const opened = () => [...document.querySelectorAll('dialog[open]')]
+const editor = () => within(opened()[0])
+const dialog = () => within(opened().at(-1))
+/** The editor dialog's footer, as it reads. */
+const footer = () => [...opened()[0].querySelectorAll('.modal-actions button')].map(b => b.textContent.trim())
+const save = () => act(async () => { fireEvent.click(editor().getByRole('button', { name: /^Save$/ })) })
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
-  download.blobs.length = 0
+  api.readAutomations.mockResolvedValue(listed())
   api.automationsDocument.mockResolvedValue({ automations: [stored], devices })
-  api.automationRow.mockResolvedValue({ id: 'row-1', key: stored.id, automation_triggers: [{ id: TRIGGER, is_archived: false }] })
-  api.readAutomationAlerts.mockResolvedValue(firings)
   api.get.mockResolvedValue([])
-  api.readAutomations.mockResolvedValue({ automations: [], devices: {}, rows: [], active: [], history: [] })
   api.setAutomationEnabled.mockResolvedValue({})
   api.deleteAutomation.mockResolvedValue(undefined)
 })
 afterEach(() => { vi.useRealTimers() })
 
-describe('one automation', () => {
+describe('Edit YAML', () => {
   it("shows its YAML as the database renders it, with the device's name and place beside its id", async () => {
     await show()
     expect(api.automationsDocument).toHaveBeenCalledWith(['lathe-3-spindle-hot'])
     expect(editorText()).toBe(rendered)
-    expect(screen.getByRole('heading', { name: 'Lathe 3 spindle bearing hot' })).toBeInTheDocument()
-    expect(document.querySelector('.automation-head')).toHaveTextContent('Enabled')
+    expect(editor().getByRole('heading', { level: 2 })).toHaveTextContent(/Edit YAML/)
+    expect(editor().getByRole('heading', { level: 2 })).toHaveTextContent(/Lathe 3 spindle bearing hot/)
+    expect(opened()[0].querySelector('.modal')).toHaveClass('modal-wide')
   })
 
   it('says in one line that comments are not kept, and where words go', async () => {
     await show()
-    const note = screen.getByText(/Comments you type here are not kept/)
+    const note = editor().getByText(/Comments you type here are not kept/)
     expect(note).toHaveTextContent('put words in description:')
     expect(note).toHaveTextContent('written again every time this opens')
   })
 
   it("gives the line to paste in VS Code, pointing at this site's schema", async () => {
     await show()
-    expect(screen.getByText(/In VS Code, start your own file with this line/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /schema line/ })).toBeInTheDocument()
+    expect(editor().getByText(/In VS Code, start your own file with this line/)).toBeInTheDocument()
+    expect(editor().getByRole('button', { name: /schema line/ })).toBeInTheDocument()
     const line = `# yaml-language-server: $schema=${window.location.origin}/json-schema/automations.schema.json`
     expect(document.querySelector('.automation-schema-line')).toHaveTextContent(line.slice(0, 30))
   })
 
-  it('lists its recent firings with their labels and values, and leaves out another automation\'s', async () => {
+  it('reads Cancel, Try Against History and Save, Save last and filled', async () => {
     await show()
-    const table = screen.getByRole('table', { name: /most recent times this automation raised an alert/ })
-    const rows = within(table).getAllByRole('row').slice(1)
-    expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent('Lathe 3')
-    expect(rows[0]).toHaveTextContent('Spindle/BEARING_TEMPERATURE')
-    expect(rows[0]).toHaveTextContent('Firing · 1 h so far')
-    expect(rows[0]).toHaveTextContent('severity=warning, metric=Spindle/BEARING_TEMPERATURE')
-    expect(rows[0]).toHaveTextContent('value=83.5, threshold=80')
-    expect(rows[1]).toHaveTextContent('Ended · 30 min')
-    expect(within(rows[0]).getByRole('link', { name: 'Lathe 3' })).toHaveAttribute('href', `/devices?search=${LATHE}`)
-    // The firing one is said in the heading's badge too.
-    expect(document.querySelector('.automation-head')).toHaveTextContent('1 firing now')
-  })
-
-  it('says when it has not fired yet', async () => {
-    api.readAutomationAlerts.mockResolvedValue({ active: [], history: [] })
-    await show()
-    expect(screen.getByText('This automation has not fired yet.')).toBeInTheDocument()
-  })
-
-  it('links to its history in the Audit Trail by its own id, for a reader of the Audit Trail', async () => {
-    await show()
-    expect(screen.getByRole('link', { name: /View in Audit Trail/ })).toHaveAttribute('href', '/audit-trail?search=row-1&type=AUTOMATION')
-  })
-
-  it('leaves the Audit Trail link out for a role that cannot open it', async () => {
-    await show({ permitted: (p) => p !== PERMISSION_UUIDS.AUDIT_TRAIL_READ })
-    expect(screen.queryByRole('link', { name: /View in Audit Trail/ })).toBeNull()
-  })
-
-  it('says so, with a way back, when no automation has the id', async () => {
-    api.automationsDocument.mockResolvedValue({ automations: [], devices: {} })
-    await show({ url: '/automations/gone' })
-    expect(await screen.findByText(/No automation has the id/)).toHaveTextContent('gone')
-    expect(screen.getByRole('link', { name: /Automations/ })).toHaveAttribute('href', '/automations')
+    expect(footer()).toEqual(['Cancel', 'Try Against History', 'Save'])
+    expect(editor().getByRole('button', { name: /^Save$/ })).toHaveClass('btn-primary')
+    expect(editor().getByRole('button', { name: /Try Against History/ })).toHaveClass('btn-ghost')
   })
 
   it('opens an automation whose id is `new` with ?open=1, where /automations/new is the starter', async () => {
+    api.readAutomations.mockResolvedValue(listed({ ...stored, id: 'new' }))
     api.automationsDocument.mockResolvedValue({ automations: [{ ...stored, id: 'new' }], devices })
-    api.automationRow.mockResolvedValue({ id: 'row-new', key: 'new', automation_triggers: [] })
-    await show({ url: '/automations/new?open=1' })
+    await show({ url: '/automations/new?open=1&edit=1' })
     expect(api.automationsDocument).toHaveBeenCalledWith(['new'])
     expect(editorText()).toContain('- id: new')
   })
 })
 
 describe('a new automation', () => {
-  it('starts from the example in the reference, and reads nothing from the database for it', async () => {
-    await show({ url: '/automations/new' })
+  it('opens the same dialog on the example in the reference, over the list, and reads nothing from the database for it', async () => {
+    await show({ url: '/automations' })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /New Automation/ })) })
+    expect(window.location.pathname).toBe('/automations/new')
     expect(editorText()).toBe(AUTOMATION_EXAMPLE)
     expect(api.automationsDocument).not.toHaveBeenCalled()
-    expect(screen.getByRole('heading', { name: 'New automation' })).toBeInTheDocument()
-    expect(screen.getByText(/Starts from the example in the reference/)).toBeInTheDocument()
-    // Nothing to enable, export or delete yet, and nothing to wait for before saving it.
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Disable' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull()
-    expect(screen.getByRole('button', { name: /Save/ })).toBeEnabled()
+    expect(editor().getByRole('heading', { level: 2 })).toHaveTextContent('New Automation')
+    expect(editor().getByText(/Starts from the example in the reference/)).toBeInTheDocument()
+    expect(footer()).toEqual(['Cancel', 'Try Against History', 'Save'])
+    // The list stays behind it, with no drawer open.
+    expect(document.querySelector('.context-panel-open')).toBeNull()
+  })
+
+  it('closes to the list, keeping its search', async () => {
+    await show({ url: '/automations/new?search=lathe' })
+    fireEvent.click(editor().getAllByRole('button', { name: 'Cancel' }).at(-1))
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/automations?search=lathe')
+    expect(opened()).toHaveLength(0)
   })
 })
 
 describe('Save', () => {
-  it('is off until something is edited', async () => {
+  it('says Nothing has changed when pressed before an edit, and sends nothing', async () => {
     await show()
-    const save = screen.getByRole('button', { name: /Save/ })
-    expect(save).toHaveAttribute('aria-disabled', 'true')
-    expect(tooltipOf(save)).toBe('Nothing has changed since this was read')
+    pressHeld(opened()[0], /^Save$/, 'Nothing has changed.')
+    expect(api.applyAutomations).not.toHaveBeenCalled()
     type(rendered.replace('above: 80', 'above: 90'))
-    expect(screen.getByRole('button', { name: /Save/ })).toBeEnabled()
-    type(rendered)
-    expect(screen.getByRole('button', { name: /Save/ })).toHaveAttribute('aria-disabled', 'true')
+    expect(editor().getByRole('button', { name: /^Save$/ })).toBeEnabled()
   })
 
   it('checks the text with the database first and shows what it would do, before anything is written', async () => {
     api.applyAutomations.mockResolvedValue([{ index: 0, key: stored.id, status: 'changed', id: 'row-1', changes: ['triggers'], reasons: [] }])
     await show()
     type(rendered.replace('above: 80', 'above: 90'))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
+    await save()
     // The JSON the YAML parses to, as a dry run.
     expect(api.applyAutomations).toHaveBeenCalledTimes(1)
     const [doc, dryRun] = api.applyAutomations.mock.calls[0]
@@ -235,27 +195,30 @@ describe('Save', () => {
     expect(d.getByRole('button', { name: 'Save 1 Automation' })).toBeEnabled()
   })
 
-  it('applies it, with false, only when confirmed, and ends with a toast that links to the automation', async () => {
+  it('applies it, with false, only when confirmed, ends with a toast that links to the automation, and closes to the drawer', async () => {
     api.applyAutomations.mockResolvedValue([{ index: 0, key: stored.id, status: 'changed', id: 'row-1', changes: ['triggers'], reasons: [] }])
     const toast = await show()
     type(rendered.replace('above: 80', 'above: 90'))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
+    await save()
     await act(async () => { fireEvent.click(dialog().getByRole('button', { name: 'Save 1 Automation' })) })
     expect(api.applyAutomations).toHaveBeenCalledTimes(2)
     expect(api.applyAutomations.mock.calls[1][1]).toBe(false)
     expect(toast).toHaveBeenCalledWith("Automation 'lathe-3-spindle-hot' changed", 'success', { to: '/automations/lathe-3-spindle-hot' })
-    // Read again, so the editor shows what the database now renders.
-    expect(api.automationsDocument).toHaveBeenCalledTimes(2)
-    expect(document.querySelector('dialog')).toBeNull()
+    // The list is read again, and the drawer shows what the database now holds.
+    expect(api.readAutomations).toHaveBeenCalledTimes(2)
+    expect(opened()).toHaveLength(0)
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/automations/lathe-3-spindle-hot')
+    expect(document.querySelector('.context-panel-open')).not.toBeNull()
   })
 
-  it('writes nothing when cancelled', async () => {
+  it('writes nothing when cancelled, and the editor keeps the edit', async () => {
     api.applyAutomations.mockResolvedValue([{ index: 0, key: stored.id, status: 'changed', changes: ['triggers'], reasons: [] }])
     await show()
     type(rendered.replace('above: 80', 'above: 90'))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
+    await save()
     fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
     expect(api.applyAutomations).toHaveBeenCalledTimes(1)
+    expect(opened()).toHaveLength(1)
     expect(editorText()).toContain('above: 90')
   })
 
@@ -269,14 +232,14 @@ describe('Save', () => {
     }])
     await show()
     type(rendered.replace('above: 80', 'above: hot'))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
+    await save()
     const d = dialog()
     expect(d.getByText('1 refused')).toBeInTheDocument()
     expect(d.getByText('Line 9')).toBeInTheDocument()
     expect(d.getByText('`above` is a number.')).toBeInTheDocument()
     expect(d.getByText('Line 7')).toBeInTheDocument()
     // Why it cannot go ahead, said above the buttons; the confirm looks refused.
-    expect(document.querySelector('.modal-problem')).toHaveTextContent('1 automation refused. Fix the lines named above, then try again.')
+    expect(opened().at(-1).querySelector('.modal-problem')).toHaveTextContent('1 automation refused. Fix the lines named above, then try again.')
     const confirm = d.getByRole('button', { name: 'Save 0 Automations' })
     expect(confirm).toBeDisabled()
     expect(confirm).toHaveClass('btn-disabled')
@@ -289,11 +252,11 @@ describe('Save', () => {
   it('names the line of a syntax error without asking the database', async () => {
     await show()
     type('- id: a\n  alias: one\n  alias: two\n')
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
+    await save()
     const d = dialog()
     expect(d.getByText('Line 3')).toBeInTheDocument()
     expect(d.getByText('Map keys must be unique')).toBeInTheDocument()
-    expect(document.querySelector('.modal-problem')).toHaveTextContent('The file is not YAML the page can read')
+    expect(opened().at(-1).querySelector('.modal-problem')).toHaveTextContent('The file is not YAML the page can read')
     expect(api.applyAutomations).not.toHaveBeenCalled()
     expect(d.getByRole('button', { name: /^Save 0 Automations$/ })).toBeDisabled()
   })
@@ -301,8 +264,8 @@ describe('Save', () => {
   it('says an empty text cannot be saved', async () => {
     await show({ url: '/automations/new' })
     type('# nothing yet\n')
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
-    expect(document.querySelector('.modal-problem')).toHaveTextContent('The file is empty')
+    await save()
+    expect(opened().at(-1).querySelector('.modal-problem')).toHaveTextContent('The file is empty')
     expect(api.applyAutomations).not.toHaveBeenCalled()
   })
 
@@ -312,21 +275,20 @@ describe('Save', () => {
       .mockRejectedValueOnce(new Error('A second factor is required to change the platform. Add one on your Profile.'))
     await show()
     type(rendered.replace('above: 80', 'above: 90'))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
+    await save()
     await act(async () => { fireEvent.click(dialog().getByRole('button', { name: 'Save 1 Automation' })) })
     expect(document.querySelector('.modal-error')).toHaveTextContent('A second factor is required to change the platform.')
-    expect(document.querySelector('dialog[open]')).not.toBeNull()
+    expect(opened()).toHaveLength(2)
   })
 
   it('says nothing would change when every automation is as it was, and a press sends nothing', async () => {
     api.applyAutomations.mockResolvedValue([{ index: 0, key: stored.id, status: 'unchanged', changes: [], reasons: [] }])
     await show()
     type(`${rendered}\n`)
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
+    await save()
     const d = dialog()
     expect(d.getByText(/Nothing would change/)).toBeInTheDocument()
-    expect(document.querySelector('.modal-problem')).toHaveTextContent('')
-    pressHeld(screen.getByRole('dialog'), 'Save 0 Automations', 'Nothing has changed.')
+    pressHeld(opened().at(-1), 'Save 0 Automations', 'Nothing has changed.')
     expect(api.applyAutomations).toHaveBeenCalledTimes(1)
   })
 
@@ -334,126 +296,100 @@ describe('Save', () => {
     api.applyAutomations.mockResolvedValue([{ index: 0, key: 'lathe-4', status: 'new', id: 'row-2', changes: [], reasons: [] }])
     const toast = await show()
     type(rendered.replace('id: lathe-3-spindle-hot', 'id: lathe-4'))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
+    await save()
     expect(dialog().getByText('New')).toBeInTheDocument()
     await act(async () => { fireEvent.click(dialog().getByRole('button', { name: 'Save 1 Automation' })) })
     expect(toast).toHaveBeenCalledWith("Automation 'lathe-4' created", 'success', { to: '/automations/lathe-4' })
-    expect(window.location.pathname).toBe('/automations/lathe-4')
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/automations/lathe-4')
+    expect(opened()).toHaveLength(0)
   })
 
-  it('saves a new automation, and opens it', async () => {
+  it('saves a new automation, and opens its drawer', async () => {
     api.applyAutomations.mockResolvedValue([{ index: 0, key: stored.id, status: 'new', id: 'row-1', changes: [], reasons: [] }])
     const toast = await show({ url: '/automations/new' })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save/ })) })
+    await save()
     await act(async () => { fireEvent.click(dialog().getByRole('button', { name: 'Save 1 Automation' })) })
     expect(toast).toHaveBeenCalledWith("Automation 'lathe-3-spindle-hot' created", 'success', { to: '/automations/lathe-3-spindle-hot' })
-    expect(window.location.pathname).toBe('/automations/lathe-3-spindle-hot')
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/automations/lathe-3-spindle-hot')
+    expect(opened()).toHaveLength(0)
+    expect(document.querySelector('.context-panel-open')).not.toBeNull()
   })
 })
 
-describe('Delete', () => {
-  const typeName = () => fireEvent.change(dialog().getByLabelText('Type the automation name to confirm'),
-    { target: { value: 'Lathe 3 spindle bearing hot' } })
-
-  it('asks first, naming the automation, and the confirm repeats the act', async () => {
-    await show()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    const d = dialog()
-    expect(d.getByText('Lathe 3 spindle bearing hot', { selector: 'strong' })).toBeInTheDocument()
-    expect(d.getByText(/open alerts resolve/)).toBeInTheDocument()
-    expect(api.deleteAutomation).not.toHaveBeenCalled()
-    typeName()
-    await act(async () => { fireEvent.click(d.getByRole('button', { name: 'Delete Automation' })) })
-    expect(api.deleteAutomation).toHaveBeenCalledWith('lathe-3-spindle-hot')
-  })
-
-  it('ends with a toast and the list, where the automation is no longer', async () => {
-    const toast = await show()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    typeName()
-    await act(async () => { fireEvent.click(dialog().getByRole('button', { name: 'Delete Automation' })) })
-    expect(toast).toHaveBeenCalledWith("Automation 'Lathe 3 spindle bearing hot' deleted", 'success', { to: '/automations' })
-    expect(window.location.pathname).toBe('/automations')
-  })
-
-  it('keeps the dialog open with the refusal when the database refuses', async () => {
-    api.deleteAutomation.mockRejectedValue(new Error('Only a Shopfloor Manager or an Administrator may delete an automation.'))
-    await show()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    typeName()
-    await act(async () => { fireEvent.click(dialog().getByRole('button', { name: 'Delete Automation' })) })
-    expect(document.querySelector('.modal-error')).toHaveTextContent('Only a Shopfloor Manager or an Administrator may delete an automation.')
-    expect(window.location.pathname).toBe('/automations/lathe-3-spindle-hot')
-  })
-
-  it('can be cancelled', async () => {
-    await show()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
-    expect(api.deleteAutomation).not.toHaveBeenCalled()
-  })
-})
-
-describe('Disable, Enable and Export', () => {
-  it('disables at once, with a toast that links to it, and reads it again', async () => {
-    const toast = await show()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Disable' })) })
-    expect(api.setAutomationEnabled).toHaveBeenCalledWith('lathe-3-spindle-hot', false)
-    expect(toast).toHaveBeenCalledWith("Automation 'Lathe 3 spindle bearing hot' disabled", 'success', { to: '/automations/lathe-3-spindle-hot' })
-    expect(api.automationsDocument).toHaveBeenCalledTimes(2)
-  })
-
-  it('offers Enable for a disabled one', async () => {
-    api.automationsDocument.mockResolvedValue({ automations: [{ ...stored, enabled: false }], devices })
-    const toast = await show()
-    expect(document.querySelector('.automation-head')).toHaveTextContent('Disabled')
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enable' })) })
-    expect(api.setAutomationEnabled).toHaveBeenCalledWith('lathe-3-spindle-hot', true)
-    expect(toast).toHaveBeenCalledWith("Automation 'Lathe 3 spindle bearing hot' enabled", 'success', { to: '/automations/lathe-3-spindle-hot' })
-  })
-
-  it('keeps what was typed when the switch is turned', async () => {
+describe('closing on an edit nobody saved', () => {
+  const edited = async () => {
     await show()
     type(rendered.replace('above: 80', 'above: 90'))
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Disable' })) })
-    expect(editorText()).toContain('above: 90')
+  }
+
+  it('closes at once when nothing was typed', async () => {
+    await show()
+    fireEvent.click(editor().getAllByRole('button', { name: 'Cancel' }).at(-1))
+    expect(opened()).toHaveLength(0)
+    expect(window.location.search).toBe('')
   })
 
-  it('exports this automation alone, as automations.yaml', async () => {
-    const toast = await show()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Export' })) })
-    expect(api.automationsDocument).toHaveBeenLastCalledWith(['lathe-3-spindle-hot'])
-    expect(download.blobs[0].name).toBe('automations.yaml')
-    expect(await download.blobs[0].blob.text()).toBe(rendered)
-    expect(toast).toHaveBeenCalledWith('Exported 1 automation to automations.yaml', 'success')
+  it('asks first, and Cancel goes back to the editor with the edit as it was', async () => {
+    await edited()
+    fireEvent.click(editor().getAllByRole('button', { name: 'Cancel' }).at(-1))
+    expect(opened()).toHaveLength(2)
+    const d = dialog()
+    expect(d.getByRole('heading', { level: 2 })).toHaveTextContent('Discard Changes')
+    expect(d.getByText(/has not been saved/)).toBeInTheDocument()
+    fireEvent.click(d.getByRole('button', { name: 'Cancel' }))
+    expect(opened()).toHaveLength(1)
+    expect(editorText()).toContain('above: 90')
+    expect(window.location.search).toBe('?edit=1')
+  })
+
+  it('asks on the header close and on Escape too', async () => {
+    await edited()
+    fireEvent.click(editor().getAllByRole('button', { name: /^Close/ })[0])
+    expect(dialog().getByRole('heading', { level: 2 })).toHaveTextContent('Discard Changes')
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(opened()).toHaveLength(2)
+  })
+
+  it('closes on Discard Changes, writing nothing', async () => {
+    await edited()
+    fireEvent.click(editor().getAllByRole('button', { name: 'Cancel' }).at(-1))
+    await act(async () => { fireEvent.click(dialog().getByRole('button', { name: 'Discard Changes' })) })
+    expect(opened()).toHaveLength(0)
+    expect(window.location.search).toBe('')
+    expect(api.applyAutomations).not.toHaveBeenCalled()
+  })
+
+  it('asks the browser too before a reload, and stops asking once the edit is undone', async () => {
+    await edited()
+    const reload = () => {
+      const e = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(reload()).toBe(true)
+    type(rendered)
+    expect(reload()).toBe(false)
   })
 })
 
 describe('for a role that may not write', () => {
-  it('shows the YAML to read, with Save, Delete and Disable off and saying who may', async () => {
+  it('shows the YAML to read, with Save and Try Against History held and saying who may', async () => {
     await show({ role: 'Operator' })
     expect(editorView().state.readOnly).toBe(true)
-    for (const name of ['Disable', 'Delete', /Save/]) {
-      const button = screen.getByRole('button', { name })
+    expect(opened()[0].querySelector('.modal-lead')).toHaveTextContent('Only an Administrator or a Shopfloor Manager can change it')
+    for (const name of [/^Save$/, /Try Against History/]) {
+      const button = editor().getByRole('button', { name })
       expect(button).toHaveAttribute('aria-disabled', 'true')
-      expect(button).toHaveClass('btn-disabled')
+      expect(tooltipOf(button)).toBe(AUTOMATION_WRITE_TITLE)
     }
-    expect(tooltipOf(screen.getByRole('button', { name: 'Delete' }))).toBe(AUTOMATION_WRITE_TITLE)
-    // A reader may still take it as a file.
-    expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled()
+    // Nothing can be lost, so the dismiss says Close.
+    expect(footer()[0]).toBe('Close')
   })
 
   it('lets a writer edit', async () => {
     await show({ role: 'Administrator' })
     expect(editorView().state.readOnly).toBe(false)
-  })
-
-  it('orders the toolbar: the way back, then Disable, Export, Delete, Try Against History, and Save last, each filled', async () => {
-    await show()
-    expect(document.querySelector('.filter-bar').firstElementChild).toHaveTextContent('Automations')
-    const actions = [...document.querySelectorAll('.filter-bar-actions button')].map(b => b.textContent.trim())
-    expect(actions).toEqual(['Disable', 'Export', 'Delete', 'Try Against History', 'Save'])
-    for (const b of document.querySelectorAll('.filter-bar-actions button')) expect(b).toHaveClass('btn-primary')
   })
 })
 

@@ -108,7 +108,7 @@ function SubjectCell({ subject, onSelectDevice, onSelectGateway }) {
  * same alert replaced, when that one started.
  */
 function EndedCell({ row }) {
-  if (row.firing) return <Badge tone="danger" size="sm" icon={<IconAlertTriangle size={11} aria-hidden="true" />}>Firing</Badge>
+  if (row.firing) return <div className="badge-line"><Badge tone="danger" size="sm" icon={<IconAlertTriangle size={11} aria-hidden="true" />}>Firing</Badge></div>
   if (row.replaced) {
     return (
       <Tooltip text="No resolve arrived for this occurrence. The same alert fired again at this time, and the next occurrence carries on.">
@@ -318,7 +318,7 @@ export function HistoryAlerts({ devices, win, setWin, every, setEvery, userRole,
                   {shown.map(r => (
                     <tr key={r.id}>
                       <AlertCell row={r} twoLines={twoLines} />
-                      <td className="fit-700"><Badge tone={severityOf(r.severity).tone} size="sm">{severityOf(r.severity).label}</Badge></td>
+                      <td className="fit-700"><div className="badge-line"><Badge tone={severityOf(r.severity).tone} size="sm">{severityOf(r.severity).label}</Badge></div></td>
                       <td><div className="cut-line"><SubjectCell subject={r.subject} onSelectDevice={onSelectDevice} onSelectGateway={onSelectGateway} /></div></td>
                       <td className="alert-history-time">{formatDateTime(r.starts_at)}</td>
                       <td className="alert-history-time fit-520"><EndedCell row={r} /></td>

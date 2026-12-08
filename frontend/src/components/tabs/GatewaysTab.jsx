@@ -869,9 +869,11 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                            ) : <div className="cell-meta">{'\u00a0'}</div>}
                          </td>
                          <td className="fit-880">
-                           <Badge tone={gatewayTypeTone(type)} size="sm">
-                             {gatewayTypeLabel(type)}
-                           </Badge>
+                           <div className="badge-line">
+                             <Badge tone={gatewayTypeTone(type)} size="sm">
+                               {gatewayTypeLabel(type)}
+                             </Badge>
+                           </div>
                          </td>
                          <td className="fit-1100">
                            {/* Four answers, the first being that the question does not apply: a
@@ -881,11 +883,12 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
                            {!gatewayAcceptsCell(g)
                              ? <span className="cell-meta">—</span>
                              : g.location_scope === SCOPE_SITE_WIDE
-                               ? <Badge tone="neutral" size="sm">Site-Wide</Badge>
+                               ? <div className="badge-line"><Badge tone="neutral" size="sm">Site-Wide</Badge></div>
                                : g.location_scope === SCOPE_AREA_WIDE
                                  ? (
-                                   // The area as a chip that opens it, then the lane, as the drawer draws it.
-                                   <div className="device-location">
+                                   // The area as a chip that opens it, then the lane, as the drawer draws it,
+                                   // on one line as Devices' Cell draws them.
+                                   <div className="device-location device-location-line badge-line">
                                      {gwArea && <RecordChip kind="areas" to={areaUrl(gwArea.area_id)} icon={<AreaIcon area={gwArea} size={11} />} name={gwArea.area_name} />}
                                      <Badge tone="neutral" size="sm" title={`Serves the whole of ${gwArea?.area_name || 'its area'}`}>Area-Wide</Badge>
                                    </div>

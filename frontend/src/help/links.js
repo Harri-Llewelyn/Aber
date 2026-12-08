@@ -17,6 +17,3 @@ export function repoUrl(path, anchor = null, version = APP_VERSION) {
   const encoded = path.split('/').map(encodeURIComponent).join('/')
   return `${GITHUB_REPO_URL}/blob/${sourceRef(version)}/${encoded}${anchor ? `#${encodeURIComponent(anchor)}` : ''}`
 }
-
-/** A help file on GitHub: the fallback a help link carries in its href. */
-export const helpFileUrl = (file, anchor = null) => repoUrl(`help/${file}.md`, anchor)

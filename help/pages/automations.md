@@ -10,7 +10,7 @@ Everyone who can sign in can read this page. An Administrator or a Shopfloor Man
 
 Open **Automations** in the sidebar. It has a group of its own, under **Vocabulary**. Each row is one automation:
 
-- **Automation** is its name, with its id under it. Select the name to open it.
+- **Automation** is its name, with its id under it. Select a row to open the automation beside the list.
 - **Watches** says in words what its triggers watch, such as **Spindle/BEARING_TEMPERATURE above 80 for 5 min on Lathe 3**. Two or more devices are counted, as **on 2 devices**. After two triggers it says how many more there are.
 - **Enabled** is a switch, with **On** or **Off** beside it. Turning one off resolves the alerts it raised. The change is recorded in the Audit Trail, and a toast links to the automation.
 - **Firing now** says how many alerts it is raising. There is one for each device that is past its limit.
@@ -18,7 +18,7 @@ Open **Automations** in the sidebar. It has a group of its own, under **Vocabula
 
 **Search** comes first in the toolbar. It matches a name, an id, a description, a metric and a device's name. A heading sorts the table, and the address keeps the order.
 
-The table fits the window. With less room, it hides **Last fired** first, then **Watches**. A list of one entity's automations hides **Applies because** before either. Open the automation to read them. Every row is the same height: a long name or text is cut, and slides to show the rest when you point at the row or move to it.
+The table fits the window. With less room, it hides **Last fired** first, then **Watches**. A list of one entity's automations hides **Applies because** before either. Open the automation to read what it watches and when it last fired. Every row is the same height: a long name or text is cut, and slides to show the rest when you point at the row or move to it.
 
 Tick the box at the start of a row to pick it for **Export**.
 
@@ -26,15 +26,15 @@ Tick the box at the start of a row to pick it for **Export**.
 
 The page has a second tab, **Built-in**. It lists the alerts Aber raises about itself, such as a gateway that has gone quiet or a backup that is overdue. They are not automations. You cannot change them here.
 
-Select a row to read its rule and its recent alerts. [Built-in alerts](built-in-alerts.md) says what each one means and what to check first.
+Select a row to read its rule and the alerts it is firing now, as an automation shows its own. **Recent Firings** lists the alerts it raised before. [Built-in alerts](built-in-alerts.md) says what each one means and what to check first.
 
 ## Writing an automation
 
-1. Select **New Automation**. The editor opens on an example.
+1. Select **New Automation**. The editor opens on an example, in a dialog over the list.
 2. Replace the example's device. Type a device's name on the `device:` line and choose it from the list. The editor writes its id, because device names are not unique.
 3. Name a metric. Type on the `metric:` line and choose from the list. Only metrics that hold numbers are offered.
 4. Set `above:` or `below:` to a number, with no unit. The number is in the metric's own unit.
-5. Select **Save**. A dialog checks the text and lists what saving would do, before anything changes. Select **Save 1 Automation** to apply it.
+5. Select **Save**. A dialog checks the text and lists what saving would do, before anything changes. Select **Save 1 Automation** to apply it. The automation then opens beside the list.
 
 The editor helps as you type:
 
@@ -51,8 +51,8 @@ If the dialog lists a refusal, nothing is saved. Each reason names its line. Clo
 
 Before you save, see how often an automation would have fired.
 
-1. Open the automation, or write a new one. What the editor holds is tried, saved or not.
-2. Select **Try Against History**. A dialog judges the automation against past readings. It starts with the last 7 days.
+1. Open the automation and select **Edit YAML**, or write a new one. What the editor holds is tried, saved or not.
+2. Select **Try Against History**, beside **Save**. A dialog judges the automation against past readings. It starts with the last 7 days.
 3. To look further back, select **Last 30 days**. **Last 24 hours** looks at one day.
 
 Nothing is saved or sent, and the Audit Trail records nothing. An Administrator or a Shopfloor Manager can use it, as they can save.
@@ -68,10 +68,11 @@ The dialog says:
 Things to know:
 
 - **It judges each minute, as Aber does.** It reads each minute's last reading. A crossing inside one minute is only a near miss, because no alert would see it.
+- **A derived metric is judged by its own rule.** A rate or a time in state is judged over the hour before each minute. A sum is judged at the minute before. Aber computes each value from the readings of its inputs, as an alert would.
 - **Each device starts from its last reading before the window**, up to 14 days back, as Aber would have read it then. A device that was quiet keeps that reading until it reports again.
 - **It reads the minutes the historian keeps**, 180 days by default.
-- **A big automation over a long window cannot be tried.** The reason says how many devices, or how long a window, would fit. Try fewer devices or a shorter window.
-- **Some automations cannot be tried yet**: a threshold on a derived metric, one with conditions, and a `stopped_reporting` trigger. The dialog says which line. Nothing is wrong with the automation, so the editor marks nothing, and **Save** is not affected.
+- **A big automation over a long window cannot be tried.** The reason says how many devices, or how long a window, would fit. Try fewer devices or a shorter window. A derived metric counts each of its inputs twice, and a rate or a time in state the hour before the window too.
+- **Some automations cannot be tried yet**: one with conditions, and a `stopped_reporting` trigger. The dialog says which line. Nothing is wrong with the automation, so the editor marks nothing, and **Save** is not affected.
 - **What Save would refuse is refused here too.** The dialog names its line, and the editor marks it, as for **Save**. Nothing was tried.
 
 ## The file
@@ -136,28 +137,35 @@ To watch every device, save this automation:
 - **New**, **Changed** and **Unchanged** automations, and **Refused** ones with each reason and the line it is on. Refusals are listed first.
 - **Apply 3 Automations**, the button, says how many it will write. It is greyed while anything is refused.
 - **All or nothing.** If anything is refused, nothing is applied.
-- **An upload never deletes.** An automation the file leaves out stays as it is. To remove one, open it and select **Delete**.
+- **An upload never deletes.** An automation the file leaves out stays as it is. To remove one, open it and select **Delete Automation**.
 
-**Export** downloads `automations.yaml`. With no row ticked it holds every automation. Tick some rows, and **Export** holds only those and counts them, for example **Export (2)**. Inside an automation, **Export** holds that one.
+**Export** downloads `automations.yaml`. With no row ticked it holds every automation. Tick some rows, and **Export** holds only those and counts them, for example **Export (2)**. An open automation's **Export** holds that one.
 
 A file from another site needs its device ids changed first. Each site's devices have ids of their own.
 
 ## One automation
 
-Select a name in the list. The page shows:
+Select a row in the list. The automation opens beside the list, and the list keeps its search. Select the row again, or the panel's **×**, to close it. The panel shows:
 
-- **The editor**, with the automation as YAML. A comment beside each device id names the device and where it is.
-- **Disable** or **Enable**, **Export**, **View in Audit Trail**, **Delete**, **Try Against History** and **Save**, in the row above the editor. **Delete** asks you to type the automation's name. Deleting an automation resolves the alerts it raised.
+- **Its id and description**, what it **Watches**, whether it is **Enabled**, the devices it **Applies To** (**Site-wide** when a trigger names none), and when it **Last Fired**.
+- **Firing now**: each alert it is raising, with its severity, its device and metric, and when it started.
+
+Its actions:
+
+- **Edit YAML** opens the automation as YAML, in a dialog. A comment beside each device id names the device and where it is. **Try Against History** and **Save** are beside **Cancel** at the foot. If you close the dialog with changes you have not saved, it asks first. **Discard Changes** throws them away, and **Cancel** goes back to them. Reloading the page asks too.
+- **Recent Firings** lists the latest times it raised an alert, newest first, in a dialog. Each row shows the device, the metric and the severity. It says whether the alert is still firing, how long it fired, and the labels and values it carried. A heading sorts the rows.
+- **Disable** or **Enable** turns it off or on at once.
+- **Export** downloads this automation alone.
 - **View in Audit Trail** is there for anyone who may open the Audit Trail. It shows who created, changed, enabled, disabled or deleted this automation, and when.
-- **Recent firings**: the latest times it raised an alert, newest first. Each row shows the device, the metric, how long it fired, and the labels and values it carried.
+- **Delete Automation** asks you to type the automation's name. Deleting an automation resolves the alerts it raised.
 
-For an Operator or an Auditor, the editor is read-only. You can read and copy the text.
+For an Operator or an Auditor, **Edit YAML** is read-only. You can read and copy the text. **Disable**, **Delete Automation**, **Save** and **Try Against History** are greyed, and say who may use them.
 
 ## From a device, and from an alert
 
 - **On the Devices page**, open a device and select **View in Automations**. The number beside it is how many automations apply. The list opens on those, with a chip naming the device. Select the chip's **×** to see every automation again.
 - **Applies because** says why each one applies. **Named** means one of its triggers names the device. **Site-wide** means it applies to every modelled device.
-- **An alert an automation raised** opens that automation, from the alert counter or from its toast.
+- **An alert an automation raised** opens that automation beside the list, from the alert counter or from its toast. The search holds its name, so the list shows it alone. Select **Clear filters** to see every automation again.
 
 ## In VS Code
 

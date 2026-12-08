@@ -1,20 +1,15 @@
-import React, { useEffect, useState } from 'react'
-import { api } from '../../api'
+import React from 'react'
 import { grafanaAlertUrl } from '../../constants'
 import { ContextPanel } from '../common/ContextPanel'
 import { Badge } from '../common/Badge'
 import { BuiltInStateBadge } from '../common/BuiltInStateBadge'
-import { RouteLink } from '../common/RouteLink'
-import { Tooltip } from '../common/Tooltip'
-import { IconBell, IconExternalLink, IconHelp } from '../common/Icons'
+import { FiringNow } from '../common/FiringNow'
+import { IconBell, IconClipboardList, IconExternalLink, IconHelp } from '../common/Icons'
 import { openHelpAt } from '../../help/openHelp'
 import { AUTOMATIONS_TABS } from '../../navigation'
 import { slugify } from '../../help/syntax'
-import { ALERTS_PATH, severityOf } from '../../utils/alertHistory'
-import { formatDateTime, formatDuration, formatRelative } from '../../utils/format'
-import {
-  EVALUATOR_WORDS, QUERY_SOURCE_WORDS, evaluatedByGrafana, holdWords, isNotEvaluated, labelsText, occurrenceSubject,
-} from '../../utils/builtInAlerts'
+import { severityOf } from '../../utils/alertHistory'
+import { EVALUATOR_WORDS, QUERY_SOURCE_WORDS, evaluatedByGrafana, holdWords, labelsText } from '../../utils/builtInAlerts'
 
 /** The help page with a section for each built-in alert, by the rule's title: the Built-in tab's own. */
 export const BUILT_IN_HELP_FILE = `pages/${AUTOMATIONS_TABS.find(t => t.id === 'built-in').help}`
@@ -35,69 +30,22 @@ function Queries({ queries }) {
 }
 
 /**
- * A rule's newest occurrences, read when the drawer opens and again when the rule's count of firing
- * instances changes. `firingIds` is the ids of the rows firing now, or null when they could not be
- * read: a row is then firing by its own status.
- */
-function Occurrences({ uid, version, firingIds }) {
-  const [rows, setRows] = useState(null)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    api.readBuiltInOccurrences(uid, { signal: controller.signal }).then(
-      found => { setRows(found); setError(null) },
-      e => { if (!controller.signal.aborted) setError(e.message || 'They could not be read.') }
-    )
-    return () => controller.abort()
-  }, [uid, version])
-
-  return (
-    <section className="built-in-occurrences" aria-label="Recent occurrences">
-      <div className="context-panel-section-label">Recent occurrences</div>
-      {error && rows === null ? <div className="context-field-empty">{`They could not be read: ${error}`}</div>
-        : rows === null ? <div className="context-field-empty">Reading…</div>
-          : rows.length === 0 ? <div className="context-field-empty">No alert from this rule is on record</div>
-            : (
-              <ul className="built-in-occurrence-list">
-                {rows.map(row => {
-                  const firing = row.status === 'firing' && (!firingIds || firingIds.has(row.id))
-                  const subject = occurrenceSubject(row)
-                  const length = row.ends_at ? formatDuration((Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 1000) : null
-                  return (
-                    <li key={row.id} className="built-in-occurrence">
-                      <div className="built-in-occurrence-head">
-                        <Badge size="sm" tone={firing ? severityOf(row.severity).tone : 'neutral'}>{firing ? 'Firing' : 'Resolved'}</Badge>
-                        {isNotEvaluated(row) && <Badge size="sm" tone="warning">Could not be evaluated</Badge>}
-                        {subject && <span className="built-in-occurrence-subject mono">{subject}</span>}
-                      </div>
-                      <div className="built-in-occurrence-meta">
-                        Started <Tooltip text={formatDateTime(row.starts_at)}><span tabIndex={0}>{formatRelative(row.starts_at)}</span></Tooltip>
-                        {firing ? ', still firing' : length ? `, lasted ${length}` : ''}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-      <RouteLink to={ALERTS_PATH} className="built-in-occurrences-link" title="Every alert that fired in the last 24 hours, from every rule">Alert history</RouteLink>
-    </section>
-  )
-}
-
-/**
  * One built-in rule's drawer, beside the Built-in tab's table: the rule as its file writes it, then
- * its recent occurrences, a link to its help entry, and View in Grafana while Grafana evaluates it.
- * That action and the Built-in tab's notice for an unlisted uid are the only places in the dashboard that
- * build a Grafana address for a platform alert; every other surface opens this drawer instead.
+ * what it is raising now, as an automation's drawer shows it, a link to its help entry, Recent
+ * Firings, and View in Grafana while Grafana evaluates it. That action and the Built-in tab's notice
+ * for an unlisted uid are the only places in the dashboard that build a Grafana address for a
+ * platform alert; every other surface opens this drawer instead.
  *
  * @param {object} rule One entry of BUILT_IN_RULES, or null when the drawer is closed.
  *
  * @param {object} state The rule's entry of builtInStates(), or null when the open alerts are unread.
  *
- * @param {Set} firingIds The ids of the firing rows, or null when unread.
+ * @param {Array|null|undefined} firing The rule's alerts firing now, as FiringNow draws them:
+ *   undefined while they are read, null when they could not be.
+ *
+ * @param {Function} onFirings Opens the rule's Recent Firings dialog.
  */
-export function BuiltInAlertDrawer({ rule, state, firingIds, onClose, onCopy }) {
+export function BuiltInAlertDrawer({ rule, state, firing, onFirings, onClose, onCopy }) {
   const fields = rule ? [
     { label: 'Rule UID', value: rule.uid, mono: true, copyable: true },
     { label: 'Description', value: rule.description, full: true },
@@ -139,6 +87,12 @@ export function BuiltInAlertDrawer({ rule, state, firingIds, onClose, onCopy }) 
       title: 'What this alert means and what to check first',
       onClick: () => openHelpAt(BUILT_IN_HELP_FILE, slugify(rule.title)),
     },
+    {
+      label: 'Recent Firings',
+      icon: <IconClipboardList size={13} />,
+      title: 'The latest times this rule raised an alert, with their labels',
+      onClick: onFirings,
+    },
     evaluatedByGrafana(rule) && {
       label: 'View in Grafana',
       icon: <IconExternalLink size={13} />,
@@ -163,7 +117,7 @@ export function BuiltInAlertDrawer({ rule, state, firingIds, onClose, onCopy }) 
         </span>
       )}
       fields={fields}
-      beforeActions={rule && <Occurrences key={rule.uid} uid={rule.uid} version={`${state?.firing}:${state?.notEvaluated}`} firingIds={firingIds} />}
+      beforeActions={rule && <FiringNow rows={firing} />}
       actions={actions}
     />
   )

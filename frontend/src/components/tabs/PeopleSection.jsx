@@ -593,7 +593,7 @@ export function PeopleSection({ showToast, currentUserId, drawerHost = null, can
                       </div>
                     </td>
                     <td>
-                      <Badge size="sm" tone={status.tone} title={status.title}>{status.label}</Badge>
+                      <div className="badge-line"><Badge size="sm" tone={status.tone} title={status.title}>{status.label}</Badge></div>
                     </td>
                     <td className="cell-meta fit-700"><div className="cut-line"><OverflowText>{p.last_sign_in_at ? formatDateTime(p.last_sign_in_at) : 'Never'}</OverflowText></div></td>
                   </tr>

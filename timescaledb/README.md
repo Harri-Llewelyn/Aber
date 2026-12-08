@@ -213,6 +213,36 @@ reads raw by default, because it is an export of observations, but may be asked 
 instead, which is the only way to export a period the raw retention window has already dropped
 (#160); `telemetry_horizons` is how it knows which resolutions still cover a range.
 
+**The platform reads each table in fetches of a measured size.** postgres_fdw brings a foreign
+table's rows across `fetch_size` at a time, one round trip to this database each, and 100 unless the
+table says otherwise. A fetch holds all its rows on the platform at once, so a larger one saves
+round trips and costs memory, the more so where the rows carry text. An export of 50,000 raw numbers
+took 1.15 s at 100, 0.57 s at 1,000 and 0.43 s at 10,000. Of 50,000 texts of about 1 KB, it took
+3.4 s at 1,000 holding 10 MB, and 3.0 s at 10,000 holding 43 MB.
+
+- **The raw readings and the latest values fetch 1,000.** Their rows carry a reading's text: the
+  exports read raw by default, and History reads a text's changes from it. The evaluator's read of
+  the latest values was as fast at 1,000 as at 10,000.
+- **The rollups fetch 10,000.** History reads them as numbers, and the state rollups send only the
+  buckets that held more than one value. Their large reads took 13 to 29% less time at 10,000 than
+  at 1,000, for at most 3 MB more.
+
+The figures are in the migrations' README, *Each historian table is read at a measured fetch size
+(0368)*.
+
+| Foreign table | Rows a round trip | Set by |
+| :--- | ---: | :--- |
+| `timescale.telemetry` | 1,000 | 0368 |
+| `timescale.telemetry_1m` | 10,000 | 0364 |
+| `timescale.telemetry_5m` | 10,000 | 0368 |
+| `timescale.telemetry_1h` | 10,000 | 0368 |
+| `timescale.telemetry_latest` | 1,000 | 0368 |
+| `timescale.telemetry_device_5m` | 10,000 | 0001 |
+| `timescale.telemetry_device_1h` | 10,000 | 0001 |
+| `timescale.telemetry_state_1m` | 10,000 | 0368 |
+| `timescale.telemetry_state_5m` | 10,000 | 0368 |
+| `timescale.telemetry_state_1h` | 10,000 | 0368 |
+
 **`telemetry_latest` is a plain view, evaluated here.** A view on this side is evaluated on this
 server, so Supabase receives one row per metric instead of a day of rows to discard. `DISTINCT
 ON` is served by `idx_telemetry_asset_metric_time`, so the fleet-wide case is bounded by series

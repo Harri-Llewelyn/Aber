@@ -28,6 +28,7 @@ import { SearchInput } from '../common/SearchInput'
 import { TagList } from '../common/TagList'
 import { TabStrip } from '../common/TabStrip'
 import { useUrlList, useUrlState, useUrlTab } from '../../hooks/useUrlState'
+import { useArrivalSelection } from '../../hooks/useArrivalSelection'
 import { FilterDropdown } from '../common/FilterChecklist'
 import { applyFacets } from '../../utils/listFilters'
 import { ACCESS_CONTROL_APPS_TAB, ACCESS_CONTROL_PEOPLE_TAB, ACCESS_CONTROL_TABS } from '../../navigation'
@@ -124,6 +125,7 @@ export const SECTIONS = ACCESS_CONTROL_TABS
 
 /** No list filter chosen. */
 const NO_STATES = Object.freeze([])
+const NO_PRINCIPALS = Object.freeze([])
 
 /**
  * Access Control: people, broker credentials and machine identities, as tabs of one card.
@@ -191,6 +193,8 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
   // Principal id -> its `revoked_service_principals` row. A MAP, not a Set: the row carries when and
   // why, and both are shown.
   const [revokedPrincipals, setRevokedPrincipals] = useState(() => new Map())
+  // Whether that read has answered, so an arrival knows which identities are withdrawn.
+  const [withdrawnRead, setWithdrawnRead] = useState(false)
   // { principal, name, revocation, activeTokens } while the withdraw/reinstate dialog is open.
   const [revokeIdentity, setRevokeIdentity] = useState(null)
   // True while the create dialog is open. On success the token dialog opens for the new identity,
@@ -209,6 +213,11 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
   // Whoever the list holds, filtered out or not, as People opens a person.
   const [openIdentity, setOpenIdentity] = useUrlState('identity', '', {
     allowed: principalsLoading ? null : (value) => principals.some(p => p.principal_id === value),
+  })
+  // Arriving at a withdrawn identity shows the withdrawn, once, so its row is listed beside its
+  // drawer, as People shows the removed for a removed person. Asked once both reads are in.
+  useArrivalSelection(openIdentity, withdrawnRead ? principals : NO_PRINCIPALS, (p, id) => p.principal_id === id, (p) => {
+    if (revokedPrincipals.has(p.principal_id)) setShowWithdrawn(true)
   })
 
   const load = useCallback((isInitial = false) => {
@@ -259,8 +268,8 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
     // Its own read, for the same reason: different table, different authority, and an identity
     // list that renders beats one blanked by a refusal.
     api.listRevokedServicePrincipals()
-      .then(setRevokedPrincipals)
-      .catch(() => setRevokedPrincipals(new Map()))
+      .then(m => { setRevokedPrincipals(m); setWithdrawnRead(true) })
+      .catch(() => { setRevokedPrincipals(new Map()); setWithdrawnRead(true) })
   }, [])
 
   useEffect(() => { load(true) }, [load])
@@ -424,8 +433,8 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
   const [roleRows, roleSort] = useSortableRows(ROLE_ENTRIES, roleSortColumns, { active: section === 'roles' })
 
   // The account's state, then whether anything is connected as it, from the same read. Nothing
-  // about connection when brokerConnections() does not know.
-  const brokerBadge = (bs, sessions = null) => (<span className="badge-pair">
+  // about connection when brokerConnections() does not know. A line of text high, as a row's text is.
+  const brokerBadge = (bs, sessions = null) => (<div className="badge-line"><span className="badge-pair">
     <Badge size="sm" tone={brokerStateTone(bs)} title={brokerStateExplanation(bs)}>
       {brokerStateLabel(bs)}
     </Badge>
@@ -439,7 +448,7 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
         {brokerConnectionLabel(sessions)}
       </Badge>
     )}
-  </span>)
+  </span></div>)
 
   // What each tab's Clear filters counts and resets.
   const filterCount = (credentialFilter.length ? 1 : 0) + (query ? 1 : 0) + (showArchived ? 1 : 0)
@@ -596,9 +605,11 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                           {/* The same four words as the Gateways and Capture pages, from the same
                               helper: a simulator and a playback gateway hold a credential for
                               different reasons. */}
-                          <Badge size="sm" tone={gatewayTypeTone(gatewayType(g))}>
-                            {gatewayTypeLabel(gatewayType(g))}
-                          </Badge>
+                          <div className="badge-line">
+                            <Badge size="sm" tone={gatewayTypeTone(gatewayType(g))}>
+                              {gatewayTypeLabel(gatewayType(g))}
+                            </Badge>
+                          </div>
                         </td>
                         {/* The username is the wire identity, retyped into a broker node's
                             credential pair. Click-to-copy, because a transcription error is a
@@ -610,15 +621,17 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                           {/* The badge carries the explanation as its tooltip, so the meaning is
                               reachable from the row without the legend having to be on screen, and
                               when it was issued, which the row has no room to say beside it. */}
-                          <Badge
-                            size="sm"
-                            tone={credentialStateTone(state)}
-                            title={credentialStateExplanation(state, g)
-                              + ((g.issued_at || g.enrolled_at) && state !== CREDENTIAL_STATES.REVOKED
-                                ? ` Issued ${formatDateTime(g.issued_at || g.enrolled_at)}.` : '')}
-                          >
-                            {credentialStateLabel(state)}
-                          </Badge>
+                          <div className="badge-line">
+                            <Badge
+                              size="sm"
+                              tone={credentialStateTone(state)}
+                              title={credentialStateExplanation(state, g)
+                                + ((g.issued_at || g.enrolled_at) && state !== CREDENTIAL_STATES.REVOKED
+                                  ? ` Issued ${formatDateTime(g.issued_at || g.enrolled_at)}.` : '')}
+                            >
+                              {credentialStateLabel(state)}
+                            </Badge>
+                          </div>
                         </td>
                         {/* The live broker state beside the recorded one. The pair is the point: a
                             gateway can read No platform record and Active (issued on the host), or
@@ -940,9 +953,11 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
                         <div className="fit-name-line"><OverflowText>{entry.rolename}</OverflowText></div>
                       </td>
                       <td>
-                        <Badge size="sm" tone={writes ? 'pending' : 'success'}>
-                          {writes ? 'CAN PUBLISH' : 'READ ONLY'}
-                        </Badge>
+                        <div className="badge-line">
+                          <Badge size="sm" tone={writes ? 'pending' : 'success'}>
+                            {writes ? 'CAN PUBLISH' : 'READ ONLY'}
+                          </Badge>
+                        </div>
                       </td>
                       <td className="fit-520">{live ? allowed.length : <div className="cut-line cell-meta"><OverflowText>Not read</OverflowText></div>}</td>
                       <td className="cell-meta"><div className="cut-line"><OverflowText>{entry.purpose}</OverflowText></div></td>

@@ -115,14 +115,12 @@ describe("a Third-party gateway's credential dialog", () => {
     expect(link.hasAttribute('download')).toBe(true)
   })
 
-  it('links the page on bringing your own edge node, for the help panel or GitHub', async () => {
+  it('links the page on bringing your own edge node, for the help panel or the help window', async () => {
     await issued()
     const link = screen.getByRole('link', { name: /Bringing your own edge node/ })
     expect(link.getAttribute('data-help')).toBe('site/bring-your-own-edge-node')
-    expect(link.getAttribute('href')).toMatch(
-      /^https:\/\/github\.com\/Harri-Llewelyn\/Aber\/blob\/(main|v\d+\.\d+\.\d+)\/help\/site\/bring-your-own-edge-node\.md$/)
+    expect(link.getAttribute('href')).toBe('/help/site/bring-your-own-edge-node')
     expect(link.getAttribute('target')).toBe('_blank')
-    expect(link.getAttribute('rel')).toBe('noreferrer')
   })
 
   it('issues at once for a gateway just registered, and only once', async () => {

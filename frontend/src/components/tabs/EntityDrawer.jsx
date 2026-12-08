@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { PERMISSION_UUIDS } from '../../constants'
 import { requiresRolesTitle } from '../../hooks/usePermissions'
-import { TABS, tabIsVisible } from '../../navigation'
+import { useMayOpenPage } from '../../hooks/useMayOpenPage'
 import { areaUrl, automationsForEntityUrl, cellUrl, deviceUrl, devicesForSchemaUrl, entityUrl, gatewayUrl, trailUrl } from '../../routes'
 import { REPLACED_VERSION_WORDS, entityWarnings, isReplacedVersion, kindLabel, purgeWarning, secondIdFields, variantBadge } from '../../utils/entities'
 import { ENTITY_PAGES, KIND_ICONS } from '../../utils/entityPages'
@@ -175,10 +175,7 @@ export function EntityDrawer({ entity, nameOf, devicesInService = NO_DEVICES, la
 
   const entityPage = entity ? ENTITY_PAGES[entity.kind] : null
   const pageUrl = entityPage ? entityUrl(entityPage.type, entity.page_id, entity.variant, entity.state) : null
-  const mayOpenPage = useMemo(() => {
-    const page = TABS.find(t => t.label === entityPage?.page)
-    return Boolean(page) && tabIsVisible(page, hasPermission, userRole)
-  }, [entityPage, hasPermission, userRole])
+  const mayOpenPage = useMayOpenPage(entityPage?.page, userRole, hasPermission)
 
   /** The chip for one place the row names, or nothing where the page does not hold that entity. */
   const place = (label, placeKind, id, url) => {

@@ -5,7 +5,7 @@ import { api } from '../api'
 import { ConfirmModal } from '../components/modals/ConfirmModal'
 import { StartCaptureModal } from '../components/modals/StartCaptureModal'
 import { UploadCaptureModal } from '../components/modals/UploadCaptureModal'
-import { AutomationDetail } from '../components/tabs/AutomationDetail'
+import { AutomationsTab } from '../components/tabs/AutomationsTab'
 import { CaptureTab } from '../components/tabs/CaptureTab'
 import { DevicesTab } from '../components/tabs/DevicesTab'
 import { PeopleSection } from '../components/tabs/PeopleSection'
@@ -268,14 +268,14 @@ describe('Delete Automation', () => {
   }
 
   it('asks for the automation name', async () => {
-    api.automationsDocument.mockResolvedValue({ automations: [stored], devices: {} })
-    api.automationRow.mockResolvedValue({ id: 'row-1', key: stored.id, automation_triggers: [] })
-    api.readAutomationAlerts.mockResolvedValue({ active: [], history: [] })
-    api.get.mockResolvedValue([])
+    api.readAutomations.mockResolvedValue({
+      automations: [stored], devices: {}, rows: [{ id: 'row-1', key: stored.id, automation_triggers: [] }], active: [], history: [],
+    })
     api.deleteAutomation.mockResolvedValue()
-    render(<AutomationDetail automationKey={stored.id} showToast={vi.fn()} canWrite hasPermission={() => true} onExport={vi.fn()} />)
-    await screen.findByRole('heading', { name: stored.alias })
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    window.history.replaceState(null, '', `/automations/${stored.id}`)
+    render(<AutomationsTab showToast={vi.fn()} userRole="Shopfloor_Manager" hasPermission={() => true} />)
+    const drawer = await screen.findByRole('complementary', { name: /^Lathe 3 spindle bearing hot automation/ })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Delete Automation' }))
     await holdsUntilTyped({
       dialog: screen.getByRole('dialog', { name: /^Delete Automation — / }),
       label: 'automation name', text: stored.alias, button: 'Delete Automation', act: api.deleteAutomation,

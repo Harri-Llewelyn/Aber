@@ -887,7 +887,7 @@ function RunRow({ run, inFloor, offsiteBase: base, retentionDays, releasing, onR
         <div className="mono cell-meta">{b ? b.stamp : '\u00a0'}</div>
       </td>
       <td className="backup-run-status">
-        <Badge tone={badge.tone} size="sm">{badge.label}</Badge>
+        <div className="badge-line"><Badge tone={badge.tone} size="sm">{badge.label}</Badge></div>
         {/* Cut to one line; the tooltip, and the run's panel, give the whole of it. */}
         {outcome ? (
           <Tooltip text={outcome} describe={false}>
@@ -1067,7 +1067,7 @@ export function keptBecause(backup, { inFloor, retentionDays, now = Date.now() }
 
 function RetentionCell({ backup, kept, retentionDays }) {
   if (backup.pinned) {
-    return <Badge tone="info" size="sm" title="The retention window does not apply until this backup is released">Pinned</Badge>
+    return <div className="badge-line"><Badge tone="info" size="sm" title="The retention window does not apply until this backup is released">Pinned</Badge></div>
   }
   if (kept === 'floor') {
     return (
@@ -1141,9 +1141,11 @@ function DestinationButton({ destination, onEdit }) {
 function OffsiteCell({ backup, base }) {
   if (backup.offsite_state === 'COPIED' && (!base || backup.offsite_location?.startsWith(base))) {
     return (
-      <Badge tone="success" size="sm" title={`${backup.offsite_location}\nCopied ${formatDateTime(backup.offsite_copied_at)}`}>
-        Copied
-      </Badge>
+      <div className="badge-line">
+        <Badge tone="success" size="sm" title={`${backup.offsite_location}\nCopied ${formatDateTime(backup.offsite_copied_at)}`}>
+          Copied
+        </Badge>
+      </div>
     )
   }
   if (!base) {

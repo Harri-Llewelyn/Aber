@@ -18,6 +18,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join } from 'node:path';
 import { BLOCKS, REGIONS, digestOf, groupUuid, readDigestRegion, regionAt } from './lib/opcua-seed-blocks.mjs';
+import { FIRST_RELEASE, releaseBlockProblems } from './lib/vocabulary-release.mjs';
 import { tableCommentStatement } from './lib/opcua-vocabulary-comment.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,6 +49,8 @@ const fail = (message, ...detail) => {
 const text = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 
 const VOCABULARY_ROW = /^INSERT INTO public\.opcua_vocabulary VALUES \('((?:[^']|'')*)', '((?:[^']|'')*)', '((?:[^']|'')*)', '((?:[^']|'')*)', '([^']+)', (?:'([^']+)'|NULL), '([^']+)'\)$/gm;
+// A row that names its release (0370): of a later release, or written since the rule. Its release is the last value.
+const RELEASE_ROW = /^INSERT INTO public\.opcua_vocabulary \(name, companion_spec, node_id, description, datatype, unit, semantic_id, seed_release\) VALUES \('((?:[^']|'')*)', '((?:[^']|'')*)', '((?:[^']|'')*)', '((?:[^']|'')*)', '([^']+)', (?:'([^']+)'|NULL), '([^']+)', (\d+)\)$/gm;
 const GROUP_INSERT = /^INSERT INTO public\.metric_groups \(id, name, description, standard\) VALUES \('([^']+)', '([^']+)', '((?:[^']|'')*)', 'OPC UA'\)$/gm;
 const GROUP_UPDATE = /^UPDATE public\.metric_groups SET description = '((?:[^']|'')*)'\n WHERE id = '([^']+)' AND description = '((?:[^']|'')*)';$/gm;
 
@@ -91,16 +94,32 @@ const blocks = BLOCKS.map((block) => {
 const seenKeys = new Set();
 const seenIds = new Map();
 const allRows = [];
+// Each specification's release so far, the block that brought it, and the data points it holds.
+const specRelease = new Map();
 
 for (const { block, regions } of blocks) {
   const vocabulary = regions.vocabulary;
-  const statements = [...vocabulary.body.matchAll(VOCABULARY_ROW)];
+  const statements = [
+    ...[...vocabulary.body.matchAll(VOCABULARY_ROW)].map((match) => [...match, String(FIRST_RELEASE)]),
+    ...vocabulary.body.matchAll(RELEASE_ROW),
+  ];
   if (statements.length !== vocabulary.rows) {
     fail(`the ${block.since} block declares ${vocabulary.rows} vocabulary rows but ${statements.length} parsed`,
          'either a row was removed by hand or the statement form changed.');
   }
+  // A later release names itself on each row and ends with the DELETE of the specification's older rows.
+  const held = releaseBlockProblems({ table: 'opcua_vocabulary', body: vocabulary.body });
+  if (held.problems.length) fail(`the ${block.since} block does not take a later release by the rule (0370)`, ...held.problems);
 
-  for (const [statement, name, companionSpec, nodeId, , datatype, unit, semanticId] of statements) {
+  for (const [statement, name, companionSpec, nodeId, , datatype, unit, semanticId, releaseText] of statements) {
+    const release = Number(releaseText);
+    const before = specRelease.get(companionSpec);
+    if (before && release < before.release) {
+      fail(`the ${block.since} block seeds ${companionSpec} as release ${release}, after the ${before.since} block seeded release ${before.release}`,
+           'vocabulary_row_as_released() would skip every row of it.');
+    }
+    if (!before || release > before.release) specRelease.set(companionSpec, { release, since: block.since, keys: new Set() });
+    specRelease.get(companionSpec).keys.add(`${companionSpec} ${name.replace(/''/g, "'")}`);
     const unescaped = name.replace(/''/g, "'");
     const namespace = NAMESPACES[companionSpec];
     if (!namespace) {
@@ -110,12 +129,13 @@ for (const { block, regions } of blocks) {
 
     // The table is keyed on this pair precisely because two specifications legitimately define the
     // same name -- Machinery Energy's `Mass` is a utility flow, Robotics' is a payload weight.
+    // A later release of the specification names its data points again: a pair is unique within one release.
     const key = `${companionSpec} ${unescaped}`;
-    if (seenKeys.has(key)) {
+    if (seenKeys.has(`${release} ${key}`)) {
       fail(`duplicate (companion_spec, name): (${companionSpec}, ${unescaped})`,
            'the table is keyed on this pair, so one of the two would be silently discarded.');
     }
-    seenKeys.add(key);
+    seenKeys.add(`${release} ${key}`);
 
     // The identifier OPC UA publishes, in the row's own namespace, as both columns.
     if (!new RegExp(`^nsu=${escapeRegExp(namespace)};[isgb]=[^;]+$`).test(semanticId)) {
@@ -126,10 +146,10 @@ for (const { block, regions } of blocks) {
       fail(`node_id and semantic_id differ for (${companionSpec}, ${unescaped})`,
            `node_id     ${nodeId}`, `semantic_id ${semanticId}`);
     }
-    if (seenIds.has(semanticId)) {
-      fail(`(${companionSpec}, ${unescaped}) and ${seenIds.get(semanticId)} carry the same id ${semanticId}`);
+    if (seenIds.has(`${release} ${semanticId}`)) {
+      fail(`(${companionSpec}, ${unescaped}) and ${seenIds.get(`${release} ${semanticId}`)} carry the same id ${semanticId}`);
     }
-    seenIds.set(semanticId, `(${companionSpec}, ${unescaped})`);
+    seenIds.set(`${release} ${semanticId}`, `(${companionSpec}, ${unescaped})`);
 
     // Sparkplug has no enumeration type and no fixed-width unsigned beyond what these map onto; a
     // datatype outside this set means the generator resolved something it should have curated.
@@ -240,8 +260,10 @@ const GROUPS_MODULE = 'frontend/src/utils/opcuaGroups.generated.js';
       listed.add(`${spec} ${entry[1]}`);
     }
   }
-  const missing = [...seenKeys].filter((key) => !listed.has(key));
-  const extra = [...listed].filter((key) => !seenKeys.has(key));
+  // The data points of each specification's latest release.
+  const latest = new Set([...specRelease.values()].flatMap((spec) => [...spec.keys]));
+  const missing = [...latest].filter((key) => !listed.has(key));
+  const extra = [...listed].filter((key) => !latest.has(key));
   if (missing.length || extra.length || Number(stamp[1]) !== listed.size) {
     fail(`${GROUPS_MODULE} does not list exactly the seeded data points`,
          ...missing.map((key) => `no group for ${key}`), ...extra.map((key) => `no row for ${key}`));

@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { api, JOB_HISTORY_SORT } from '../../api'
 import { useDisplayNames } from '../../hooks/useDisplayNames'
 import { useTableSort } from '../../hooks/useTableSort'
-import { TABS, tabIsVisible } from '../../navigation'
+import { useAccessControl } from '../../hooks/useMayOpenPage'
 import { captureSubjectUrl, personUrl } from '../../routes'
 import { Badge } from '../common/Badge'
 import { Callout } from '../common/Callout'
@@ -100,10 +100,7 @@ const PeopleLinked = createContext(false)
 export function JobHistory({ kind, refreshKey, findSubject, userRole, search = '', jobId = '', onShowAll }) {
   const sort = useTableSort(JOB_HISTORY_SORT)
   // Whether Started by opens the person on Access Control, as the rail decides who may open it.
-  const linkPeople = useMemo(() => {
-    const page = TABS.find(t => t.id === 'access-control')
-    return Boolean(page) && tabIsVisible(page, () => true, userRole)
-  }, [userRole])
+  const linkPeople = useAccessControl(userRole).people
   return (
     <PeopleLinked.Provider value={linkPeople}>
       {jobId
@@ -343,7 +340,7 @@ function HistoryRow({ kind, job, name, findSubject }) {
     <tr>
       <td className="cell-meta"><StartedAt ts={job.created_at} /></td>
       <td>{subjectOf(kind, job, findSubject)}</td>
-      <td><Badge tone={outcome.tone} size="sm">{outcome.label}</Badge></td>
+      <td><div className="badge-line"><Badge tone={outcome.tone} size="sm">{outcome.label}</Badge></div></td>
       <td className="cell-meta fit-520">{lengthOf(kind, job)}</td>
       <td className="fit-700"><Starter id={job.requested_by} name={name} /></td>
       <td className="capture-history-failure">{job.status === 'FAILED' && job.error ? <Failure text={job.error} /> : null}</td>

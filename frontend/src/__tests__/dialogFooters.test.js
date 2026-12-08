@@ -19,7 +19,7 @@ const WORDS = ['Cancel', 'Close', 'Done']
 
 /** Viewers: they change nothing and have no row of buttons. */
 const NO_FOOTER = {
-  'common/HelpPanel.jsx': 'the help, expanded',
+  'common/HelpPanel.jsx': 'the help, over a dialog the panel cannot reach',
   'common/PlanViewer.jsx': "an area's plan, expanded",
   'common/Model3DUploader.jsx': "a device's 3D model, whose acts are beside the file's name",
   'modals/ShortcutsModal.jsx': 'the list of shortcuts',

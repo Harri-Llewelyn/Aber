@@ -457,6 +457,22 @@ describe('Upload', () => {
     expect(document.querySelector('dialog')).toBeNull()
     expect(api.applyDerivedMetrics).not.toHaveBeenCalled()
   })
+
+  it('asks before closing on text typed over the file, as Edit YAML on the Automations page does', async () => {
+    await openDerived()
+    await upload(file(FILE_TEXT))
+    typeIn(FILE_TEXT.replace('[ACTIVE]', '[ACTIVE, READY]'))
+    fireEvent.click(topDialog().getAllByRole('button', { name: 'Cancel' }).at(-1))
+    expect(dialogs()).toHaveLength(2)
+    expect(topDialog().getByRole('heading', { level: 2 })).toHaveTextContent('Discard Changes')
+    fireEvent.click(topDialog().getByRole('button', { name: 'Cancel' }))
+    expect(dialogs()).toHaveLength(1)
+    expect(editorText()).toContain('[ACTIVE, READY]')
+    fireEvent.click(topDialog().getAllByRole('button', { name: 'Cancel' }).at(-1))
+    await act(async () => { fireEvent.click(topDialog().getByRole('button', { name: 'Discard Changes' })) })
+    expect(document.querySelector('dialog')).toBeNull()
+    expect(api.applyDerivedMetrics).not.toHaveBeenCalled()
+  })
 })
 
 describe('New in YAML', () => {
@@ -483,6 +499,19 @@ describe('New in YAML', () => {
     expect(topDialog().getByRole('heading', { name: 'Apply Derived Metrics' })).toBeInTheDocument()
     await act(async () => { fireEvent.click(topDialog().getByRole('button', { name: 'Apply 1 Derived Metric' })) })
     expect(showToast).toHaveBeenCalledWith("Derived metric 'Controller/PARTS_PER_SHIFT' added to the catalog", 'success', { to: metricUrl('made-id', false, true) })
+  })
+
+  it('asks before closing on what was typed, and closes at once on an empty editor', async () => {
+    await openDerived()
+    fireEvent.click(screen.getByRole('button', { name: /New in YAML/ }))
+    await editorOpen('New Derived Metrics in YAML')
+    typeIn(FILE_TEXT)
+    fireEvent.click(topDialog().getAllByRole('button', { name: 'Cancel' }).at(-1))
+    expect(topDialog().getByRole('heading', { level: 2 })).toHaveTextContent('Discard Changes')
+    fireEvent.click(topDialog().getByRole('button', { name: 'Cancel' }))
+    typeIn('')
+    fireEvent.click(topDialog().getAllByRole('button', { name: 'Cancel' }).at(-1))
+    expect(document.querySelector('dialog')).toBeNull()
   })
 
   it('leaves Add Derived Metric\'s own dialog as it was', async () => {
