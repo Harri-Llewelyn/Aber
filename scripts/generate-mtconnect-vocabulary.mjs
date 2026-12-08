@@ -19,6 +19,12 @@
  * copy kept in scripts/vocabularies/ and pinned by SHA-256, because 2.7 is the newest XSD and the
  * 2.8 JSON Schema carries no type documentation. The file's own header (a BSD-style licence from
  * AMT) is why the copy is kept whole and why NOTICE.md reproduces the notice.
+ *
+ * A LATER RELEASE OF A RELEASED ROW. The rows in 0002 and the definitions in 0301 are released, and their
+ * blocks stay as they are. A correction, or a newer MTConnect release, is an entry in
+ * LATER_RELEASES.mtconnect_vocabulary (scripts/lib/vocabulary-release.mjs) naming the release it revises and the
+ * migration whose block seeds it. The generator then writes one block there instead of the two: every row with
+ * its definition, each naming its release, and a DELETE of the rows of older releases at the end.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -26,6 +32,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { dataItemTypeDefinitions } from './lib/mtconnect-definitions.mjs';
+import { FIRST_RELEASE, LATER_RELEASES, olderReleasesDelete, releaseChain, releaseRowStatement } from './lib/vocabulary-release.mjs';
 
 const SCHEMA_VERSION = '2.8';
 const SCHEMA_URL =
@@ -162,13 +169,18 @@ const statement = (kind, name, category) =>
   `${category ? sqlString(category) : 'NULL'}, ${sqlString(semanticId(kind, name))})\n` +
   `ON CONFLICT (kind, name) DO UPDATE SET category = EXCLUDED.category;`;
 
-const rows = [
-  ...dataItemTypes.map(([name, category]) => statement('DATA_ITEM_TYPE', name, category)),
-  ...subTypes.map(name => statement('SUB_TYPE', name, null)),
-  ...units.map(name => statement('UNIT', name, null)),
-  ...nativeUnits.filter(n => !units.includes(n)).map(name => statement('NATIVE_UNIT', name, null)),
-  ...components.map(name => statement('COMPONENT', name, null))
+const entries = [
+  ...dataItemTypes.map(([name, category]) => ['DATA_ITEM_TYPE', name, category]),
+  ...subTypes.map(name => ['SUB_TYPE', name, null]),
+  ...units.map(name => ['UNIT', name, null]),
+  ...nativeUnits.filter(n => !units.includes(n)).map(name => ['NATIVE_UNIT', name, null]),
+  ...components.map(name => ['COMPONENT', name, null])
 ];
+const rows = entries.map(([kind, name, category]) => statement(kind, name, category));
+
+// The latest release is the block written: 0002's rows and 0301's definitions while no later one is named.
+const { release, file: RELEASE_FILE } = releaseChain(LATER_RELEASES.mtconnect_vocabulary,
+  { what: 'mtconnect_vocabulary', first: { since: '0002', file: 'supabase/migrations/0002_seed_data.sql' } }).at(-1);
 
 /**
  * Splice the rows into the seed, between the markers, leaving every other byte of the file alone.
@@ -203,7 +215,7 @@ if (beginAt < 0 || endAt < 0 || endAt < beginAt) {
   );
 }
 const updated = seed.slice(0, beginAt) + header + '\n' + body + '\n' + seed.slice(endAt);
-writeFileSync(SEED, updated, 'utf8');
+if (release === FIRST_RELEASE) writeFileSync(SEED, updated, 'utf8');
 
 /**
  * The text that defines each data item type, written into 0301's own block: 0002 is released, so
@@ -257,13 +269,45 @@ if (descriptionsAt < 0 || descriptionsEndAt < 0 || descriptionsEndAt < descripti
     `markers not found in ${DESCRIPTIONS}. Expected a block delimited by:\n  ${DESCRIPTIONS_BEGIN}\n  ${DESCRIPTIONS_END}`
   );
 }
-writeFileSync(
-  DESCRIPTIONS,
-  migration.slice(0, descriptionsAt) + descriptionHeader + '\n' + descriptionBody + '\n' + migration.slice(descriptionsEndAt),
-  'utf8'
-);
+if (release === FIRST_RELEASE) {
+  writeFileSync(
+    DESCRIPTIONS,
+    migration.slice(0, descriptionsAt) + descriptionHeader + '\n' + descriptionBody + '\n' + migration.slice(descriptionsEndAt),
+    'utf8'
+  );
+}
 
-console.log(`MTConnect ${SCHEMA_VERSION}: wrote ${rows.length} rows into supabase/migrations/0002_seed_data.sql`);
+/**
+ * A later release: one block, a row to a statement with its definition, then the DELETE of older releases. A
+ * conflict leaves semantic_id as it is, as 0002's upsert does.
+ */
+if (release > FIRST_RELEASE) {
+  const laterBody = [
+    ...entries.map(([kind, name, category]) => releaseRowStatement({
+      table: 'mtconnect_vocabulary',
+      columns: ['kind', 'name', 'category', 'semantic_id', 'description'],
+      values: [sqlString(kind), sqlString(name), category ? sqlString(category) : 'NULL', sqlString(semanticId(kind, name)),
+        kind === 'DATA_ITEM_TYPE' && definitions.get(name) ? sqlString(definitions.get(name)) : 'NULL'],
+      keep: ['semantic_id'],
+      release,
+    })),
+    olderReleasesDelete({ table: 'mtconnect_vocabulary', release }),
+  ].join('\n');
+  const laterDigest = createHash('sha256').update(laterBody).digest('hex').slice(0, 16);
+  const laterHeader =
+    `${BEGIN_MARKER} -- MTConnect ${SCHEMA_VERSION}, release ${release}, ${entries.length} rows, sha256:${laterDigest}\n` +
+    `-- GENERATED, with the definitions of ${XSD_FILE}. Do not edit these rows by hand: change\n` +
+    `-- scripts/generate-mtconnect-vocabulary.mjs and re-run it. CI verifies the digest above.`;
+  const text = readFileSync(join(ROOT, RELEASE_FILE), 'utf8').replace(/\r\n/g, '\n');
+  const at = text.indexOf(BEGIN_MARKER);
+  const endsAt = text.indexOf(END_MARKER);
+  if (at < 0 || endsAt < at) throw new Error(`markers not found in ${RELEASE_FILE}. Expected ${BEGIN_MARKER} ... ${END_MARKER}`);
+  writeFileSync(join(ROOT, RELEASE_FILE), text.slice(0, at) + laterHeader + '\n' + laterBody + '\n' + text.slice(endsAt), 'utf8');
+  console.log(`MTConnect ${SCHEMA_VERSION}: wrote release ${release}, ${entries.length} rows with their definitions, into ${RELEASE_FILE}`);
+  console.log(`  sha256:${laterDigest}`);
+}
+
+console.log(`MTConnect ${SCHEMA_VERSION}: ${release === FIRST_RELEASE ? `wrote ${rows.length} rows into` : 'left the released blocks of'} supabase/migrations/0002_seed_data.sql and ${DESCRIPTIONS_FILE}`);
 console.log(`  sha256:${digest}`);
 console.log(`  ${dataItemTypes.length} data item types, ${subTypes.length} subtypes, ${units.length} units, ` +
             `${nativeUnits.filter(n => !units.includes(n)).length} native units, ${components.length} components`);

@@ -298,7 +298,7 @@ export function ColdStorageTab({ showToast, userRole }) {
                             <td className="cold-row-figure fit-700">{Number(r.row_count || 0).toLocaleString()}</td>
                             <td className="cold-row-figure fit-700">{formatBytes(r.object_bytes)}</td>
                             <td>
-                              <StateBadge state={r.state} />
+                              <div className="badge-line"><StateBadge state={r.state} /></div>
                               {/* Shown, not hidden behind the badge: a chunk failing for a week is
                                   the one row here that needs a person. One line, cut and sliding;
                                   while any row has one, every row keeps the line. */}

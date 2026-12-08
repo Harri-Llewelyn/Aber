@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { laterReleaseBlocks } from './lib/vocabulary-release.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SEED = join(ROOT, 'supabase', 'migrations', '0002_seed_data.sql');
@@ -193,8 +194,13 @@ for (const [, name, text] of defined) {
   }
 }
 
+// A later release's block, in a migration after 0002, names its release and deletes the older rows.
+const later = laterReleaseBlocks({ root: ROOT, table: 'mtconnect_vocabulary', region: { begin: BEGIN_MARKER, end: END_MARKER }, first: '0002' });
+if (later.problems.length) fail('a later release of the vocabulary does not follow the rule', ...later.problems);
+
 console.log(
-  `MTConnect vocabulary intact: ${statements.length} rows, schema ${version}, sha256:${actualDigest}.`
+  `MTConnect vocabulary intact: ${statements.length} rows, schema ${version}, sha256:${actualDigest}` +
+  `${later.blocks.map((block) => `; release ${block.release} in ${block.file}`).join('')}.`
 );
 console.log('  Digest, semantic-id form, category rules and (kind, name) uniqueness all verified.');
 console.log(

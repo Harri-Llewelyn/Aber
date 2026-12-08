@@ -10,10 +10,13 @@ export const COMMENT_END = '-- <<< END GENERATED opcua_vocabulary_table_comment'
 
 const sqlString = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
-/** Every companion_spec an `INSERT INTO public.opcua_vocabulary VALUES (...)` line in the seed names. */
+/**
+ * Every companion_spec an `INSERT INTO public.opcua_vocabulary VALUES (...)` line in the seed names, or one that
+ * names its columns as a block written since 0370 does (name, then companion_spec).
+ */
 export function seededSpecs(seed) {
   const specs = new Set();
-  for (const [, spec] of seed.matchAll(/^INSERT INTO public\.opcua_vocabulary VALUES \('(?:[^']|'')*', '((?:[^']|'')*)'/gm)) {
+  for (const [, spec] of seed.matchAll(/^INSERT INTO public\.opcua_vocabulary (?:\(name, companion_spec, [^)]*\) )?VALUES \('(?:[^']|'')*', '((?:[^']|'')*)'/gm)) {
     specs.add(spec.replace(/''/g, "'"));
   }
   return [...specs].sort();

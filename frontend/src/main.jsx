@@ -18,7 +18,13 @@ const root = ReactDOM.createRoot(document.getElementById('root'))
 const element = isHelpAddress(window.location.pathname)
   ? import('./HelpWindow.jsx').then(({ HelpWindow }) => <HelpWindow />)
   : import('./App.jsx').then(({ default: App }) => <App />)
-element.then((shown) => root.render(shown), (error) => {
+element.then((shown) => {
+  root.render(shown)
+  // Help's text is a file of its own, fetched once the first page is drawn and then kept in memory.
+  // Not before: the browser is idle while it waits for the root's chunk, and help would share the
+  // network with it.
+  prefetchHelp()
+}, (error) => {
   if (!isChunkLoadError(error)) throw error
   root.render(
     <Callout tone="danger" page role="status" title="Aber could not be loaded." action={<ReloadButton />}>
@@ -27,5 +33,3 @@ element.then((shown) => root.render(shown), (error) => {
   )
 })
 
-// Help's text is a file of its own, fetched once the first page is drawn and then kept in memory.
-prefetchHelp()

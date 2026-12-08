@@ -126,6 +126,34 @@ describe("a machine identity's drawer", () => {
     expect(await row('Line 4 OEE report')).toHaveClass('row-selected')
   })
 
+  it('shows the withdrawn, once, when the address names a withdrawn one and does not say so', async () => {
+    // The Audit Trail and the Approvals drawer link by machineIdentityUrl(id) alone: they cannot know.
+    window.history.replaceState(null, '', machineIdentityUrl(REPORT))
+    render(<AccessControlTab showToast={vi.fn()} />)
+    await findDrawer('Line 4 OEE report')
+    const toggle = await screen.findByRole('button', { name: /Show withdrawn \(1\)/ })
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'))
+    expect(await row('Line 4 OEE report')).toHaveClass('row-selected')
+    expect(new URLSearchParams(window.location.search).get('withdrawn')).toBe('1')
+
+    // Once: turned off again, it stays off, and the drawer stays open.
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'false'))
+    await waitFor(() => expect(screen.queryByText('Line 4 OEE report', { selector: 'td strong' })).toBeNull())
+    expect(drawerOf('Line 4 OEE report')).not.toBeNull()
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('leaves Show withdrawn off for an identity that is not withdrawn', async () => {
+    window.history.replaceState(null, '', machineIdentityUrl(READER))
+    render(<AccessControlTab showToast={vi.fn()} />)
+    await findDrawer('Read-only API client')
+    // The withdrawn are read by now: the toggle counts them.
+    const toggle = await screen.findByRole('button', { name: /Show withdrawn \(1\)/ })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(new URLSearchParams(window.location.search).get('withdrawn')).toBeNull()
+  })
+
   it('tidies away an address for no identity on the list', async () => {
     window.history.replaceState(null, '', '/access-control/identities?identity=nobody')
     render(<AccessControlTab showToast={vi.fn()} />)

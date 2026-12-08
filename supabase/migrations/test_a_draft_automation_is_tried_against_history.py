@@ -1,16 +1,19 @@
 # suite:
 #   lanes: db
-#   why: 0364 -- the hold is one pure function (it fires when `for` is served, rounds up to the next
-#     instant, starts again after a breach that stopped, carries the state it starts from, waits while
-#     held back, keeps silence as it was, and writes nothing); the evaluator stepped minute by minute and
-#     the backtest over the same series raise the same occurrences, for threshold and for a planted type;
-#     the backtest refuses what the save refuses with its reasons, an unreadable or archived device, and
-#     answers cannot_try for more than its bound, a condition, a type with no past read and one from a
-#     queue, a derived metric at its metric's key and a file of two; near misses come from each minute's minimum and maximum and from a breach shorter than
-#     `for`; each device is counted, the noisiest first; and a backtest writes nothing.
+#   why: 0364, 0369 -- the hold is one pure function (it fires when `for` is served, rounds up to the
+#     next instant, starts again after a breach that stopped, carries the state it starts from, waits
+#     while held back, keeps silence as it was, and writes nothing); the evaluator stepped minute by
+#     minute and the backtest over the same series raise the same occurrences, for threshold, for a
+#     planted type, and for a counter rate, a time in state and a sum, over a long window too; the
+#     backtest refuses what the save refuses with its reasons, an unreadable or archived device, and
+#     answers cannot_try for more than its bound (a derived metric counting its inputs twice and the
+#     minutes it looks back), a condition, a type with no past read and one from a queue, a derived
+#     metric of a kind it cannot replay at its metric's key, and a file of two; near misses come from
+#     each minute's minimum and maximum and from a breach shorter than `for`; each device is counted,
+#     the noisiest first; and a backtest writes nothing.
 
 """
-A draft automation is tried against history (0364).
+A draft automation is tried against history (0364), a threshold on a derived metric too (0369).
 
     python supabase/migrations/test_a_draft_automation_is_tried_against_history.py
 
@@ -28,12 +31,17 @@ What is held here:
   * The guard. One series, read minute by minute by the evaluator from telemetry_latest and over the
     window by the backtest from the minutes, raises the same occurrences at the same instants: with a
     hold of five minutes and of none, through quiet minutes, and for a second trigger type planted with
-    a past read of its own.
+    a past read of its own. A derived metric's inputs, stepped under the evaluator and backtested,
+    raise the same occurrences: a counter rate through a stop and a reset, a time in state, a sum whose
+    inputs start apart, each with a value carried in from the minutes before, from further back, and
+    from the hours alone; and a long window, read at once.
   * The refusals. What the save refuses is refused with the same reasons, to the same roles; a device
     that is not there or is archived; and a window with no whole minute. What only a backtest cannot
     try is cannot_try, which the editor does not mark: more pairs times minutes than the bound, with
-    what would fit; a condition; a type with no past read, and one that fires from a queue; a threshold
-    on a derived metric, at its `metric`; and a file of two automations.
+    what would fit, a derived metric counting each input twice over the window and the minutes it looks
+    back;
+    a condition; a type with no past read, and one that fires from a queue; a threshold on a derived
+    metric of a kind it cannot replay, at its `metric`; and a file of two automations.
   * The result. Near misses from a minute whose maximum (above) or minimum (below) crossed when its last
     value did not, and from a breach shorter than `for`; occurrences with their value and length, the
     short ones counted; each device counted, the noisiest first; and nothing written anywhere.
@@ -494,6 +502,183 @@ class TheValueCarriedIn(Historian):
 
 
 # ---------------------------------------------------------------------------------------------------
+# A derived metric
+# ---------------------------------------------------------------------------------------------------
+COUNTER, RATE = "Test_0369/Part_Count", "Test_0369/Parts_Per_Hour"
+STATE, SHARE = "Test_0369/Execution", "Test_0369/Active_Share"
+FLOW_IN, FLOW_OUT, NET = "Test_0369/Flow_In", "Test_0369/Flow_Out", "Test_0369/Net_Flow"
+
+
+class TheDerivedMetrics(Historian):
+    """
+    A threshold on a derived metric judges the value derived_current() gives at the instant (0369). The
+    evaluator reads it before now(), and a transaction's now() stands still, so it is stepped over the
+    inputs' minutes moved: at each instant they sit where that instant's minute would be now.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.owner()
+        for name, datatype, derivation in (
+                (COUNTER, 10, None), (RATE, 10, {"kind": "counter_rate", "input": COUNTER}),
+                (STATE, 12, None), (SHARE, 10, {"kind": "time_in_state", "input": STATE, "states": ["ACTIVE"]}),
+                (FLOW_IN, 10, None), (FLOW_OUT, 10, None),
+                (NET, 10, {"kind": "sum", "inputs": [{"metric": FLOW_IN, "sign": 1}, {"metric": FLOW_OUT, "sign": -1}]})):
+            self.cur.execute("INSERT INTO public.metric_catalog (name, datatype, units, derivation) VALUES (%s, %s, %s, %s);",
+                             (name, datatype, "COUNT" if name == COUNTER else None, Json(derivation) if derivation else None))
+        self.cur.execute("INSERT INTO public.schemas (schema_name, schema_definition, derived_metrics) VALUES (%s, %s, %s)"
+                         " RETURNING id;", ("Test_0369_Schema", Json({"type": "object", "properties": {
+                             COUNTER: {}, STATE: {}, FLOW_IN: {}, FLOW_OUT: {}}}), [RATE, SHARE, NET]))
+        schema = self.cur.fetchone()[0]
+        for device in (DEV_A, DEV_B, DEV_C):
+            self.cur.execute("INSERT INTO public.device_submodels (device_id, schema_id) VALUES (%s, %s);", (device, schema))
+
+    def publish_states(self, device, series, metric=STATE):
+        """A text metric's readings, each (minute, seconds, state), into the minutes and the hours."""
+        self.owner()
+        aid = self.sparkplug[device]
+        for width, table in ((timedelta(minutes=1), "telemetry_1m"), (timedelta(hours=1), "telemetry_1h")):
+            buckets = {}
+            for minute, seconds, state in series:
+                time = self.at(minute, seconds)
+                buckets.setdefault(time - timedelta(seconds=time.timestamp() % width.total_seconds()), []).append(state)
+            for bucket, states in buckets.items():
+                self.cur.execute(f"INSERT INTO timescale.{table} (bucket, asset_id, metric_name, last_string, n_rows)"
+                                 " VALUES (%s, %s, %s, %s, %s);", (bucket, aid, metric, states[-1], len(states)))
+
+    def move(self, by):
+        self.cur.execute("UPDATE timescale.telemetry_1m SET bucket = bucket + %s;"
+                         "UPDATE timescale.telemetry_1h SET bucket = bucket + %s;", (by, by))
+
+    def stepped_occurrences(self, key, first, last):
+        """The evaluator stepped at every minute from `first` to `last`, the minutes moved as it goes."""
+        self.owner()
+        self.cur.execute("SELECT date_trunc('minute', now()) - %s;", (self.at(first),))
+        ahead = self.cur.fetchone()[0]
+        self.move(ahead)
+        for minute in range(first, last + 1):
+            self.cur.execute("SELECT public.evaluate_automations(%s);", (self.at(minute),))
+            self.move(-timedelta(minutes=1))
+        self.move(timedelta(minutes=last - first + 1) - ahead)
+        self.cur.execute(
+            "SELECT t.entity_id::text, p.starts_at, p.ends_at FROM public.platform_alerts p"
+            "  JOIN public.automation_triggers t"
+            "    ON p.fingerprint = public.automation_alert_fingerprint(t.id, t.entity_id, t.metric_name)"
+            "  JOIN public.automations a ON a.id = t.automation_id"
+            " WHERE a.key = %s ORDER BY 1, 2;", (key,))
+        return [(device, start, end) for device, start, end in self.cur.fetchall()]
+
+    def agree(self, document, first=62, last=150):
+        self.apply(document)
+        evaluated = self.stepped_occurrences(document["id"], first, last)
+        tried, result = self.backtest_occurrences(document, first, last)
+        self.assertEqual(tried, evaluated, "the backtest's occurrences are the evaluator's")
+        return evaluated, result
+
+    def test_a_counter_rate_is_its_increase_over_the_hour_before_each_instant(self):
+        # A counts one a minute to 70, stops, and counts two a minute from 111, reset at 130. B counts
+        # one a minute from -30 to 90 and stops for good. C counts 100 in the first minute of the first
+        # instant's hour, is reset to 40 at 70, and counts nothing since. Published only when it changes.
+        self.publish(DEV_A, [(m, 30, m) for m in range(0, 71)] + [(m, 30, 70 + 2 * (m - 110)) for m in range(111, 130)]
+                     + [(m, 30, 1 + 2 * (m - 130)) for m in range(130, 151)], metric=COUNTER)
+        self.publish(DEV_B, [(m, 30, m + 30) for m in range(-30, 91)], metric=COUNTER)
+        self.publish(DEV_C, [(-10, 30, 0), (2, 30, 100), (70, 30, 40)], metric=COUNTER)
+        evaluated, result = self.agree(automation("rate", triggers=[trigger([DEV_A, DEV_B, DEV_C], metric=RATE, above=None,
+                                                                          below=30)]))
+        self.assertEqual(evaluated, [(DEV_A, self.at(107), self.at(121)), (DEV_B, self.at(127), None),
+                                     (DEV_C, self.at(68), self.at(71)), (DEV_C, self.at(136), None)],
+                         "A: 131 - I per hour from 72, 29 at 102, held to 107, I - 91 from 112; B: 151 - I from 91;"
+                         " C: 100 at 62, 0 from 63, 40 from 71, 0 from 131")
+        self.assertEqual([o["value"] for o in result["occurrences"]], [0, 29, 29, 0], "the rate its breach began with")
+
+    def test_a_time_in_state_is_its_share_of_the_hour_before_each_instant(self):
+        # A: ACTIVE, then STOPPED from 60 to 100, then ACTIVE but for minute 125. B: ACTIVE since before
+        # the window's first hour, STOPPED from 100. C: STOPPED since further back than History first
+        # looks for a value, ACTIVE from 120.
+        self.publish_states(DEV_A, [(-10, 30, "ACTIVE"), (60, 30, "STOPPED"), (100, 30, "ACTIVE"), (101, 30, "ACTIVE"),
+                                    (125, 30, "IDLE"), (126, 30, "ACTIVE")])
+        self.publish_states(DEV_B, [(-200, 30, "ACTIVE"), (100, 30, "STOPPED")])
+        self.publish_states(DEV_C, [(-400, 30, "STOPPED"), (120, 30, "ACTIVE")])
+        evaluated, result = self.agree(automation("share", triggers=[trigger([DEV_A, DEV_B, DEV_C], metric=SHARE, above=None,
+                                                                           below=0.5, **{"for": "2m"})]))
+        self.assertEqual(evaluated, [(DEV_A, self.at(93), self.at(131)), (DEV_B, self.at(133), None),
+                                     (DEV_C, self.at(64), self.at(150))],
+                         "A: (120 - I) / 60 from 61, a third from 101, a half at 131; B: (160 - I) / 60 from 101;"
+                         " C: 0 to 120, a half at 150")
+        self.assertEqual(result["still_firing"], 1)
+
+    def test_a_sum_is_its_inputs_last_values_at_the_minute_before_each_instant(self):
+        # A: 5, 15 for two minutes, 8, 18 from 80 to 95, and a minute at 110 whose last is 5 though its
+        # mean is 15. B reports only its first input until 120, so it has no value until then. C's first
+        # input is in an hour alone, its minutes gone, and its second in a minute further back than
+        # History first looks for a value, its hour never rolled up: 80.
+        self.publish(DEV_A, [(0, 30, 50), (70, 30, 60), (80, 30, 70), (110, 10, 90), (110, 50, 70)], metric=FLOW_IN)
+        self.publish(DEV_A, [(0, 30, 45), (72, 30, 52), (95, 30, 65)], metric=FLOW_OUT)
+        self.publish(DEV_B, [(0, 30, 100)], metric=FLOW_IN)
+        self.publish(DEV_B, [(120, 30, 50)], metric=FLOW_OUT)
+        self.publish(DEV_C, [(-1000, 30, 100)], metric=FLOW_IN)
+        self.cur.execute("DELETE FROM timescale.telemetry_1m WHERE asset_id = %s AND metric_name = %s;",
+                         (self.sparkplug[DEV_C], FLOW_IN))
+        self.publish(DEV_C, [(-400, 30, 20)], metric=FLOW_OUT)
+        self.cur.execute("DELETE FROM timescale.telemetry_1h WHERE asset_id = %s AND metric_name = %s;",
+                         (self.sparkplug[DEV_C], FLOW_OUT))
+        evaluated, result = self.agree(automation("sum", triggers=[trigger([DEV_A, DEV_B, DEV_C], metric=NET, above=10,
+                                                                         **{"for": "3m"})]))
+        self.assertEqual(evaluated, [(DEV_A, self.at(84), self.at(96)), (DEV_B, self.at(124), None), (DEV_C, self.at(65), None)])
+        self.assertEqual((result["near_misses"]["held_short"], result["near_misses"]["within_a_minute"]), (1, 0),
+                         "15 for two minutes is short of three; a sum has no crossing inside a minute")
+
+    def test_a_long_window_is_read_at_once_and_judged_where_each_breach_falls(self):
+        # 18 days of a sum of two inputs on two devices, A over from `mid` - 1 and B from `mid`; and one
+        # count on each of three devices on a rate over 12 days, days apart. Each read is one for the
+        # window, carried from 10 minutes before it.
+        first, last = -25920, 0
+        mid = first + 24999
+        for device, over in ((DEV_A, mid - 2), (DEV_B, mid - 1)):
+            self.publish(device, [(first - 10, 0, 50), (over, 30, 60), (mid + 4, 30, 50)], metric=FLOW_IN)
+            self.publish(device, [(first - 10, 0, 45)], metric=FLOW_OUT)
+        result = self.backtest(automation("long", triggers=[trigger([DEV_A, DEV_B], metric=NET, above=10, **{"for": "3m"})]),
+                               self.at(first), self.at(last))
+        self.assertEqual(sorted((o["device"], self.ts(o["start"]), self.ts(o["end"])) for o in result["occurrences"]),
+                         [(DEV_A, self.at(mid + 2), self.at(mid + 5)), (DEV_B, self.at(mid + 3), self.at(mid + 5))],
+                         "A over from mid - 1, B from mid, each fired three minutes on")
+        first = -17280
+        for device, minute in ((DEV_A, first + 100), (DEV_B, first + 10000), (DEV_C, first + 17000)):
+            self.publish(device, [(first - 10, 0, 0), (minute, 30, 1)], metric=COUNTER)
+        result = self.backtest(automation("counts", triggers=[trigger([DEV_A, DEV_B, DEV_C], metric=RATE, above=0.5,
+                                                                      **{"for": None})]), self.at(first), self.at(last))
+        self.assertEqual(sorted((o["device"], self.ts(o["start"]), self.ts(o["end"])) for o in result["occurrences"]),
+                         sorted((device, self.at(minute + 1), self.at(minute + 61))
+                                for device, minute in ((DEV_A, first + 100), (DEV_B, first + 10000), (DEV_C, first + 17000))),
+                         "one count is 1 an hour for the hour after it, on each device")
+
+    def test_a_derived_metric_counts_each_input_twice_and_the_minutes_it_looks_back_against_the_bound(self):
+        # A rate on three devices counts its input twice over the window and the hour before it; a sum of
+        # two inputs counts both twice over the window. Each is refused where the minutes it looks back
+        # tip it over, and what the refusal suggests fits.
+        self.cur.execute("SELECT substring(prosrc FROM 'c_most +CONSTANT bigint := (\\d+)')::bigint FROM pg_proc"
+                         " WHERE oid = 'public.backtest_automation(jsonb, timestamp with time zone, timestamp with time zone)'::regprocedure;")
+        most = self.cur.fetchone()[0]
+        minutes = most // 6 - 30
+        start = self.at(60 - minutes + 1)
+        result = self.backtest(automation("rate", triggers=[trigger([DEV_A, DEV_B, DEV_C], metric=RATE, above=5)]),
+                               start, self.at(60))
+        self.assertEqual(result["status"], "cannot_try", result)
+        message = result["reasons"][0]["message"]
+        self.assertLessEqual(3 * 2 * minutes, most, "over the window alone it fits")
+        self.assertIn(f"{3 * 2 * (minutes + 60):,} pair-minutes counting each input of a derived metric twice", message)
+        self.assertIn(f"Name at most {most // (2 * (minutes + 60))} of them over this window", message)
+        self.assertIn(f"a window of at most {(most - 3 * 2 * 60) // 6 // 1440} days", message)
+        self.assertEqual(self.backtest(automation("rate", triggers=[trigger([DEV_A, DEV_B], metric=RATE, above=5)]),
+                                       start, self.at(60))["status"], "tried", "two devices fit")
+        result = self.backtest(automation("sum", triggers=[trigger([DEV_A, DEV_B], metric=NET, above=5)]), start, self.at(60))
+        self.assertEqual(result["status"], "cannot_try", result)
+        self.assertIn("Name at most 1 of them over this window", result["reasons"][0]["message"])
+        self.assertEqual(self.backtest(automation("sum", triggers=[trigger(DEV_A, metric=NET, above=5)]),
+                                       start, self.at(60))["status"], "tried", "one device fits")
+
+
+# ---------------------------------------------------------------------------------------------------
 # The refusals
 # ---------------------------------------------------------------------------------------------------
 class TheRefusals(Historian):
@@ -570,12 +755,16 @@ SELECT public.register_automation_type('test_always', 'conditions', p_keys => AR
         self.assertEqual(result["status"], "cannot_try", result)
         self.assertEqual([r["path"] for r in result["reasons"]], ["$[0].conditions"])
 
-    def test_a_threshold_on_a_derived_metric_cannot_be_tried_and_names_its_metric(self):
+    def test_a_derived_metric_of_a_kind_it_cannot_replay_cannot_be_tried_and_names_its_metric(self):
+        # Every kind the catalogue takes is replayed (0369), so a kind it does not know is planted past
+        # its checks, as a later release's kind would arrive.
         counter, rate = "Test_0364/Part_Count", "Test_0364/Parts_Per_Hour"
         self.owner()
         self.cur.execute("INSERT INTO public.metric_catalog (name, datatype, units) VALUES (%s, 10, 'COUNT');", (counter,))
+        self.cur.execute("ALTER TABLE public.metric_catalog DROP CONSTRAINT metric_catalog_derivation_shape;"
+                         "ALTER TABLE public.metric_catalog DISABLE TRIGGER trg_metric_catalog_derivation;")
         self.cur.execute("INSERT INTO public.metric_catalog (name, datatype, derivation) VALUES (%s, 10, %s);",
-                         (rate, Json({"kind": "counter_rate", "input": counter})))
+                         (rate, Json({"kind": "median", "input": counter})))
         self.cur.execute("INSERT INTO public.schemas (schema_name, schema_definition, derived_metrics) VALUES (%s, %s, %s)"
                          " RETURNING id;", ("Test_0364_Schema", Json({"type": "object", "properties": {counter: {}}}), [rate]))
         schema = self.cur.fetchone()[0]
@@ -583,7 +772,7 @@ SELECT public.register_automation_type('test_always', 'conditions', p_keys => AR
         result = self.tried(automation(triggers=[trigger(), trigger(metric=rate, above=None, below=5)]))
         self.assertEqual(result["status"], "cannot_try", result)
         self.assertEqual(result["reasons"][0]["path"], "$[0].triggers[1].metric")
-        self.assertIn(f"`{rate}` is a derived metric", result["reasons"][0]["message"])
+        self.assertIn(f"`{rate}` is a derived metric of a kind", result["reasons"][0]["message"])
 
     def test_a_file_of_two_automations_cannot_be_tried(self):
         result = self.backtest([automation("one"), automation("two")], self.at(1), self.at(60))

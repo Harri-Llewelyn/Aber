@@ -1,6 +1,7 @@
 import React from 'react'
 import { IconGlobe } from './Icons'
-import { helpFileUrl, repoUrl } from '../../help/links'
+import { repoUrl } from '../../help/links'
+import { helpUrl } from '../../routes'
 
 /** The text a link's children read as, for the accessible name an online link is given. */
 function textOf(node) {
@@ -13,15 +14,15 @@ function textOf(node) {
 /**
  * A link that opens the help panel at a file of help/: `to` is its key, with an optional heading,
  * as `guides/tutorial` or `guides/glossary#quarantine`. The panel takes a plain click on any
- * `a[data-help]` (HelpPanel.jsx); the href is the file on GitHub at this release, which a new tab
- * opens and which a bundle without the file falls back to.
+ * `a[data-help]` (HelpPanel.jsx); the href is the file's address in the help window, which a new tab
+ * opens, offline and in the dashboard's theme.
  */
 export function HelpLink({ to, className, children }) {
   const hash = to.indexOf('#')
   const file = hash === -1 ? to : to.slice(0, hash)
   const anchor = hash === -1 ? null : to.slice(hash + 1)
   return (
-    <a className={className} href={helpFileUrl(file, anchor)} data-help={to} target="_blank" rel="noopener noreferrer">
+    <a className={className} href={helpUrl(file, anchor ?? '')} data-help={to} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
   )

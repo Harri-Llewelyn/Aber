@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { DATATYPES, KEPT, SEMANTIC_BASE, vda5050SemanticId } from './lib/vda5050-vocabulary.mjs';
+import { laterReleaseBlocks } from './lib/vocabulary-release.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MIGRATION = join(ROOT, 'supabase', 'migrations', '0302_an_agv_reading_has_a_vocabulary.sql');
@@ -92,5 +93,10 @@ if (!/calls the vehicle a mobile robot/.test(group[2])) {
   fail('the AGV group\'s description does not say that VDA 5050 3.0 calls the vehicle a mobile robot');
 }
 
-console.log(`VDA 5050 vocabulary intact: ${statements.length} fields, ${version}, sha256:${actualDigest}.`);
+// A later release's block, in a migration after 0302, names its release and deletes the older rows.
+const later = laterReleaseBlocks({ root: ROOT, table: 'vda5050_vocabulary', region: { begin: BEGIN_MARKER, end: END_MARKER }, first: '0302' });
+if (later.problems.length) fail('a later release of the vocabulary does not follow the rule', ...later.problems);
+
+console.log(`VDA 5050 vocabulary intact: ${statements.length} fields, ${version}, sha256:${actualDigest}` +
+            `${later.blocks.map((block) => `; release ${block.release} in ${block.file}`).join('')}.`);
 console.log('  Digest, semantic-id form, datatypes, name uniqueness, the kept fields and the AGV group verified.');

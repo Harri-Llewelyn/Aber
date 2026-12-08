@@ -11,7 +11,8 @@ import { declaration } from '../test/themeColours'
 import { HelpMarkdown } from '../components/common/HelpMarkdown'
 import { CORPUS_MODULE, HELP_ROOT, helpCorpus, parseHelp } from '../../helpCorpus.js'
 import { HELP_BLOCKS, HELP_INLINES, resolveLink, slugify } from '../help/syntax'
-import { repoUrl, sourceRef } from '../help/links'
+import { sourceRef } from '../help/links'
+import { helpUrl } from '../routes'
 import { GITHUB_REPO_URL } from '../constants'
 
 const realExecCommand = document.execCommand
@@ -184,13 +185,13 @@ describe('heading ids', () => {
 })
 
 describe('links', () => {
-  it('opens a link to another help file in the panel, with GitHub as its fallback', () => {
+  it('opens a link to another help file in the panel, with its address in the help window as the fallback', () => {
     const { container } = draw('See [the tutorial](tutorial.md) and [quarantine](../pages/devices.md#quarantine).')
     const [tutorial, devices] = container.querySelectorAll('a')
     expect(tutorial.dataset.help).toBe('guides/tutorial')
-    expect(tutorial.getAttribute('href')).toBe(repoUrl('help/guides/tutorial.md'))
+    expect(tutorial.getAttribute('href')).toBe(helpUrl('guides/tutorial'))
     expect(devices.dataset.help).toBe('pages/devices#quarantine')
-    expect(devices.getAttribute('href')).toBe(repoUrl('help/pages/devices.md', 'quarantine'))
+    expect(devices.getAttribute('href')).toBe(helpUrl('pages/devices', 'quarantine'))
     // Inside the panel: no online mark, because nothing leaves the dashboard.
     expect(tutorial.querySelector('.online-link-mark')).toBeNull()
   })

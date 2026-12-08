@@ -34,10 +34,15 @@ describe('where a platform alert leads', () => {
     expect(builtInRuleUrl('aber-gateway-stale')).toBe('/automations/built-in?rule=aber-gateway-stale')
     // A uid that is not one cannot leave the query.
     expect(builtInRuleUrl('a&rule=b')).toBe('/automations/built-in?rule=a%26rule%3Db')
+    // With its title, the search holds it, so the list beside the drawer holds that rule.
+    expect(builtInRuleUrl('aber-gateway-stale', 'Gateway Stale')).toBe('/automations/built-in?rule=aber-gateway-stale&search=Gateway+Stale')
   })
 
-  it("opens the rule's drawer by the uid the row keeps", () => {
-    expect(builtInAlertUrl(platform)).toBe('/automations/built-in?rule=aber-backup-stale')
+  it("opens the rule's drawer by the uid the row keeps, with the rule's title in the search", () => {
+    expect(builtInAlertUrl(platform)).toBe('/automations/built-in?rule=aber-backup-stale&search=Backup+Stale')
+    // An instance that could not be evaluated is named for that; its labels keep the rule's title.
+    const unevaluated = { ...platform, alert_name: 'Backup Stale could not be evaluated', labels: { alertname: 'DatasourceError', rulename: 'Backup Stale' } }
+    expect(builtInAlertUrl(unevaluated)).toBe('/automations/built-in?rule=aber-backup-stale&search=Backup+Stale')
   })
 
   it('opens the tab searched by the alert\'s name for a row written before the uid was kept', () => {
@@ -61,7 +66,7 @@ describe('where a platform alert leads', () => {
   })
 
   it('is one address on every surface: the toast, the message, the counter, the banner and the notification', () => {
-    const want = '/automations/built-in?rule=aber-backup-stale'
+    const want = '/automations/built-in?rule=aber-backup-stale&search=Backup+Stale'
     expect(alertToastUrl(platform)).toBe(want)
     expect(alertSubjectUrl(platform)).toBe(want)
 
@@ -77,7 +82,7 @@ describe('where a platform alert leads', () => {
   it('shows the banner\'s link as the rule, in this app, and never as Grafana', () => {
     render(<ContextPanel open type="GATEWAY" title="Gateway 1" onClose={() => {}} alert={{ ...platform, entity_type: 'gateway', sparkplug_id: 'gw1' }} />)
     const link = screen.getByRole('link', { name: 'View rule' })
-    expect(link).toHaveAttribute('href', '/automations/built-in?rule=aber-backup-stale')
+    expect(link).toHaveAttribute('href', '/automations/built-in?rule=aber-backup-stale&search=Backup+Stale')
     expect(link).not.toHaveAttribute('target')
     expect(screen.queryByText(/Grafana/)).toBeNull()
   })

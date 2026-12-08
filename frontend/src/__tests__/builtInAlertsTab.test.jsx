@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AutomationsTab } from '../components/tabs/AutomationsTab'
 import { BuiltInAlertDrawer } from '../components/tabs/BuiltInAlertDrawer'
@@ -33,8 +33,6 @@ vi.mock('../api', async () => {
       automationsDocument: vi.fn(),
       automationsForEntity: vi.fn(),
       findEntities: vi.fn(),
-      automationRow: vi.fn(),
-      readAutomationAlerts: vi.fn(),
       get: vi.fn(),
     },
   }
@@ -70,11 +68,9 @@ beforeEach(() => {
   api.readBuiltInAlerts.mockResolvedValue([])
   api.readBuiltInOccurrences.mockResolvedValue([])
   api.readAutomations.mockResolvedValue({ automations: [], devices: {}, rows: [], active: [], history: [] })
-  api.readAutomationAlerts.mockResolvedValue({ active: [], history: [] })
   api.automationsForEntity.mockResolvedValue([])
   api.findEntities.mockResolvedValue([])
   api.automationsDocument.mockResolvedValue({ automations: [], devices: {} })
-  api.automationRow.mockResolvedValue(null)
   api.get.mockResolvedValue([])
 })
 
@@ -223,6 +219,16 @@ describe('the Built-in tab', () => {
     expect([...row('aber-backup-stale').querySelectorAll('td')].map(stepOf)).toEqual(heads.map(stepOf))
   })
 
+  it("opens an alert's link with the rule's drawer and its title in the search, and Clear filters gives every rule back", async () => {
+    await show({ url: `/automations/built-in?rule=${STALE}&search=Gateway+Stale` })
+    expect(await screen.findByRole('complementary', { name: 'Gateway Stale alert rule' })).toBeInTheDocument()
+    expect([...document.querySelectorAll('tbody tr strong')].map(el => el.textContent)).toEqual(['Gateway Stale'])
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/ }))
+    expect(document.querySelectorAll('tbody tr')).toHaveLength(BUILT_IN_RULES.length)
+    expect(window.location.search).toBe(`?rule=${STALE}`)
+    expect(screen.getByRole('complementary', { name: 'Gateway Stale alert rule' })).toBeInTheDocument()
+  })
+
   it('opens the drawer a link names, and says when the uid is a rule this release does not ship', async () => {
     await show({ url: '/automations/built-in?rule=aber-site-written-rule' })
     expect(screen.getByText(/no built-in alert with the uid/)).toHaveTextContent('aber-site-written-rule')
@@ -293,42 +299,35 @@ describe('a rule\'s drawer', () => {
     await waitFor(() => expect(drawer.querySelector('.context-panel-subtitle')).toHaveTextContent('Warning2 firing'))
   })
 
-  it('lists its recent occurrences, firing and resolved, and says one could not be evaluated', async () => {
-    api.readBuiltInOccurrences.mockResolvedValue([
-      occurrence({ id: 'o3', status: 'firing', ends_at: null, starts_at: '2026-11-17T09:00:00Z' }),
-      occurrence({ id: 'o2', sparkplug_id: null, entity_type: 'platform', labels: { alertname: 'DatasourceError' }, alert_name: 'Gateway Stale could not be evaluated' }),
-      occurrence({ id: 'o1', sparkplug_id: 'gw7' }),
-    ])
-    const drawer = await open(STALE, [firing(STALE, 1, { id: 'o3' })])
-    const items = await within(drawer).findAllByRole('listitem')
-    expect(api.readBuiltInOccurrences).toHaveBeenCalledWith(STALE, expect.anything())
+  it('lists what it is firing now, as an automation\'s drawer does, newest first, and says one could not be evaluated', async () => {
+    const drawer = await open(STALE, [firing(STALE, 1), { ...notEvaluated(STALE), starts_at: '2026-11-17T09:30:00Z' }, firing(BACKUP, 1)])
+    const firingNow = within(drawer).getByRole('region', { name: 'Firing now' })
     const parts = (li) => ({
       badges: [...li.querySelectorAll('.badge')].map(b => b.textContent),
-      subject: li.querySelector('.built-in-occurrence-subject')?.textContent,
-      length: /, (still firing|lasted .*)$/.exec(li.querySelector('.built-in-occurrence-meta').textContent)?.[1],
+      subject: li.querySelector('.firing-now-subject')?.textContent,
     })
-    expect(items.map(parts)).toEqual([
-      { badges: ['Firing'], subject: 'gw1', length: 'still firing' },
-      { badges: ['Resolved', 'Could not be evaluated'], subject: 'Platform-wide', length: 'lasted 30m' },
-      { badges: ['Resolved'], subject: 'gw7', length: 'lasted 30m' },
-    ])
+    await waitFor(() => expect(within(firingNow).getAllByRole('listitem').map(parts)).toEqual([
+      { badges: ['Could not be evaluated'], subject: 'Platform-wide' },
+      { badges: ['Warning'], subject: 'gw1' },
+    ]))
+    // Another rule's alert is not this one's, and no occurrence is read until Recent Firings asks.
+    expect(api.readBuiltInOccurrences).not.toHaveBeenCalled()
   })
 
-  it('says when it has raised nothing', async () => {
-    const drawer = await open()
-    expect(await within(drawer).findByText('No alert from this rule is on record')).toBeInTheDocument()
+  it('says Not firing when it raises nothing, and not quiet when the firing alerts could not be read', async () => {
+    let drawer = await open()
+    await waitFor(() => expect(within(drawer).getByRole('region', { name: 'Firing now' })).toHaveTextContent('Not firing'))
+    cleanup()
+    api.readBuiltInAlerts.mockRejectedValue(new Error('timeout'))
+    await show({ url: `/automations/built-in?rule=${STALE}` })
+    drawer = await screen.findByRole('complementary', { name: 'Gateway Stale alert rule' })
+    await waitFor(() => expect(within(drawer).getByRole('region', { name: 'Firing now' })).toHaveTextContent('Not known'))
   })
 
-  it('says when its occurrences could not be read', async () => {
-    api.readBuiltInOccurrences.mockRejectedValue(new Error('timeout'))
-    const drawer = await open(BACKUP)
-    expect(await within(drawer).findByText(/They could not be read: timeout/)).toBeInTheDocument()
-  })
-
-  it('offers its help entry, and View in Grafana while Grafana evaluates it', async () => {
+  it('offers its help entry, Recent Firings, and View in Grafana while Grafana evaluates it', async () => {
     const drawer = await open()
     const actions = [...drawer.querySelectorAll('.context-action')]
-    expect(actions.map(a => a.textContent.trim())).toEqual(['View Help', 'View in Grafana'])
+    expect(actions.map(a => a.textContent.trim())).toEqual(['View Help', 'Recent Firings', 'View in Grafana'])
     const grafana = within(drawer).getByRole('link', { name: /View in Grafana/ })
     expect(grafana).toHaveAttribute('href', `${GRAFANA_URL}/alerting/grafana/${STALE}/view`)
     expect(grafana).toHaveAttribute('target', '_blank')
@@ -347,15 +346,70 @@ describe('a rule\'s drawer', () => {
 
   it('offers no View in Grafana for a rule something else evaluates', () => {
     const rule = { ...builtInRule(STALE), evaluator: 'prometheus' }
-    render(<BuiltInAlertDrawer rule={rule} state={{ firing: 0, notEvaluated: 0 }} firingIds={null} onClose={() => {}} onCopy={() => {}} />)
+    render(<BuiltInAlertDrawer rule={rule} state={{ firing: 0, notEvaluated: 0 }} firing={[]} onFirings={() => {}} onClose={() => {}} onCopy={() => {}} />)
     expect(screen.queryByRole('link', { name: /Grafana/ })).toBeNull()
     expect(screen.getByRole('button', { name: /View Help/ })).toBeInTheDocument()
   })
 
   it('is closed, with nothing in it, when no rule is chosen', () => {
-    render(<BuiltInAlertDrawer rule={null} state={null} firingIds={null} onClose={() => {}} onCopy={() => {}} />)
+    render(<BuiltInAlertDrawer rule={null} state={null} firing={undefined} onFirings={() => {}} onClose={() => {}} onCopy={() => {}} />)
     expect(document.querySelector('.context-panel')).not.toHaveClass('context-panel-open')
     expect(document.querySelector('.context-field')).toBeNull()
+  })
+})
+
+describe("a rule's Recent Firings", () => {
+  const firings = async (active = []) => {
+    api.readBuiltInAlerts.mockResolvedValue(active)
+    await show({ url: `/automations/built-in?rule=${STALE}` })
+    const drawer = await screen.findByRole('complementary', { name: 'Gateway Stale alert rule' })
+    await act(async () => { fireEvent.click(within(drawer).getByRole('button', { name: 'Recent Firings' })) })
+    return within(document.querySelector('dialog[open]'))
+  }
+
+  it('opens from the drawer at an address of its own, and lists the occurrences, firing and resolved', async () => {
+    api.readBuiltInOccurrences.mockResolvedValue([
+      occurrence({ id: 'o3', status: 'firing', ends_at: null, starts_at: '2026-11-17T09:00:00Z' }),
+      occurrence({ id: 'o2', sparkplug_id: null, entity_type: 'platform', labels: { alertname: 'DatasourceError' }, alert_name: 'Gateway Stale could not be evaluated' }),
+      occurrence({ id: 'o1', sparkplug_id: 'gw7' }),
+    ])
+    const d = await firings([firing(STALE, 1, { id: 'o3' })])
+    expect(window.location.search).toBe(`?rule=${STALE}&firings=1`)
+    expect(api.readBuiltInOccurrences).toHaveBeenCalledWith(STALE, expect.anything())
+    expect(d.getByRole('heading', { level: 2 })).toHaveTextContent('Recent Firings — Gateway Stale')
+    const rows = await d.findAllByRole('row')
+    const parts = (tr) => {
+      const td = tr.querySelectorAll('td')
+      return { subject: td[1].textContent, severity: td[2].textContent, state: td[3].textContent }
+    }
+    expect(rows.slice(1).map(parts)).toEqual([
+      { subject: 'gw1', severity: 'Warning', state: expect.stringMatching(/^Firing · .* so far$/) },
+      { subject: 'Platform-wide', severity: 'Could not be evaluated', state: 'Ended · 30 min' },
+      { subject: 'gw7', severity: 'Warning', state: 'Ended · 30 min' },
+    ])
+    expect(d.getByRole('columnheader', { name: /Subject/ })).toBeInTheDocument()
+  })
+
+  it('says when it has raised nothing', async () => {
+    const d = await firings()
+    expect(await d.findByText('No alert from this rule is on record.')).toBeInTheDocument()
+  })
+
+  it('says when its occurrences could not be read', async () => {
+    api.readBuiltInOccurrences.mockRejectedValue(new Error('timeout'))
+    const d = await firings()
+    expect(await d.findByText(/They could not be read: timeout/)).toBeInTheDocument()
+  })
+
+  it('closes back to the drawer, and closing the drawer leaves the search', async () => {
+    window.history.replaceState(null, '', '/')
+    await show({ url: `/automations/built-in?search=Gateway+Stale&rule=${STALE}&firings=1` })
+    const d = within(document.querySelector('dialog[open]'))
+    fireEvent.click(d.getAllByRole('button', { name: 'Close' }).at(-1))
+    expect(document.querySelector('dialog[open]')).toBeNull()
+    expect(window.location.search).toBe(`?search=Gateway+Stale&rule=${STALE}`)
+    fireEvent.click(screen.getByRole('button', { name: 'Close rule' }))
+    expect(window.location.search).toBe('?search=Gateway+Stale')
   })
 })
 
@@ -381,9 +435,10 @@ describe('the Automations tab beside it', () => {
   })
 
   it('opens an automation whose id is built-in as that automation, not as the tab', async () => {
-    api.automationsDocument.mockResolvedValue({ automations: [], devices: {} })
+    const stored = { id: 'built-in', alias: 'Named built-in', enabled: true, triggers: [], actions: [] }
+    api.readAutomations.mockResolvedValue({ automations: [stored], devices: {}, rows: [{ id: 'row-b', key: 'built-in', automation_triggers: [] }], active: [], history: [] })
     await show({ url: '/automations/built-in?open=1' })
-    await waitFor(() => expect(api.automationsDocument).toHaveBeenCalledWith(['built-in']))
+    expect(await screen.findByRole('complementary', { name: 'Named built-in automation details' })).toBeInTheDocument()
     expect(api.readBuiltInAlerts).not.toHaveBeenCalled()
   })
 })

@@ -9,7 +9,7 @@ import { render, waitFor, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AuditTrailTab } from '../components/tabs/AuditTrailTab'
 import { api } from '../api'
-import { entityUrl, identityUrl, personUrl } from '../routes'
+import { entityUrl, machineIdentityUrl, personUrl } from '../routes'
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual('../api')
@@ -113,11 +113,11 @@ describe('User ID', () => {
 })
 
 describe('Machine identity', () => {
-  it('links to Access Control › Machine identities for an Administrator', async () => {
+  it('links to its drawer on Access Control › Machine identities for an Administrator', async () => {
     await openAs('Administrator', 2)
     const value = within(field('Machine identity'))
     await waitFor(() => expect(value.getByRole('link', { name: 'Line robot' })).toBeInTheDocument())
-    expect(value.getByRole('link')).toHaveAttribute('href', identityUrl(ROBOT))
+    expect(value.getByRole('link')).toHaveAttribute('href', machineIdentityUrl(ROBOT))
     expect(value.getByRole('button', { name: `Copy machine identity ${ROBOT}` })).toBeInTheDocument()
   })
 
@@ -126,6 +126,17 @@ describe('Machine identity', () => {
     const value = within(field('Machine identity'))
     await waitFor(() => expect(value.getByText('Line robot')).toBeInTheDocument())
     expect(value.queryByRole('link')).toBeNull()
+  })
+})
+
+describe('the List view\'s Who', () => {
+  it('is a chip to a machine identity\'s drawer, and to a person\'s row, for an Administrator', async () => {
+    window.history.replaceState({}, '', '/audit-trail?view=list')
+    render(<AuditTrailTab userRole="Administrator" showToast={vi.fn()} />)
+    await waitFor(() => expect(document.querySelector('table.trail-list')).toBeTruthy())
+    const list = within(document.querySelector('table.trail-list'))
+    await waitFor(() => expect(list.getByRole('link', { name: /Line robot/ })).toHaveAttribute('href', machineIdentityUrl(ROBOT)))
+    expect(list.getAllByRole('link', { name: /Alice/ })[0]).toHaveAttribute('href', personUrl(ALICE))
   })
 })
 

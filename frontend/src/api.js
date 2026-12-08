@@ -210,6 +210,9 @@ const planCoordFrom = (v) => {
   return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
 };
 
+/** How many people the Apps table names for each app: the most chips a one-line column shows (TagList). */
+export const APP_PEOPLE_SHOWN = 6;
+
 export const TELEMETRY_PAGE_SIZE = 500;
 // The most rows one telemetry route asks for. A page is read through telemetry_page() (0315), so the
 // historian sends that page and the rows before it, not every row inside the time bound.
@@ -286,8 +289,8 @@ export const ALERT_HISTORY_LIMIT = 1000;
  */
 export const AUTOMATION_ALERT_LIMIT = 2000;
 
-/** How many of a built-in rule's newest occurrences its drawer lists. */
-export const BUILT_IN_OCCURRENCE_LIMIT = 5;
+/** How many of a built-in rule's newest occurrences its Recent Firings dialog lists. */
+export const BUILT_IN_OCCURRENCE_LIMIT = 20;
 
 /**
  * History's Overview read, telemetry_coverage() (0245), as its bounds are: one row a device, so no
@@ -2385,7 +2388,7 @@ const apiMethods = {
 
   /**
    * The automations rendered as a document, all of them or the keys asked for: `{ automations,
-   * devices }`, which renderAutomationsYaml() writes as YAML. What an export and an open automation share.
+   * devices }`, which renderAutomationsYaml() writes as YAML. What an export and Edit YAML share.
    */
   automationsDocument: async (keys = null) => {
     const { data, error } = await supabase.rpc('automations_document', { p_keys: keys });
@@ -2394,32 +2397,18 @@ const apiMethods = {
   },
 
   /**
-   * One automation's row: its uuid (the Audit Trail's key for it) and trigger ids, by its `id:`.
-   * Null when none has the key.
-   */
-  automationRow: async (key) => {
-    const { data, error } = await supabase
-      .from('automations')
-      .select('id, key, created_at, updated_at, automation_triggers(id, is_archived)')
-      .eq('key', key)
-      .maybeSingle();
-    if (error) throw new Error(error.message || 'Could not read the automation');
-    return data;
-  },
-
-  /**
    * The automation that owns a trigger, by the trigger's id (an alert's fingerprint names it), as
-   * `{ key }`; null when the automation has gone.
+   * `{ key, alias }`; null when the automation has gone.
    */
   automationOfTrigger: async (triggerId) => {
     if (!isUuid(triggerId)) return null;
     const { data, error } = await supabase
       .from('automation_triggers')
-      .select('automations(key)')
+      .select('automations(key, alias)')
       .eq('id', triggerId)
       .maybeSingle();
     if (error) throw new Error(error.message || 'Could not read the automation');
-    return data?.automations ? { key: data.automations.key } : null;
+    return data?.automations ? { key: data.automations.key, alias: data.automations.alias } : null;
   },
 
   /**
@@ -2604,12 +2593,23 @@ const apiMethods = {
   /**
    * Every app not removed, Aber's own first: `{ id, client_name, registration_type,
    * part_of_stack, client_type, redirect_uris, client_uri, created_at, people_allowing }` from
-   * `list_apps()`. Administrator only.
+   * `list_apps()`, and `people_shown`, the first APP_PEOPLE_SHOWN people who allow it, `{ user_id,
+   * email, display_name }` from `list_app_people()` (0366), newest approval first, read in the same
+   * go. `people_shown` is undefined when they could not be read, so the count stands alone.
+   * Administrator only.
    */
   listApps: async () => {
-    const { data, error } = await supabase.rpc('list_apps');
-    if (error) throw new Error(error.message || 'Could not list the apps');
-    return data || [];
+    const [apps, people] = await Promise.all([
+      supabase.rpc('list_apps'),
+      supabase.rpc('list_app_people', { p_most: APP_PEOPLE_SHOWN }),
+    ]);
+    if (apps.error) throw new Error(apps.error.message || 'Could not list the apps');
+    const shown = new Map();
+    for (const p of (people.error ? [] : people.data || [])) {
+      if (!shown.has(p.client_id)) shown.set(p.client_id, []);
+      shown.get(p.client_id).push({ user_id: p.user_id, email: p.email, display_name: p.display_name });
+    }
+    return (apps.data || []).map(a => ({ ...a, people_shown: people.error ? undefined : shown.get(a.id) || [] }));
   },
 
   /**
@@ -4091,6 +4091,17 @@ const apiMethods = {
       return data || [];
     }
 
+    if (path.startsWith('/api/v1/site-template-releases')) {
+      // The earlier releases of the site's templates (0371), each with its elements as the template held them:
+      // what a schema version built from one reads its checks from. Every signed-in role reads them.
+      const { data, error } = await supabase
+        .from('site_template_releases')
+        .select('*')
+        .order('added_at', { ascending: true });
+      if (error) throw error;
+      return data || [];
+    }
+
     if (path.startsWith('/api/v1/idta-template-elements')) {
       // Every element of every template Aber holds (template_elements, 0353): the ones generated from IDTA's
       // submodel templates (0320, CC BY 4.0), then the ones the site added, each with `site_template_id`.
@@ -4207,6 +4218,8 @@ const apiMethods = {
         // The submodel template it is built from, and the element each metric fills (0342), or null.
         template_id: s.template_id ?? null,
         template_elements: s.template_elements ?? null,
+        // The release of a site's template it is built from (0371), or null.
+        template_version: s.template_version ?? null,
         semantic_id: s.semantic_id ?? null,
         semantic_id_type: s.semantic_id_type ?? null,
         // Defaulted here as well as in the column, so a client against a database that has not
@@ -4891,6 +4904,9 @@ const apiMethods = {
       // A draft moved to another template, or to none: trg_schemas_template (0342) works out the element
       // each metric fills again, or clears them.
       if ('template_id' in body) patch.template_id = body.template_id || null;
+      // A draft moved to the release its template is at: any other release than its own is replaced by that
+      // one, and the elements worked out again (0371).
+      if ('template_version' in body) patch.template_version = body.template_version;
 
       const { data, error } = await supabase.from('schemas').update(patch).eq('id', id).select();
       if (error) throw error;
