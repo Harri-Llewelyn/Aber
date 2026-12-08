@@ -9170,9 +9170,18 @@ ol.gateway-steps {
 .automation-watches { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 /* Edit YAML's editor and what is said around it, spaced as the Derived tab's editor is. */
 .automation-editor-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* In their dialogs (`<Modal fill>`, the stack its `.modal-fill`), both YAML editors take the height the
+   rest leaves, and a long text scrolls inside the editor while the dialog's body stays put. Below
+   200px of editor the body scrolls instead. */
+.automation-editor-stack > *,
+.derived-editor-stack > * { flex-shrink: 0; }
+.automation-editor-stack > .automation-editor,
+.derived-editor-stack > .automation-editor { flex: 1 1 auto; min-height: 200px; }
 .automation-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
 .automation-note code { font-family: var(--font-mono); font-size: 11px; color: var(--text-primary); }
 .automation-editor {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -9188,6 +9197,9 @@ ol.gateway-steps {
   font-size: 12px;
   color: var(--text-muted);
 }
+/* The line is the dialog's last. The copy chip's negative margin (`.copyable-id`) would put its edge
+   2px past the body's, and the body would scroll for those 2px. */
+.automation-schema-line .copyable-id { margin-block: 0; }
 .automation-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .automation-section-title { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 /* Recent Firings: a start is one line, as Try Against History's are, so every row is one height. */

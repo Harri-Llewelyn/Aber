@@ -62,6 +62,7 @@ export function DerivedMetricsEditorModal({ uploads = false, catalog, showToast,
         subject={source}
         icon={source ? <IconPencil size={18} /> : uploads ? <IconUpload size={18} /> : <IconPlus size={18} />}
         size="wide"
+        fill
         lead={editing
           ? 'Write each derived metric under a dash, with its name, kind and inputs. Nothing is applied until you check the file and confirm what it would do. A definition is fixed once saved, so only a description can change.'
           : 'Opens a file of derived metrics in the editor. Nothing is applied until you check the file and confirm what it would do. A definition is fixed once saved, so only a description can change.'}
@@ -93,7 +94,7 @@ export function DerivedMetricsEditorModal({ uploads = false, catalog, showToast,
           </div>
         )}
         {editing && (
-          <div className="derived-editor-stack">
+          <div className="derived-editor-stack modal-fill">
             <AutomationEditor
               key={file?.turn ?? 'new'}
               value={text}

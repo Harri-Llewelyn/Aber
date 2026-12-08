@@ -500,7 +500,8 @@ a lead under them. `dialogFooters.test.js` and drift check 612 read every dialog
 (`.modal-actions`) keep their size; only `.modal-body` (the lead and the children) scrolls, so Save
 never scrolls away and an error never pushes it down. `.modal` itself must not scroll. A dialog
 whose list should take the leftover height passes `fill` and marks that child `modal-fill`; the
-schema editor's metric list does. A fixed `max-height` on a list inside a dialog is a guess at the
+schema editor's metric list does, and so do the two YAML editors (Edit YAML and the Derived tab's),
+whose text scrolls inside the editor. A fixed `max-height` on a list inside a dialog is a guess at the
 window and is not needed any more.
 
 **A dialog keeps a margin from the window's edge** at every width: the page's `--gutter`, the same

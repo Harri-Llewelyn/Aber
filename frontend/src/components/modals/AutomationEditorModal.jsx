@@ -22,8 +22,8 @@ const tolerated = (load) => load.then(rows => rows || [], () => [])
 
 /**
  * Edit YAML: one automation, or a new one, in the YAML editor, in a `wide` dialog as the Derived tab's
- * editor is. The text is rendered from `automations_document([key])` as the dialog opens, and the
- * example in docs/automations.md for a new one. **Save** checks the text first (ApplyAutomationsModal,
+ * editor is; `fill` gives the editor the height the rest leaves. The text is rendered from
+ * `automations_document([key])` as the dialog opens, and the example in docs/automations.md for a new one. **Save** checks the text first (ApplyAutomationsModal,
  * over this dialog) and applies it only when confirmed; **Try Against History** (TryAgainstHistoryModal,
  * over it too) tries what the editor holds, saved or not. A refusal from either is marked on its lines
  * here; what only a backtest cannot try marks nothing. Closing with edits unsaved asks first
@@ -122,6 +122,7 @@ export function AutomationEditorModal({ automationKey = null, alias = null, canW
         subject={isNew ? null : name}
         icon={isNew ? <IconPlus size={18} /> : <IconPencil size={18} />}
         size="wide"
+        fill
         lead={!canWrite
           ? 'The automation as YAML, to read and copy. Only an Administrator or a Shopfloor Manager can change it.'
           : isNew
@@ -163,7 +164,7 @@ export function AutomationEditorModal({ automationKey = null, alias = null, canW
         ) : !ready ? (
           <LoadingState label="automation" />
         ) : (
-          <div className="automation-editor-stack">
+          <div className="automation-editor-stack modal-fill">
             {isNew && <p className="automation-note">Starts from the example in the reference. Replace its device with one of yours.</p>}
             <p className="automation-note">
               Comments you type here are not kept: put words in <code>description:</code>. The name beside each device id is written again every time this opens.
