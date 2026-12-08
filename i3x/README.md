@@ -160,7 +160,8 @@ token it minted, and writes nothing on a second call in the same hour
 `GET /info` is unauthenticated, because the spec requires it and because it doubles as the health
 check. It reports capabilities and nothing about the address space. A CORS preflight (`OPTIONS`) is
 answered without a token too, because a browser sends it with no credentials; it returns headers
-only ([Browser clients](#browser-clients)).
+only ([Browser clients](#browser-clients)). So is the MCP endpoint's Protected Resource Metadata,
+which an MCP host reads to find where to sign in, and which names no record ([MCP](#mcp)).
 
 ## Address space
 
