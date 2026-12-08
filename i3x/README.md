@@ -890,8 +890,10 @@ outside host; the in-product assistant can call the same module in-process.
   at 400 characters and ends `[cut]`.
 - **Each record links to the dashboard.** Its `url` is the address the dashboard itself builds for
   it (`frontend/src/routes.js`; mirror check 243 holds the two together), so the model can cite it.
-- **A refused read says so.** A caller who may not read alerts, the quarantine queue or the Audit
-  Trail is told that, not that there are none.
+- **A refused read says so.** A caller the data layer refuses alerts, the quarantine queue or the
+  Audit Trail is told that, not that there are none. The trail's policies answer an account without
+  `audit_trail:read` with an empty page, so an empty page is checked against that read. Where a
+  policy hides rows, an empty answer says it counts what this account reads.
 - **Calls are limited per principal**, at `callsPerMinute`. Past it a tool call answers an error the
   model reads, saying when to try again.
 - **A tool call writes no Audit Trail row**, as an i3X read writes none. A machine identity's token

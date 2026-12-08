@@ -685,13 +685,17 @@ def what_changed(reader, links: Links, args: dict, budget: int) -> dict:
         if match is None:
             raise ToolInputError("cursor must be the next_cursor a previous what_changed answer gave.")
         params["p_before_recorded_at"], params["p_before_id"] = match.group(1), match.group(2)
+    unreadable = {"readable": False,
+                  "note": "This account may not read the Audit Trail, so this server cannot say whether "
+                          "anything changed."}
     page = reader.read("rpc/audit_trail_page", params)
     if page is None:
-        return {"readable": False,
-                "note": "This account may not read the Audit Trail, so this server cannot say whether "
-                        "anything changed."}
+        return unreadable
     page = page[0] if isinstance(page, list) and page else (page or {})
     events = page.get("events") or []
+    # The trail's policies leave an account without the read an empty page, not a refusal.
+    if not events and reader.read("rpc/has_authority", {"allowed_permissions": "{audit_trail:read}"}) == [False]:
+        return unreadable
     names = reader.names({e.get("changed_by") for e in events if e.get("changed_by")})
     out = []
     for e in events:

@@ -257,6 +257,21 @@ class WhatChangedSaysWhetherWhenAndWho(unittest.TestCase):
         self.assertFalse(answer["readable"])
         self.assertIn("may not read the Audit Trail", answer["note"])
 
+    def test_an_empty_page_is_unreadable_when_the_account_lacks_the_read_and_empty_when_it_holds_it(self):
+        # The trail's policies answer an account without the read with an empty page, not a refusal.
+        for holds, readable in (([False], False), ([True], True), (None, True)):
+            with self.subTest(holds=holds):
+                reader = self.reader(events=[], total_matching=0)
+                if holds is None:
+                    reader.refused.add("rpc/has_authority")
+                else:
+                    reader.rows["rpc/has_authority"] = holds
+                answer = run("what_changed", {"id": DEVICE}, reader).structured
+                self.assertEqual(answer.get("readable", True), readable, answer)
+                self.assertIn(("rpc/has_authority", {"allowed_permissions": "{audit_trail:read}"}), reader.reads)
+                if readable:
+                    self.assertEqual(answer["changes_matching"], 0)
+
 
 class ARefusedReadIsNotAnEmptyOne(unittest.TestCase):
 
@@ -327,32 +342,36 @@ def _last_arguments(function):
     for path in sorted(Path(shared.MIGRATIONS_DIR).glob("[0-9]*.sql")):
         for m in re.finditer(rf"^CREATE OR REPLACE FUNCTION public\.{function}\((.*?)\) RETURNS",
                              path.read_text(encoding="utf-8"), re.M | re.S):
-            found = set(re.findall(r"(p_\w+) ", m.group(1)))
+            found = set(re.findall(r"(?:^|,)\s*(\w+) ", m.group(1)))
     return found
 
 
 class SchemaPostgrest(shared.ColumnCheckingPostgrest):
     """
     test_i3x_service's fake, knowing two things its replay cannot: the column 0328 adds inside a DO
-    block, and the arguments of a function that answers one JSON value rather than rows.
+    block, and the arguments of the functions that answer one value rather than rows.
     """
+
+    PAGE = {"events": [{"id": 1, "recorded_at": "2026-12-08T08:00:00Z", "action": "UPDATE",
+                        "entity_type": "devices", "entity_id": DEVICE, "changed_by": PERSON}],
+            "total_matching": 1, "next_cursor": None}
+    VALUES = {"rpc/audit_trail_page": [PAGE], "rpc/has_authority": [True]}
 
     def __init__(self, rows=None):
         super().__init__(rows)
         self.COLUMNS = dict(self.COLUMNS)
         self.COLUMNS["devices"] = self.COLUMNS["devices"] | {"requarantined_at"}
-        self.COLUMNS["rpc/audit_trail_page"] = _last_arguments("audit_trail_page")
+        for relation in self.VALUES:
+            self.COLUMNS[relation] = _last_arguments(relation[4:])
 
     def get(self, relation, params=None):
-        if relation != "rpc/audit_trail_page":
+        if relation not in self.VALUES:
             return super().get(relation, params)
         self.calls.append((relation, dict(params or {})))
         for name in params or {}:
             if name not in self.COLUMNS[relation]:
                 self._refuse(relation, name)
-        return {"events": [{"id": 1, "recorded_at": "2026-12-08T08:00:00Z", "action": "UPDATE",
-                            "entity_type": "devices", "entity_id": DEVICE, "changed_by": PERSON}],
-                "total_matching": 1, "next_cursor": None}
+        return self.VALUES[relation]
 
 
 class EveryReadNamesRealColumns(unittest.TestCase):
@@ -379,10 +398,13 @@ class EveryReadNamesRealColumns(unittest.TestCase):
             with self.subTest(tool=name):
                 result = T.call(name, arguments, self.reader, T.Links(DASHBOARD))
                 self.assertFalse(result.is_error, result.structured)
+        self.reader.pg.VALUES = dict(SchemaPostgrest.VALUES, **{"rpc/audit_trail_page": [
+            {"events": [], "total_matching": 0, "next_cursor": None}]})
+        self.assertFalse(T.call("what_changed", {}, self.reader, T.Links(DASHBOARD)).is_error)
         read = {relation for relation, _ in self.reader.pg.calls}
         for relation in ("platform_alerts_active", "devices", "concept_definitions", "metric_semantic_id_crosswalk",
                          "rpc/audit_trail_page", "rpc/display_names_for", "telemetry_horizons",
-                         "rpc/cold_storage_rows", "rpc/telemetry_coverage"):
+                         "rpc/cold_storage_rows", "rpc/telemetry_coverage", "rpc/has_authority"):
             self.assertIn(relation, read)
 
     def test_a_relation_the_caller_is_refused_reads_as_none(self):
