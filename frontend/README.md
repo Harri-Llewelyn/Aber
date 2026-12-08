@@ -506,7 +506,8 @@ window and is not needed any more.
 
 **A dialog keeps a margin from the window's edge** at every width: the page's `--gutter`, the same
 on both sides. A step wider than the window narrows to the window less that margin, so at 600 wide
-the `wide` step is 576px. `full` sets its own margin.
+the `wide` step is 576px. `window` is that width at every window size, with no maximum: 1896px at
+1920 wide. `full` sets its own margin.
 
 **A table in the body keeps its header row in view** while its rows scroll, with its sort buttons.
 `.modal-body thead tr` is sticky at the top of the body, so every dialog with a table gets it: the
@@ -582,8 +583,11 @@ draft and of a read-only version, so a person meets one form. Drift check 592 ho
 `Modal`'s `size` is a step of one scale in `App.css`, named by what earns it: `sm` 400px for a
 question with no field, the default 480px for stacked form fields, `md` 560px for a form with a list
 in it, `lg` 640px for content rather than input, `xl` 720px for two columns of fields, and `wide`
-900px for a table. `full` is the window, for a viewer. A form is never `sm`. A dialog with steps
-keeps its widest step from first to last, so one that ends by showing a secret is `lg` throughout.
+900px for a table. `window` is the window less the gutter, with no maximum and as tall as its
+content, for a table whose columns need the room: the Delivery Log, Recent Firings, Try Against
+History, a device's Configuration Parameters and a drawer's table expanded. `full` is the window,
+for a viewer. A form is never `sm`. A dialog with steps keeps its widest step from first to last,
+so one that ends by showing a secret is `lg` throughout.
 Sibling dialogs share a step: an asset's create and edit forms are all `md`, both Add Metric dialogs
 are `xl`, and the dialogs that build a schema and show a version are `wide`. Drift check 530 holds the
 families, and fails when one's members disagree or an `sm` dialog holds a field. Every step uses
@@ -893,6 +897,26 @@ its drawer ([A device's 3D model opens on request](#a-devices-3d-model-opens-on-
   page's legend is repeated in the dialog's header. The dialog is rendered outside the grid and the
   cards, whose click and `--pin-size` are not its own. The Areas and Cells dialogs draw the
   preview's marks (`previewPins` in `AreaPlanPreview.jsx`) at full size.
+
+### A drawer's table opens expanded
+
+A drawer is at most 560px, so a table in it wraps a long value over many lines. Two have the same
+Expand button as a plan, with the hover text **Expand table** (`ExpandButton`'s `tip`): the Audit
+Trail's change (**Changed properties**, **Initial properties** and the rest, `EventDiff`) and the
+Approvals drawer's (**What would change**, **What changed**, **What was proposed**, `ProposalDiff`).
+
+- **It opens the same table** in `Modal` at size `window`, the window less the page's gutter. The
+  drawer's element (`EventDiff`) or component (`DiffTable`) is drawn again, never a copy. The dialog
+  is a viewer: its title is the section's heading in Title Case, the record is its `subject`, its
+  icon is the button's, and it has Close and closes on the backdrop.
+- **The button ends the section's heading row** (`.expand-heading-row`, `corner={false}`), not the
+  table's corner. A table's corner is its last column's heading, and in a 320px drawer that heading
+  fills its third of the table. The accessible name says which table: "Expand table: Changed
+  properties". It is drawn only while there is a table.
+- **The two tables read alike.** The Approvals table (`.proposal-diff-table`) takes the Audit Trail's
+  grid: equal thirds, or the field 130px beside one value, its padding, dividers and 12px rows, the
+  field name muted, and a long value wrapping anywhere. Its values are names and pictures rather than stored
+  text, so they are not mono, and Now is not struck through, since it is still true.
 
 ### A device's 3D model opens on request
 
@@ -3128,7 +3152,7 @@ format is `docs/automations.md`'s, and the page's help is `help/pages/automation
   back to the edits as they were. While an edit is unsaved, a reload or a closed tab asks the browser's own
   question (`beforeunload`). The Derived tab's editor asks the same, of what was typed into it.
 - **Try Against History** sits beside Save in Edit YAML and opens `TryAgainstHistoryModal` over it, a
-  `wide` viewer with no act of its own. It parses the editor's text, saved or not, and calls
+  `window` viewer with no act of its own. It parses the editor's text, saved or not, and calls
   `backtest_automation()` (`0364`) over the last 7 days, or the last 24 hours or 30 days from a `SegmentedControl` of the time control's rolling
   ranges (`utils/automationBacktest.js`): `TimeWindowControl`'s popover is drawn in `<body>`, which an open
   dialog makes inert. It says how often the draft would have fired, what only some results have (short
@@ -3141,7 +3165,7 @@ format is `docs/automations.md`'s, and the page's help is `help/pages/automation
   What only a backtest cannot try (`cannot_try`: a condition, a window too long for its devices) is
   listed with its lines and marks nothing: the automation is not at fault. History's chart is not drawn: it has no threshold
   line, and a draft watches many devices. Writers alone press it, as the database's check is the save's.
-- **Recent Firings** is `modals/RecentFiringsModal.jsx`, a `wide` viewer: the newest 20 times the
+- **Recent Firings** is `modals/RecentFiringsModal.jsx`, a `window` viewer: the newest 20 times the
   automation raised an alert, from the list's read, each with its device, metric, severity, whether it is
   firing still and how long it fired, and the labels and values it kept. Each column but those two sorts
   in the dialog (`useLocalSortableRows`), every row is one line (the severity on a `.badge-line`), and
@@ -3639,7 +3663,7 @@ The charts are History's alone so far, under [Used by one page](#used-by-one-pag
 | `AccountAvatar` | The account's round mark: its picture, initials or icon | Someone named in a list: `PersonName` |
 | `AreaPlan` | An area's plan, with an `AreaPlanPin` for each pin | |
 | `AreaPlanPreview` | A plan in a drawer, read-only, with Expand | |
-| `ExpandButton` | The corner button that opens a plan window-sized | |
+| `ExpandButton` | The button that opens a plan, or a drawer's table, window-sized | |
 | `Icons` | Every icon, each with what it stands for | |
 | `PlanViewer` | A plan window-sized, to zoom and move | |
 
@@ -4380,8 +4404,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`),
     a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`),
     and so is a badge alone in a cell, a type, a state or a severity: its border makes it about a
-    pixel taller than the text. The Automations page's firing counts and the Built-in alerts'
-    severities and states are not on one yet.
+    pixel taller than the text.
     The Devices tables' Status is such a line of badges, a firing alert first, then the state and the
     findings (Gateways' status line puts its alert first too): at a 342px card a state, an alert and both findings are wider than the room the name
     leaves, and the line has room for one badge and "and N more", which opens the device's drawer. A row's button (End, Revoke, Delete) takes no more height than a line of

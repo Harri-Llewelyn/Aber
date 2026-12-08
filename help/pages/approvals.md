@@ -12,6 +12,7 @@ A machine identity can propose too, if an Administrator gave it that permission.
 - **What would change**, while it is open: each field, its value **Now** and the value **Proposed**. A field already at the proposed value is marked **unchanged**.
 - **What changed**, once applied: each field **Before** and **After**. Before comes from the Audit Trail row the approval wrote, because the entity now holds After. If you may not read that row, only After is shown, with a note saying so.
 - **What was proposed**, once rejected, withdrawn or expired: the **Proposed** values alone. Nothing was changed, and today's value may have moved on since.
+- **Expand table**, at the end of the table's heading, opens the same table as wide as the window. A long value then takes fewer lines. **Close**, Esc or a click outside it closes it.
 - A subject that no longer exists is marked **MISSING**. Approving it fails, rather than recreating anything.
 - **Approve** makes the change there and then, in one transaction, as you. **Reject** refuses it, and needs a reason. **Withdraw** takes back your own proposal, and only the person who filed it can use it.
 - **Add to this proposal** takes you to the entity's page with your open proposal loaded into its dialog. You can then add to it rather than filing a second one.

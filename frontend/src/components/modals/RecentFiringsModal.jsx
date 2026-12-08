@@ -55,7 +55,7 @@ export function RecentFiringsModal({
       title="Recent Firings"
       subject={subject}
       icon={<IconClipboardList size={18} />}
-      size="wide"
+      size="window"
       lead={lead}
       onClose={onClose}
       dismiss="Close"

@@ -104,7 +104,7 @@ export function TryAgainstHistoryModal({ text, subject = null, onChecked, onClos
       title="Try Against History"
       subject={subject}
       icon={<IconChartLine size={18} />}
-      size="wide"
+      size="window"
       lead="Judges what the editor holds at every minute of the window, as the evaluator would have. Nothing is saved, and nothing is sent."
       error={phase === 'failed' ? error : null}
       onClose={onClose}

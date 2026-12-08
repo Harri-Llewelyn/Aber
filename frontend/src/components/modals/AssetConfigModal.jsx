@@ -108,13 +108,13 @@ export function AssetConfigModal({ asset, schemas, onClose }) {
   }
 
   return (
-    /* Wide: a five-column table, and a narrower one clips the middle of a Sparkplug path, the part
-       that distinguishes `Axes/X/...` from `Axes/Y/...`. */
+    /* The window's width: a five-column table whose metric names and values wrap, and the room keeps
+       a Sparkplug path on one line, with the middle that tells `Axes/X/...` from `Axes/Y/...`. */
     <Modal
       title="Device Configuration Parameters"
       subject={asset.asset_name || asset.asset_id}
       icon={<IconFileText size={18} />}
-      size="wide"
+      size="window"
       onClose={onClose}
       dismiss="Close"
     >

@@ -37,6 +37,7 @@ The same events can be read as a list instead, one row each, in time order. [The
   - A filter in the link that leaves the event out is cleared.
   - A link to an event that does not exist, or that you may not read, opens the drawer to say so.
 - **Property** and **Previous** in the drawer show the field that changed and the value it held before. Together they answer "when did this become wrong?".
+- **Expand table**, at the end of the table's heading, opens the same table as wide as the window. A long value then takes fewer lines. **Close**, Esc or a click outside it closes it.
 - **Same transaction** lists the other rows written by the same act. **Show whole transaction** loads all of them, by searching for the transaction ID. The section appears only when the act wrote something else, or may have. When Aber cannot count the act's rows, the section says so.
 - **The step buttons** run across the drawer's full width, under its title. **Previous** and **Next** are on the first row, and **Previous Entity** and **Next Entity** under them.
 - **User ID** names the person who made the change, and **Machine identity** names the machine. An Administrator can select the name to open that person or machine on the **Access Control** page. Select the ID beside the name to copy it.
