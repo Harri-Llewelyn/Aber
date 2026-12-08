@@ -18,7 +18,7 @@ Requires a migrated Supabase database (54322 by default; `npm run test:db` start
 The db lane has no historian, so local tables stand in for the foreign telemetry, telemetry_latest,
 telemetry_1h and telemetry_state_1h inside the transaction, as the stopped_reporting suite does. With
 ABER_TEST_HISTORIAN set to host:port:password of a historian built as the chart builds one, a class
-reads a real one too. Every test rolls back.
+raises and resolves an alert through a real one too. Every test rolls back.
 
 What is held here:
 
@@ -531,7 +531,7 @@ class TryingIt(FrozenBase):
 
 @unittest.skipUnless(HISTORIAN, "ABER_TEST_HISTORIAN names no historian")
 class ARealHistorian(FrozenBase):
-    """The read against TimescaleDB's own tables: the newest readings, the hourly rollup and the raw readings."""
+    """An alert fires and resolves through TimescaleDB's own tables: the newest readings, the hourly rollup and the raw readings."""
 
     def stand_in(self):
         host, port, password = HISTORIAN.split(":", 2)
@@ -544,7 +544,7 @@ class ARealHistorian(FrozenBase):
         for device in self.sparkplug.values():
             self.cur.execute("INSERT INTO timescale.test_assets (asset_id, asset_name) VALUES (%s, 'Test_0380');", (device,))
 
-    def test_the_historian_answers_the_read(self):
+    def test_an_alert_fires_and_resolves_through_the_historian(self):
         # The runs are two hours on, so the newest hour the interval takes is the next one, which no
         # refresh of any rollup has reached: their real-time parts hold what this transaction writes. The
         # setpoint restated every two minutes through it; the load read 1 and 2 early in it, then 7. Then
@@ -559,22 +559,24 @@ class ARealHistorian(FrozenBase):
                          "                  (%s - interval '10 minutes', %s, %s, 7);",
                          (a, SETPOINT, hour, hour, hour, a, LOAD, hour, a, LOAD, hour, a, LOAD))
         self.applied(automation(triggers=[frozen(DEV_A, LOAD, 5)]))
+        t, = self.trigger_ids()
         self.owner()
-        self.cur.execute("SELECT count(*) FROM public.automation_readings(%s) WHERE entity_id = %s;", (hour, DEV_A))
-        self.assertEqual(self.cur.fetchone()[0], 1)
+        self.cur.execute("SELECT public.evaluate_automations(%s);", (hour,))
         self.assertEqual(self.series(), (7.0, hour - timedelta(minutes=10), hour - timedelta(minutes=10), True))
+        self.assertEqual(self.alerts(t), [])
         self.cur.execute("INSERT INTO timescale.telemetry (time, asset_id, metric_name, val_double)"
                          " VALUES (%s + interval '1 minute', %s, %s, 7), (%s + interval '3 minutes', %s, %s, 7);",
                          (hour, a, LOAD, hour, a, LOAD))
-        self.cur.execute("SELECT value, breached, judged FROM public.automation_readings(%s + interval '5 minutes')"
-                         " WHERE entity_id = %s;", (hour, DEV_A))
-        self.assertEqual(self.cur.fetchall(), [(780.0, True, {"intervals": 5, "every": 120, "held": 7})])
+        self.cur.execute("SELECT public.evaluate_automations(%s + interval '5 minutes');", (hour,))
         self.assertEqual(self.series(), (7.0, hour - timedelta(minutes=10), hour + timedelta(minutes=3), True))
+        (status, summary, values), = self.alerts(t)
+        self.assertEqual(status, "firing")
+        self.assertEqual(summary, f"{NAMES[DEV_A]}: {LOAD} has read 7 for 13m, more than 5 intervals of 2m")
+        self.assertEqual(values, {"held_seconds": 780, "value": 7, "every_seconds": 120, "intervals": 5})
         self.cur.execute("INSERT INTO timescale.telemetry (time, asset_id, metric_name, val_double)"
                          " VALUES (%s + interval '7 minutes', %s, %s, 8);", (hour, a, LOAD))
-        self.cur.execute("SELECT value, breached FROM public.automation_readings(%s + interval '10 minutes')"
-                         " WHERE entity_id = %s;", (hour, DEV_A))
-        self.assertEqual(self.cur.fetchall(), [(0.0, False)])
+        self.cur.execute("SELECT public.evaluate_automations(%s + interval '10 minutes');", (hour,))
+        self.assertEqual([r[0] for r in self.alerts(t)], ["resolved"])
 
 
 if __name__ == "__main__":
