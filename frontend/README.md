@@ -4462,7 +4462,9 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     list. Settings' and Profile's settings tables are forms, a field and what it does a row, and stack
     below 1000px. An automation's recent firings, once a table on its own page, are a dialog's rows of
     one line each since its drawer replaced the page (#1727). A machine identity's tokens, in its
-    drawer, were one line each already.
+    drawer, are a list: one line each, and every row one height whatever its state (#1893). Revoke
+    reaches further into the padding than a list's button, since the drawer's text is 12px, and
+    Revoked or Expired stands on a `.badge-line`.
   - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below, and each table
     outside the list pages to the table above: its header and every cell of a column carry the same
     step, and the steps are App.css's. `tableRowsAreOneHeight.test.jsx` holds each one's name cell to

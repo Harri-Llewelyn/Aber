@@ -119,7 +119,7 @@ function IdentityTokens({ rows: listed, now, justRevoked, onRevoke }) {
                       : used.text}
                 </td>
                 <td className="row-actions">
-                  {state.label ? <Badge size="sm" tone={state.tone}>{state.label}</Badge>
+                  {state.label ? <div className="badge-line"><Badge size="sm" tone={state.tone}>{state.label}</Badge></div>
                     // revoke_service_token() takes a jti, so a row recorded without one cannot be revoked.
                     : !t.jti ? <Hinted text={NO_VALUE} hint="Recorded with no token ID, so it cannot be revoked here." />
                       : (

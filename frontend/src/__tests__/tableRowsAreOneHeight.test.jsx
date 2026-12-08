@@ -4,6 +4,8 @@ import path from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HistoryTab } from '../components/tabs/HistoryTab'
+import { MachineIdentityDrawer } from '../components/tabs/MachineIdentityDrawer'
+import { describePrincipal, tokenStatus } from '../utils/serviceIdentities'
 import { LED_BY_A_TIME, NAMED_BY, PAGES, primeListReads, readmeRows, tableOf } from '../test/listTables'
 import { outsideRows, outsideTableOf, primeOutsideReads } from './tablesOutsideTheLists'
 
@@ -215,6 +217,54 @@ describe('a badge in a row', () => {
     it.each(outsideRows(README).map(r => [r.key]))('%s stands on a line a line of text high', async (key) => {
       expectBadgesOnALine(await outsideTableOf(key), key)
     })
+  })
+})
+
+/**
+ * A machine identity's tokens, in its drawer: State is Revoke, a badge (Revoked, Expired) or a dash,
+ * and each row is a line of text high whichever it is. Revoke reaches into the cell's padding, so the
+ * button is held to the cells' line by the stylesheet's own numbers.
+ */
+describe('a machine identity\'s tokens', () => {
+  const NOW = Date.parse('2026-12-08T12:00:00Z')
+  const DAY = 86400000
+  const PID = 'b0000000-0000-4000-8000-000000000009'
+  const identity = { principal_id: PID, name: 'Line 4 OEE report', permissions: ['telemetry:read'], can_sign_in: false }
+  const mint = (jti, issuedDaysAgo, expiresInDays) => ({
+    jti, principal_id: PID, issued_at: new Date(NOW - issuedDaysAgo * DAY).toISOString(),
+    expires_at: new Date(NOW + expiresInDays * DAY).toISOString(), lastUsedAt: null,
+  })
+  const status = tokenStatus([mint('live', 10, 20), mint('revoked', 12, 18), mint(null, 14, 16), mint('expired', 40, -5)], NOW, new Set(['revoked']))
+
+  it('puts Revoke, a badge or a dash in State, each badge on a line a line of text high', () => {
+    window.history.replaceState(null, '', '/access-control/identities?expired=1')
+    render(<MachineIdentityDrawer identity={identity} meta={describePrincipal(PID, identity)} status={status} revocation={null} now={NOW} onClose={() => {}} />)
+    const table = document.querySelector('.identity-tokens-table table')
+    const states = bodyRows(table).map(tr => tr.lastElementChild)
+    expect(states.map(td => (td.querySelector('button') ? 'Revoke' : td.textContent.trim()))).toEqual(['Revoke', 'REVOKED', '—', 'EXPIRED'])
+    for (const td of states) expect(td).toHaveClass('row-actions')
+    expectBadgesOnALine(table, 'A machine identity\'s tokens')
+  })
+
+  it('keeps each cell to one line and holds Revoke to the line, so no state makes its row taller', () => {
+    const rule = (selector) => {
+      const at = APP_CSS.indexOf(`\n${selector} {`)
+      expect(at, selector).toBeGreaterThanOrEqual(0)
+      return APP_CSS.slice(at, APP_CSS.indexOf('}', at))
+    }
+    const px = (block, property) => parseFloat(block.slice(block.indexOf(`${property}: `) + property.length + 2))
+    expect(rule('.identity-tokens-table td')).toContain('font-size: 12px;')
+    expect(APP_CSS).toContain('\n.identity-tokens-table td { white-space: nowrap; }')
+    expect(rule('.identity-tokens-table td.row-actions > .badge-line')).toContain('justify-content: end;')
+
+    // A line of the cells' text, and the button's height less what it reaches into the padding.
+    const line = 12 * Number(rule('html, body, #root').match(/line-height: ([\d.]+);/)[1])
+    const btn = rule('.btn')
+    const small = rule('.btn-sm')
+    const button = px(small, 'font-size') * Number(btn.match(/line-height: ([\d.]+);/)[1])
+      + 2 * Number(small.match(/padding: (\d+)px/)[1]) + 2 * Number(btn.match(/border: (\d+)px/)[1])
+    const reach = px(rule('.identity-tokens-table td.row-actions .btn-sm'), 'margin-block')
+    expect(button + 2 * reach).toBeLessThanOrEqual(line)
   })
 })
 

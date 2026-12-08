@@ -8329,8 +8329,12 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .identity-tokens-detail { margin: 2px 0 6px; font-size: 12px; color: var(--text-muted); }
 /* Show expired, the section's one button, between what the list says and the list it adds to. */
 .identity-tokens-toggle { margin: 6px 0 8px; }
-/* As tall as Revoke, so a row with a badge or a dash in its place is no shorter. */
-.identity-tokens-table td { white-space: nowrap; height: 46px; }
+/* A token's row is a line of text high, whatever its state. Revoke reaches into the cell's padding,
+   as a list's row button does, and further: the cells' text is 12px, a line 19px high where a list's
+   is 22px. Revoked or Expired stands on a `.badge-line`, and ends where Revoke does. */
+.identity-tokens-table td { white-space: nowrap; }
+.identity-tokens-table td.row-actions .btn-sm { margin-block: -6px; }
+.identity-tokens-table td.row-actions > .badge-line { justify-content: end; }
 /* The last header's sort arrow stays inside its label, so it ends where Revoke does. */
 .identity-tokens-table th:last-child .sort-header { margin-right: 0; }
 
