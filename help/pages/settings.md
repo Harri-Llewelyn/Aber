@@ -114,8 +114,9 @@ it was about and what became of it:
   redirect, a host that is not allowed, or a mail relay that refused it. It never shows an address.
 
 An event sent to a subscription has the event **Event**, the subscription's name under **Channel**,
-and what happened under **About**, such as *Device archived · Press 4*. A role that cannot read the
-Audit Trail, such as an Operator, does not see these rows. An event and its rows are kept 30 days.
+and what happened under **About**, such as *Device archived · Press 4*. Select it to open that
+device, gateway or schema. A role that cannot read the Audit Trail, such as an Operator, does not see
+these rows. An event and its rows are kept 30 days.
 
 **The button warns** while any of the newest 50 failed. It turns amber, with a triangle and the
 number failed, such as **Delivery Log (2)**. Point at it to read how many in words.

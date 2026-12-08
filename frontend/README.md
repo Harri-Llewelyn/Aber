@@ -1561,7 +1561,9 @@ Settings is; anyone else is told whose it is. Its last button, **Delivery Log**,
   subscription. The panel makes both writes and the toast, as it does for the webhook's remove.
 - **An event's row in the delivery log** has Event `Event`, its subscription's name as its Channel
   (or *A removed subscription*), and the event and its subject's name in About, a column named for
-  a row about an alert, a test or an event alike.
+  a row about an alert, a test or an event alike. About links to the record as the event left it, as
+  the dispatcher's `eventPath()` does: a held device on the Quarantine tab, an archived one under
+  Archived, and nothing for a deletion.
 
 ### Why a reload waits for the auth server
 

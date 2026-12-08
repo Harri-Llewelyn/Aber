@@ -6,8 +6,10 @@ import { Callout } from '../common/Callout'
 import { IconClipboardList } from '../common/Icons'
 import { Modal } from '../common/Modal'
 import { OverflowText } from '../common/OverflowText'
+import { RouteLink } from '../common/RouteLink'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
+import { deviceUrl, gatewayUrl, heldDeviceUrl, schemaUrl } from '../../routes'
 import { formatDateTime } from '../../utils/format'
 import { severityRank } from '../../utils/tableSort'
 import {
@@ -19,6 +21,21 @@ const LOG_POLL_MS = 30_000
 
 const eventLabel = (row) => EVENT_LABELS[row.event] || row.event
 const channelLabel = deliveryChannel
+
+/**
+ * Where the record an event is about is shown, as the event left it: a device held, on the
+ * Quarantine tab; one archived, under the Archived filter. None for a deletion, or another row.
+ */
+function eventRecordUrl(row) {
+  const event = row.event === 'event' ? row.event_outbox : null
+  if (!event || event.type.endsWith('.deleted')) return null
+  if (event.type === 'device.quarantined') return heldDeviceUrl(event.entity_id)
+  const archived = event.type.endsWith('.archived')
+  if (event.entity_type === 'devices') return deviceUrl(event.entity_id, archived)
+  if (event.entity_type === 'gateways') return gatewayUrl(event.entity_id, archived)
+  if (event.entity_type === 'schemas') return schemaUrl(event.entity_id)
+  return null
+}
 
 /** Outcome sorts by severity, as a status column does: Failed first, then Retrying. */
 const SORT_COLUMNS = {
@@ -77,6 +94,7 @@ export function DeliveryLogModal({ rows, error, foundId = '', onRead, onClose })
               {sorted.map(row => {
                 const outcome = deliveryOutcome(row)
                 const subject = deliverySubject(row)
+                const recordUrl = eventRecordUrl(row)
                 const isFound = row.id === foundId
                 return (
                   <tr
@@ -93,9 +111,15 @@ export function DeliveryLogModal({ rows, error, foundId = '', onRead, onClose })
                       </Tooltip>
                     </td>
                     <td>
-                      <Tooltip text={subject} describe={false}>
-                        <span className="notification-log-cut"><OverflowText>{subject}</OverflowText></span>
-                      </Tooltip>
+                      {recordUrl ? (
+                        <RouteLink to={recordUrl} className="count-link notification-log-cut" title={subject}>
+                          <OverflowText>{subject}</OverflowText>
+                        </RouteLink>
+                      ) : (
+                        <Tooltip text={subject} describe={false}>
+                          <span className="notification-log-cut"><OverflowText>{subject}</OverflowText></span>
+                        </Tooltip>
+                      )}
                       <OverflowText className="notification-log-kind">{eventLabel(row)} · {channelLabel(row)}</OverflowText>
                     </td>
                     <td><Badge tone={outcome.tone} size="sm" title={outcome.detail}>{outcome.label}</Badge></td>

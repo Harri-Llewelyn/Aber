@@ -227,9 +227,24 @@ describe('the delivery log', () => {
     const cell = (i) => rows.map(r => within(r).getAllByRole('cell')[i].textContent)
     expect(cell(1)).toEqual(['Event', 'Event', 'Firing'])
     expect(cell(2)).toEqual(['ERP', 'A removed subscription', 'Webhook'])
-    expect(within(rows[0]).getAllByText('Device archived · Press 4').length).toBeGreaterThan(0)
-    expect(within(rows[1]).getAllByText('Gateway added · gw-1').length).toBeGreaterThan(0)
+    // What it was about is a link to the record, as the event left it, but for a deletion.
+    expect(within(rows[0]).getByRole('link', { name: 'Device archived · Press 4' }))
+      .toHaveAttribute('href', '/devices?search=dev-1&lifecycle=archived')
+    expect(within(rows[1]).getByRole('link', { name: 'Gateway added · gw-1' })).toHaveAttribute('href', '/gateways?search=gw-1')
+    expect(within(rows[2]).queryByRole('link')).toBeNull()
     expect(cell(4)).toEqual(['Sent', 'Not sent', 'Sent'])
+  })
+})
+
+describe('a deleted record', () => {
+  it('is named in the log, with no link', async () => {
+    api.notificationDeliveries.mockResolvedValue([{ ...LOG[0], id: 'd-9',
+      event_outbox: { type: 'device.deleted', entity_type: 'devices', entity_id: 'dev-1', subject_name: 'Press 4' } }])
+    await show()
+    fireEvent.click(within(toolbar()).getByRole('button', { name: /^Delivery Log/ }))
+    const table = await within(screen.getByRole('dialog', { name: 'Delivery Log' })).findByRole('table')
+    expect(within(table).getAllByText('Device deleted · Press 4').length).toBeGreaterThan(0)
+    expect(within(table).queryByRole('link')).toBeNull()
   })
 })
 
