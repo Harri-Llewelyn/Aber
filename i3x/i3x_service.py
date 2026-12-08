@@ -64,6 +64,8 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import address_space as A  # noqa: E402
+import assistant_tools as T  # noqa: E402
+import mcp_endpoint as M  # noqa: E402
 from subscriptions import MIB, SubscriptionError, SubscriptionRegistry  # noqa: E402
 
 logging.basicConfig(
@@ -366,9 +368,11 @@ def _read_address_space(pg: PostgrestClient) -> dict:
     areas = _read_relation(
         pg, "areas", {"select": "id,name,description", "is_archived": live, "order": "name"}
     )
-    # The root's displayName. Not a sensitive setting, so every authenticated caller may read it.
+    # The root's displayName. Not a sensitive setting, so every signed-in person may read it; a
+    # token refused it (an outside app's) names the root by its fallback.
     settings = _read_relation(
-        pg, "system_settings", {"select": "key,value", "key": "eq." + A.SITE_NAME_SETTING}
+        pg, "system_settings", {"select": "key,value", "key": "eq." + A.SITE_NAME_SETTING},
+        denied_is_empty=True,
     )
     gateways = _read_relation(
         pg,
@@ -1857,13 +1861,73 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- dispatch ----------------------------------------------------------------------------
     def do_GET(self):
-        self._dispatch("GET")
+        if not self._mcp("GET"):
+            self._dispatch("GET")
 
     def do_POST(self):
-        self._dispatch("POST")
+        if not self._mcp("POST"):
+            self._dispatch("POST")
 
     def do_PUT(self):
-        self._dispatch("PUT")
+        if not self._mcp("PUT"):
+            self._dispatch("PUT")
+
+    def do_DELETE(self):
+        # The MCP endpoint's 405; anywhere else, the 501 the server answered before it had a DELETE.
+        if not self._mcp("DELETE"):
+            self.send_error(501, "Unsupported method ('DELETE')")
+
+    def _mcp(self, method: str) -> bool:
+        """
+        The MCP endpoint and its metadata, or False for any other path. Answered 404 unless the
+        endpoint is switched on (`I3X_MCP_ENABLED`).
+        """
+        path = self.path.split("?", 1)[0]
+        if path not in MCP_PATHS:
+            return False
+        self._read_body()
+        host = self.headers.get("Host")
+        if not MCP.enabled:
+            reply = M.Reply(404, {"error": "This server's MCP endpoint is switched off."})
+        elif method == "OPTIONS":
+            self.send_response(204)
+            if self._allowed_origin():
+                self.send_header("Access-Control-Allow-Methods", "POST" if path == M.PATH else "GET")
+                self.send_header("Access-Control-Allow-Headers", MCP_ALLOW_HEADERS)
+                self.send_header("Access-Control-Max-Age", str(CORS_MAX_AGE_SECONDS))
+            self.end_headers()
+            return True
+        elif path != M.PATH:
+            reply = (M.Reply(200, M.protected_resource_metadata(MCP, host)) if method == "GET"
+                     else M.Reply(405, {"error": "The metadata is read with GET."}, {"Allow": "GET"}))
+        elif not M.allowed_origin(self.headers.get("Origin"), CORS_ORIGINS):
+            reply = M.origin_refusal()
+        elif method != "POST":
+            reply = M.method_not_allowed()
+        else:
+            try:
+                reply = M.handle_post(M.Exchange(
+                    config=MCP, headers={k.lower(): v for k, v in self.headers.items()},
+                    body=self._raw_body, authenticate=_mcp_authenticate, reader_for=ToolReader,
+                    links=T.Links(DASHBOARD_URL), limits=MCP_LIMITS, host=host))
+            except Problem as exc:
+                reply = M.Reply(exc.status, {"error": exc.detail})
+            except Exception:  # noqa: BLE001
+                logger.exception("unhandled error on the MCP endpoint")
+                reply = M.Reply(500, {"error": "The MCP endpoint failed on this request."})
+        raw = b"" if reply.body is None else json.dumps(reply.body, default=str).encode("utf-8")
+        self.send_response(reply.status)
+        for key, value in reply.headers.items():
+            self.send_header(key, value)
+        if self._allowed_origin():
+            self.send_header("Access-Control-Expose-Headers", "WWW-Authenticate")
+        if raw:
+            self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        if raw:
+            self.wfile.write(raw)
+        return True
 
     def do_OPTIONS(self):
         """
@@ -1871,6 +1935,8 @@ class Handler(BaseHTTPRequestHandler):
         it with no credentials. An unknown path is the real request's 404, which then reaches the
         client.
         """
+        if self._mcp("OPTIONS"):
+            return
         self._read_body()
         if self._v1_path() is None:
             return
@@ -3245,6 +3311,119 @@ ROUTES = {
     "POST /subscriptions/sync": h_sub_sync,
     "POST /subscriptions/stream": h_sub_stream,
 }
+
+
+# =================================================================================================
+# The assistant's tools and the MCP endpoint (README.md -> "MCP")
+# =================================================================================================
+# The dashboard's address, for the link each object in a tool's answer carries. Blank: no links.
+DASHBOARD_URL = os.getenv("I3X_DASHBOARD_URL", "").strip()
+MCP = M.config_from(os.environ)
+MCP_LIMITS = M.RateLimit(MCP.calls_per_minute)
+MCP_PATHS = frozenset((M.PATH,) + M.METADATA_PATHS)
+MCP_ALLOW_HEADERS = "Authorization, Content-Type, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name"
+
+
+class ToolReader:
+    """
+    What `assistant_tools` reads, as ONE caller: the address space with its live values, a series'
+    history, and any relation, each through PostgREST with the caller's own token. It is the tools'
+    only way to the data, so the value cache is reached only for devices the caller's reads returned,
+    as the i3X routes reach it. One per call: the space it reads is the caller's alone.
+    """
+
+    def __init__(self, bearer: str):
+        self.pg = PostgrestClient(bearer)
+        self._space: Optional[dict] = None
+        self._objects: Optional[dict] = None
+
+    def _guard(self, read, *args):
+        try:
+            return read(*args)
+        except SubscriptionError as exc:
+            raise T.ReadFailed(exc.detail) from exc
+        except requests.RequestException as exc:
+            raise T.ReadFailed("the data layer could not be reached") from exc
+
+    def space(self) -> dict:
+        if self._space is None:
+            space = self._guard(_load_address_space, self.pg)
+            self._objects = _build_objects(space)
+            self._space = space
+        return self._space
+
+    def read(self, relation: str, params: dict) -> Optional[List[dict]]:
+        """The rows, or None when the caller may not read the relation."""
+        try:
+            return self.pg.get(relation, params)
+        except SubscriptionError as exc:
+            if exc.status in (401, 403):
+                return None
+            raise T.ReadFailed(f"reading {relation}: {exc.detail}") from exc
+        except requests.RequestException as exc:
+            raise T.ReadFailed("the data layer could not be reached") from exc
+
+    def gateway_status(self, row: dict) -> str:
+        return A.gateway_live_status(_effective_gateway(row))
+
+    def device_status(self, row: dict) -> Optional[str]:
+        status = _effective_device(row, self.space().get("_read_at", 0.0)).get("status")
+        return status.upper() if isinstance(status, str) else None
+
+    def device_source_down(self, row: dict) -> bool:
+        return A.source_is_down(*_live_rows(self.space(), row))
+
+    def modelled(self, schema_definition) -> set:
+        return _modelled_metrics(schema_definition)
+
+    def current_values(self, row: dict) -> Dict[str, dict]:
+        """Each metric a device states, by name: its value, quality, time and catalog unit."""
+        space, sid = self.space(), row["sparkplug_id"]
+        objects = self._objects
+        unfilled = self._guard(_fill_from_historian, self.pg, space, objects, {sid})
+        units = {r["name"]: r.get("units") for r in space.get("metric_catalog") or ()}
+        relationships = ((objects.get(sid) or {}).get("metadata") or {}).get("relationships") or {}
+        out = {}
+        for child in relationships.get("HasComponent", []):
+            if not child.startswith(sid + "/"):
+                continue
+            vqt = _current_value(objects, space, child, unfilled)
+            if vqt is not None:
+                name = child.partition("/")[2]
+                out[name] = dict(vqt, units=units.get(name))
+        return out
+
+    def history(self, row: dict, metric: str, start: datetime, end: datetime, limit: int) -> tuple:
+        """(values newest first, notes), as i3X's history reads one metric of one device."""
+        rows = min(limit, HISTORY_MAX_ROWS)
+        history = _History(self.pg, self.space(), start, end, rows, f"this call's limit of {rows}")
+        values, notes, bucketed = self._guard(history.series, row["sparkplug_id"] + "/" + metric)
+        return values, list(notes) + ([history.bucket_note()] if bucketed else [])
+
+    def names(self, user_ids) -> Dict[str, str]:
+        """Display names for the people the caller may already see; none when it may not ask."""
+        ids = sorted(i for i in user_ids if isinstance(i, str) and UUID_PATTERN.fullmatch(i))
+        if not ids:
+            return {}
+        try:
+            rows = self.read("rpc/display_names_for",
+                             {"select": "user_id,display_name", "p_ids": T.pg_array(ids)}) or []
+        except T.ReadFailed:
+            return {}
+        return {r["user_id"]: r["display_name"] for r in rows if r.get("display_name")}
+
+
+def _mcp_authenticate(bearer: str) -> Caller:
+    """A token meant for the endpoint, accepted as the i3X routes accept one; else M.Refused."""
+    why = M.token_refusal(_unverified_claims(bearer), MCP.client_ids)
+    if why:
+        raise M.Refused(why)
+    try:
+        return _authenticate(bearer)
+    except Problem as exc:
+        if exc.status == 401:
+            raise M.Refused(exc.detail) from exc
+        raise
 
 
 # =================================================================================================
