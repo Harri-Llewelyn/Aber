@@ -1374,8 +1374,8 @@ paths:
 
         - The asset lane holds `areas`, `cells`, `gateways`, `devices`, `device_nameplate`,
           `device_submodels`, `schemas`, `metric_catalog`, `metric_semantic_ids`, `site_vocabularies`,
-          `site_templates`, `change_proposals`, `automations`, `capture_jobs`, `captures`, `playback_jobs`,
-          `platform_alerts` and `telemetry`.
+          `site_templates`, `change_proposals`, `automations`, `automation_blueprints`, `capture_jobs`, `captures`,
+          `playback_jobs`, `platform_alerts` and `telemetry`.
         - The security lane holds `user_roles`, `service_principals`, `oauth_clients`,
           `broker_accounts`, `service_logs`, `notification_channels`, `system_settings`, `backup_jobs`
           and `backups`.
@@ -2878,7 +2878,9 @@ paths:
         `p_dry_run` true nothing is written either, so a preview and an apply are the same call. It
         never deletes: an automation the document leaves out is left alone. An automation is found
         by its `id`; a re-upload updates it. A threshold on a derived metric the device does not have is
-        refused, unless the automation watches it already. A change writes one `AUTOMATION_CREATED`,
+        refused, unless the automation watches it already. An automation made from a blueprint
+        (`use_blueprint`) is expanded first (`expand_automation_blueprints`, `0376`), and a refusal of its rows
+        is placed on the input or the blueprint it comes from. A change writes one `AUTOMATION_CREATED`,
         `AUTOMATION_CHANGED`, `AUTOMATION_ENABLED` or `AUTOMATION_DISABLED` row in the Audit Trail;
         an unchanged automation writes none.
 
@@ -2911,7 +2913,9 @@ paths:
       summary: Read the automations in the document's shape
       description: |
         The rows rendered back to the shape `apply_automations` takes (`0256`): `automations`, all of
-        them or the keys asked for, ordered by key; and `devices`, for each device they name its
+        them or the keys asked for, ordered by key, one made from a blueprint as its `use_blueprint`;
+        `expanded`, for each of those by its id, the triggers, conditions and actions it is made of
+        (`0376`); and `devices`, for each device they name its
         current `name` and `place`, for the page to write as a comment beside the id. Trigger rows
         archived with their device are left out. `apply_automations` of the `automations` list
         reports every one `unchanged`. Every signed-in role may call it.
@@ -2932,6 +2936,7 @@ paths:
                 type: object
                 properties:
                   automations: { type: array, items: { type: object } }
+                  expanded: { type: object, additionalProperties: { type: object }, description: 'For each automation made from a blueprint, by its id: `triggers`, `actions` and any `conditions`.' }
                   devices:
                     type: object
                     additionalProperties:
@@ -3146,6 +3151,141 @@ paths:
         '204': { description: Deleted. }
         '403': { description: 'Not a Shopfloor Manager or an Administrator, or the second factor is required (`42501`).' }
         '404': { description: 'No such automation.' }
+
+  /rest/v1/rpc/expand_automation_blueprints:
+    post:
+      tags: [Registry]
+      summary: Expand the automations made from a blueprint, writing nothing
+      description: |
+        A document of automations with each `use_blueprint` made the blueprint's triggers, conditions
+        and actions, each `{"!input": name}` given the value the automation gives or the input's default
+        (`0376`), as `apply_automations` expands it before it checks the rows. An automation with no
+        `use_blueprint` is handed on as it is. Each use says what is wrong with it (`reasons`: a blueprint
+        that is not there, an input it does not declare, a value its selector refuses, a required input
+        left out) and where each input was put (`paths`), so a refusal of the expanded rows can be placed
+        back on the input. The dashboard's Try Against History asks it before it backtests a use. A
+        Shopfloor Manager or an Administrator may call it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_doc]
+              properties:
+                p_doc: { type: array, items: { type: object }, description: 'The automations, as the JSON Schema describes them.' }
+      responses:
+        '200':
+          description: The document expanded, and each use.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  document: { type: array, items: { type: object } }
+                  uses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        index: { type: integer, description: 'The automation''s place in the document.' }
+                        blueprint: { type: string, nullable: true }
+                        input: { type: object, description: 'The values it gave, as they are kept.' }
+                        reasons: { type: array, items: { type: object } }
+                        paths: { type: array, items: { type: object, properties: { from: { type: string }, to: { type: string }, blueprint: { type: string } } } }
+        '403': { description: 'Not a Shopfloor Manager or an Administrator (`42501`).' }
+
+  /rest/v1/rpc/detach_automation_blueprint:
+    post:
+      tags: [Registry]
+      summary: Detach an automation from its blueprint
+      description: |
+        The automation keeps its triggers, conditions and actions as they are and drops its link to the
+        blueprint (`0376`): a change of the blueprint no longer reaches it, and its document writes its
+        rows in full. Writes one `AUTOMATION_CHANGED` row in the Audit Trail. A Shopfloor Manager or an
+        Administrator may call it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_key]
+              properties:
+                p_key: { type: string, description: 'The automation''s `id` in the file.' }
+      responses:
+        '204': { description: Detached. }
+        '400': { description: 'The automation is not made from a blueprint (`23514`).' }
+        '403': { description: 'Not a Shopfloor Manager or an Administrator, or the second factor is required (`42501`).' }
+        '404': { description: 'No such automation.' }
+
+  /rest/v1/rpc/apply_automation_blueprint:
+    post:
+      tags: [Registry]
+      summary: Check a blueprint file, and save it
+      description: |
+        A blueprint is one automation with named inputs where the machines differ (`0376`); its file
+        format is in
+        [`docs/automations.md`](https://github.com/Harri-Llewelyn/Aber/blob/main/docs/automations.md#blueprints).
+        The database checks the file: every `!input` names a declared input and every declared input
+        is used, each input's selector fits the field it is in, and no device is named. A file with the
+        id of a blueprint already here changes it, and every automation made from it is expanded again in
+        the same transaction, under one causation id; `uses` lists each with what the change does to it.
+        One the change would leave refused (a required input it does not give) refuses the change, each
+        reason naming the automation and placed where the blueprint says it. With `p_dry_run` true, or
+        any refusal, nothing is written. Writes one `AUTOMATION_BLUEPRINT_CREATED` or
+        `AUTOMATION_BLUEPRINT_CHANGED` row in the Audit Trail, and each automation it changes its own
+        `AUTOMATION_CHANGED`. A Shopfloor Manager or an Administrator may call it, and with the
+        second-factor switch on their session must have given its code.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_doc, p_dry_run]
+              properties:
+                p_doc: { type: object, description: 'The blueprint file: a `blueprint` header, `triggers`, `conditions` and `actions`, each input as `{"!input": name}`.' }
+                p_dry_run: { type: boolean, description: 'True to preview and write nothing; false to save.' }
+      responses:
+        '200':
+          description: One result, as `apply_automations` gives one, with the automations made from the blueprint.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - { $ref: '#/components/schemas/AutomationResult' }
+                    - type: object
+                      properties:
+                        uses: { type: array, items: { $ref: '#/components/schemas/AutomationResult' }, description: 'Each automation made from it, with its `alias`, as the change leaves it.' }
+        '400': { description: '`p_dry_run` missing (`22023`).' }
+        '403': { description: 'Not a Shopfloor Manager or an Administrator, or the second factor is required (`42501`).' }
+
+  /rest/v1/rpc/delete_automation_blueprint:
+    post:
+      tags: [Registry]
+      summary: Delete a blueprint
+      description: |
+        Deletes a blueprint no automation is made from (`0376`), and writes one
+        `AUTOMATION_BLUEPRINT_DELETED` row in the Audit Trail. While any automation is made from it the
+        call is refused, naming them: detach them, or delete them, first. A Shopfloor Manager or an
+        Administrator may call it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_key]
+              properties:
+                p_key: { type: string, description: 'The blueprint''s `id` in its file.' }
+      responses:
+        '204': { description: Deleted. }
+        '403': { description: 'Not a Shopfloor Manager or an Administrator, or the second factor is required (`42501`).' }
+        '404': { description: 'No such blueprint.' }
+        '409': { description: 'Automations are made from it (`23503`), named in the message.' }
 
   /rest/v1/rpc/automations_for_entity:
     post:
@@ -5441,6 +5581,27 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Automation' } }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/automation_blueprints:
+    get:
+      tags: [Registry]
+      summary: Read the blueprints
+      description: |
+        One row per blueprint (`0376`): an automation's triggers, conditions and actions with named
+        inputs, each `{"!input": name}`, where the machines differ, and each input's declaration in
+        `inputs`. An automation made from one names it in `blueprint_id`, which PostgREST embeds as
+        `automations(key, alias)`. Every signed-in role reads them. Nobody writes the table here: use
+        `/rest/v1/rpc/apply_automation_blueprint` and `/rest/v1/rpc/delete_automation_blueprint`.
+      parameters:
+        - { name: key, in: query, schema: { type: string }, description: 'e.g. `eq.bearing-hot`' }
+        - $ref: '#/components/parameters/Select'
+      responses:
+        '200':
+          description: Matching blueprints.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AutomationBlueprint' } }
         '401': { description: 'Not authenticated; `anon` is revoked.' }
 
   /rest/v1/automation_triggers:
@@ -9702,7 +9863,7 @@ components:
           enum: [areas, cells, gateways, devices, device_nameplate, device_submodels, schemas, metric_catalog,
                  metric_semantic_ids, site_vocabularies, site_templates, change_proposals, user_roles, service_principals,
                  broker_accounts, system_settings, backup_jobs, backups, capture_jobs, captures, playback_jobs,
-                 oauth_clients, service_logs, platform_alerts, notification_channels, automations, telemetry]
+                 oauth_clients, service_logs, platform_alerts, notification_channels, automations, automation_blueprints, telemetry]
           description: >-
             The kind of thing the event is about: the words the trail records today. Most are a table's
             name, and the event is about a row of it. Some are not: a `user_roles` event is about a person,
@@ -9725,7 +9886,8 @@ components:
                  SERVICE_LOGS_READ, ALERT_ACKNOWLEDGED, ALERT_ACKNOWLEDGEMENT_WITHDRAWN,
                  SUPPRESSION_WINDOW_SCHEDULED, SUPPRESSION_WINDOW_CHANGED, SUPPRESSION_WINDOW_ENDED,
                  SUPPRESSION_WINDOW_CANCELLED, AUTOMATION_CREATED, AUTOMATION_CHANGED, AUTOMATION_ENABLED,
-                 AUTOMATION_DISABLED, AUTOMATION_DELETED, SIGNING_KEY_ISSUED, TELEMETRY_EXPORTED,
+                 AUTOMATION_DISABLED, AUTOMATION_DELETED, AUTOMATION_BLUEPRINT_CREATED, AUTOMATION_BLUEPRINT_CHANGED,
+                 AUTOMATION_BLUEPRINT_DELETED, SIGNING_KEY_ISSUED, TELEMETRY_EXPORTED,
                  SITE_VOCABULARY_IMPORTED, SITE_VOCABULARY_REMOVED, SITE_VOCABULARY_SHARING_CHANGED,
                  SITE_TEMPLATE_ADDED, SITE_TEMPLATE_REMOVED]
           description: >-
@@ -10879,6 +11041,28 @@ components:
         alias: { type: string, minLength: 1, maxLength: 120 }
         description: { type: string, maxLength: 1000 }
         enabled: { type: boolean, description: 'Whether its triggers are evaluated. Turned off by a person, or by the lifecycle when the last trigger that could fire is gone.' }
+        blueprint_id: { type: string, format: uuid, nullable: true, description: 'The blueprint it is made from (0376), or null for one written whole.' }
+        blueprint_inputs: { type: object, nullable: true, description: 'The inputs it gives its blueprint, by name, as its document gave them.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AutomationBlueprint:
+      type: object
+      description: |
+        One automation with named inputs where the machines differ, used for many machines (0376). `key`
+        is the `id` its file's header gives; `id` is the row's own uuid.
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$', example: bearing-hot }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 1000 }
+        inputs:
+          type: array
+          description: 'Each input in the order the file declares it: `{ input, name?, description?, default?, selector }`, `selector` one of device, metric, number, duration and severity.'
+          items: { type: object }
+        triggers: { type: array, items: { type: object } }
+        conditions: { type: array, items: { type: object } }
+        actions: { type: array, items: { type: object } }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 
