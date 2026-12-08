@@ -70,3 +70,8 @@ gitea:
     enabled: false
   packages:
     enabled: false
+
+i3xService:
+  mcp:
+    # An endpoint of the i3X server's own, switched by an environment variable: no workload.
+    enabled: false
