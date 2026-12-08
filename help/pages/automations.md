@@ -4,7 +4,7 @@ An automation watches a reading and raises an alert. For example: when the spind
 
 You write each automation as YAML, a plain-text format for lists and settings. There is no form. Write one in the page's editor, or upload a file that holds many.
 
-Everyone who can sign in can read this page. An Administrator or a Shopfloor Manager writes automations. For anyone else, each button that would change something is greyed, and its tooltip says who may use it.
+Everyone who can sign in can read this page. An Administrator or a Shopfloor Manager writes automations and blueprints. For anyone else, each button that would change something is greyed, and its tooltip says who may use it.
 
 ## The list
 
