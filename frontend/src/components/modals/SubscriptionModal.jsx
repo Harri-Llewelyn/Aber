@@ -76,6 +76,7 @@ export function SubscriptionModal({ subscription = null, allowedHosts = [], sign
       title={subscription ? 'Edit Subscription' : 'Add Subscription'}
       subject={subscription?.name}
       icon={subscription ? <IconPencil size={18} /> : <IconPlus size={18} />}
+      size="md"
       busy={pending}
       onClose={onClose}
       lead="Aber posts each event ticked here to this address as it happens, as a CloudEvents event signed with the webhook’s signing key. A failed post is tried again, as an alert’s is. A redirect is never followed."

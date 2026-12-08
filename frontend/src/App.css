@@ -8246,7 +8246,7 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .notification-subscriptions { padding: 12px var(--inset) 0; }
 .notification-subscriptions .callout { margin-bottom: 8px; }
 .notification-subscription-table { table-layout: fixed; width: 100%; }
-.notification-col-subscription { width: 200px; }
+.notification-col-subscription { width: 32%; }
 .notification-subscription-table .count-link { max-width: 100%; text-align: left; }
 
 /* Add or Change Subscription: an event to tick, with its CloudEvents type under its name, in columns. */
