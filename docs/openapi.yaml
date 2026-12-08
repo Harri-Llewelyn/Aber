@@ -2281,7 +2281,42 @@ paths:
                     redirect_uris:     { type: array, items: { type: string } }
                     client_uri:        { type: string, nullable: true }
                     created_at:        { type: string, format: date-time }
-                    people_allowing:   { type: integer }
+                    people_allowing:   { type: integer, description: 'Every approval in force; `list_app_people` names the first few.' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /rest/v1/rpc/list_app_people:
+    post:
+      tags: [Auth]
+      summary: Name the first people who allow each app
+      description: |
+        For the People column of Access Control's Apps tab (`0366`). For every app not removed, the
+        first `p_most` people whose approval is in force, newest first, as `app_approvals` lists
+        them for one app. An app nobody allows has no row. `list_apps`'s `people_allowing` counts
+        them all. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_most]
+              properties:
+                p_most: { type: integer, minimum: 1, maximum: 50, description: 'How many people to name for each app.' }
+      responses:
+        '200':
+          description: Up to `p_most` people for each app, ordered by app.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    client_id:    { type: string, format: uuid }
+                    user_id:      { type: string, format: uuid }
+                    email:        { type: string, nullable: true }
+                    display_name: { type: string, nullable: true }
+        '400': { description: '`p_most` is not from 1 to 50 (`22023`).' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /rest/v1/rpc/app_approvals:

@@ -22,6 +22,7 @@
     "is_own_avatar_object": "A person's own picture, in any role.",
     "is_unclaimed_capture_object": "A storage predicate; the write policies call require_mfa() in the arm beside it.",
     "issue_capture_download": "A read: downloading a stored capture, which an Auditor may do too.",
+    "list_app_people": "A read: the Apps table's People column.",
     "list_apps": "A read: the Apps tab.",
     "list_machine_principals": "A read: Machine identities.",
     "list_my_app_approvals": "A read: a person's own approvals.",

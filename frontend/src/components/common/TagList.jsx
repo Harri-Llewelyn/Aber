@@ -22,7 +22,7 @@ const drawn = (tags) => tags.map(tag => (tag.chip ? <React.Fragment key={tag.key
 )))
 
 /** A count of records in words, "2 devices" or "1 device", from the plural noun `more` names them by. */
-const countWords = (n, noun) => (n === 1 ? `1 ${noun.replace(/s\b/, '')}` : `${n} ${noun}`)
+const countWords = (n, noun) => (n === 1 ? `1 ${noun === 'people' ? 'person' : noun.replace(/s\b/, '')}` : `${n} ${noun}`)
 
 /**
  * The link to the list that holds the records not shown: "and N more", named "and N more {noun}", or,
@@ -68,9 +68,9 @@ export function chipsThatFit({ widths, link, total, px, least }) {
  * never changes the width it is measured against. A cell with no room for one readable chip shows the
  * count alone, as its link. Unmeasured, as in jsdom, it shows LINE_ASK.
  */
-function OneLine({ ordered, more }) {
+function OneLine({ ordered, more, count = null }) {
   const candidates = ordered.slice(0, LINE_MOST)
-  const total = ordered.length
+  const total = Math.max(ordered.length, count ?? 0)
   const key = `${candidates.map(t => t.key).join('\n')}\n${total}`
   const [measured, setMeasured] = useState(null)
   const measuring = measured?.key !== key
@@ -162,19 +162,24 @@ function OneLine({ ordered, more }) {
  * `line` is a table's chip column (OneLine): one line high, the whole chips that fit and then "and N
  * more", at most LINE_MOST of them, and at least one, cut with an ellipsis when it alone is too wide.
  * `limit` does not apply to it.
+ *
+ * `count`, with `line` and `more`, is how many records there are when `tags` holds only the first
+ * of them, as a list read with its count does: "and N more" counts the rest. With no tags at all,
+ * the count alone is the link.
  */
-export function TagList({ tags, limit = 2, more = null, line = false }) {
+export function TagList({ tags, limit = 2, more = null, line = false, count = null }) {
   const [expanded, setExpanded] = useState(false)
 
   const entries = (tags || []).filter(Boolean)
-  if (entries.length === 0) return <span className="cell-meta">{NO_VALUE}</span>
+  const counted = line && more && count > entries.length
+  if (entries.length === 0 && !counted) return <span className="cell-meta">{NO_VALUE}</span>
 
   const ordered = [
     ...entries.filter(t => t.priority),
     ...entries.filter(t => !t.priority),
   ]
 
-  if (line) return <OneLine ordered={ordered} more={more} />
+  if (line) return <OneLine ordered={ordered} more={more} count={counted ? count : null} />
 
   const hidden = Math.max(0, ordered.length - limit)
   const shown = expanded || hidden === 0 ? ordered : ordered.slice(0, limit)

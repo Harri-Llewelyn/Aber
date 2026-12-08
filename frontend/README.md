@@ -1373,11 +1373,16 @@ by `PasswordShownOnce` and lives in its dialog's state until it closes, as a min
 The **Apps** tab (`components/tabs/AppsSection.jsx`), after People and gated as it is, lists the
 apps that sign people in: GoTrue's OAuth clients, from `list_apps()` (`supabase/README.md`
 `0217`). A row is the app by the name the Sessions list uses (`appLabel()` in `utils/apps.js`),
-how and when it was registered, the addresses it sends people back to, its client type and how many
-people allow it. A click or Enter opens its drawer, `?app=<id>` (`appUrl()`), into the same host
-as a person's. The drawer reads `app_approvals()` when it opens and draws the people in
-`components/common/AppApprovalsTable.jsx`, the table Profile's list of approvals shares; Revoke calls
-`revoke_app_approval()` and Remove App `remove_app()`, each after a dialog that says what ends.
+how and when it was registered, the addresses it sends people back to, its client type and the
+people who allow it: one line of chips, each opening the person on People (`personUrl()`), then
+"and N more" to the app's drawer (`TagList`'s `line`, with `count`). `api.listApps()` reads the
+first six of each with `list_app_people()` (`0366`) beside `list_apps()`, whose `people_allowing`
+counts them all, so the table reads no app's approvals one at a time; an app nobody allows has a
+dash. The drawer has no count of them: the list in it names them. A click or Enter opens its
+drawer, `?app=<id>` (`appUrl()`), into the same host as a person's. The drawer reads
+`app_approvals()` when it opens and draws the people in `components/common/AppApprovalsTable.jsx`,
+the table Profile's list of approvals shares; Revoke calls `revoke_app_approval()` and Remove App
+`remove_app()`, each after a dialog that says what ends.
 Remove App is disabled for Aber's own apps, which db-init registers again on every boot.
 
 **Register App** (`components/modals/RegisterAppModal.jsx`) adds an app that signs people in:
