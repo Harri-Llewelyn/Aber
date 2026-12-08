@@ -19,7 +19,7 @@ import { OverflowText } from '../common/OverflowText'
 import { SearchInput } from '../common/SearchInput'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
-import { PersonName } from '../common/PersonName'
+import { PersonName, PersonPicture } from '../common/PersonName'
 import { RecordChip } from '../common/RecordChip'
 import { ClearFilters } from '../common/ClearFilters'
 import { LoadingState } from '../common/LoadingState'
@@ -211,20 +211,24 @@ function ProposalStatus({ status }) {
  *
  * `linked`, for a viewer who may open Access Control, draws a person, a machine identity and "you"
  * as a chip to their drawer there. The uuid stays text: nothing says which list holds it.
+ *
+ * A person has their picture beside their name (PersonPicture), in a chip in place of the kind's
+ * icon. A machine identity has none.
  */
 export function ActorLabel({ id, email, name, machineName, currentUserId, linked = false }) {
   if (!id) return <span className="context-field-empty">—</span>
   if (id === currentUserId) {
     return linked
-      ? <RecordChip kind="user_roles" to={personUrl(id)} name="you" title="Open your own row on Access Control › People" />
-      : <strong>you</strong>
+      ? <RecordChip kind="user_roles" to={personUrl(id)} name="you" icon={<PersonPicture id={id} />}
+                    title="Open your own row on Access Control › People" />
+      : <span className="person-name"><PersonPicture id={id} /><strong>you</strong></span>
   }
   // A machine identity cannot hold a display name, so a name alone is a person's.
   if (email || (name && !machineName)) {
-    if (!linked) return <Tooltip text={id}><span><PersonName name={name} email={email} /></span></Tooltip>
+    if (!linked) return <Tooltip text={id}><span><PersonName name={name} email={email} id={id} picture /></span></Tooltip>
     return (
       <>
-        <RecordChip kind="user_roles" to={personUrl(id)} name={name || email}
+        <RecordChip kind="user_roles" to={personUrl(id)} name={name || email} icon={<PersonPicture id={id} name={name} />}
                     title={`Open ${name || email} on Access Control › People`} />
         {name && email && <div className="person-name-email">{email}</div>}
       </>

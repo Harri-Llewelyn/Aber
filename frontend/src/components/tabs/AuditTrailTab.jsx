@@ -25,6 +25,7 @@ import { ListFoot, countWords } from '../common/ListFoot'
 import { ExpandAllToggle } from '../common/ExpandAllToggle'
 import { GroupHeading } from '../common/GroupHeading'
 import { OverflowText } from '../common/OverflowText'
+import { PersonPicture } from '../common/PersonName'
 import { SegmentedControl } from '../common/SegmentedControl'
 import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { LoadingState } from '../common/LoadingState'
@@ -1000,12 +1001,12 @@ function EventDiff({ event, diff }) {
   const action = String(event.event_type || event.action || '').toUpperCase()
   const captureAct = CAPTURE_ACT_LABELS[action] || APP_ACT_LABELS[action] || EXPORT_ACT_LABELS[action]
   // These acts are one-sided (INSERT, DELETE, SCHEMA_REJECTION, TOKEN_MINTED, BACKUP_REQUESTED,
-  // BACKUP_TAKEN, PERSON_ADDED, PASSWORD_SET, SESSIONS_ENDED, MFA_RESET, SERVICE_LOGS_READ, the capture, app and export acts): `old_data`
+  // BACKUP_TAKEN, PERSON_ADDED, PASSWORD_SET, SESSIONS_ENDED, MFA_RESET, PICTURE_REMOVED, SERVICE_LOGS_READ, the capture, app and export acts): `old_data`
   // is NULL by construction, and a Previous column would invite a search for a prior state that does not exist.
   const oneSided = action === 'INSERT' || action === 'DELETE' || action === 'SCHEMA_REJECTION'
     || action === 'TOKEN_MINTED' || action === 'BACKUP_REQUESTED' || action === 'BACKUP_TAKEN'
     || action === 'PERSON_ADDED' || action === 'PASSWORD_SET' || action === 'SESSIONS_ENDED'
-    || action === 'MFA_RESET' || action === 'SERVICE_LOGS_READ' || Boolean(captureAct)
+    || action === 'MFA_RESET' || action === 'PICTURE_REMOVED' || action === 'SERVICE_LOGS_READ' || Boolean(captureAct)
   const rows = shownRows(action, diff)
 
   return (
@@ -1024,6 +1025,7 @@ function EventDiff({ event, diff }) {
               : action === 'PASSWORD_SET' ? 'Password set'
               : action === 'SESSIONS_ENDED' ? 'Sessions ended'
               : action === 'MFA_RESET' ? 'MFA reset'
+              : action === 'PICTURE_REMOVED' ? 'Picture removed'
               : action === 'SERVICE_LOGS_READ' ? 'Logs read'
                 // Two-sided, unlike TOKEN_MINTED: a revocation carries the original mint in
                 // `old_data` so the row stays readable after the denylist entry is pruned.
@@ -1056,6 +1058,7 @@ function EventDiff({ event, diff }) {
                     : action === 'PASSWORD_SET' ? 'Set'
                     : action === 'SESSIONS_ENDED' ? 'Ended'
                     : action === 'MFA_RESET' ? 'Reset'
+                    : action === 'PICTURE_REMOVED' ? 'Removed'
                       : action === 'TOKEN_REVOKED' ? 'Revoked'
                         : 'New'}</th>
             </tr>
@@ -2001,7 +2004,7 @@ export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }
    * The drawer's User ID or Machine identity field: who it is, by name, and the id, which copies.
    * For a viewer who may open Access Control the name links to their row there, a removed person's
    * included; for anyone else it is text. A link and a copy cannot share one click, so the id is a
-   * chip of its own beside the name.
+   * chip of its own beside the name. A person's picture comes first; a machine identity has none.
    */
   const actorField = (event) => {
     const id = String(event.changed_by)
@@ -2013,6 +2016,7 @@ export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }
       label,
       value: (
         <div className="trail-actor-field">
+          {!machine && <PersonPicture id={id} name={name} />}
           {name && (to
             ? (
               <RouteLink

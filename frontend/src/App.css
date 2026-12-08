@@ -1984,6 +1984,25 @@ tbody tr.table-group-foot:hover { background: none; }
   flex-direction: column;
   min-width: 0;
 }
+/* A person's mark beside their name (PersonPicture): the height of the line it sits on, so a row or
+   a chip with one is no taller than one without. Their picture, else their initials, else the icon.
+   Copying the name leaves the initials behind. */
+.person-picture { display: inline-flex; vertical-align: middle; margin-right: 6px; user-select: none; }
+.person-picture .user-avatar { width: 20px; height: 20px; margin-block: -3px; }
+.person-picture .user-avatar-letters { letter-spacing: -0.02em; }
+.person-picture .user-avatar-icon svg { width: 11px; height: 11px; }
+/* In a table's name cell it sits outside the cut name, which takes the first child's share, and the
+   email under the name starts where the name does. */
+.fit-name-line > .person-picture:first-child { flex: none; min-width: 0; }
+.fit-name-line > .person-picture + * { flex: 0 1 auto; min-width: 4ch; }
+.fit-name-pictured > .person-name-email,
+.fit-name-pictured > .cell-meta { margin-left: 26px; }
+/* A person's drawer on People shows their picture large enough to judge, for Remove Picture. */
+.person-drawer-picture { display: inline-flex; }
+.person-drawer-picture .user-avatar { width: 48px; height: 48px; }
+/* In a chip it takes the place of the kind's icon, a little smaller, and keeps the chip's height. */
+.chip > .person-picture { margin-right: 0; }
+.chip > .person-picture .user-avatar { width: 18px; height: 18px; margin-block: -3px; }
 
 /* The auto-purge date on an archived row: a plain date. Within a week of the purge it takes the
    danger colour and a warning icon beside it, so colour is not the only signal. */
@@ -7738,8 +7757,9 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
   margin-top: 2px;
 }
 
-/* User ID and Machine identity: the name, a link for a viewer who may open Access Control, then
-   the id's copy chip, beside it where the drawer is wide enough and under it where not. */
+/* User ID and Machine identity: a person's picture, the name, a link for a viewer who may open
+   Access Control, then the id's copy chip, beside it where the drawer is wide enough and under it
+   where not. */
 .trail-actor-field {
   display: flex;
   flex-wrap: wrap;
@@ -7747,6 +7767,7 @@ tbody tr.trail-list-transaction-head:hover { background: none; }
   gap: 4px 8px;
   min-width: 0;
 }
+.trail-actor-field > .person-picture { margin-right: 0; }
 
 /* The other changes one transaction made. Above the diff in the drawer, with the same top border
    and rhythm as .trail-diff, because the two are peers. */

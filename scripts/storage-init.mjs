@@ -66,8 +66,9 @@ const ASSET_EXPORT_MIME_TYPES = [
 // the bytes.
 const AVATAR_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
-// 512 KiB. The dashboard uploads 256x256, tens of KB; this is the control, the picker's limit is not.
-const AVATAR_SIZE_LIMIT = 524288;
+// 128 KiB: what a 256x256 re-encode needs, and no room for the bucket to become a file share now that
+// every role reads it. The dashboard uploads tens of KB; this is the control, the picker's limit is not.
+const AVATAR_SIZE_LIMIT = 131072;
 
 // A list in code, not parameters: whether a bucket is public must be readable here, beside its reason.
 const BUCKETS = [
@@ -109,8 +110,8 @@ const BUCKETS = [
     why: 'area plans drawn by the Site Map, under <area_id>/, referenced by areas.plan_path',
   },
   {
-    // Private, and read by its owner alone: a person's picture is shown to nobody else. A fixed
-    // name, for the area-plans reason.
+    // Private, read by every signed-in role and written by its owner alone. A fixed name, for the
+    // area-plans reason.
     id: 'avatars',
     public: false,
     file_size_limit: AVATAR_SIZE_LIMIT,

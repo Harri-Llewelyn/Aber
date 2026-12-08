@@ -1654,10 +1654,19 @@ Value, Actions), header row and all, so the two read alike.
   never stands without it. Where space is short, the email is the name's tooltip
   (`PersonName`'s `emailOnHover`), as it is for who acknowledged an alert and who scheduled a
   suppression window (below).
-- **A person may have a picture, which only they see** (`supabase/README.md`, `0213`). Profile's
-  Account tab has a Picture row (`PictureRow` in `ProfileTab.jsx`), and the account control at the
-  foot of the rail shows it (`components/common/AccountAvatar.jsx`); nothing else does. With no
-  picture the control shows the display name's initials, then the icon. `shrinkPicture()` in
+- **A person may have a picture, which everyone who signs in sees** (`supabase/README.md`, `0213`,
+  `0365`). Profile's Account tab has a Picture row (`PictureRow` in `ProfileTab.jsx`), and the
+  account control at the foot of the rail shows it (`components/common/AccountAvatar.jsx`). With no
+  picture the control shows the display name's initials, then the icon. Beside a person's name it
+  is `PersonPicture`, or `PersonName` with `picture`: on People's table and drawer, Approvals' Proposed
+  by and decider, and the Audit Trail drawer's User ID. It sits beside the name and email, never in
+  place of them, since anyone can upload any face; a machine identity has none. A table row keeps
+  its height: the mark is the line's height and sits outside the line that is cut.
+  `hooks/usePersonPicture.js` collects every id a page asks for in one tick, and `api.pictureUrls()`
+  signs them all in one `createSignedUrls` request and fetches each as a blob URL, which
+  `img-src` allows. Each is kept for the session, and `forgetPersonPicture()` drops one after
+  Profile's Save or Remove, People's Remove Picture or Remove Access. An Administrator's Remove
+  Picture, in a person's drawer, goes through `manage-people`, and the Audit Trail records it. `shrinkPicture()` in
   `utils/picture.js` crops a centred square and redraws it at 256x256 on a canvas as WebP, or JPEG,
   so a photo's metadata never leaves the browser. `hooks/useOwnPicture.js` downloads it with the
   session as a blob URL, only when `person_profiles.avatar_path` says there is one, and revokes each
@@ -3573,7 +3582,7 @@ that describes a component keeps the detail, and *Not* names what to use instead
 | `NewerVersion` | A view whose file has gone since the tab opened, with Reload | |
 | `NotificationHistory` | The top bar's bell, and the list behind it | |
 | `NotObserved` | A figure with no fresh value: Not observed, never a zero or the last value | A field with no value: `StaticField`'s Not set |
-| `PersonName` | A person's display name, with their email | The account's own mark: `AccountAvatar` |
+| `PersonName` | A person's display name, with their email, and with `picture` their picture before it | The account's own mark: `AccountAvatar` |
 | `StatusBadge` | A gateway's status chip; `gatewayDotStyle()` is the same status as a record chip's dot | Any other status: `Badge` |
 | `Toast` | The toasts in the corner; a page calls the showToast it is given | |
 
@@ -4365,7 +4374,8 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     that slides on hover or focus (`OverflowText`), and what follows the name on its line (Archived, a
     lock, Derived) stays whole, no taller than the text (`.fit-name-line`), after the name's four
     letters; under 520px a tag with an icon (Archived) is its icon and Derived its letter, the
-    word still its text and its tooltip saying what it means. Any other text is one line,
+    word still its text and its tooltip saying what it means. A person's picture (`PersonPicture`)
+    comes before the name, outside the cut, no taller than the text. Any other text is one line,
     cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`),
     a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`),
     and so is a badge alone in a cell, a type, a state or a severity: its border makes it about a

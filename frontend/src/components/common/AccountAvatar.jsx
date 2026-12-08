@@ -3,10 +3,11 @@ import { IconUser } from './Icons'
 import { initialsOf } from '../../utils/picture'
 
 /**
- * The account's round mark (0213): the person's own picture, else the initials of their display
- * name, else the user icon. Shown only to the person it belongs to. Decorative: the control it
- * sits in names the person, so the picture's alt is empty and the mark is hidden from assistive
- * technology. A picture the browser cannot draw shows the next mark down, as if there were none.
+ * A person's round mark (0213): their picture, else the initials of their display name, else the
+ * user icon. On the account control it is the signed-in person's own; beside a name elsewhere it is
+ * PersonPicture's. Decorative: the control or the text beside it names the person, so the picture's
+ * alt is empty and the mark is hidden from assistive technology. A picture the browser cannot draw
+ * shows the next mark down, as if there were none.
  */
 export function AccountAvatar({ pictureUrl = null, displayName = null }) {
   const [undrawable, setUndrawable] = useState(null)

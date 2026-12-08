@@ -237,7 +237,7 @@ describe('Profile > Account > Picture', () => {
     renderProfile()
     const labels = [...document.querySelectorAll('.setting-label')].map(l => l.textContent)
     expect(labels.slice(0, 3)).toEqual(['Picture', 'Email address', 'Display name'])
-    expect(row()).toHaveTextContent('Nobody else sees it.')
+    expect(row()).toHaveTextContent('Everyone who signs in to Aber sees your picture')
     expect(input()).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp')
     expect(button(/Choose Picture/)).toBeInTheDocument()
     expect(button(/^Remove$/)).toBeNull()

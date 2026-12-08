@@ -165,10 +165,10 @@ people's accounts in GoTrue, and it is narrow by construction.
   `restore_person_access()`, `record_person_password_set()`, `0207`'s
   `end_person_sessions()`, `person_session_summary()`, `check_person_email_change()` and
   `record_person_email_change()`, `0212`'s `person_sessions()` and `end_person_session()`, and
-  `0216`'s `record_person_mfa_reset()`) checks `has_role(ARRAY['Administrator'])` again in its own
-  body.
+  `0216`'s `record_person_mfa_reset()`, and `0365`'s `remove_person_picture()`) checks
+  `has_role(ARRAY['Administrator'])` again in its own body.
 - **Two rules no Administrator can break.** Nobody changes their own role, access, password or
-  email address here, ends their own sessions or resets their own second factor, and no act may leave the site without an
+  email address here, ends their own sessions, resets their own second factor or removes their own picture, and no act may leave the site without an
   Administrator who can sign in (a banned one does not count). Both are checked in SQL under one
   lock on `user_roles`, so two Administrators cannot demote each other at once. The function refuses your own access before calling the database, and calls the database
   before GoTrue, so a refused act never reaches GoTrue.
@@ -263,6 +263,21 @@ people's accounts in GoTrue, and it is narrow by construction.
   deleted factor to `aal1`. End Sessions is the act that ends them. A delete that fails part-way
   records the ones that went, and the answer says to reset again. With one Administrator, nobody
   can reset theirs: [Resetting the only Administrator's second factor](#resetting-the-only-administrators-second-factor).
+- **Everyone who signs in sees a person's picture; only the person sets it** (`0213`, `0365`).
+  The `avatars` bucket's read policy, `avatars_read_any_role`, admits any account holding one of
+  the four roles, so the dashboard draws a person's picture beside their name on People, Approvals
+  and the Audit Trail. A machine identity, a person whose access is removed and `anon` read none.
+  Insert, update and delete admit the object's own person alone, at `<user_id>/avatar`. The bucket
+  takes PNG, JPEG or WebP up to 128 KiB (`scripts/storage-init.mjs`), and the dashboard shrinks a
+  picture to 256 by 256 pixels before it uploads. The picture never stands in for the person:
+  anyone can upload any face, so their name and email address always show beside it.
+- **Remove Picture, by an Administrator** (`0365`). For a picture that should not be there.
+  `manage-people`'s `remove-picture` asks `remove_person_picture()` first with `p_check_only`,
+  which refuses your own picture (Profile removes it) and a machine identity. Then it deletes the
+  object with the service-role key, the one Storage write it makes, and the same function clears
+  `avatar_path` and writes one `PICTURE_REMOVED` row. If that record fails, the answer is a 500
+  that says the picture went and to select Remove Picture again, which records it. The person may
+  upload another. Remove Access still deletes the picture too.
 - **Machine identities are never people.** `list_people()` leaves them out, every function refuses
   them, and `refuse_role_for_machine_principal()` still refuses a role at the table.
 - **A person's own preferences are theirs alone.** `user_settings` (`0188`) holds each person's

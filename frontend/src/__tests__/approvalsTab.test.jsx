@@ -729,7 +729,12 @@ describe('a machine proposer is named, and marked as a machine', () => {
   it('puts a display name first with the email beside it, and the email alone without one', () => {
     render(<ActorLabel id={OPERATOR_ID} email="ops.person@aber.test" name="Owain Operator" currentUserId={MANAGER_ID} />)
     const label = screen.getByText('Owain Operator').closest('.person-name')
-    expect(label.textContent).toBe('Owain Operator ops.person@aber.test')
+    // Their picture, or initials, comes first, hidden from assistive technology: the words say who.
+    expect(label.firstElementChild).toHaveClass('person-picture')
+    expect(label.querySelector('.user-avatar')).toHaveAttribute('aria-hidden', 'true')
+    const words = label.cloneNode(true)
+    words.querySelector('.person-picture').remove()
+    expect(words.textContent).toBe('Owain Operator ops.person@aber.test')
     expect(label.querySelector('bdi')).toHaveTextContent('Owain Operator')
   })
 

@@ -4062,6 +4062,7 @@ next request.
 | `storage.objects` | `asset_3d_models_update_privileged` | UPDATE | A, M | yes | Changes a 3D model |
 | `storage.objects` | `asset_exports_delete_admin` | DELETE | A | yes | Removes an export |
 | `storage.objects` | `asset_exports_read_privileged` | SELECT | A, M, Au | no | A read, which the switch never refuses |
+| `storage.objects` | `avatars_read_any_role` | SELECT | A, M, O, Au | no | A read, which the switch never refuses |
 | `storage.objects` | `broker_captures_delete_privileged` | DELETE | A, M | yes | Removes a capture's file |
 | `storage.objects` | `broker_captures_insert_privileged` | INSERT | A, M | yes | Adds a capture's file |
 | `storage.objects` | `broker_captures_read_privileged` | SELECT | A, M, Au | no | A read, which the switch never refuses |
@@ -15257,7 +15258,7 @@ rotated in place.
 Five buckets, created by `scripts/storage-init.mjs` and governed by `storage-policies.sql`. The
 first two are opposites in the one setting that matters, and the reasoning belongs together rather
 than split across comment blocks in the policy file. `area-plans` is the odd one out below, and
-`avatars` is the only one whose objects each have one reader.
+`avatars` is the only one whose objects each have one writer.
 
 There is no bucket for cold telemetry: it leaves the cluster entirely, for a configured S3
 endpoint. See "Cold telemetry archival" above.
@@ -15265,10 +15266,10 @@ endpoint. See "Cold telemetry archival" above.
 | | `asset-3d-models` | `broker-captures` | `area-plans` | `asset-exports` | `avatars` |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Public read | **yes** | **no** | **no** | **no** | **no** |
-| Write | `device:manage` (Administrator, Shopfloor_Manager) | Administrator, Shopfloor_Manager, plus the ingestion daemon for one path | Administrator, Shopfloor_Manager, under an existing area's prefix | no browser role: the `aas-export` function writes as `service_role` | **the owner alone**, their own `<user id>/avatar`, while they hold a role; Remove Access deletes it as `service_role` |
-| Read | anyone, including `anon` | those two plus **Auditor**, a stored capture only through `issue_capture_download()` | every signed-in role | Administrator, Shopfloor_Manager, Auditor | the owner alone: no Administrator arm |
-| Operator | read | nothing | read | nothing | their own picture |
-| Reached by | a plain public URL | a signed URL, minted after `issue_capture_download()` records the download | an authenticated download, handed to an `<img>` as a blob URL; **Download plan** takes a signed URL, sent as an attachment | a signed URL, minted after a role check | an authenticated download, handed to an `<img>` as a blob URL |
+| Write | `device:manage` (Administrator, Shopfloor_Manager) | Administrator, Shopfloor_Manager, plus the ingestion daemon for one path | Administrator, Shopfloor_Manager, under an existing area's prefix | no browser role: the `aas-export` function writes as `service_role` | **the owner alone**, their own `<user id>/avatar`, while they hold a role; an Administrator's Remove Picture and Remove Access delete it as `service_role` |
+| Read | anyone, including `anon` | those two plus **Auditor**, a stored capture only through `issue_capture_download()` | every signed-in role | Administrator, Shopfloor_Manager, Auditor | every signed-in role (`0365`) |
+| Operator | read | nothing | read | nothing | read; write their own picture |
+| Reached by | a plain public URL | a signed URL, minted after `issue_capture_download()` records the download | an authenticated download, handed to an `<img>` as a blob URL; **Download plan** takes a signed URL, sent as an attachment | a signed URL, minted after a role check | the owner's own: an authenticated download; anyone else's: a signed URL, every picture a page needs in one request, fetched once and handed to an `<img>` as a blob URL |
 
 `asset-exports` has no write policy at all, and that is the point: an object in it is evidence of
 an export that an `asset_exports` row records, so a hand-uploaded file would be a bundle with no
@@ -15282,14 +15283,16 @@ deleted by the hourly `area-plan-sweep` CronJob once it has gone an hour unnamed
 the ingestion principal, which the bucket admits to such a plan and nothing else (see "A plan no
 area names is swept from storage (0199)").
 
-`avatars` holds one picture per person, at `<user id>/avatar`, and each is read by its owner alone
-(see "A person can put a picture on their account (0213)"). It admits `image/png`, `image/jpeg` and
-`image/webp`: no SVG, which is active content, and no GIF, which animates. Its limit is 512 KiB;
+`avatars` holds one picture per person, at `<user id>/avatar`. Each is written by its owner alone
+and read by every signed-in role (see "A person can put a picture on their account (0213)" and
+"Everyone who signs in sees a person's picture (0365)"). It admits `image/png`, `image/jpeg` and
+`image/webp`: no SVG, which is active content, and no GIF, which animates. Its limit is 128 KiB;
 the dashboard uploads a 256x256 picture of tens of KB. **What the bucket does not check:**
 storage-api compares the content type an upload declares with `allowed_mime_types`, and does not
-read the bytes. So a person who bypasses the dashboard can store any file under 512 KiB at their
-own path, declared as an image. This is accepted: only they can read it, and an `<img>` runs
-nothing it is given. No edge function inspects uploads.
+read the bytes. So a person who bypasses the dashboard can store any file under 128 KiB at their
+own path, declared as an image, and everyone signed in can read it. This is accepted: 128 KiB is too
+small for a file share, an `<img>` runs nothing it is given, and an Administrator can remove it. No
+edge function inspects uploads.
 
 ### How `storage-init.mjs` creates them
 

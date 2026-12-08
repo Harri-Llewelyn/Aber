@@ -17,7 +17,8 @@
  * refuses the whole add, and set with set_display_name() in the caller's session once the role is.
  *
  * `reset-mfa` deletes a person's second factors and nothing else, decided and recorded in the
- * database as a new password is.
+ * database as a new password is. `remove-picture` deletes the picture someone put on their account,
+ * the same way.
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -37,7 +38,7 @@ export const ROLES = ["Administrator", "Shopfloor_Manager", "Operator", "Auditor
 /** About a hundred years. GoTrue has no permanent ban; `none` lifts one. */
 export const BAN_DURATION = "876000h";
 
-/** A person's picture: one object each, read by its owner alone (storage-policies.sql, 0213). */
+/** A person's picture: one object each, read by every role, written by its owner (storage-policies.sql). */
 export const PICTURE_BUCKET = "avatars";
 export const picturePath = (userId: string) => `${userId}/avatar`;
 
@@ -367,6 +368,41 @@ async function resetMfa(req: Request, body: Record<string, unknown>, callerId: s
 }
 
 /**
+ * Remove Picture: an Administrator deletes someone else's picture, which every signed-in role sees.
+ * remove_person_picture() decides first with p_check_only, so a refusal deletes nothing. The object
+ * goes as service_role, since the bucket admits only its owner to a write; then the same function
+ * clears the column and writes PICTURE_REMOVED. The person may upload another.
+ */
+async function removePicture(req: Request, body: Record<string, unknown>, callerId: string, caller: Client, admin: Client) {
+  const userId = targetOf(body, callerId,
+    "You cannot remove your own picture here. Remove it on your Profile page's Account tab.");
+  if (userId instanceof Response) return userId;
+
+  const { error } = await caller.rpc("remove_person_picture", { p_user_id: userId, p_check_only: true });
+  if (error) return dbRefusal(req, error, "The picture was not removed");
+
+  const { error: deleteError } = await admin.storage.from(PICTURE_BUCKET).remove([picturePath(userId)]);
+  if (deleteError) {
+    return serverError(req, FN, deleteError, {
+      status: 502,
+      error: "The picture was not removed: storage did not delete it. Select Remove Picture again.",
+      context: `deleting the picture of ${userId}`,
+    });
+  }
+
+  // The object is gone, so a column still naming it reads as no picture until this is retried.
+  const { error: recordError } = await caller.rpc("remove_person_picture", { p_user_id: userId, p_check_only: false });
+  if (recordError) {
+    return serverError(req, FN, recordError, {
+      error: "The picture was deleted, but the Audit Trail did not record it. Select Remove Picture again " +
+        "to record it.",
+      context: `recording the removal of the picture of ${userId}`,
+    });
+  }
+  return json(200, { user_id: userId, picture: null });
+}
+
+/**
  * A new address for someone else, in use at once: GoTrue's admin API sends no mail, and
  * `email_confirm` keeps the address confirmed, as `add` without a relay does. The database decides
  * first, so a refusal changes nothing, and answers with the address held. After GoTrue, the record
@@ -472,12 +508,14 @@ export async function handler(req: Request): Promise<Response> {
         return await setPassword(req, body, user.id, caller, admin);
       case "reset-mfa":
         return await resetMfa(req, body, user.id, caller, admin);
+      case "remove-picture":
+        return await removePicture(req, body, user.id, caller, admin);
       case "change-email":
         return await changeEmail(req, body, user.id, caller, admin);
       default:
         return json(400, {
           error: "Malformed request",
-          details: "`action` must be add, remove, restore, set-password, reset-mfa or change-email.",
+          details: "`action` must be add, remove, restore, set-password, reset-mfa, remove-picture or change-email.",
         });
     }
   } catch (err) {

@@ -515,16 +515,18 @@ BEGIN
     'area-plan sweep deletes only a plan no area names).';
 END $$;
 
--- avatars: private, one picture per person at <user id>/avatar, reached by its owner alone. Every
--- policy is the one test is_own_avatar_object() makes (0213): the object is the caller's own path,
--- and the caller holds a role. So another person, an Administrator and a machine identity are each
--- refused. SELECT too, because storage-api reads back what it writes or deletes, and an upsert is
--- checked against it. No Administrator arm: nobody else sees a picture, so there is nothing to
--- moderate. Remove Access deletes the object as service_role, which RLS does not apply to.
+-- avatars: private, one picture per person at <user id>/avatar. Every signed-in person with a role
+-- reads every picture (0365), so the dashboard draws it beside their name; a machine identity and a
+-- removed person hold no role and read none. Each write policy is the one test
+-- is_own_avatar_object() makes (0213): the object is the caller's own path, and the caller holds a
+-- role. So another person, an Administrator and a machine identity are each refused a write. An
+-- Administrator's Remove Picture and Remove Access delete the object as service_role, through
+-- manage-people, which RLS does not apply to. 0213's owner-only read is dropped by name.
 DROP POLICY IF EXISTS "avatars_select_own" ON storage.objects;
-CREATE POLICY "avatars_select_own" ON storage.objects
+DROP POLICY IF EXISTS "avatars_read_any_role" ON storage.objects;
+CREATE POLICY "avatars_read_any_role" ON storage.objects
   FOR SELECT TO authenticated
-  USING (bucket_id = 'avatars' AND public.is_own_avatar_object(storage.objects.name));
+  USING (bucket_id = 'avatars' AND public.has_role(ARRAY['Administrator', 'Shopfloor_Manager', 'Operator', 'Auditor']));
 
 DROP POLICY IF EXISTS "avatars_insert_own" ON storage.objects;
 CREATE POLICY "avatars_insert_own" ON storage.objects
@@ -549,6 +551,8 @@ CREATE POLICY "avatars_delete_own" ON storage.objects
 DO $$
 DECLARE
   v_own      CONSTANT text := '^\(\(bucket_id = ''avatars''::text\) AND (public\.)?is_own_avatar_object\((objects\.)?name\)\)$';
+  v_read     CONSTANT text := '^\(\(bucket_id = ''avatars''::text\) AND (public\.)?has_role\(ARRAY\[''Administrator''::text, ''Shopfloor_Manager''::text, ''Operator''::text, ''Auditor''::text\]\)\)$';
+  v_policy   text;
   v_confined CONSTANT text := '^(\(bucket_id = ''([^'']+)''::text\)|\(\(bucket_id = ''([^'']+)''::text\) AND .*\))$';
   v_cmd      text;
   v_found    integer;
@@ -556,35 +560,39 @@ DECLARE
   v_loose    text[];
 BEGIN
   FOREACH v_cmd IN ARRAY ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'] LOOP
+    v_policy := CASE v_cmd WHEN 'SELECT' THEN 'avatars_read_any_role' ELSE 'avatars_' || lower(v_cmd) || '_own' END;
     SELECT count(*) INTO v_found FROM pg_policies
      WHERE schemaname = 'storage' AND tablename = 'objects'
-       AND policyname = 'avatars_' || lower(v_cmd) || '_own' AND cmd = v_cmd;
+       AND policyname = v_policy AND cmd = v_cmd;
     IF v_found <> 1 THEN
       RAISE EXCEPTION
-        'avatars: the % policy avatars_%_own is missing. A missing one does not error -- '
+        'avatars: the % policy % is missing. A missing one does not error -- '
         'storage.objects is RLS-enabled, so pictures simply stop loading, saving or being removed '
-        'for everyone.', v_cmd, lower(v_cmd);
+        'for everyone.', v_cmd, v_policy;
     END IF;
   END LOOP;
 
-  -- Each avatars policy is permissive, for signed-in sessions, and every arm of it is the owner's
-  -- test and nothing else. A name this file does not create is refused too: nothing maintains it.
+  -- Each avatars policy is permissive, for signed-in sessions. The read is every role and nothing
+  -- else; every arm of a write is the owner's test and nothing else. A name this file does not
+  -- create is refused too: nothing maintains it.
   SELECT array_agg(policyname ORDER BY policyname) INTO v_wide FROM pg_policies
    WHERE schemaname = 'storage' AND tablename = 'objects'
      AND policyname LIKE 'avatars\_%'
-     AND (policyname NOT IN ('avatars_select_own', 'avatars_insert_own', 'avatars_update_own',
+     AND (policyname NOT IN ('avatars_read_any_role', 'avatars_insert_own', 'avatars_update_own',
                              'avatars_delete_own')
           OR permissive <> 'PERMISSIVE'
           OR roles <> '{authenticated}'::name[]
-          OR (cmd IN ('SELECT', 'UPDATE', 'DELETE') AND coalesce(qual, '') !~ v_own)
+          OR (cmd = 'SELECT' AND coalesce(qual, '') !~ v_read)
+          OR (cmd IN ('UPDATE', 'DELETE') AND coalesce(qual, '') !~ v_own)
           OR (cmd IN ('INSERT', 'UPDATE') AND coalesce(with_check, '') !~ v_own)
           OR (cmd IN ('SELECT', 'DELETE') AND with_check IS NOT NULL));
   IF v_wide IS NOT NULL THEN
     RAISE EXCEPTION
-      'avatars: % admit(s) somebody other than the picture''s owner, or are not this file''s. Every '
-      'avatars policy must be bucket_id = ''avatars'' AND is_own_avatar_object(name), alone, TO '
-      'authenticated: an Administrator arm or a wider path would show a person''s picture to '
-      'somebody else (0213).', v_wide;
+      'avatars: % admit(s) somebody other than the picture''s owner to a write, or somebody with no '
+      'role to a read, or are not this file''s. The read must be bucket_id = ''avatars'' AND '
+      'has_role(every person role), and every write bucket_id = ''avatars'' AND '
+      'is_own_avatar_object(name), alone, TO authenticated: an Administrator arm or a wider path '
+      'would let somebody change another person''s picture (0213, 0365).', v_wide;
   END IF;
 
   -- Every other permissive policy on the table is confined to another bucket by its first test.
@@ -607,6 +615,6 @@ BEGIN
   END IF;
 
   RAISE NOTICE
-    'avatars policies reconciled (4 policies, each the owner''s own <id>/avatar and nothing else; '
-    'every other policy on storage.objects confined to its own bucket).';
+    'avatars policies reconciled (4 policies: every role reads, and each write is the owner''s own '
+    '<id>/avatar and nothing else; every other policy on storage.objects confined to its own bucket).';
 END $$;

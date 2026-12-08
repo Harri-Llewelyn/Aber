@@ -228,7 +228,8 @@ function DisplayNameRow({ displayName, onSave, isPerson, showToast }) {
 }
 
 /**
- * The person's own picture (0213): on their account control and here, and seen by nobody else.
+ * The person's own picture (0213): on their account control, here, and beside their name wherever
+ * the dashboard names them, so everyone who signs in sees it (0365).
  * Choose Picture shrinks the file to the 256x256 square that will be uploaded and shows it; Save
  * uploads it and Discard drops it. Remove deletes the saved one. `pictureUrl` is the saved one's
  * blob URL, or null. A machine identity has none. A drop zone here would make the row taller than the
@@ -285,7 +286,7 @@ function PictureRow({ pictureUrl, displayName, onSave, onRemove, isPerson }) {
     <ProfileRow
       id="picture"
       label="Picture"
-      description="Shown on your account control at the foot of the sidebar, and here. Nobody else sees it. It is cropped to a square and shrunk before it is uploaded."
+      description="Everyone who signs in to Aber sees your picture, beside your name. It is also on your account control at the foot of the sidebar. It is cropped to a square and shrunk before it is uploaded."
       value={(
         <div className="profile-picture">
           <AccountAvatar pictureUrl={draft?.url ?? pictureUrl} displayName={displayName} />
