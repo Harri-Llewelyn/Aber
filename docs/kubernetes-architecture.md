@@ -470,9 +470,8 @@ additions then took it back to 628,884 (80.0%), past the warning; the comment sw
 took it to **540,748, or 68.8%**, measured on `main` with the CI step's own method. 1.4 took it to
 669,089 (85.1%), past the failure line; moving the broker's and the backup service's scripts into
 their images took it to **596,582, or 75.9%**. 1.12 took it to 668,162 (85.0%), 305 bytes under the
-failure line; the second comment move took it to **COORDINATOR: CI figure** (639,176 by the same
-method locally, which reads about 1,000 bytes lower than CI). The CI step's
-thresholds are set against the measured figure — a warning at 75% and a failure at 85% — leaving
+failure line; the second comment move took it to **640,526, or 81.4%**, measured by the CI step on
+its pull request. The CI step's thresholds are set against the measured figure — a warning at 75% and a failure at 85% — leaving
 room for the roughly 1% it reads low, since the release also carries `info`, `config` and the hook
 objects' own framing that the estimate does not reconstruct.
 
