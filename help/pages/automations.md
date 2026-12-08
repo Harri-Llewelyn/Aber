@@ -72,7 +72,7 @@ Things to know:
 - **Each device starts from its last reading before the window**, up to 14 days back, as Aber would have read it then. A device that was quiet keeps that reading until it reports again.
 - **It reads the minutes the historian keeps**, 180 days by default.
 - **A big automation over a long window cannot be tried.** The reason says how many devices, or how long a window, would fit. Try fewer devices or a shorter window. A derived metric counts each of its inputs twice, and a rate or a time in state the hour before the window too.
-- **Some automations cannot be tried yet**: one with conditions, and a `stopped_reporting` trigger. The dialog says which line. Nothing is wrong with the automation, so the editor marks nothing, and **Save** is not affected.
+- **Some automations cannot be tried yet**: one with conditions, a `stopped_reporting` trigger and a `frozen_value` trigger. The dialog says which line. Nothing is wrong with the automation, so the editor marks nothing, and **Save** is not affected.
 - **What Save would refuse is refused here too.** The dialog names its line, and the editor marks it, as for **Save**. Nothing was tried.
 
 ## The file
@@ -127,7 +127,34 @@ To watch every device, save this automation:
 - **A device that goes quiet as a whole raises nothing here.** Its status on **Devices** says it is offline, and a gateway that stops reporting raises [Gateway Stale](built-in-alerts.md#gateway-stale).
 - **It is checked every five minutes.** A Remote gateway repeats each reading every two minutes, so a metric that stops is found 6 to 11 minutes after its last reading.
 - **The alert names the metric and how long it has been quiet**, such as **Lathe 3: Spindle/LOAD has sent nothing for 14m, more than 3 intervals of 2m**. There is one alert for each quiet metric. It resolves when the metric reports again, or when the device goes offline or loses its schemas.
-- **A failed sensor behind a Remote gateway may not show.** The gateway repeats each metric at its last value, so its readings keep arriving.
+- **A failed sensor behind a Remote gateway may not show.** The gateway repeats each metric at its last value, so its readings keep arriving. [A `frozen_value` trigger](#when-a-number-stops-moving) finds a number that does.
+- **It cannot be tried against history.** **Try Against History** says so.
+
+## When a number stops moving
+
+A stuck sensor can keep sending its last good reading. The value looks fine and crosses no threshold. A `frozen_value` trigger raises an alert when a number stops moving. Nothing watches for it until you save an automation with one.
+
+To watch every device, save this automation:
+
+```yaml
+- id: a-number-is-frozen
+  alias: A number is frozen
+  description: A number has read one value for 60 of its device's intervals. Check the sensor.
+  triggers:
+    - trigger: frozen_value
+  actions:
+    - action: alert
+      severity: warning
+```
+
+- **It watches every modelled device**: one that is online and has a schema attached. To watch only some devices, add `device:` with their ids.
+- **It watches every number the device declared** in its last birth certificate. To watch one, add `metric:`. Text, a boolean and a derived metric are refused.
+- **A number that has never moved does not fire.** A setpoint or a serial number is meant to hold one value.
+- **Each device sets its own pace**, learned as for a metric that stops reporting. A number is frozen when it has read one value for 60 of those intervals. Set `intervals:` to a whole number from 5 to 1,000.
+- **A device that sends only changes is not judged.** A number that stops moving there stops arriving, and a `stopped_reporting` trigger finds that.
+- **It starts counting when you save it.** A sensor that is already stuck fires once its intervals have passed again.
+- **It is checked every five minutes.** A Remote gateway repeats each reading every two minutes, so with 60 intervals a number frozen for two hours raises an alert.
+- **The alert names the number, its value and how long it has held**, such as **Lathe 3: Spindle/LOAD has read 42.5 % for 2h, more than 60 intervals of 2m**. It resolves when the number moves, or when the device goes offline or loses its schemas.
 - **It cannot be tried against history.** **Try Against History** says so.
 
 ## Upload and Export

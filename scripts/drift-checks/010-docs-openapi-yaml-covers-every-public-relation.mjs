@@ -140,6 +140,11 @@ export default function check() {
       + 'revoked, so nothing outside a migration can see it -- and a published path would invite '
       + 'a caller to delete a row, which is how you get a one-shot migration to run a second time '
       + 'and re-delete assets an operator has since provisioned on purpose',
+  frozen_value_series:
+      'Per series, the value a declared number has held and whether it has ever varied (0380). '
+      + 'RLS on with no policy and nothing granted to an API role: frozen_value_trigger_read() '
+      + 'writes it as the evaluator runs, and the evaluator\'s answer reaches people through '
+      + 'automation_trigger_states',
   };
 
   const spec = read('docs/openapi.yaml');

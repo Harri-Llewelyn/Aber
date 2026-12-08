@@ -94,6 +94,10 @@ export const TRIGGER_WORDS = {
     const intervals = typeof trigger.intervals === 'number' ? ` for ${trigger.intervals} intervals` : ''
     return `${trigger.metric ?? 'A declared metric'} stops reporting${intervals}${triggerDevicesWords(trigger, devices) || ' on any modelled device'}`
   },
+  frozen_value: (trigger, devices) => {
+    const intervals = typeof trigger.intervals === 'number' ? ` for ${trigger.intervals} intervals` : ''
+    return `${trigger.metric ?? 'A declared number'} reads one value${intervals}${triggerDevicesWords(trigger, devices) || ' on any modelled device'}`
+  },
 }
 
 /**

@@ -187,11 +187,71 @@ Things to know:
   offline, its schemas are detached, or its last birth stops declaring the metric.
 - **One alert for each metric.** A device with three silent metrics has three alerts.
 - **It does not see a sensor the appliance still restates.** The appliance republishes each metric at
-  its last value, so a sensor that fails behind it keeps arriving, unchanged.
+  its last value, so a sensor that fails behind it keeps arriving, unchanged. A
+  [`frozen_value`](#the-frozen_value-trigger) trigger finds a number that does.
 
 The summary names the device, the metric and how long it has sent nothing:
 `Lathe 3: Spindle/LOAD has sent nothing for 14m, more than 3 intervals of 2m`. The silence is
 rounded down to its unit, so "more than" stays true. The alert's values are `silent_seconds`,
+`every_seconds` and `intervals`.
+
+It has no past read, so [Try Against History](#trying-a-draft-against-history) says it cannot be
+tried.
+
+### The `frozen_value` trigger
+
+It fires when a number a device declared has read one value for a long while, and has read another
+value before: a sensor stuck on its last good reading, which looks plausible and never crosses a
+threshold. A number that has never varied, a setpoint or a serial number, does not fire. It watches
+devices that are online and have a schema attached, as `stopped_reporting` does.
+
+| Key | Required | What it is |
+| :--- | :--- | :--- |
+| `trigger` | Yes | The type: `frozen_value`. |
+| `device` | No | One device id, or a list of 1 to 500, each judged only while it is online and has a schema attached. Left out, every such device, including those added later. |
+| `metric` | No | One number's catalogue name. Left out, every number each device declared at its last birth. Not a derived metric, and not text or a boolean. |
+| `intervals` | No | How many of the device's intervals a number may read one value for: a whole number from 5 to 1,000. `60` when left out. |
+
+```yaml
+- id: a-number-is-frozen
+  alias: A number is frozen
+  description: A number has read one value for 60 of its device's intervals. Check the sensor.
+  triggers:
+    - trigger: frozen_value
+  actions:
+    - action: alert
+      severity: warning
+```
+
+Things to know:
+
+- **It watches numbers.** Each metric in `devices.last_birth_metrics` whose birth gave a number is
+  watched. A state, a text or a boolean holding one value is how most of them work.
+- **A device's interval is learned as `stopped_reporting` learns it**, by
+  `automation_device_intervals()`: the median count of readings in the hours a series restated one
+  value, over the last day, the slowest series setting it. A device that sends only changes is not
+  judged: a number that stops moving there stops arriving, which `stopped_reporting` finds.
+- **A number is frozen when it has read one value for more than `intervals` of its device's
+  intervals**, by the device's clock, from the first reading of that value to the newest, and it has
+  read another value before. With the appliance's `2m` and the default of 60, that is two hours.
+- **What it knows of each series is kept** in `frozen_value_series`: the value it holds and since
+  when, its newest reading, and whether it has ever varied. A run reads only the readings since each
+  series' newest, as a count, the least and greatest value and the first and last time, so it does not
+  read the history again.
+- **A series it sees first** is filled from its newest number. Whether it has varied comes from the
+  hourly rollups of the 30 days before. Its hold starts at that reading, so a sensor already stuck when
+  the automation is saved fires after its intervals have passed again.
+- **A run that finds a second value ends the hold.** The next run that finds one value starts it again,
+  at the newest reading it knew, so a hold may count from up to one run late, never early.
+- **It is judged every five minutes**, at the runs on a whole five minutes, as `stopped_reporting` is.
+- **There is no `for`.** The intervals are the hold.
+- **It resolves when the number moves**, or when the device leaves what it watches: it goes offline,
+  its schemas are detached, or its last birth stops declaring the number.
+- **One alert for each number.**
+
+The summary names the device, the number, the value it holds and for how long:
+`Lathe 3: Spindle/LOAD has read 42.5 % for 2h, more than 60 intervals of 2m`. The hold is rounded
+down to its unit, so "more than" stays true. The alert's values are `held_seconds`, `value`,
 `every_seconds` and `intervals`.
 
 It has no past read, so [Try Against History](#trying-a-draft-against-history) says it cannot be
@@ -219,9 +279,11 @@ The platform database evaluates every enabled automation once a minute. Nothing 
 A run reads the historian, judges each device, and writes the alerts. It writes them as any other
 alert is written, so acknowledging, suppressing and sending one work as they do for the rest.
 
-The list is how a `threshold` trigger is judged. A `stopped_reporting` trigger is judged at the runs
-on a whole five minutes, with no `for`, as [its section](#the-stopped_reporting-trigger) says. The
-confirming, the state and the hold below are every type's.
+The list is how a `threshold` trigger is judged. A `stopped_reporting` trigger and a `frozen_value`
+trigger are judged at the runs on a whole five minutes, with no `for`, as
+[`stopped_reporting`'s section](#the-stopped_reporting-trigger) and
+[`frozen_value`'s](#the-frozen_value-trigger) say. The confirming, the state and the hold below are
+every type's.
 
 - **A run reads the latest value of each metric a `threshold` trigger watches.** It asks the
   historian once for each metric. A metric watched on 150 devices or more is read on every device
@@ -250,7 +312,7 @@ confirming, the state and the hold below are every type's.
 
 The state of each device is in `automation_trigger_states`: when its breach began, when it began to
 fire, its last value (a `stopped_reporting` trigger's is the seconds since the metric was last
-sent), when that value arrived, and the last run's verdict, `breached`, with what it judged against.
+sent, a `frozen_value` trigger's the seconds the number has held), when that value arrived, and the last run's verdict, `breached`, with what it judged against.
 Every signed-in role may read it at `/rest/v1/automation_trigger_states`. Nobody writes it but the
 evaluator.
 
@@ -280,13 +342,15 @@ confirming them.
   (`42%`), and any other symbol follows a space. A unit with no symbol is printed as its code. A metric
   with no unit has none. For a derived metric the value is rounded to three decimals and followed by
   its window: `Press 1: Controller/PARTS_PER_HOUR is 4.167 over the last hour, below 5 for 10m`. A
-  `stopped_reporting` trigger's [says how long the metric has sent nothing](#the-stopped_reporting-trigger).
+  `stopped_reporting` trigger's [says how long the metric has sent nothing](#the-stopped_reporting-trigger),
+  and a `frozen_value` trigger's [how long the number has held its value](#the-frozen_value-trigger).
 - **The labels** are `severity`, `entity_type`, `metric`, `automation` (the automation's `id`) and
   `trigger_id`.
 - **The values** are the trigger type's. A `threshold` trigger's are `value`, the reading that fired
   it, and `threshold`. `value` is not rounded, and neither carries a unit: the `metric` label names
   it, and a script reads the numbers here and not from the summary. A `stopped_reporting` trigger's
-  are `silent_seconds`, `every_seconds` and `intervals`.
+  are `silent_seconds`, `every_seconds` and `intervals`, and a `frozen_value` trigger's `held_seconds`,
+  `value`, `every_seconds` and `intervals`.
 - **It has no Grafana rule.** The alert counter and the device's drawer do not link to Grafana for it.
 
 ## Trying a draft against history

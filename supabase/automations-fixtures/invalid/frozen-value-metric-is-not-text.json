@@ -1,0 +1,23 @@
+{
+  "about": "A `frozen_value` trigger's metric is one catalogue name.",
+  "path": "$[0].triggers[0].metric",
+  "database": false,
+  "document": [
+    {
+      "id": "a-number-is-frozen",
+      "alias": "Any declared number is frozen",
+      "triggers": [
+        {
+          "trigger": "frozen_value",
+          "metric": 42
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "about": "`intervals` is a whole number of the device's intervals.",
+  "path": "$[0].triggers[0].intervals",
+  "database": false,
+  "document": [
+    {
+      "id": "a-number-is-frozen",
+      "alias": "Any declared number is frozen",
+      "triggers": [
+        {
+          "trigger": "frozen_value",
+          "intervals": 7.5
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

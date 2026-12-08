@@ -1,0 +1,23 @@
+{
+  "about": "A `frozen_value` trigger has no `for`: its intervals are its hold.",
+  "path": "$[0].triggers[0].for",
+  "database": false,
+  "document": [
+    {
+      "id": "a-number-is-frozen",
+      "alias": "Any declared number is frozen",
+      "triggers": [
+        {
+          "trigger": "frozen_value",
+          "for": "5m"
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}
