@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api'
 import { ActionButton } from '../common/ActionButton'
+import { useAlertActs } from '../common/AlertActs'
 import { Badge } from '../common/Badge'
 import { ContextPanel } from '../common/ContextPanel'
 import { IconArchive, IconBot, IconCopy, IconHistory, IconLock, IconPencil, IconRefreshCw, IconShieldAlert } from '../common/Icons'
@@ -14,6 +15,7 @@ import { copyText } from '../../utils/copyText'
 import { NO_VALUE, formatDate, formatDateTime, formatRelative } from '../../utils/format'
 import { REVOCATION_REACHES, SIGNATURE_ONLY } from '../../utils/revocationScope'
 import { isMintableFromPage, lastUseIsRecorded, permissionReach, tokenStatusDetail } from '../../utils/serviceIdentities'
+import { worstFirst } from '../../utils/alertSubjects'
 import { severityRank } from '../../utils/tableSort'
 
 const LAST_USED_HELP = 'When a client last presented this token to the i3X server, to the hour. '
@@ -146,7 +148,8 @@ function IdentityTokens({ rows: listed, now, justRevoked, onRevoke }) {
  * A machine identity's drawer on Access Control › Machine identities: what it is, its tokens, and
  * every action for it. `identity` is the `list_service_principals()` row, or null while closed;
  * `meta` is describePrincipal()'s, `status` tokenStatus()'s at `now`, and `revocation` its
- * withdrawal, or null.
+ * withdrawal, or null. Every alert firing on its tokens is at the top, read from the alert counter's
+ * live list (AlertActs' context), each with Acknowledge or Withdraw.
  *
  * The tokens list leaves the expired off until Show expired is on (`?expired=1`), drawn as the tab's
  * Show withdrawn is, in the section's grid; the sentence above it is about every token.
@@ -163,6 +166,9 @@ export function MachineIdentityDrawer({
   canReadTrail = false,
 }) {
   const principalId = identity?.principal_id || null
+  // Every alert firing on its tokens, from the counter's live list, worst first.
+  const live = useAlertActs()?.alerts
+  const alerts = useMemo(() => worstFirst((live || []).filter(a => a.entity_type === 'service_identity' && a.entity_id === principalId)), [live, principalId])
   // The jtis revoked from this drawer since it opened on this identity, so a row changes at once.
   const [justRevoked, setJustRevoked] = useState(() => new Set())
   // The token whose Revoke dialog is open.
@@ -203,6 +209,7 @@ export function MachineIdentityDrawer({
         title={name}
         icon={<IconBot size={16} />}
         subtitle={revocation && <Badge size="sm" tone="danger" title={withdrawnNote(revocation)}>WITHDRAWN</Badge>}
+        alerts={alerts}
         recordId={identity && { label: 'Principal ID', value: identity.principal_id, help: 'The subject a token for this identity must name.' }}
         fields={identity ? [
           { label: 'Purpose', value: meta.purpose, full: true },

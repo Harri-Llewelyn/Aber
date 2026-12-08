@@ -177,7 +177,7 @@ describe('the drawer', () => {
     expect(items[0]).toHaveTextContent('Warning')
     expect(within(items[0]).getByRole('link', { name: 'Lathe 3' })).toHaveAttribute('href', `/devices?search=${LATHE}`)
     expect(items[0]).toHaveTextContent('Spindle/BEARING_TEMPERATURE · Started 1h ago')
-    // No act on an alert here: the drawer only says what is firing.
+    // Acknowledge comes from App's live alerts and who is looking (AlertActs); outside App, none.
     expect(within(firing).queryByRole('button')).toBeNull()
   })
 

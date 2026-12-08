@@ -235,16 +235,20 @@ describe('AlertPill', () => {
       expect(screen.queryByRole('dialog', { name: /Firing alerts/i })).not.toBeInTheDocument()
     })
 
-    it('leaves a row inert when there is nowhere for it to go', () => {
+    it("opens its rule's entry on Built-in when its subject matched no device", () => {
       // The webhook records an alert whose sparkplug_id matched no device row rather than dropping
-      // it, so this row genuinely occurs. A button that navigated nowhere would be worse than text.
+      // it, so this row genuinely occurs. No device's drawer can hold it; its rule's entry lists it,
+      // with Acknowledge.
       const onSelectDevice = vi.fn()
-      render(<AlertPill alerts={[alert({ sparkplug_id: null })]} onSelectDevice={onSelectDevice} />)
+      render(<AlertPill alerts={[alert({ sparkplug_id: null, rule_uid: 'site-thermal' })]} onSelectDevice={onSelectDevice} />)
       fireEvent.click(pill())
       expect(row()).toBeNull()
-      expect(document.querySelector('.alert-pill-item-link')).toBeNull()
-      // The alert itself is still listed -- the row lost its navigation, not its content.
-      expect(screen.getByText('Thermal Excursion')).toBeInTheDocument()
+      const link = document.querySelector('a.alert-pill-item-link')
+      expect(link).toHaveAttribute('href', '/automations/built-in?rule=site-thermal&search=Thermal+Excursion')
+      expect(link).toHaveTextContent('Thermal Excursion')
+      expect(tooltipOf(link)).toMatch(/matched no device or gateway here/)
+      fireEvent.click(link)
+      expect(onSelectDevice).not.toHaveBeenCalled()
     })
 
     it('does not make rows clickable when no handler was supplied', () => {
@@ -456,11 +460,11 @@ describe('AlertPill', () => {
         expect(screen.queryByRole('dialog', { name: /Firing alerts/i })).not.toBeInTheDocument()
       })
 
-      it('opens the playback worker alert on the Playbacks tab', () => {
+      it("opens the playback worker alert on its rule's drawer, which lists it with Acknowledge", () => {
+        // The worker is no job and no drawer of the Capture page holds it.
         render(<AlertPill alerts={[jobAlert('aber-playback-worker-stale', undefined)]} />)
         fireEvent.click(pill())
-        expect(rowLink()).toHaveAttribute('href', '/capture/playbacks')
-        expect(tooltipOf(rowLink())).toBe('Show the waiting playback on the Capture page')
+        expect(rowLink()).toHaveAttribute('href', '/automations/built-in?rule=aber-playback-worker-stale&search=Capture+or+Playback+Failed')
       })
 
       it.each([

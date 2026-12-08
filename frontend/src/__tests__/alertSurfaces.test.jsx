@@ -38,7 +38,7 @@ describe('context drawer alert banner', () => {
   })
 
   it('puts the banner ABOVE the metadata, which is the only thing in the panel that goes there', () => {
-    panel({ alert })
+    panel({ alerts: [alert] })
     const banner = document.querySelector('.context-alert')
     const fields = document.querySelector('.context-panel-fields')
     expect(banner).toBeTruthy()
@@ -48,7 +48,7 @@ describe('context drawer alert banner', () => {
   })
 
   it('shows Grafana\'s own summary and spells the severity out beside the colour', () => {
-    panel({ alert })
+    panel({ alerts: [alert] })
     expect(screen.getByText('Thermal Excursion')).toBeInTheDocument()
     expect(screen.getByText(/above its configured thermal limit of 90.0 degC/)).toBeInTheDocument()
     expect(screen.getByText('CRITICAL')).toBeInTheDocument()
@@ -61,7 +61,7 @@ describe('context drawer alert banner', () => {
    */
   describe('View rule', () => {
     it('is a real anchor in this app, so middle-click and copy-link work, and opens no new tab', () => {
-      panel({ alert })
+      panel({ alerts: [alert] })
       const link = screen.getByRole('link', { name: /View rule/i })
       expect(link.tagName).toBe('A')
       expect(link).not.toHaveAttribute('target')
@@ -69,17 +69,17 @@ describe('context drawer alert banner', () => {
     })
 
     it('opens the rule by its uid when the row carries one, with its name in the search', () => {
-      panel({ alert: { ...alert, rule_uid: 'aber-gateway-stale' } })
+      panel({ alerts: [{ ...alert, rule_uid: 'aber-gateway-stale' }] })
       expect(screen.getByRole('link', { name: /View rule/i })).toHaveAttribute('href', '/automations/built-in?rule=aber-gateway-stale&search=Thermal+Excursion')
     })
 
     it('searches the Built-in tab by the rule name for a row written before the uid was kept', () => {
-      panel({ alert })
+      panel({ alerts: [alert] })
       expect(screen.getByRole('link', { name: /View rule/i })).toHaveAttribute('href', '/automations/built-in?search=Thermal+Excursion')
     })
 
     it('does NOT filter on sparkplug_id, which names a device and not a rule', () => {
-      panel({ alert })
+      panel({ alerts: [alert] })
       const href = screen.getByRole('link', { name: /View rule/i }).getAttribute('href')
       expect(href).not.toContain('sparkplug_id')
       expect(href).not.toContain(alert.sparkplug_id)
@@ -87,12 +87,12 @@ describe('context drawer alert banner', () => {
 
     it('still links somewhere useful when the alert carries no device id', () => {
       // The webhook records an unattributable alert rather than dropping it, so this row occurs.
-      panel({ alert: { ...alert, sparkplug_id: null } })
+      panel({ alerts: [{ ...alert, sparkplug_id: null }] })
       expect(screen.getByRole('link', { name: /View rule/i })).toHaveAttribute('href', '/automations/built-in?search=Thermal+Excursion')
     })
 
     it('is not offered for an alert an automation raised, which is no built-in rule', () => {
-      panel({ alert: { ...alert, fingerprint: 'condition:5d1f0c1e-0000-4000-8000-000000000001:dev22:Spindle/LOAD', rule_uid: null } })
+      panel({ alerts: [{ ...alert, fingerprint: 'condition:5d1f0c1e-0000-4000-8000-000000000001:dev22:Spindle/LOAD', rule_uid: null }] })
       expect(screen.queryByRole('link', { name: /View rule/i })).not.toBeInTheDocument()
       // Its history is the History page's, as every alert's is.
       expect(screen.getByRole('link', { name: /Alert history/i })).toBeInTheDocument()
@@ -101,7 +101,7 @@ describe('context drawer alert banner', () => {
     it('is out of the tab order while the drawer is closed', () => {
       // The drawer is always mounted -- that is what makes the width transition possible -- so every
       // control in it has to be explicitly unreachable when collapsed.
-      render(<ContextPanel open={false} type="DEVICE" title="x" onClose={vi.fn()} alert={alert} />)
+      render(<ContextPanel open={false} type="DEVICE" title="x" onClose={vi.fn()} alerts={[alert]} />)
       // Queried out of the DOM rather than by role: the closed drawer carries `aria-hidden`, so
       // getByRole cannot see into it. This asserts the tab-order half, which aria-hidden alone does
       // not give.

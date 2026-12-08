@@ -1,6 +1,5 @@
-import { alertPage } from '../routes'
-import { pathSegments } from '../hooks/useUrlState'
-import { alertForGateway, alertIndex, worstAlert } from './alertSubjects'
+import { alertJob } from '../routes'
+import { alertForGateway, alertIndex, alertsForGateway, worstAlert, worstFirst } from './alertSubjects'
 import { isSuppressed } from './alertSuppression'
 
 /*
@@ -17,21 +16,22 @@ export const PLAYBACK_GATEWAY_LABEL = 'Show Playback gateway'
 export const PLAYBACK_GATEWAY_TIP =
   'The Playback gateway is left off the list. It republishes captures, and no machine reports through it.'
 
-/** An alert about a playback: the one that opens the Capture page's Playbacks tab. */
-const isPlaybackAlert = (alert) => {
-  const [page, tab] = pathSegments(alertPage(alert)?.to ?? '')
-  return page === 'capture' && tab === 'playbacks'
-}
+/** An alert about a playback: a playback job's, or the playback worker's. */
+const isPlaybackAlert = (alert) => alert?.rule_uid === 'aber-playback-worker-stale' || alertJob(alert)?.kind === 'playback'
 
 /**
  * The alert that decides the Playback gateway's state, or null: one on it, or on a playback, which only
- * it publishes, the worse winning and its own winning a tie. Its row and the check's words are handed
- * no suppressed alert; its drawer's banner is, with `suppressed`, as alertIndex() takes it.
+ * it publishes, the worse winning and its own winning a tie. A suppressed one colours nothing, so it
+ * is left out: the drawer lists it among its banners (playbackAlerts()).
  */
-export function playbackAlert(gateway, activeAlerts = [], { suppressed = false } = {}) {
-  const own = alertForGateway(alertIndex(activeAlerts, 'gateway', { suppressed }), gateway)
-  return worstAlert(own, ...activeAlerts.filter(a => (suppressed || !isSuppressed(a)) && isPlaybackAlert(a)))
+export function playbackAlert(gateway, activeAlerts = []) {
+  const own = alertForGateway(alertIndex(activeAlerts, 'gateway'), gateway)
+  return worstAlert(own, ...activeAlerts.filter(a => !isSuppressed(a) && isPlaybackAlert(a)))
 }
+
+/** Every alert on the Playback gateway or on a playback, worst first, the suppressed last: its drawer's banners. */
+export const playbackAlerts = (gateway, activeAlerts = []) =>
+  worstFirst([...alertsForGateway(activeAlerts, gateway), ...activeAlerts.filter(isPlaybackAlert)])
 
 /**
  * What is wrong with the Playback gateway, in words, or null: an alert on it, or on a playback

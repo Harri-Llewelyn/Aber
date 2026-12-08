@@ -6,7 +6,7 @@ import { DevicesTab } from '../components/tabs/DevicesTab'
 import { api } from '../api'
 import { tooltipOf } from '../test/tooltips'
 import { alertForGateway, alertIndex, statusSortRank, worstAlert } from '../utils/alertSubjects'
-import { playbackAlert } from '../utils/playbackGateway'
+import { playbackAlert, playbackAlerts } from '../utils/playbackGateway'
 import { gatewaySparkplugId } from '../utils/sparkplugId'
 
 /**
@@ -234,7 +234,9 @@ describe('the Playback gateway', () => {
     expect(playbackAlert(PLAYBACK, [own, critical])).toBe(critical)
     expect(playbackAlert(PLAYBACK, [playbackJob(), own])).toBe(own)
     expect(playbackAlert(PLAYBACK, [playbackJob({ suppressed: true })])).toBeNull()
-    expect(playbackAlert(PLAYBACK, [playbackJob({ suppressed: true })], { suppressed: true })?.alert_name).toBe('Capture or Playback Failed')
+    // Its drawer lists it all the same, last.
+    expect(playbackAlerts(PLAYBACK, [playbackJob({ suppressed: true }), own]).map(a => a.alert_name))
+      .toEqual(['Gateway Stale', 'Capture or Playback Failed'])
   })
 })
 

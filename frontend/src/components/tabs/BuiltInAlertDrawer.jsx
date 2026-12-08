@@ -34,7 +34,8 @@ function Queries({ queries }) {
  * what it is raising now, as an automation's drawer shows it, a link to its help entry, Recent
  * Firings, and View in Grafana while Grafana evaluates it. That action and the Built-in tab's notice
  * for an unlisted uid are the only places in the dashboard that build a Grafana address for a
- * platform alert; every other surface opens this drawer instead.
+ * platform alert; every other surface opens this drawer instead. Each alert firing now has
+ * Acknowledge or Withdraw (FiringNow), so every alert a built-in rule raises can be acknowledged here.
  *
  * @param {object} rule One entry of BUILT_IN_RULES, or null when the drawer is closed.
  *

@@ -197,8 +197,9 @@ describe('where a notification links to', () => {
     expect(alertPage(alert('aber-job-failed', 'recording job x'))).toBeNull()
     expect(alertPage(alert('aber-job-failed', `capture job ${job} extra`))).toBeNull()
     expect(alertPage(alert('aber-gateway-stale', `capture job ${job}`))).toBeNull()
-    // The playback worker not reporting has no job to name: the Playbacks tab.
-    expect(alertPage({ rule_uid: 'aber-playback-worker-stale' }).to).toBe('/capture/playbacks')
+    // The playback worker not reporting has no job to name, and no drawer of the Capture page holds
+    // it: its rule's entry on Built-in does.
+    expect(alertPage({ rule_uid: 'aber-playback-worker-stale' })).toBeNull()
   })
 
   it('opens an automation by its id, and the list on what applies to one device or one alert', () => {

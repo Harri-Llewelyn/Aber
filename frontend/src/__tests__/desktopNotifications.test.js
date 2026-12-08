@@ -143,9 +143,9 @@ describe('where a click leads', () => {
     const h = helpers()
     const open = alertOpener(h)
     open({ entity_type: 'service_identity', entity_id: '9f1a0000-0000-4000-8000-000000000264' })
-    open({ entity_type: 'platform', rule_uid: 'aber-playback-worker-stale' })
+    open({ entity_type: 'platform', rule_uid: 'aber-job-failed', labels: { job: 'playback job 7d2c0000-0000-4000-8000-000000000264' } })
     expect(h.navigate).toHaveBeenCalledTimes(2)
-    expect(h.navigate.mock.calls[1][0]).toBe(tabUrl('capture', 'playbacks'))
+    expect(h.navigate.mock.calls[1][0]).toBe(`${tabUrl('capture', 'playbacks')}?job=7d2c0000-0000-4000-8000-000000000264`)
     expect(h.open).not.toHaveBeenCalled()
   })
 

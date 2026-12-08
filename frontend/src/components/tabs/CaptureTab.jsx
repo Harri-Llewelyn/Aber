@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Callout } from '../common/Callout'
-import { captureJobUrl, captureSubjectUrl, deviceUrl, gatewayUrl, metricSearchUrl, schemaUrl } from '../../routes'
+import { alertJob, captureJobUrl, captureSubjectUrl, deviceUrl, gatewayUrl, metricSearchUrl, schemaUrl } from '../../routes'
 import { api, isMachineMetric } from '../../api'
 import { playbackWorkerDeployed } from '../../config'
 import { REALTIME_ENABLED } from '../../constants'
@@ -8,7 +8,9 @@ import { useRealtimeTable } from '../../hooks/useRealtimeTable'
 import { usePendingAction } from '../../hooks/usePendingAction'
 import { ActionButton } from '../common/ActionButton'
 import { gatewayType, gatewayTypeLabel, gatewayTypeDescription, gatewayTypeTone } from '../../utils/gatewayType'
-import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
+import { AlertBanner, ContextPanel, rowSelectHandler } from '../common/ContextPanel'
+import { useAlertActs } from '../common/AlertActs'
+import { worstFirst } from '../../utils/alertSubjects'
 import { schemasForDevice } from '../../utils/deviceTags'
 import { deviceIdentifiers, deviceIdKey, gatewaySparkplugId } from '../../utils/sparkplugId'
 import { isGatewayMetric } from '../../utils/gatewayMetrics'
@@ -130,6 +132,12 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
   // leaves it: that is a person looking for something else.
   const [jobId, setJobId] = useUrlState('job')
   const onSearch = (text) => { setSearch(text); if (jobId) setJobId('') }
+  // The alerts firing about that job (a failure, or one stuck past its limits), from the counter's list.
+  const liveAlerts = useAlertActs()?.alerts
+  const jobAlerts = useMemo(() => worstFirst(((jobKind && jobId && liveAlerts) || []).filter(a => {
+    const job = alertJob(a)
+    return job?.kind === jobKind && job.id === jobId
+  })), [liveAlerts, jobKind, jobId])
   const [draggingPlay, setDraggingPlay] = useState(false)
   const [schemas, setSchemas] = useState([])
   // Every id a device this site has answers to, as deviceIdKey() keys it, replay lanes left out:
@@ -584,6 +592,12 @@ export function CaptureTab({ showToast, userRole, onSelectSchema }) {
           {/* What is in flight or has just failed, on every tab. Each strip renders nothing when
               there is nothing to say, and the container then collapses (:empty in App.css). */}
           <div className="capture-strips">
+            {/* The alerts about the job the address names, each with its acts: where its alert leads. */}
+            {jobAlerts.length > 0 && (
+              <div className="capture-job-alerts">
+                {jobAlerts.map(a => <AlertBanner key={a.fingerprint || a.id} alert={a} open />)}
+              </div>
+            )}
             {error && (
               <Callout tone="danger">{error}</Callout>
             )}

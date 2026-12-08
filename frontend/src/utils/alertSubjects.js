@@ -25,24 +25,22 @@ const rank = (alert) =>
 
 /**
  * Index the active alerts by every identifier that can reach a device, the unacknowledged and then
- * the worst severity winning. A suppressed alert colours nothing, so it is left out, except for a
- * drawer's banner, which says it is suppressed (`suppressed: true`).
+ * the worst severity winning. A suppressed alert colours nothing, so it is left out: a drawer lists
+ * it among its banners (alertsForDevices()), which say it is suppressed.
  *
  * @param {Array} activeAlerts rows from `platform_alerts_active`; see hooks/usePlatformAlerts.
  *
  * @param {string} entityType which kind of subject to index. Defaults to 'device'.
  *
- * @param {object} options `{ suppressed }`: whether suppressed alerts are indexed too, below the rest.
- *
  * @returns {Map<string, object>} identifier -> the alert that decides its state
  */
-export function alertIndex(activeAlerts = [], entityType = 'device', { suppressed = false } = {}) {
+export function alertIndex(activeAlerts = [], entityType = 'device') {
   const worst = new Map();
   for (const alert of activeAlerts) {
     // A row without `entity_type` is a device alert: the webhook wrote nothing else before the
     // column existed.
     if ((alert?.entity_type ?? 'device') !== entityType) continue;
-    if (!suppressed && isSuppressed(alert)) continue;
+    if (isSuppressed(alert)) continue;
     for (const key of [alert?.sparkplug_id, alert?.entity_id]) {
       if (!key) continue;
       const held = worst.get(key);
@@ -81,6 +79,30 @@ export function alertForGateway(index, gateway) {
 /** The worst of `alerts` by the rank an index keeps, or null; the first wins a tie. Empty ones are skipped. */
 export function worstAlert(...alerts) {
   return alerts.reduce((worst, alert) => (alert && (!worst || rank(alert) > rank(worst)) ? alert : worst), null);
+}
+
+/** `alerts` worst first, by the rank an index keeps, in their own order among equals (the view's, newest first). */
+export const worstFirst = (alerts) => [...alerts].sort((a, b) => rank(b) - rank(a));
+
+/**
+ * Every alert firing on any of `devices`, worst first, each once: what a drawer's banners list. A
+ * suppressed one is kept, last, since its banner says so. Matched as alertForDevice() matches, on the
+ * issued id and the row's UUID.
+ */
+export function alertsForDevices(activeAlerts = [], devices = []) {
+  const keys = new Set(devices.flatMap((d) => [deviceIds(d).issued, d.asset_id]).filter(Boolean));
+  return worstFirst(activeAlerts.filter((a) => (a?.entity_type ?? 'device') === 'device'
+    && (keys.has(a.sparkplug_id) || keys.has(a.entity_id))));
+}
+
+/** Every alert firing on `device`, worst first, or none: its drawer's banners. */
+export const alertsForDevice = (activeAlerts, device) => (device ? alertsForDevices(activeAlerts, [device]) : []);
+
+/** Every alert firing on `gateway`, worst first, or none, matched as alertForGateway() matches: its drawer's banners. */
+export function alertsForGateway(activeAlerts = [], gateway) {
+  if (!gateway) return [];
+  const keys = new Set([gateway.sparkplug_id || gatewaySparkplugId(gateway.gateway_id), gateway.gateway_id].filter(Boolean));
+  return worstFirst(activeAlerts.filter((a) => a?.entity_type === 'gateway' && (keys.has(a.sparkplug_id) || keys.has(a.entity_id))));
 }
 
 // A status column's sort bands: a firing alert, then an acknowledged one, then the subject's own

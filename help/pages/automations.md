@@ -26,7 +26,7 @@ Tick the box at the start of a row to pick it for **Export**.
 
 The page has a second tab, **Built-in**. It lists the alerts Aber raises about itself, such as a gateway that has gone quiet or a backup that is overdue. They are not automations. You cannot change them here.
 
-Select a row to read its rule and the alerts it is firing now, as an automation shows its own. **Recent Firings** lists the alerts it raised before. [Built-in alerts](built-in-alerts.md) says what each one means and what to check first.
+Select a row to read its rule and the alerts it is firing now, as an automation shows its own. Each alert firing now has **Acknowledge**, so an alert about no one device or gateway is acknowledged here. An alert from a rule your site wrote for itself opens a notice here instead, with that rule's alerts firing now. **Recent Firings** lists the alerts it raised before. [Built-in alerts](built-in-alerts.md) says what each one means and what to check first.
 
 ## Writing an automation
 
@@ -148,7 +148,7 @@ A file from another site needs its device ids changed first. Each site's devices
 Select a row in the list. The automation opens beside the list, and the list keeps its search. Select the row again, or the panel's **×**, to close it. The panel shows:
 
 - **Its id and description**, what it **Watches**, whether it is **Enabled**, the devices it **Applies To** (**Site-wide** when a trigger names none), and when it **Last Fired**.
-- **Firing now**: each alert it is raising, with its severity, its device and metric, and when it started.
+- **Firing now**: each alert it is raising, with its severity, its device and metric, and when it started. Each has **Acknowledge**, or **Withdraw** once acknowledged, with who acknowledged it and why. See [The alert counter](site-map.md#the-alert-counter).
 
 Its actions:
 

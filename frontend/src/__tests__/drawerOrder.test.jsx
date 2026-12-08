@@ -30,7 +30,7 @@ describe('the drawer\'s order', () => {
     render(
       <ContextPanel
         {...base}
-        alert={{ alert_name: 'Gateway offline', severity: 'critical', starts_at: '2026-11-24T09:00:00Z' }}
+        alerts={[{ alert_name: 'Gateway offline', severity: 'critical', starts_at: '2026-11-24T09:00:00Z' }]}
         warnings={[{ id: 'w', tone: 'warning', text: 'Disk 3.0 GiB free.' }]}
         recordId={{ label: 'Gateway UUID', value: 'gw-1' }}
         description={{ value: 'By bay 3' }}
@@ -78,7 +78,7 @@ describe('what is wrong, at the top', () => {
       false,
       { id: 'b', tone: 'danger', text: 'CA expired.' },
       null,
-    ], { alert: { alert_name: 'Gateway offline', severity: 'critical' } })
+    ], { alerts: [{ alert_name: 'Gateway offline', severity: 'critical' }] })
     const top = body().firstElementChild
     expect([...top.children].map(el => el.className.split(' ')[0])).toEqual(['context-alert', 'context-warnings'])
     const items = within(screen.getByRole('list', { name: 'Warnings' })).getAllByRole('listitem')

@@ -4792,6 +4792,8 @@ td > .chip-link { width: fit-content; }
 }
 .context-alert-state svg { flex-shrink: 0; margin-top: 1px; }
 .context-alert-note { font-size: 11px; line-height: 1.35; color: var(--text-primary); margin-top: 3px; overflow-wrap: anywhere; }
+/* An alert's Acknowledge or Withdraw (AlertActs), under its banner's foot or its Firing now row. */
+.alert-acts { margin-top: 8px; }
 
 /* The top bar's alert counter and the list behind it. Permanent in all three states; see
    AlertPill.jsx. `position: relative` on the wrapper anchors the panel to the pill rather than the
@@ -9616,6 +9618,10 @@ ol.gateway-steps {
   border-bottom: 1px solid var(--border);
 }
 .capture-strips:empty { display: none; }
+/* The alerts about the job the address names, each a drawer's alert banner, on the callouts' inset. */
+.capture-job-alerts { display: flex; flex-direction: column; gap: 8px; margin: 12px var(--inset) 0; }
+/* The card's width is no drawer's: Acknowledge keeps to one column of the grid, not the whole row. */
+.capture-job-alerts .alert-acts > .context-action:only-child { grid-column: auto; }
 /* A Gateways or Devices row's Stored capture: what it holds over when it was recorded, a line each. */
 td.capture-stored { font-size: 12px; }
 /* A Captures or Playbacks row's Started: the date and the time each stay on one line. */
