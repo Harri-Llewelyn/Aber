@@ -41,16 +41,23 @@ export default function check() {
   if (!links || !tabs) return;
   const validTabs = [...tabs[1].matchAll(/'([\w-]+)'/g)].map((m) => m[1]);
 
+  // The text from `start` to the next definition, or '' when `start` is not there.
+  const from = (text, start, next) => {
+    const at = text.indexOf(start);
+    if (at < 0) return '';
+    const end = text.indexOf(next, at + start.length);
+    return text.slice(at, end < 0 ? undefined : end);
+  };
   const pythonCall = (method) => {
-    const m = need(links[1], new RegExp(
-      `def ${method}\\([^)]*\\)[^\\n]*\\n(?:\\s*#[^\\n]*\\n)*\\s+return self\\._page\\("([\\w-]+)"` +
-      '(?:, \\{([^}]*)\\})?(?:, "([\\w-]+)")?\\)'), `Links.${method} in i3x/assistant_tools.py`);
+    const m = need(from(links[1], `def ${method}(`, '\n    def '),
+      /^def \w+\([^)]*\)[^\n]*\n(?:\s*#[^\n]*\n)*\s+return self\._page\("([\w-]+)"(?:, \{([^}]*)\})?(?:, "([\w-]+)")?\)/,
+      `Links.${method} in i3x/assistant_tools.py`);
     return m && { page: m[1], keys: pythonKeys(m[2]), tab: m[3] || '', body: m[2] || '' };
   };
   const routeCall = (name) => {
-    const m = need(js, new RegExp(
-      `export const ${name} = \\([^)]*\\) =>\\s*pageUrl\\('([\\w-]+)', \\{([^}]*)\\}(?:, '([\\w-]+)')?\\)`),
-    `${name} in frontend/src/routes.js`);
+    const m = need(from(js, `export const ${name} = `, '\nexport '),
+      /^export const \w+ = \([^)]*\) =>\s*pageUrl\('([\w-]+)', \{([^}]*)\}(?:, '([\w-]+)')?\)/,
+      `${name} in frontend/src/routes.js`);
     return m && { page: m[1], keys: routeKeys(m[2]), tab: m[3] || '', body: m[2] };
   };
   const compareCall = (label, python, browser) => {
