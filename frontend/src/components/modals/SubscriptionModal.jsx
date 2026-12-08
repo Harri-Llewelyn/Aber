@@ -6,7 +6,7 @@ import { Callout } from '../common/Callout'
 import { CredentialField, useCredential } from '../common/CredentialField'
 import { FieldError, fieldErrorProps } from '../common/FieldError'
 import { Modal } from '../common/Modal'
-import { IconActivity, IconTrash } from '../common/Icons'
+import { IconPencil, IconPlus, IconTrash } from '../common/Icons'
 import { ConfirmModal } from './ConfirmModal'
 import { hostOf, OUTBOX_EVENTS } from '../../utils/notifications'
 
@@ -73,9 +73,9 @@ export function SubscriptionModal({ subscription = null, allowedHosts = [], sign
 
   return (
     <Modal
-      title={subscription ? 'Change Subscription' : 'Add Subscription'}
+      title={subscription ? 'Edit Subscription' : 'Add Subscription'}
       subject={subscription?.name}
-      icon={<IconActivity size={18} />}
+      icon={subscription ? <IconPencil size={18} /> : <IconPlus size={18} />}
       busy={pending}
       onClose={onClose}
       lead="Aber posts each event ticked here to this address as it happens, as a CloudEvents event signed with the webhook’s signing key. A failed post is tried again, as an alert’s is. A redirect is never followed."

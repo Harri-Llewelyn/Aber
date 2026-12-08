@@ -172,7 +172,7 @@ describe('for an Administrator', () => {
     api.saveEventSubscription.mockResolvedValue('s-1')
     await show()
     fireEvent.click(within(await list()).getByRole('button', { name: 'ERP' }))
-    const dialog = screen.getByRole('dialog', { name: /Change Subscription/ })
+    const dialog = screen.getByRole('dialog', { name: /Edit Subscription/ })
     expect(within(dialog).getByText('Stored in the vault')).toBeInTheDocument()
     expect(within(dialog).getByLabelText(/Device archived/)).toBeChecked()
     pressHeld(dialog, 'Save Subscription', 'Nothing has changed.')

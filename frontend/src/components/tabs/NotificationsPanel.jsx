@@ -5,7 +5,7 @@ import { useUrlState } from '../../hooks/useUrlState'
 import { deliveryLogUrl, notificationsUrl } from '../../routes'
 import { ActionButton } from '../common/ActionButton'
 import { Callout } from '../common/Callout'
-import { IconActivity, IconAlertTriangle, IconClipboardList, IconGlobe, IconLock, IconMail, IconZap } from '../common/Icons'
+import { IconAlertTriangle, IconClipboardList, IconGlobe, IconLock, IconMail, IconPlus, IconZap } from '../common/Icons'
 import { OverflowText } from '../common/OverflowText'
 import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
@@ -142,7 +142,7 @@ function SubscriptionList({ subscriptions, unsigned, onOpen }) {
                     <tr key={sub.id} data-subscription={sub.id}>
                       <td>
                         {onOpen ? (
-                          <Tooltip text={`Change ${sub.name}`} describe={false}>
+                          <Tooltip text={`Edit ${sub.name}`} describe={false}>
                             <button type="button" className="count-link notification-log-cut" onClick={() => onOpen(sub)}>
                               <OverflowText>{sub.name}</OverflowText>
                             </button>
@@ -398,7 +398,7 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
             )}
             <Tooltip text="Send the platform’s events to another system, such as an ERP">
               <button className="btn btn-primary btn-sm" onClick={() => setSubscribing('new')}>
-                <IconActivity size={14} /> Add Subscription
+                <IconPlus size={14} /> Add Subscription
               </button>
             </Tooltip>
           </>)}
