@@ -2628,12 +2628,15 @@ const apiMethods = {
    * `list_apps()`, and `people_shown`, the first APP_PEOPLE_SHOWN people who allow it, `{ user_id,
    * email, display_name }` from `list_app_people()` (0366), newest approval first, read in the same
    * go. `people_shown` is undefined when they could not be read, so the count stands alone.
+   * `grant` is what an outside app may read as the person, permission names in the menu's order
+   * from `list_app_grants()` (0381): empty for an app with none, undefined when it could not be read.
    * Administrator only.
    */
   listApps: async () => {
-    const [apps, people] = await Promise.all([
+    const [apps, people, grants] = await Promise.all([
       supabase.rpc('list_apps'),
       supabase.rpc('list_app_people', { p_most: APP_PEOPLE_SHOWN }),
+      supabase.rpc('list_app_grants'),
     ]);
     if (apps.error) throw new Error(apps.error.message || 'Could not list the apps');
     const shown = new Map();
@@ -2641,7 +2644,34 @@ const apiMethods = {
       if (!shown.has(p.client_id)) shown.set(p.client_id, []);
       shown.get(p.client_id).push({ user_id: p.user_id, email: p.email, display_name: p.display_name });
     }
-    return (apps.data || []).map(a => ({ ...a, people_shown: people.error ? undefined : shown.get(a.id) || [] }));
+    const granted = new Map((grants.error ? [] : grants.data || []).map(g => [g.client_id, g.permissions || []]));
+    return (apps.data || []).map(a => ({
+      ...a,
+      people_shown: people.error ? undefined : shown.get(a.id) || [],
+      grant: grants.error ? undefined : granted.get(a.id) || [],
+    }));
+  },
+
+  /**
+   * Replace what an outside app may read as the person who signed in (`set_app_grant()`, 0381):
+   * permission names from APP_READS, none for sign-in only. Resolves to the grant now, in the
+   * menu's order. Administrator only, with a second factor while Settings requires one.
+   */
+  setAppGrant: async (clientId, permissions) => {
+    const { data, error } = await supabase.rpc('set_app_grant', { p_client_id: clientId, p_permissions: permissions });
+    if (error) throw new Error(error.message || 'Could not change what the app may read');
+    return data || [];
+  },
+
+  /**
+   * What an app's grant lets it read, for the consent page, in the signed-in person's own session:
+   * `{ permission, held }` from `app_reads_for_consent()` (0381), `held` saying whether their own
+   * role reads it too. Empty for an app with no grant or one of Aber's own.
+   */
+  appReadsForConsent: async (clientId) => {
+    const { data, error } = await supabase.rpc('app_reads_for_consent', { p_client_id: clientId });
+    if (error) throw new Error(error.message || 'Could not read what the app may read');
+    return data || [];
   },
 
   /**

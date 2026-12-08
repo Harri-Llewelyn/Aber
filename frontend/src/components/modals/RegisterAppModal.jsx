@@ -100,8 +100,9 @@ export function RegisterAppModal({ onClose, onRegistered, showToast, siteDomain 
           />
         )}
         <div className="form-hint">
-          The app learns who the person is, and reaches nothing else in Aber. Each person allows it the first
-          time they sign in to it. The app author's guide in the documentation covers the rest.
+          The app learns who the person is, and reads nothing in Aber until Change Grant, in its drawer,
+          lets it. Each person allows it the first time they sign in to it. The app author's guide in
+          the documentation covers the rest.
         </div>
       </Modal>
     )
@@ -115,7 +116,7 @@ export function RegisterAppModal({ onClose, onRegistered, showToast, siteDomain 
       size="lg"
       busy={busy}
       onClose={onClose}
-      lead="An app signs people in with their Aber account. It learns who they are and reaches nothing else. Each person allows it once."
+      lead="An app signs people in with their Aber account. It learns who they are and reads nothing else until you give it a grant. Each person allows it once."
       initialFocus={nameRef}
       problem={check.problem}
       error={error}
