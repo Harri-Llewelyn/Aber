@@ -1532,7 +1532,7 @@ Settings is; anyone else is told whose it is. Its last button, **Delivery Log**,
   nothing can be sent: `btn-warning`, the number among the newest 50 whose state is `dead`, and a
   tooltip that says so. Each outcome in the dialog is a word in its badge, and a long subject or
   error is cut and slides on hover (`OverflowText`). The table fits the dialog (`table-fit`): below
-  700px Event, Channel and Attempts give way, and the Alert cell takes the event and the channel as
+  700px Event, Channel and Attempts give way, and the About cell takes the event and the channel as
   a second line in every row.
 - **`notifications.webhook_min_severity`** is a choice in its row, from `SETTING_OPTIONS`
   (`utils/notifications.js`), which mirror check 58 holds to the database's guard.
@@ -1550,6 +1550,18 @@ Settings is; anyone else is told whose it is. Its last button, **Delivery Log**,
   says nothing about the relay rather than guess.
 - **The delivery log has a Channel column**, and an email row's badge says how many people the relay
   took it for. The log never holds an address.
+- **The platform's events go to subscriptions** (`0373`). Every role reads them in a table under who
+  is emailed (`SubscriptionList`): the name, the events it is sent in words, and when it changed.
+  The address is a vault secret and never shown. For an Administrator the toolbar adds **Add
+  Subscription**, and each name is a link-styled button that opens **`SubscriptionModal`** to edit
+  it. The dialog follows `WebhookModal`: the address is a `CredentialField`, the events are ticked
+  from `OUTBOX_EVENTS` (`utils/notifications.js`, which mirror check 237 holds to
+  `event_outbox_vocabulary()`) and saved in that order, and an address whose host is not allowed
+  offers **Allow It**, which the panel saves to `notifications.webhook_allowed_hosts` before the
+  subscription. The panel makes both writes and the toast, as it does for the webhook's remove.
+- **An event's row in the delivery log** has Event `Event`, its subscription's name as its Channel
+  (or *A removed subscription*), and the event and its subject's name in About, a column named for
+  a row about an alert, a test or an event alike.
 
 ### Why a reload waits for the auth server
 

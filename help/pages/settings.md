@@ -31,7 +31,8 @@ Your own choices, such as your theme and sidebar layout, are not here. They are 
 
 This tab says where Aber sends each alert, besides the dashboard. There are two places: a webhook,
 which is an address on your network, or a chat service's, that receives a message for each alert; and
-email, which goes to the people in the roles you choose.
+email, which goes to the people in the roles you choose. It also says which other systems, such as an
+ERP, are sent the platform's events: a device added or archived, for example.
 
 **To set up the webhook** (an Administrator):
 
@@ -63,6 +64,27 @@ it started, the values it carried and where to open it in Aber. Nobody sees anot
 An alert about a machine identity's token is emailed to Administrators only, and only if you ticked
 Administrator.
 
+**To send the platform's events to another system** (an Administrator), such as an ERP or a
+maintenance system:
+
+1. Check the webhook has a signing key. If **Issue Signing Key** is in the toolbar, issue one first:
+   every event is signed with it, and nothing is sent until it is issued.
+2. Select **Add Subscription** at the right of the toolbar.
+3. Under **Name**, type what the delivery log should call the system.
+4. Type the address the system gave you. It is stored in the vault and never shown again. If its
+   host is not one of the webhook's allowed hosts, select **Allow It**.
+5. Under **Events Sent**, tick each event the system wants, then select **Save Subscription**.
+
+**The events a subscription can be sent:** a device added, held in Quarantine, approved, archived,
+restored or deleted; a gateway added, archived, restored or deleted, or its credential issued; and a
+schema added. Each is one row of the Audit Trail, and it is sent only once the change that made it is
+saved. Each is a CloudEvents event, signed as the webhook's messages are, and a failed post is tried
+again as theirs are.
+
+Every role sees the subscriptions under who is emailed: each system's name and the events it is
+sent. The address is never shown. An Administrator selects a name to change the subscription, or to
+remove it with **Remove Subscription**, which drops what was still waiting for it.
+
 **What is sent to the webhook, and when:**
 
 - **A message when an alert starts firing, and one when it resolves.** Only an alert at the lowest
@@ -91,6 +113,10 @@ it was about and what became of it:
 - **Last error** says why a post or an email failed, such as an answer that was not a success, a
   redirect, a host that is not allowed, or a mail relay that refused it. It never shows an address.
 
+An event sent to a subscription has the event **Event**, the subscription's name under **Channel**,
+and what happened under **About**, such as *Device archived · Press 4*. A role that cannot read the
+Audit Trail, such as an Operator, does not see these rows. An event and its rows are kept 30 days.
+
 **The button warns** while any of the newest 50 failed. It turns amber, with a triangle and the
 number failed, such as **Delivery Log (2)**. Point at it to read how many in words.
 
@@ -100,7 +126,8 @@ orders the newest 50 only. In a narrow window the Event, Channel and Attempts co
 each alert shows its event and channel under it.
 
 Only an Administrator sees the toolbar's other buttons and the webhook's allowed hosts. Every role
-sees **Delivery Log**, who is emailed, the lowest severities and the reminder interval.
+sees **Delivery Log**, who is emailed, which systems are sent events, the lowest severities and the
+reminder interval.
 
 ## What the states mean
 
