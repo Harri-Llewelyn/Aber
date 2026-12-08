@@ -11,7 +11,7 @@ import {
   SOURCE_FOLLOWED_CELL,
 } from '../utils/cellResolution'
 import {
-  BROKER_DIRECTORY_ID, brokerAddress, brokerRow, helpSourceUrl, primaryHostId, sourceRef,
+  BROKER_DIRECTORY_ID, brokerAddress, brokerRow, primaryHostId,
 } from '../utils/edgeNodeSettings'
 
 /**
@@ -112,14 +112,5 @@ describe('the settings its edge node is configured with', () => {
     expect(primaryHostId()).toBeNull()
     globalThis.__ABER_CONFIG__ = { VITE_PRIMARY_HOST_ID: 'plant1' }
     expect(primaryHostId()).toBe('plant1')
-  })
-
-  it("link the help page at the running release's tag, and main for a development build", () => {
-    expect(sourceRef('1.6.0')).toBe('v1.6.0')
-    expect(sourceRef('v1.6.0')).toBe('v1.6.0')
-    expect(sourceRef('v1.5.0-12-g83bbd01-dirty')).toBe('main')
-    expect(sourceRef('unknown')).toBe('main')
-    expect(helpSourceUrl('site/bring-your-own-edge-node', '1.6.0'))
-      .toBe('https://github.com/Harri-Llewelyn/Aber/blob/v1.6.0/help/site/bring-your-own-edge-node.md')
   })
 })

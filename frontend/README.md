@@ -1461,9 +1461,9 @@ already learns it (`utils/edgeNodeSettings.js`):
 - **The root certificate** from `/.well-known/aber/ca.pem` on the dashboard's own host, which
   `nginx.conf` serves when ingress TLS is on. It is offered as a download and an address to copy.
 
-The link to *Bringing your own edge node* is an `a[data-help]` naming `site/bring-your-own-edge-node`,
-whose `href` is the page on GitHub at the running release's tag, or `main` for a development build
-(`sourceRef()`). The help panel takes over such a click; without it, the link opens GitHub.
+The link to *Bringing your own edge node* is a `HelpLink` to `site/bring-your-own-edge-node`, as
+every link into help is: a plain click opens the help panel there, and a new tab opens the help
+window at `/help/site/bring-your-own-edge-node`, which reads offline.
 
 Saving a new Third-party gateway opens the dialog with `confirmFirst={false}`, which issues on open
 once, as the setup dialog does for a new Remote gateway: there is nothing yet to replace. The drawer
@@ -3891,8 +3891,9 @@ devices and 2,000 tombstones, the records were in 250 to 310 ms after the last k
 - **From markup:** a plain click on any `<a data-help="site/install">` or
   `data-help="guides/glossary#quarantine"`, anywhere in the app, opens the panel there instead of
   following the link. `HelpPanel.jsx` takes it at the document. Give the link a real `href` as the
-  fallback; `HelpLink` (`components/common/HelpLink.jsx`) renders one, the file on GitHub at this
-  release. A Ctrl, Shift or middle click, and a file the bundle does not carry, follow the href.
+  fallback; `HelpLink` (`components/common/HelpLink.jsx`) renders one, the file's address in the help
+  window (`helpUrl(file, heading)`), which reads offline and in the dashboard's theme. A Ctrl, Shift or
+  middle click, and a file the bundle does not carry, follow the href.
 - **From inside a dialog**, by either route: a modal dialog makes the rest of the page inert, so the
   panel could be neither read nor reached. The help opens in a dialog of its own over that one,
   with the same search, Back and Home, and closing it returns to the dialog beneath.
