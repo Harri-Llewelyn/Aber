@@ -11,14 +11,14 @@ import { Tooltip } from '../common/Tooltip'
 import { formatDateTime } from '../../utils/format'
 import { severityRank } from '../../utils/tableSort'
 import {
-  CHANNEL_LABELS, DELIVERY_LOG_LIMIT, EVENT_LABELS, deliveryOutcome, deliverySubject
+  DELIVERY_LOG_LIMIT, EVENT_LABELS, deliveryChannel, deliveryOutcome, deliverySubject
 } from '../../utils/notifications'
 
 /** The log is read again this often while the dialog is open: a poll, as the Backups page polls. */
 const LOG_POLL_MS = 30_000
 
 const eventLabel = (row) => EVENT_LABELS[row.event] || row.event
-const channelLabel = (row) => CHANNEL_LABELS[row.channel] || row.channel
+const channelLabel = deliveryChannel
 
 /** Outcome sorts by severity, as a status column does: Failed first, then Retrying. */
 const SORT_COLUMNS = {
@@ -29,8 +29,9 @@ const SORT_COLUMNS = {
 }
 
 /**
- * The delivery log: the newest messages, newest first, with what became of each. Every role reads
- * it. `rows` and `error` are the Notifications tab's, which `onRead` reads again on opening and
+ * The delivery log: the newest messages, newest first, with what became of each: an alert's, a
+ * test's, and each of the platform's events sent to a subscription, whose channel is the
+ * subscription's name. Every role reads it, an event's row where they read the event. `rows` and `error` are the Notifications tab's, which `onRead` reads again on opening and
  * every 30 seconds while open, so the tab's count of failed messages follows. `foundId` is the row
  * a test's toast named: highlighted, and scrolled to.
  */
@@ -58,7 +59,7 @@ export function DeliveryLogModal({ rows, error, foundId = '', onRead, onClose })
         <p className="notification-log-empty">Nothing has been sent yet.</p>
       ) : rows.length > 0 && (
         // Fits the dialog (table-fit): below 700px Event, Channel and Attempts give way, and the
-        // Alert cell says the event and the channel on a second line, in every row.
+        // About cell says the event and the channel on a second line, in every row.
         <div className="table-wrap">
           <table className="table-fit notification-log-table">
             <thead>
@@ -66,7 +67,7 @@ export function DeliveryLogModal({ rows, error, foundId = '', onRead, onClose })
                 <SortHeader sort={sort} column="time" className="notification-col-time">Time</SortHeader>
                 <SortHeader sort={sort} column="event" className="notification-col-event fit-700">Event</SortHeader>
                 <SortHeader sort={sort} column="channel" className="notification-col-channel fit-700">Channel</SortHeader>
-                <th scope="col">Alert</th>
+                <th scope="col">About</th>
                 <SortHeader sort={sort} column="outcome" className="notification-col-outcome">Outcome</SortHeader>
                 <th scope="col" className="notification-col-attempts fit-700">Attempts</th>
                 <th scope="col">Last error</th>
@@ -86,7 +87,11 @@ export function DeliveryLogModal({ rows, error, foundId = '', onRead, onClose })
                   >
                     <td>{formatDateTime(row.created_at)}</td>
                     <td className="fit-700">{eventLabel(row)}</td>
-                    <td className="fit-700">{channelLabel(row)}</td>
+                    <td className="fit-700">
+                      <Tooltip text={channelLabel(row)} describe={false}>
+                        <span className="notification-log-cut"><OverflowText>{channelLabel(row)}</OverflowText></span>
+                      </Tooltip>
+                    </td>
                     <td>
                       <Tooltip text={subject} describe={false}>
                         <span className="notification-log-cut"><OverflowText>{subject}</OverflowText></span>

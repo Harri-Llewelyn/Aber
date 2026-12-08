@@ -80,6 +80,7 @@ const TABLES = {
   'components/tabs/HistoryTab.jsx': { sortable: 4 },
   'components/tabs/MachineIdentityDrawer.jsx': { sortable: 1 },
   'components/tabs/MetricsTab.jsx': { sortable: 4 },
+  'components/tabs/NotificationsPanel.jsx': { sortable: 1 },
   'components/tabs/PeopleSection.jsx': { sortable: 1 },
   'components/tabs/ProfileTab.jsx': {
     sortable: 0,

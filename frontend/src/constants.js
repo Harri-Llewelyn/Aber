@@ -144,6 +144,11 @@ export const AUDIT_TRAIL_ACTIONS = {
   // An Administrator issuing or rotating the webhook's signing key on Settings › Notifications
   // (0248), in the webhook's lane. The key itself is never in the row.
   SIGNING_KEY_ISSUED:              'Signing key issued',
+  // An Administrator adding, changing or removing where the platform's events go (0373), in the
+  // notification channels' lane. The address is never in the row.
+  EVENT_SUBSCRIPTION_ADDED:        'Subscription added',
+  EVENT_SUBSCRIPTION_CHANGED:      'Subscription changed',
+  EVENT_SUBSCRIPTION_REMOVED:      'Subscription removed',
   // A site's imported vocabulary (0306): imported from an AAS file, removed, or its definitions
   // shared or not, by an Administrator, in the vocabulary's own lane.
   SITE_VOCABULARY_IMPORTED:        'Vocabulary imported',
@@ -260,6 +265,7 @@ export const AUDIT_TRAIL_ACTION_GROUPS = [
     actions: ['AUTOMATION_CREATED', 'AUTOMATION_CHANGED', 'AUTOMATION_ENABLED', 'AUTOMATION_DISABLED',
       'AUTOMATION_DELETED'],
   },
+  { label: 'Event subscriptions', actions: ['EVENT_SUBSCRIPTION_ADDED', 'EVENT_SUBSCRIPTION_CHANGED', 'EVENT_SUBSCRIPTION_REMOVED'] },
   {
     label: 'Imported vocabularies',
     actions: ['SITE_VOCABULARY_IMPORTED', 'SITE_VOCABULARY_REMOVED', 'SITE_VOCABULARY_SHARING_CHANGED'],
@@ -384,6 +390,10 @@ export const AUDIT_TRAIL_ACTION_KINDS = [
   ['AUTOMATION_DELETED', ['automations'], ['lifecycle']],
   // The webhook's signing key, issued or rotated, in the webhook's lane.
   ['SIGNING_KEY_ISSUED', ['notification_channels'], ['configuration']],
+  // A subscription's acts, each in its own lane among the channels.
+  ['EVENT_SUBSCRIPTION_ADDED', ['notification_channels'], ['configuration']],
+  ['EVENT_SUBSCRIPTION_CHANGED', ['notification_channels'], ['configuration']],
+  ['EVENT_SUBSCRIPTION_REMOVED', ['notification_channels'], ['configuration']],
   // A site's imported vocabulary, in its own lane.
   ['SITE_VOCABULARY_IMPORTED', ['site_vocabularies'], ['created']],
   ['SITE_VOCABULARY_REMOVED', ['site_vocabularies'], ['lifecycle']],

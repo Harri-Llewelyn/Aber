@@ -1,17 +1,21 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { api } from '../../api'
+import { useSortableRows } from '../../hooks/useTableSort'
 import { useUrlState } from '../../hooks/useUrlState'
 import { deliveryLogUrl, notificationsUrl } from '../../routes'
 import { ActionButton } from '../common/ActionButton'
 import { Callout } from '../common/Callout'
-import { IconAlertTriangle, IconClipboardList, IconGlobe, IconLock, IconMail, IconZap } from '../common/Icons'
+import { IconActivity, IconAlertTriangle, IconClipboardList, IconGlobe, IconLock, IconMail, IconZap } from '../common/Icons'
+import { OverflowText } from '../common/OverflowText'
+import { SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
 import { DeliveryLogModal } from '../modals/DeliveryLogModal'
 import { EmailModal } from '../modals/EmailModal'
 import { SigningKeyModal } from '../modals/SigningKeyModal'
+import { SubscriptionModal } from '../modals/SubscriptionModal'
 import { WebhookModal } from '../modals/WebhookModal'
 import { formatDateTime } from '../../utils/format'
-import { ALLOWED_HOSTS_KEY, DELIVERY_LOG_LIMIT, EMAIL_ROLES_KEY, roleLabel } from '../../utils/notifications'
+import { ALLOWED_HOSTS_KEY, DELIVERY_LOG_LIMIT, EMAIL_ROLES_KEY, roleLabel, subscriptionEvents } from '../../utils/notifications'
 
 /** While a test is out, how often its row is read, and for how long, before the log takes over. */
 const TEST_POLL_MS = 1000
@@ -97,6 +101,76 @@ function EmailStatus({ email }) {
   )
 }
 
+const SUBSCRIPTION_SORT = {
+  name: { type: 'text', value: sub => sub.name },
+  events: { type: 'text', value: sub => subscriptionEvents(sub.event_types) },
+  changed: { type: 'time', value: sub => sub.updated_at },
+}
+
+/**
+ * Where the platform's events go, for every role, as who is emailed is: each subscription by name
+ * and the events it is sent. An Administrator opens one by its name (`onOpen`). The address is a
+ * vault secret, so it is never shown. A subscription waiting on the signing key says so.
+ */
+function SubscriptionList({ subscriptions, unsigned, onOpen }) {
+  const [sorted, sort] = useSortableRows(subscriptions, SUBSCRIPTION_SORT)
+  return (
+    <section className="notification-subscriptions" aria-label="Event subscriptions" data-testid="event-subscriptions">
+      {unsigned && subscriptions.length > 0 && (
+        <Callout tone="warning">No event is sent until a signing key is issued.</Callout>
+      )}
+      {subscriptions.length === 0 ? (
+        <p className="notification-log-lead">
+          No other system is sent the platform’s events yet. An Administrator adds a subscription for each one.
+        </p>
+      ) : (
+        <>
+          <p className="notification-log-lead">The platform’s events are posted to each of these systems as they happen.</p>
+          <div className="table-wrap">
+            <table className="table-fit notification-subscription-table">
+              <thead>
+                <tr>
+                  <SortHeader sort={sort} column="name" className="notification-col-subscription">Subscription</SortHeader>
+                  <SortHeader sort={sort} column="events">Events sent</SortHeader>
+                  <SortHeader sort={sort} column="changed" className="notification-col-time fit-700">Changed</SortHeader>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map(sub => {
+                  const events = subscriptionEvents(sub.event_types)
+                  return (
+                    <tr key={sub.id} data-subscription={sub.id}>
+                      <td>
+                        {onOpen ? (
+                          <Tooltip text={`Change ${sub.name}`} describe={false}>
+                            <button type="button" className="count-link notification-log-cut" onClick={() => onOpen(sub)}>
+                              <OverflowText>{sub.name}</OverflowText>
+                            </button>
+                          </Tooltip>
+                        ) : (
+                          <Tooltip text={sub.name} describe={false}>
+                            <span className="notification-log-cut"><OverflowText>{sub.name}</OverflowText></span>
+                          </Tooltip>
+                        )}
+                      </td>
+                      <td>
+                        <Tooltip text={events} describe={false}>
+                          <span className="notification-log-cut"><OverflowText>{events}</OverflowText></span>
+                        </Tooltip>
+                      </td>
+                      <td className="fit-700">{formatDateTime(sub.updated_at)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
 /**
  * The delivery log's toolbar button, for every role. While any of the newest messages failed it is a
  * warning, as the webhook's and email's are while nothing can be sent, and says how many.
@@ -124,11 +198,12 @@ function DeliveryLogButton({ failed, onOpen }) {
 }
 
 /**
- * The Notifications category: the toolbar for the webhook, its signing key and a test, and for
- * email, who it tells and a test; who is emailed and whether the site can send, in words, for every
- * role; and the category's settings table (`children`), as every category has one. The toolbar is
- * an Administrator's, as every change on Settings is, but for Delivery Log, which every role reads.
- * The log is a dialog with an address (`?log=1`, with `&delivery=<id>` at a message's row).
+ * The Notifications category: the toolbar for the webhook, its signing key and a test, for email,
+ * who it tells and a test, and for the platform's events, a subscription to add; who is emailed and
+ * whether the site can send, in words, and where the events go, for every role; and the category's
+ * settings table (`children`), as every category has one. The toolbar is an Administrator's, as
+ * every change on Settings is, but for Delivery Log, which every role reads. The log is a dialog
+ * with an address (`?log=1`, with `&delivery=<id>` at a message's row).
  */
 export function NotificationsPanel({ children, showToast, readOnly = false }) {
   const [webhook, setWebhook] = useState(null)
@@ -142,6 +217,10 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
   const [editing, setEditing] = useState(false)
   const [issuing, setIssuing] = useState(false)
   const [testing, setTesting] = useState(false)
+  const [subscriptions, setSubscriptions] = useState(null)
+  const [subscriptionsError, setSubscriptionsError] = useState(null)
+  // null, 'new', or the subscription being changed.
+  const [subscribing, setSubscribing] = useState(null)
   const [logOpen, setLogOpen] = useUrlState('log', false)
   const [foundDelivery, setFoundDelivery] = useUrlState('delivery', '')
   // Set again on every mount, so a remount (React's strict mode makes one) reads as alive.
@@ -178,9 +257,18 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
     }
   }, [])
 
+  const loadSubscriptions = useCallback(async () => {
+    try {
+      const data = await api.eventSubscriptions()
+      if (alive.current) { setSubscriptions(data); setSubscriptionsError(null) }
+    } catch (err) {
+      if (alive.current) setSubscriptionsError(err.message)
+    }
+  }, [])
+
   // The log is read on opening, for the button's count, and after each test; the dialog reads it
   // every 30 seconds while open.
-  useEffect(() => { loadWebhook(); loadEmail(); loadLog() }, [loadWebhook, loadEmail, loadLog])
+  useEffect(() => { loadWebhook(); loadEmail(); loadSubscriptions(); loadLog() }, [loadWebhook, loadEmail, loadSubscriptions, loadLog])
   // Failed, as deliveryOutcome() words it.
   const failed = rows.filter(row => row.state === 'dead').length
   const closeLog = () => { setLogOpen(false); setFoundDelivery('') }
@@ -232,6 +320,26 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
   const sendTest = () => runTest('webhook', api.sendTestNotification, setTesting)
   const sendTestEmail = () => runTest('email', api.sendTestEmailNotification, setEmailTesting)
 
+  // The dialog's save and remove, here so the toast follows the write. A host allowed in the dialog
+  // is saved first, as the webhook's dialog saves its hosts before its address.
+  const saveSubscription = async ({ id, name, eventTypes, url, allowHost }) => {
+    if (allowHost) await api.patchSetting(ALLOWED_HOSTS_KEY, [...(webhook?.allowedHosts || []), allowHost])
+    await api.saveEventSubscription({ id, name, eventTypes, url })
+    setSubscribing(null)
+    showToast(id ? `Subscription ${name} saved.` : `Subscription ${name} added. Its events are posted to it from now on.`,
+      'success', { to: notificationsUrl() })
+    await Promise.all([loadSubscriptions(), allowHost && loadWebhook()])
+  }
+
+  const removeSubscription = async () => {
+    const { id, name } = subscribing
+    const dropped = await api.removeEventSubscription(id)
+    setSubscribing(null)
+    showToast(dropped ? `Subscription ${name} removed. ${dropped} waiting event${dropped === 1 ? ' was' : 's were'} dropped.` : `Subscription ${name} removed.`,
+      'success', { to: notificationsUrl() })
+    await Promise.all([loadSubscriptions(), loadLog()])
+  }
+
   const onEmailSaved = async (roles) => {
     setEditingEmail(false)
     showToast(roles.length
@@ -252,7 +360,7 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
       <div className="filter-bar">
         {(readOnly || (webhook && !webhook.visible)) && (
           <span className="setting-fixed notification-admin-note">
-            Only an Administrator sees and changes the webhook and who is emailed. Every role reads the delivery log.
+            Only an Administrator sees and changes the webhook, who is emailed and where events go. Every role reads the delivery log.
           </span>
         )}
         <div className="filter-bar-actions">
@@ -288,18 +396,30 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
                 <IconMail size={14} /> Email a Test
               </ActionButton>
             )}
+            <Tooltip text="Send the platform’s events to another system, such as an ERP">
+              <button className="btn btn-primary btn-sm" onClick={() => setSubscribing('new')}>
+                <IconActivity size={14} /> Add Subscription
+              </button>
+            </Tooltip>
           </>)}
           <DeliveryLogButton failed={failed} onOpen={() => setLogOpen(true)} />
         </div>
       </div>
 
-      {(webhookError || emailError) && (
+      {(webhookError || emailError || subscriptionsError) && (
         <div className="card-body">
-          <Callout tone="danger">{webhookError || emailError}</Callout>
+          <Callout tone="danger">{webhookError || emailError || subscriptionsError}</Callout>
         </div>
       )}
 
       {email && <EmailStatus email={email} />}
+      {subscriptions && (
+        <SubscriptionList
+          subscriptions={subscriptions}
+          unsigned={!!webhook?.visible && !webhook.signingKeyIssuedAt}
+          onOpen={!readOnly && webhook?.visible ? setSubscribing : null}
+        />
+      )}
 
       <div className="table-wrap settings-wrap">{children}</div>
 
@@ -320,6 +440,16 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
           saveRoles={roles => api.patchSetting(EMAIL_ROLES_KEY, roles)}
           onSaved={onEmailSaved}
           onClose={() => setEditingEmail(false)}
+        />
+      )}
+      {subscribing && webhook && (
+        <SubscriptionModal
+          subscription={subscribing === 'new' ? null : subscribing}
+          allowedHosts={webhook.allowedHosts}
+          signingKeyIssued={!!webhook.signingKeyIssuedAt}
+          save={saveSubscription}
+          remove={removeSubscription}
+          onClose={() => setSubscribing(null)}
         />
       )}
       {logOpen && (

@@ -252,7 +252,7 @@ describe('the delivery log', () => {
     await show()
     const table = await openLog()
     expect(within(table).getAllByRole('columnheader').map(h => h.textContent))
-      .toEqual(['Time', 'Event', 'Channel', 'Alert', 'Outcome', 'Attempts', 'Last error'])
+      .toEqual(['Time', 'Event', 'Channel', 'About', 'Outcome', 'Attempts', 'Last error'])
     const rows = within(table).getAllByRole('row').slice(1)
     expect(rows.map(r => within(r).getAllByRole('cell')[1].textContent)).toEqual(['Firing', 'Reminder', 'Test', 'Firing'])
     expect(rows.map(r => within(r).getAllByRole('cell')[2].textContent)).toEqual(['Webhook', 'Webhook', 'Webhook', 'Email'])

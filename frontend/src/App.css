@@ -8206,10 +8206,11 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 }
 
 /* Settings › Notifications: the delivery log, a dialog the toolbar's Delivery Log opens. Time, Event,
-   Channel, Outcome and Attempts are fixed, so the rows line up; the alert and the error take the rest,
-   cut with an ellipsis and slid on hover (OverflowText). The table fits the dialog (table-fit): below
-   700px, a 600px window's, Event, Channel and Attempts give way, and the Alert cell says the event and
-   the channel on a second line, in every row, so every row keeps one height. */
+   Channel, Outcome and Attempts are fixed, so the rows line up; what a message is about and the error
+   take the rest, cut with an ellipsis and slid on hover (OverflowText), as a subscription's name is in
+   Channel. The table fits the dialog (table-fit): below 700px, a 600px window's, Event, Channel and
+   Attempts give way, and the About cell says the event and the channel on a second line, in every
+   row, so every row keeps one height. */
 .notification-admin-note { min-height: 0; }
 
 .notification-log-lead,
@@ -8239,6 +8240,20 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .notification-email .callout { margin-bottom: 8px; }
 .notification-email .notification-log-lead { margin-bottom: 0; }
 .notification-log-none { color: var(--text-dim); }
+
+/* Where the platform's events go, under who is emailed, for every role: a subscription's name, the
+   events it is sent, cut and slid on hover, and when it last changed, which gives way below 700px. */
+.notification-subscriptions { padding: 12px var(--inset) 0; }
+.notification-subscriptions .callout { margin-bottom: 8px; }
+.notification-subscription-table { table-layout: fixed; width: 100%; }
+.notification-col-subscription { width: 200px; }
+.notification-subscription-table .count-link { max-width: 100%; text-align: left; }
+
+/* Add or Change Subscription: an event to tick, with its CloudEvents type under its name, in columns. */
+.subscription-events { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 16px; }
+.subscription-event { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: start; font-size: 12px; margin: 6px 0; }
+.subscription-event > input { margin-top: 2px; }
+.subscription-event > .form-hint { grid-column: 2; margin-top: 0; }
 
 /* ===== Profile ============================================================================== */
 
