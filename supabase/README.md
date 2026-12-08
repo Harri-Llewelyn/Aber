@@ -3328,8 +3328,8 @@ an Administrator register, could then change anything the person who allowed it 
 sessions, scripts, machine identities, the i3X and MCP clients' tokens, and the publishable and
 secret keys. Each is served and answered as before. Realtime still delivers to an app's token the
 changes to rows any signed-in account reads, because the token is inside the join message, where
-the gateway cannot see it. That gap is accepted, in
-[`docs/security-model.md`](../docs/security-model.md#an-apps-token-still-receives-what-realtime-sends-any-signed-in-account).
+the gateway cannot see it. That gap was accepted until `0382` closed it, in
+[`docs/security-model.md`](../docs/security-model.md#an-outside-apps-token-reads-what-its-grant-allows).
 
 **Each body is declared where it is stated, as `0227` declared its form.** `0001` declares
 `has_role()` and `has_authority()` in place, and `0205`, whose body is the one the API runs,
@@ -4592,8 +4592,9 @@ gateway's `rbac` filter admits a token whose `client_id` is one of `stack_app_id
 
 **An outside app's token reaches no data API** (`0235`, unchanged). The gateway answers 403 on
 PostgREST, Storage and every function, `auth_pre_request()` refuses it in the database, and
-`has_role()` and `has_authority()` answer false. Realtime's join message is the accepted gap in
-[`docs/security-model.md`](../docs/security-model.md#an-apps-token-still-receives-what-realtime-sends-any-signed-in-account).
+`has_role()` and `has_authority()` answer false. Realtime's join message was the accepted gap until
+`0381` gave an outside app a grant and `0382` closed it
+([`docs/security-model.md`](../docs/security-model.md#an-outside-apps-token-reads-what-its-grant-allows)).
 
 **GoTrue's issuer is the site's public auth address.** The chart sets `GOTRUE_JWT_ISSUER` to
 `<API address>/auth/v1` (`aber.supabaseUrl`, which `API_EXTERNAL_URL` uses). GoTrue builds the

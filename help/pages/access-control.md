@@ -94,7 +94,7 @@ An app such as Grafana can sign a person in with their Aber account. The first t
 - Select **Register App** in the dialog to add it. The dialog shows the app's **client ID** and its **discovery address**.
 - **A confidential app's client secret is shown once.** Copy it before you close the dialog. Aber keeps only a hash of it. If it is lost, remove the app and register it again. A public app has no secret.
 - Give the client ID, the secret and the discovery address to the person who builds the app. The [app author's guide](../../docs/sign-in-with-aber.md) tells them what to do with them.
-- **An app you register can sign people in, and nothing more.** It learns who the person is. It cannot read Aber's data or change anything in Aber.
+- **An app you register signs people in, and reads nothing more until you give it a grant.** It learns who the person is. It never changes anything in Aber.
 - The app asks each person to allow it the first time they sign in to it. While Settings requires a second factor, an Administrator or Shopfloor Manager gives a code first.
 - The registration is recorded in the Audit Trail, and names you.
 
@@ -104,10 +104,14 @@ An app such as Grafana can sign a person in with their Aber account. The first t
 - The app's sessions for that person end at once. The API refuses them straight away. Studio and the forge refuse their next request. Node-RED signs them out within a minute, and Grafana within an hour.
 - The app asks them to allow it again the next time it signs them in. Their role and their other sessions do not change.
 - A person can revoke their own approval on their **Profile** page, on the **Allowed Apps** tab.
-- **View in Audit Trail**, in the app's drawer, opens the Audit Trail on the app's own history: when it was registered, removed or restored. A person allowing an app, or that approval being revoked, is in that person's history instead.
+- **What it may reach**, in an app's drawer, says what the app reads as the person who signed in. **Sign-in only** means it learns who they are and reads nothing else.
+- **Change Grant**, in the drawer of an app that is not Aber's own, chooses what it may read as the person. Tick **Read AAS** for the assets, their readings, the AAS, the alerts and what data is held. Tick **Read Audit Trail** for the Audit Trail's asset lane and the record of deleted assets. Tick neither to leave it sign-in only. Select **Change Grant** to do it. While Settings requires a second factor, you give a code first.
+- **An app reads only what the person's own role reads too.** An Auditor signed in to an app with both reads gets the Audit Trail and no asset, because an Auditor's role reads none. An app never writes, whatever its grant.
+- A change answers from the app's next request, with the token it holds already. The consent page tells each person what the app will read as them before they allow it.
+- **View in Audit Trail**, in the app's drawer, opens the Audit Trail on the app's own history: when it was registered, removed or restored, and each change to its grant. A person allowing an app, or that approval being revoked, is in that person's history instead.
 - **Remove App** stops an app signing anyone in. A dialog says how many people allow it. Select **Remove App** to do it. Every approval of it ends, and so does every session it holds.
 - **Aber's own apps cannot be removed.** Aber registers them again each time it starts, so their **Remove App** is greyed out.
-- Each act is recorded in the Audit Trail, with who did it. That covers an app registered or removed, and an approval given or revoked. An approval given or revoked is in the person's lane. Registering and removing an app are in the app's own lane, **Apps**.
+- Each act is recorded in the Audit Trail, with who did it. That covers an app registered or removed, its grant changed, and an approval given or revoked. An approval given or revoked is in the person's lane. Registering and removing an app, and changing its grant, are in the app's own lane, **Apps**.
 
 ## The other tabs
 
