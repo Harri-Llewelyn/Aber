@@ -2487,6 +2487,61 @@ jobs:
           python3 "$PROFILE" run --tck 127.0.0.1:1885 --target sparkplug-tck-mosquitto:1885 \
             --shipped 127.0.0.1:1886 --anonymous 127.0.0.1:1887
 
+      # The TCK's Edge Node profile against the gateway appliance's flows, as an appliance runs them:
+      # the appliance's own image, built from its Dockerfile, with docker-compose.yml's command, on the
+      # flows bootstrap.mjs would write. test-harness/sparkplug_tck_edge.py renders them (plain MQTT
+      # and an editor the driver can stop and start; nothing the TCK judges differs) and plays the
+      # primary host's operator. Neither the stack's Node-RED nor the playbook job runs these flows,
+      # which is why the step is here. test-harness/README.md, "The Edge Node profile", says what each
+      # test reports. A broker of its own: MultipleBrokerTest leaves the TCK's host online.
+      - name: Sparkplug Conformance — Eclipse TCK, Edge Node Profile
+        timeout-minutes: 10
+        run: |
+          set -eu
+          TCK=test-harness/sparkplug_tck.py
+          EDGE=test-harness/sparkplug_tck_edge.py
+          pin() { python3 -c 'import sys; sys.path.insert(0, "test-harness"); import sparkplug_tck; print(getattr(sparkplug_tck, sys.argv[1]))' "$1"; }
+          if [ ! -d /tmp/sparkplug-tck/sparkplug-tck ]; then
+            curl -fsSL --retry 3 -o /tmp/sparkplug-tck.zip "$(pin TCK_URL)"
+            python3 "$TCK" unpack /tmp/sparkplug-tck.zip /tmp/sparkplug-tck
+          fi
+          docker build -q -t aber-appliance-tck forge/gateway-platform/appliance
+          python3 "$EDGE" render /tmp/sparkplug-tck-edge --broker sparkplug-tck-edge-broker:1883 --host-id AberTCK
+          docker network create sparkplug-tck-edge-profile >/dev/null
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "--- the driver's transcript, last lines"
+              tail -80 /tmp/sparkplug-tck-edge-transcript.log 2>/dev/null || true
+              echo "--- the appliance's Node-RED, last lines"
+              docker logs sparkplug-tck-edge 2>&1 | tail -40 || true
+              echo "--- the TCK's broker, last lines"
+              docker logs sparkplug-tck-edge-broker 2>&1 | grep -v '^\s*at ' | tail -60 || true
+            fi
+            docker rm -f sparkplug-tck-edge sparkplug-tck-edge-broker >/dev/null 2>&1 || true
+            docker network rm sparkplug-tck-edge-profile >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run -d --name sparkplug-tck-edge-broker --network sparkplug-tck-edge-profile \
+            -p 127.0.0.1:1888:1883 \
+            -v /tmp/sparkplug-tck/sparkplug-tck:/opt/hivemq/extensions/sparkplug-tck:ro "$(pin HIVEMQ_IMAGE)"
+          for _ in $(seq 1 60); do
+            docker logs sparkplug-tck-edge-broker 2>&1 | grep -q 'Started HiveMQ' && break
+            sleep 2
+          done
+          docker logs sparkplug-tck-edge-broker 2>&1 | grep -q 'TCK" version 3.0.0 started successfully' || {
+            echo "::error::HiveMQ did not start the Sparkplug TCK extension"
+            exit 1
+          }
+          # docker-compose.yml's node-red command, less its check that bootstrap wrote gateway.env.
+          docker run -d --name sparkplug-tck-edge --network sparkplug-tck-edge-profile \
+            -p 127.0.0.1:1889:1880 -v /tmp/sparkplug-tck-edge:/data --entrypoint /bin/sh aber-appliance-tck \
+            -c '. /data/gateway.env && exec npm --no-update-notifier --no-fund start --cache /data/.npm -- --userDir /data'
+
+          python3 "$EDGE" run --broker 127.0.0.1:1888 --host-id AberTCK --editor http://127.0.0.1:1889 \
+            --transcript /tmp/sparkplug-tck-edge-transcript.log
+
       # Through the ingress, not a port-forward: the request crosses Traefik and carries the Realtime
       # tenant hostname. A healthy container behind a misconfigured route would otherwise pass and
       # fail in the browser.
