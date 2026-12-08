@@ -1,0 +1,25 @@
+{
+  "about": "An automation made from a blueprint takes its triggers from it, so it has none of its own.",
+  "path": "$[0].triggers",
+  "database": false,
+  "document": [
+    {
+      "id": "lathe-3-spindle-hot",
+      "alias": "Lathe 3 spindle bearing hot",
+      "use_blueprint": {
+        "blueprint": "bearing-hot",
+        "input": {
+          "machine": "@DEVICE_A@"
+        }
+      },
+      "triggers": [
+        {
+          "trigger": "threshold",
+          "device": "@DEVICE_A@",
+          "metric": "@METRIC@",
+          "above": 80
+        }
+      ]
+    }
+  ]
+}

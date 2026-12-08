@@ -4083,6 +4083,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `acknowledge_alert()` | `0231` | no | An Operator's write as much as a manager's: acknowledging an alert changes no platform state. |
 | `add_site_template()` | `0371` | yes | Adds a submodel template read from an AAS file, or a later release of one: Administrator only |
 | `app_approvals()` | `0217` | no | A read: who allows an app. |
+| `apply_automation_blueprint()` | `0376` | yes | Saves a blueprint and expands every automation made from it again (a preview too: the same call) |
 | `apply_automations()` | `0256` | yes | Applies a document of automations (a preview too: the same call) |
 | `apply_derived_metrics()` | `0297` | yes | Applies a document of derived metrics: adds the new and changes a description (a preview too: the same call) |
 | `apply_device_schemas()` | `0318` | yes | Applies a document of device schemas (a preview too: the same call; schema:manage) |
@@ -4101,12 +4102,15 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `cold_storage_rows()` | `0001` | no | A read: the Cold Storage page. |
 | `create_machine_principal()` | `0001` | yes | Creates a machine identity |
 | `delete_automation()` | `0256` | yes | Deletes an automation |
+| `delete_automation_blueprint()` | `0376` | yes | Deletes a blueprint no automation is made from |
 | `describe_machine_principal()` | `0001` | yes | Renames a machine identity |
+| `detach_automation_blueprint()` | `0376` | yes | Detaches an automation from its blueprint, keeping its rows |
 | `discard_schema_draft()` | `0165` | yes | Discards a schema draft (schema:manage) |
 | `display_names_for()` | `0290` | no | A read: the names the dashboard shows. |
 | `end_alert_suppression_window()` | `0240` | yes | Ends or cancels a suppression window |
 | `end_my_other_sessions()` | `0211` | no | A person's own sessions, in any role. |
 | `end_my_session()` | `0211` | no | A person's own session, in any role. |
+| `expand_automation_blueprints()` | `0376` | no | A read: an automation made from a blueprint, expanded for Try Against History; it writes nothing. |
 | `export_telemetry()` | `0279` | yes | Exports readings from History, which is data leaving the site |
 | `foreign_credential_is_set()` | `0178` | no | A read: whether a credential is set, never what it is. |
 | `fork_schema()` | `0318` | yes | Versions a schema (schema:manage) |
