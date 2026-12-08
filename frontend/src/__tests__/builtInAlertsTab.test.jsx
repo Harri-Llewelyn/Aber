@@ -75,10 +75,12 @@ beforeEach(() => {
 })
 
 describe('the Built-in tab', () => {
-  it('is the second tab of the Automations page, beside the first, which stays the bare page', async () => {
+  it('is the last tab of the Automations page, after Blueprints, the first staying the bare page', async () => {
     await show()
-    expect(tabLinks().map(a => [a.textContent, a.getAttribute('href')])).toEqual([['Automations', '/automations'], ['Built-in', '/automations/built-in']])
-    expect(tabLinks()[1]).toHaveAttribute('aria-current', 'page')
+    expect(tabLinks().map(a => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Automations', '/automations'], ['Blueprints', '/automations/blueprints'], ['Built-in', '/automations/built-in'],
+    ])
+    expect(tabLinks()[2]).toHaveAttribute('aria-current', 'page')
   })
 
   it('lists every rule the release ships, in the file\'s order, each with its name and uid', async () => {

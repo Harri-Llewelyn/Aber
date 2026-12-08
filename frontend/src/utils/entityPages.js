@@ -18,6 +18,7 @@ export const ENTITY_PAGES = {
   schemas: { type: 'schema', page: 'Schemas' },
   metric_catalog: { type: 'metric', page: 'Metrics' },
   automations: { type: 'automation', page: 'Automations' },
+  automation_blueprints: { type: 'blueprint', page: 'Automations' },
   captures: { type: 'capture', page: 'Capture' },
   backups: { type: 'backup', page: 'Backups' },
   service_principals: { type: 'identity', page: 'Access Control' },
@@ -45,6 +46,7 @@ export const KIND_ICONS = {
   schemas: IconClipboardList,
   metric_catalog: IconTag,
   automations: IconZap,
+  automation_blueprints: IconFileCode,
   captures: IconRecord,
   backups: IconHardDrive,
   service_principals: IconLock,
@@ -86,6 +88,7 @@ const BY_PAGE_ID = new Set(['captures', 'backups', 'automations'])
 const pageIdOf = (table, event) => {
   const read = (field) => event?.new_data?.[field] ?? event?.old_data?.[field]
   if (table === 'automations') return read('key')
+  if (table === 'automation_blueprints') return read('key')
   if (table === 'captures') return read('device_id') ?? read('gateway_id')
   if (table === 'backups') return read('job_id')
   if (table === 'system_settings') return read('key')

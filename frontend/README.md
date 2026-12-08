@@ -1996,7 +1996,7 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | Audit Trail | | `search`, `type`, `action`, `changed_by`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)), `deleted`; `view` (`list`) and the list's `sort` (`time`, `-time`); `event` |
 | Schemas | | `search`, `status`, `metric`, `sort`; `schema` |
 | Metrics | `derived`, `deprecated`, `uncatalogued` | `search`, `standard`, `unmapped`, `sort`; `metric`. Derived: `derived-search`, `sort`. Uncatalogued: `name`, `sort`; `declared`, the name a row's drawer is open on |
-| Automations | `<id>`, an automation's `id:`, which opens its drawer (`/automations/lathe-3-spindle-hot`); `new`, Edit YAML on the starter; `built-in` for the Built-in tab | `search`, `entity` (a device's id), `sort`; `trigger`, which opens the drawer of the automation that owns an alert's trigger, its name in `search`; `edit` (Edit YAML) and `firings` (Recent Firings), the drawer's dialogs; `open`, on `/automations/new` and `/automations/built-in`, for an automation whose id is `new` or `built-in`. Built-in: `search`, `sort`, `rule` (a built-in alert's uid, which opens its drawer), `firings` (its Recent Firings) |
+| Automations | `<id>`, an automation's `id:`, which opens its drawer (`/automations/lathe-3-spindle-hot`); `new`, Edit YAML on the starter; `blueprints` for the Blueprints tab; `built-in` for the Built-in tab | `search`, `entity` (a device's id), `blueprint` (a blueprint's id: the automations made from it), `sort`; `trigger`, which opens the drawer of the automation that owns an alert's trigger, its name in `search`; `edit` (Edit YAML) and `firings` (Recent Firings), the drawer's dialogs; `from`, on `/automations/new`, a blueprint's id, which starts the editor on a new automation made from it (Use Blueprint); `open`, on `/automations/new`, `/automations/blueprints` and `/automations/built-in`, for an automation whose id is `new`, `blueprints` or `built-in`. Blueprints: `search`, `sort`, `blueprint` (a blueprint's id, which opens its drawer). Built-in: `search`, `sort`, `rule` (a built-in alert's uid, which opens its drawer), `firings` (its Recent Firings) |
 | Vocabulary | the standard, as a slug (`opc-ua`), or `templates` or `imported` | `search`; on Imported, `sort` and `file`, an imported vocabulary's id, which opens its drawer and its concepts |
 | Approvals | `decided` | `kind`, `search`, `sort`; `proposal` |
 | Capture | `device`, `captures`, `playbacks` | Gateways and Devices: `stored`, `search`, `gateway`, `sort`; `subject`. Captures and Playbacks: `search`, `sort`; `job` |
@@ -4427,7 +4427,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     kept so gives back the padding a wider step gave it for the chevron or the sort arrow, or its column
     would stay a blank strip.
   - **The tables outside the list pages that read as lists follow the rule too** (#1803): Entities,
-    Approvals, Access Control's six, History's Alerts, Built-in alerts, and Profile's Sessions, Allowed
+    Approvals, Access Control's six, History's Alerts, Blueprints, Built-in alerts, and Profile's Sessions, Allowed
     Apps and MFA, which People's and Apps' drawers draw too (`SessionsTable`, `AppApprovalsTable`).
     Each takes `table-fit`, a name in `fit-name`, every other text one line, and the steps in the
     table here. Where a row opens a drawer, a column goes to it; where a row opens nothing, the name and
@@ -4450,6 +4450,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     | Access Control | Broker accounts | nothing | MQTT username, Broker | | | | Roles | | Purpose, Actions |
     | Access Control | Broker roles | its drawer | Role, Access, Purpose | | | | | | Rules |
     | History | Alerts | nothing | Alert, Subject, Started | | | Duration | Acknowledged | Severity | Ended |
+    | Automations | Blueprints | its drawer | Blueprint, Used by | | | Description | Inputs | | |
     | Automations | Built-in | its drawer | Alert, Severity, State | Evaluated by | Group | Hold | Subject | | Fires when |
     | Profile | Sessions | nothing | Where, Last active | | | | | | Started |
     | Profile | Allowed Apps | nothing | App, Allowed, Can read | | | | | | |

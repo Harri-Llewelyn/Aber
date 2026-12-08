@@ -6,6 +6,6 @@
 export const OUTSIDE_READS = [
   'listPeople', 'listUserAccounts', 'personSessionSummary', 'personSessions', 'listApps', 'appApprovals',
   'listGatewayCredentials', 'listBrokerInventory', 'listServicePrincipals', 'listServiceTokens',
-  'listRevokedServiceTokens', 'listRevokedServicePrincipals', 'readAlertOccurrences', 'readBuiltInAlerts',
+  'listRevokedServiceTokens', 'listRevokedServicePrincipals', 'readAlertOccurrences', 'readAutomationBlueprints', 'readBuiltInAlerts',
   'listMySessions', 'listMyAppApprovals', 'listMyFactors', 'assuranceLevel', 'readServiceLogs',
 ]

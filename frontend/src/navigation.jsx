@@ -65,6 +65,7 @@ export const METRICS_TABS = [
  */
 export const AUTOMATIONS_TABS = [
   { id: 'automations', label: 'Automations', description: "The site's own rules: each watches a device's reading and raises an alert. Write one as YAML, or upload a file of them." },
+  { id: 'blueprints', label: 'Blueprints', description: 'One rule with inputs where the machines differ, used for many machines. Each automation made from one gives its inputs.' },
   { id: 'built-in', label: 'Built-in', description: 'The alerts Aber raises about itself, from the rules this release ships, and which are firing. Read-only: nothing here changes.', help: 'built-in-alerts' },
 ]
 

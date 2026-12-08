@@ -47,6 +47,13 @@ const OCCURRENCE = {
   ended_at: null,
   replaced: false,
 }
+const BLUEPRINT = {
+  id: 'bb000000-0000-4000-8000-000000000001', key: 'bearing-hot', name: `Bearing too hot ${LONG}`, description: 'A bearing over its limit for a while.',
+  inputs: [{ input: 'machines', name: 'Machines', selector: { device: { multiple: true } } }, { input: 'limit', selector: { number: {} }, default: 80 }],
+  triggers: [{ trigger: 'threshold', device: { '!input': 'machines' }, metric: 'Spindle/TEMPERATURE', above: { '!input': 'limit' } }], conditions: [],
+  actions: [{ action: 'alert', severity: 'warning' }], created_at: AT, updated_at: AT,
+  automations: [{ key: 'lathe-hot', alias: `Lathe hot ${LONG}` }, { key: 'mill-hot', alias: 'Mill hot' }],
+}
 const SESSION = { id: 's1', user_agent: 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', created_at: AT, last_active_at: AT, is_current: false }
 const LOG = { time: AT, ns: '1', level: 'ERROR', message: 'crashed\nTraceback (most recent call last):', fields: {}, line: '{"level":"ERROR"}', cut: false }
 const SERVICE = { service_uuid: 'f1111111-0000-4000-8000-000000000006', service_name: 'Grafana Dashboards', service_type: 'MONITORING', endpoint_url: 'http://localhost:3002', exposure: 'NETWORK', image: null, status: 'ACTIVE', last_heartbeat: AT }
@@ -75,6 +82,7 @@ export function primeOutsideReads() {
   api.listRevokedServiceTokens.mockResolvedValue(new Set())
   api.listRevokedServicePrincipals.mockResolvedValue(new Map())
   api.readAlertOccurrences.mockResolvedValue([OCCURRENCE])
+  api.readAutomationBlueprints.mockResolvedValue([BLUEPRINT])
   api.readBuiltInAlerts.mockResolvedValue([])
   api.listMySessions.mockResolvedValue([SESSION])
   api.listMyAppApprovals.mockResolvedValue([{ client_id: 'app-1', client_name: `Shift Reports ${LONG}`, part_of_stack: true, granted_at: AT, scopes: ['openid', 'email'] }])
@@ -99,6 +107,7 @@ export const OUTSIDE = {
   'Access Control Broker accounts': ['/access-control/accounts', () => <AccessControlTab {...props} />],
   'Access Control Broker roles': ['/access-control/roles', () => <AccessControlTab {...props} />],
   'History Alerts': ['/history/alerts', () => <HistoryTab {...props} />],
+  'Automations Blueprints': ['/automations/blueprints', () => <AutomationsTab {...props} />],
   'Automations Built-in': ['/automations/built-in', () => <AutomationsTab {...props} />],
   'Profile Sessions': ['/profile/sessions', () => <SessionsSection {...props} />],
   'Profile Allowed Apps': ['/profile/allowed-apps', () => <AllowedAppsSection {...props} />],

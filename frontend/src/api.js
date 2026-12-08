@@ -2398,20 +2398,23 @@ const apiMethods = {
   /**
    * What the Automations page lists, in one read: `automations` and `devices` from
    * automations_document() (each automation in the document's shape, and the name and place of each
-   * device they name), `rows` (each automation's uuid and its trigger ids, for the alerts'
-   * fingerprints), and the alerts (readAutomationAlerts()).
+   * device they name), `rows` (each automation's uuid, its trigger ids, for the alerts' fingerprints, and
+   * the blueprint it is made from), and the alerts (readAutomationAlerts()). An automation made from a blueprint keeps
+   * its `use_blueprint` and has its triggers, conditions and actions beside it, from `expanded`, so
+   * the list says what it watches as it does for any other (0376).
    */
   readAutomations: async ({ signal } = {}) => {
     const call = (query) => (signal ? query.abortSignal(signal) : query);
     const [document, rows, alerts] = await Promise.all([
       call(supabase.rpc('automations_document', { p_keys: null })),
-      call(supabase.from('automations').select('id, key, created_at, updated_at, automation_triggers(id, is_archived)')),
+      call(supabase.from('automations').select('id, key, created_at, updated_at, automation_triggers(id, is_archived), automation_blueprints(key, name)')),
       api.readAutomationAlerts({ signal }),
     ]);
     if (document.error) throw new Error(document.error.message || 'Could not read the automations');
     if (rows.error) throw new Error(rows.error.message || 'Could not read the automations');
+    const expanded = document.data?.expanded ?? {};
     return {
-      automations: document.data?.automations ?? [],
+      automations: (document.data?.automations ?? []).map(a => (a.use_blueprint ? { ...a, ...expanded[a.id] } : a)),
       devices: document.data?.devices ?? {},
       rows: rows.data ?? [],
       ...alerts,
@@ -2420,7 +2423,8 @@ const apiMethods = {
 
   /**
    * The automations rendered as a document, all of them or the keys asked for: `{ automations,
-   * devices }`, which renderAutomationsYaml() writes as YAML. What an export and Edit YAML share.
+   * devices }`, which renderAutomationsYaml() writes as YAML. What an export and Edit YAML share: one
+   * made from a blueprint is its `use_blueprint`, which is what applies back.
    */
   automationsDocument: async (keys = null) => {
     const { data, error } = await supabase.rpc('automations_document', { p_keys: keys });
@@ -2452,6 +2456,19 @@ const apiMethods = {
     const { data, error } = await supabase.rpc('apply_automations', { p_doc: document, p_dry_run: dryRun });
     if (error) throw new Error(error.message || 'Could not apply the automations');
     return data ?? [];
+  },
+
+  /**
+   * A parsed document with each automation made from a blueprint expanded into the blueprint's triggers,
+   * conditions and actions, as apply_automations() expands it before it checks them, writing nothing:
+   * `{ document, uses }`, each use `{ index, blueprint, input, reasons, paths }`. A use with reasons is
+   * one the database would refuse as it is; `paths` says where each input was put, so a refusal of the
+   * expanded document is placed back on it (placeBlueprintReasons()). Try Against History asks it first.
+   */
+  expandAutomationBlueprints: async (document) => {
+    const { data, error } = await supabase.rpc('expand_automation_blueprints', { p_doc: document });
+    if (error) throw new Error(error.message || 'Could not read the blueprint');
+    return { document: data?.document ?? document, uses: data?.uses ?? [] };
   },
 
   /**
@@ -2593,6 +2610,58 @@ const apiMethods = {
   deleteAutomation: async (key) => {
     const { error } = await supabase.rpc('delete_automation', { p_key: key });
     if (error) throw new Error(error.message || 'Could not delete the automation');
+  },
+
+  /**
+   * Detach the automation with this key from its blueprint: it keeps its triggers, conditions and
+   * actions as they are, and is then edited as any other. A change of the blueprint no longer reaches it.
+   */
+  detachAutomationBlueprint: async (key) => {
+    const { error } = await supabase.rpc('detach_automation_blueprint', { p_key: key });
+    if (error) throw new Error(error.message || 'Could not detach the automation');
+  },
+
+  /**
+   * The blueprints (0376), every one, each with the automations made from it as `automations`, `{ key,
+   * alias }` each: `{ id, key, name, description, inputs, triggers, conditions, actions, created_at,
+   * updated_at, automations }`. `inputs` is each declaration, `{ input, name?, description?, default?,
+   * selector }`, and an input in the rows is `{"!input": name}`. Every role reads them.
+   */
+  readAutomationBlueprints: async ({ signal } = {}) => {
+    const query = supabase.from('automation_blueprints')
+      .select('id, key, name, description, inputs, triggers, conditions, actions, created_at, updated_at, automations(key, alias)')
+      .order('name');
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    if (error) throw new Error(error.message || 'Could not read the blueprints');
+    return data ?? [];
+  },
+
+  /** One blueprint by its id, as readAutomationBlueprints() gives each, or null when none has it. */
+  readAutomationBlueprint: async (key) => {
+    const { data, error } = await supabase.from('automation_blueprints')
+      .select('id, key, name, description, inputs, triggers, conditions, actions, created_at, updated_at, automations(key, alias)')
+      .eq('key', key)
+      .maybeSingle();
+    if (error) throw new Error(error.message || 'Could not read the blueprint');
+    return data ?? null;
+  },
+
+  /**
+   * Check a parsed file of one blueprint, or save it (`dryRun` false): one result, `{ index, key,
+   * status, id, changes, reasons, uses }`, as applyAutomations() gives each, with `uses` each automation
+   * made from it, `{ key, alias, status, changes, reasons }`, as the change would leave it. A change is
+   * saved with every automation made from it expanded again, all of them or none.
+   */
+  applyAutomationBlueprint: async (document, dryRun) => {
+    const { data, error } = await supabase.rpc('apply_automation_blueprint', { p_doc: document, p_dry_run: dryRun });
+    if (error) throw new Error(error.message || 'Could not save the blueprint');
+    return data ?? [];
+  },
+
+  /** Delete the blueprint with this id. Refused while an automation is made from it, naming them. */
+  deleteAutomationBlueprint: async (key) => {
+    const { error } = await supabase.rpc('delete_automation_blueprint', { p_key: key });
+    if (error) throw new Error(error.message || 'Could not delete the blueprint');
   },
 
   /**

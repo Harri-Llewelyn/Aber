@@ -9257,6 +9257,9 @@ ol.gateway-steps {
   border-radius: var(--radius-xs);
   background: var(--bg-card);
 }
+/* A blueprint's file in its drawer: as tall as it is, up to half the window, then it scrolls inside the
+   editor, so the drawer's facts and actions stay near. */
+.blueprint-yaml > .automation-editor { max-height: 50vh; }
 .automation-schema-line {
   display: flex;
   flex-wrap: wrap;

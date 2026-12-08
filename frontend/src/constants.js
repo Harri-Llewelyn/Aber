@@ -141,6 +141,11 @@ export const AUDIT_TRAIL_ACTIONS = {
   AUTOMATION_ENABLED:           'Automation enabled',
   AUTOMATION_DISABLED:          'Automation disabled',
   AUTOMATION_DELETED:           'Automation deleted',
+  // A blueprint saved, changed or deleted on the Automations page's Blueprints tab (0376): in the
+  // blueprint's own lane. A change and the automations it expanded again share a causation id.
+  AUTOMATION_BLUEPRINT_CREATED: 'Blueprint created',
+  AUTOMATION_BLUEPRINT_CHANGED: 'Blueprint changed',
+  AUTOMATION_BLUEPRINT_DELETED: 'Blueprint deleted',
   // An Administrator issuing or rotating the webhook's signing key on Settings › Notifications
   // (0248), in the webhook's lane. The key itself is never in the row.
   SIGNING_KEY_ISSUED:              'Signing key issued',
@@ -204,6 +209,8 @@ export const AUDIT_TRAIL_ENTITY_TYPES = [
   // An automation's acts (0256), one lane per automation, in the asset lane: an Administrator or a
   // Shopfloor Manager writes it and every role reads it.
   { kind: 'AUTOMATION',       table: 'automations',        label: 'Automations',        domain: 'asset', group: 'model' },
+  // A blueprint's acts (0376, 0377), one lane per blueprint, in the asset lane, as an automation's are.
+  { kind: 'BLUEPRINT',        table: 'automation_blueprints', label: 'Blueprints',      domain: 'asset', group: 'model' },
   // A vocabulary a site imported from an AAS file (0306), one lane per file, in the asset lane: an
   // Administrator imports it and every role reads it.
   { kind: 'IMPORTED VOCABULARY', table: 'site_vocabularies', label: 'Imported vocabularies', domain: 'asset', group: 'model' },
@@ -258,7 +265,7 @@ export const AUDIT_TRAIL_ACTION_GROUPS = [
   {
     label: 'Automations',
     actions: ['AUTOMATION_CREATED', 'AUTOMATION_CHANGED', 'AUTOMATION_ENABLED', 'AUTOMATION_DISABLED',
-      'AUTOMATION_DELETED'],
+      'AUTOMATION_DELETED', 'AUTOMATION_BLUEPRINT_CREATED', 'AUTOMATION_BLUEPRINT_CHANGED', 'AUTOMATION_BLUEPRINT_DELETED'],
   },
   {
     label: 'Imported vocabularies',
@@ -382,6 +389,10 @@ export const AUDIT_TRAIL_ACTION_KINDS = [
   ['AUTOMATION_ENABLED', ['automations'], ['operational']],
   ['AUTOMATION_DISABLED', ['automations'], ['operational']],
   ['AUTOMATION_DELETED', ['automations'], ['lifecycle']],
+  // A blueprint's acts, in its own lane.
+  ['AUTOMATION_BLUEPRINT_CREATED', ['automation_blueprints'], ['created']],
+  ['AUTOMATION_BLUEPRINT_CHANGED', ['automation_blueprints'], ['configuration']],
+  ['AUTOMATION_BLUEPRINT_DELETED', ['automation_blueprints'], ['lifecycle']],
   // The webhook's signing key, issued or rotated, in the webhook's lane.
   ['SIGNING_KEY_ISSUED', ['notification_channels'], ['configuration']],
   // A site's imported vocabulary, in its own lane.
