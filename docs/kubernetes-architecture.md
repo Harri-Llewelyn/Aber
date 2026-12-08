@@ -462,13 +462,16 @@ over-stated the payload by about 27 KB and pointed the step's own advice at byte
 | The broker's reconcile, the credential service and the backup service into their images | **Taken** | ~72 KB. Declined at first, so that a script change needed no image rebuild; taken when 1.4 passed the failure line. The containers that run them were already on the `gateway-credential` and `backup-service` images, so nothing moved between images. |
 | The Grafana dashboards and alert rules | **Kept** | There is no custom Grafana image, and this is the group that grows. It is what the headroom is for. Panel descriptions are held to about thirty words; the argument behind each lives in `ingestion/README.md` and `docs/remote-gateways.md`, not in the panel. |
 | The argument inside the chart's `files/` and `_helpers.tpl`, moved to the README beside each | **Taken, as eight PRs (#450)** | Half the payload was comment text. Moving each file's reasoning into its README and keeping one or two lines per decision recovered 40-76% of the delete-every-comment bound per file, where the three template sweeps above, which kept every fact in place, recovered a tenth. The bytes leave the release only when the argument leaves the file. The rule that came out of it: a comment states what is true at the line, and why is in the README. |
+| The same move again, for `_helpers.tpl`, the gateway's `envoy.yaml` and the broker's template | **Taken (#1909)** | 1.12 brought the chart back to the failure line. The argument went to the docs that already held each subject: §12 for the helpers, `docs/gateway.md` for the gateway, and §5.1 for the broker. About 28 KB, 8.7, 10.5 and 8.7 KB per file in that order. `templates/networkpolicy.yaml` is the next file by the size of its comments. |
 | Helm's `sql` storage driver | **Declined** | It removes the ceiling, but it is a property of the operator's Helm client rather than of the chart, so every operator would have to set it. |
 
 **Result: 775,537 gzip bytes to 557,372, or 98.6% of the ceiling to 70.9%.** A week of
 additions then took it back to 628,884 (80.0%), past the warning; the comment sweep of 2026-09-27
 took it to **540,748, or 68.8%**, measured on `main` with the CI step's own method. 1.4 took it to
 669,089 (85.1%), past the failure line; moving the broker's and the backup service's scripts into
-their images took it to **596,582, or 75.9%**. The CI step's
+their images took it to **596,582, or 75.9%**. 1.12 took it to 668,162 (85.0%), 305 bytes under the
+failure line; the second comment move took it to **COORDINATOR: CI figure** (639,176 by the same
+method locally, which reads about 1,000 bytes lower than CI). The CI step's
 thresholds are set against the measured figure — a warning at 75% and a failure at 85% — leaving
 room for the roughly 1% it reads low, since the release also carries `info`, `config` and the hook
 objects' own framing that the estimate does not reconstruct.
@@ -751,8 +754,8 @@ scripts are in the `gateway-credential` image, whose tag rolls the pod.
 
 **The assemble-config initContainer runs on the credential service's image, as 1883.** The
 reconcile needs node beside the broker's own `mosquitto_passwd`, and that image is built from the
-broker's for this. It runs as 1883 because the document is the broker's at mode 0600, and the plugin
-warns on anything wider. It refuses to append the MQTTS listener before its certificate exists:
+broker's for this. It runs as 1883, the document's owner (`mosquitto/README.md`, *The credential
+service and the boot reconcile*, says why). It refuses to append the MQTTS listener before its certificate exists:
 mosquitto would exit 1 on three lines of OpenSSL output naming neither the file nor the option, and
 the pod would CrashLoopBackOff far from the pending Certificate. The image has no `openssl`, so
 `kubectl describe certificate` is where the certificate's SANs and expiry are read. The validator
@@ -780,9 +783,10 @@ would leave the private key readable by anything in the container.
 
 **The credential service is a sidecar for its shape, not for a mechanism.** It sends the plugin's
 commands to the broker over loopback as the plugin's admin, and the broker applies each change and
-rewrites its own document, so nothing is signalled, shared or copied. In this pod, the CA it returns
-to an enrolling appliance is the Secret the broker serves from, so the two cannot drift, and the
-NetworkPolicy's one edge into credential issuance stays a port on the broker's pods. `/healthz`, its
+rewrites its own document, so nothing is signalled, shared or copied. In this pod it reads the CA
+from the Secret the broker serves from (`mosquitto/README.md` says why that matters to an enrolling
+appliance), and the NetworkPolicy's one edge into credential issuance stays a port on the broker's
+pods. `/healthz`, its
 one unauthenticated route, reports liveness and the target, never which accounts exist.
 
 **Only the credential service holds a ServiceAccount token.** The pod sets
