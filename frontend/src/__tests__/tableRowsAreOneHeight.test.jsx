@@ -209,9 +209,7 @@ describe('a badge in a row', () => {
 
   describe('outside the list pages', () => {
     beforeEach(primeOutsideReads)
-    // The Built-in alerts' Severity and State are not on a line yet.
-    const NOT_YET = ['Automations Built-in']
-    it.each(outsideRows(README).filter(r => !NOT_YET.includes(r.key)).map(r => [r.key]))('%s stands on a line a line of text high', async (key) => {
+    it.each(outsideRows(README).map(r => [r.key]))('%s stands on a line a line of text high', async (key) => {
       expectBadgesOnALine(await outsideTableOf(key), key)
     })
   })

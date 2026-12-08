@@ -3014,7 +3014,8 @@ main:focus { outline: none; }
 
 /* A table whose columns need the room: the window less the page's gutter (`.modal`'s width), with
    no maximum, and as tall as its content up to `.modal`'s height cap. The Delivery Log, Try Against
-   History, a device's Configuration Parameters, and a drawer's table opened by its Expand button. */
+   History, Recent Firings, a device's Configuration Parameters, and a drawer's table opened by its
+   Expand button. */
 .modal-window { max-width: none; }
 
 /* The window less a margin, in height as well: for a view that is the dialog's whole point, an

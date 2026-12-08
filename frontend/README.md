@@ -584,10 +584,10 @@ draft and of a read-only version, so a person meets one form. Drift check 592 ho
 question with no field, the default 480px for stacked form fields, `md` 560px for a form with a list
 in it, `lg` 640px for content rather than input, `xl` 720px for two columns of fields, and `wide`
 900px for a table. `window` is the window less the gutter, with no maximum and as tall as its
-content, for a table whose columns need the room: the Delivery Log, Try Against History, a device's
-Configuration Parameters and a drawer's table expanded. `full` is the window, for a viewer. A form
-is never `sm`. A dialog with steps
-keeps its widest step from first to last, so one that ends by showing a secret is `lg` throughout.
+content, for a table whose columns need the room: the Delivery Log, Recent Firings, Try Against
+History, a device's Configuration Parameters and a drawer's table expanded. `full` is the window,
+for a viewer. A form is never `sm`. A dialog with steps keeps its widest step from first to last,
+so one that ends by showing a secret is `lg` throughout.
 Sibling dialogs share a step: an asset's create and edit forms are all `md`, both Add Metric dialogs
 are `xl`, and the dialogs that build a schema and show a version are `wide`. Drift check 530 holds the
 families, and fails when one's members disagree or an `sm` dialog holds a field. Every step uses
@@ -914,8 +914,8 @@ Approvals drawer's (**What would change**, **What changed**, **What was proposed
   fills its third of the table. The accessible name says which table: "Expand table: Changed
   properties". It is drawn only while there is a table.
 - **The two tables read alike.** The Approvals table (`.proposal-diff-table`) takes the Audit Trail's
-  grid: equal thirds, or the field 130px beside one value, its padding and dividers, the field name
-  muted, and a long value wrapping anywhere. Its values are names and pictures rather than stored
+  grid: equal thirds, or the field 130px beside one value, its padding, dividers and 12px rows, the
+  field name muted, and a long value wrapping anywhere. Its values are names and pictures rather than stored
   text, so they are not mono, and Now is not struck through, since it is still true.
 
 ### A device's 3D model opens on request
@@ -3156,7 +3156,7 @@ format is `docs/automations.md`'s, and the page's help is `help/pages/automation
   What only a backtest cannot try (`cannot_try`: a condition, a window too long for its devices) is
   listed with its lines and marks nothing: the automation is not at fault. History's chart is not drawn: it has no threshold
   line, and a draft watches many devices. Writers alone press it, as the database's check is the save's.
-- **Recent Firings** is `modals/RecentFiringsModal.jsx`, a `wide` viewer: the newest 20 times the
+- **Recent Firings** is `modals/RecentFiringsModal.jsx`, a `window` viewer: the newest 20 times the
   automation raised an alert, from the list's read, each with its device, metric, severity, whether it is
   firing still and how long it fired, and the labels and values it kept. Each column but those two sorts
   in the dialog (`useLocalSortableRows`), every row is one line (the severity on a `.badge-line`), and
@@ -4393,8 +4393,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`),
     a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`),
     and so is a badge alone in a cell, a type, a state or a severity: its border makes it about a
-    pixel taller than the text. The Automations page's firing counts and the Built-in alerts'
-    severities and states are not on one yet.
+    pixel taller than the text.
     The Devices tables' Status is such a line of badges, a firing alert first, then the state and the
     findings (Gateways' status line puts its alert first too): at a 342px card a state, an alert and both findings are wider than the room the name
     leaves, and the line has room for one badge and "and N more", which opens the device's drawer. A row's button (End, Revoke, Delete) takes no more height than a line of
