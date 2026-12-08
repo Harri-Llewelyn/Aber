@@ -4775,11 +4775,12 @@ td > .chip-link { width: fit-content; }
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0 6px;
-  /* 28px, the same as the other four controls on the right (the bell, the shortcuts and help keys,
-     and the account avatar), so the five are one row of one size. */
+  padding: 0 5px;
+  /* The shape of the bar's other controls (`.topbar-icon-button`: the bell, the shortcuts and help
+     keys): 28px high with their corners, and at rest 28px square, so the row is one shape. Firing,
+     it widens to hold the count. */
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.3px;
@@ -4787,9 +4788,7 @@ td > .chip-link { width: fit-content; }
   border: 1px solid transparent;
   background: none;
   font-family: var(--font-display);
-  /* A fixed floor, so the bar does not resize as the count arrives, clears or crosses 9, and the
-     account button beside it does not step sideways. */
-  min-width: 34px;
+  min-width: 28px;
   justify-content: center;
 }
 
