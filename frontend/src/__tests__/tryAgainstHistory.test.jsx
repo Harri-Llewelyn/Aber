@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EditorView } from '@codemirror/view'
 import { diagnosticCount } from '@codemirror/lint'
@@ -10,7 +10,7 @@ import { api } from '../api'
 import { tooltipOf } from '../test/tooltips'
 
 /**
- * Try Against History, on an automation's page: an act beside Save that tries what the editor holds,
+ * Try Against History, in an automation's Edit YAML dialog: an act beside Save that tries what the editor holds,
  * saved or not, over the last 7 days, or the window chosen, and writes nothing. Its dialog says how
  * often it would have fired, each device's counts, each occurrence and each near miss, a device
  * opening its page; what Save would refuse is listed with its lines and marked in the editor, as
@@ -25,8 +25,6 @@ vi.mock('../api', async () => {
     api: {
       readAutomations: vi.fn(),
       automationsDocument: vi.fn(),
-      automationRow: vi.fn(),
-      readAutomationAlerts: vi.fn(),
       backtestAutomation: vi.fn(),
       get: vi.fn(),
     },
@@ -72,12 +70,14 @@ const tried = {
 }
 
 const show = async ({ role = 'Shopfloor_Manager' } = {}) => {
-  window.history.replaceState(null, '', '/automations/spindle-hot')
+  window.history.replaceState(null, '', '/automations/spindle-hot?edit=1')
   await act(async () => { render(<AutomationsTab showToast={vi.fn()} userRole={role} hasPermission={() => true} />) })
 }
 const editorView = () => EditorView.findFromDOM(document.querySelector('.automation-editor').shadowRoot.querySelector('.cm-editor'))
-const dialog = () => within(document.querySelector('dialog[open]'))
-const tryIt = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: /Try Against History/ })) })
+/** The topmost open dialog: Try Against History's opens over Edit YAML's. */
+const opened = () => [...document.querySelectorAll('dialog[open]')]
+const dialog = () => within(opened().at(-1))
+const tryIt = () => act(async () => { fireEvent.click(within(opened()[0]).getByRole('button', { name: /Try Against History/ })) })
 /** A table's rows, each cell's text, under the section headed `heading`. */
 const rowsUnder = (heading) => [...dialog().getByRole('heading', { name: heading }).closest('section').querySelectorAll('tbody tr')]
   .map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent.trim()))
@@ -87,9 +87,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   api.automationsDocument.mockResolvedValue({ automations: [stored], devices: {} })
-  api.automationRow.mockResolvedValue({ id: 'row-1', key: stored.id, automation_triggers: [] })
-  api.readAutomationAlerts.mockResolvedValue({ active: [], history: [] })
-  api.readAutomations.mockResolvedValue({ automations: [], devices: {}, rows: [], active: [], history: [] })
+  api.readAutomations.mockResolvedValue({ automations: [stored], devices: {}, rows: [{ id: 'row-1', key: stored.id, automation_triggers: [] }], active: [], history: [] })
   api.get.mockResolvedValue([])
   api.backtestAutomation.mockResolvedValue(tried)
 })
@@ -234,10 +232,10 @@ describe('Try Against History', () => {
 
   it('is greyed for a reader, with the writers named', async () => {
     await show({ role: 'Operator' })
-    const button = screen.getByRole('button', { name: /Try Against History/ })
+    const button = within(opened()[0]).getByRole('button', { name: /Try Against History/ })
     expect(tooltipOf(button)).toBe(AUTOMATION_WRITE_TITLE)
     fireEvent.click(button)
-    expect(document.querySelector('dialog[open]')).toBeNull()
+    expect(opened()).toHaveLength(1)
     expect(api.backtestAutomation).not.toHaveBeenCalled()
   })
 })

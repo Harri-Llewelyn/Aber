@@ -289,8 +289,8 @@ export const ALERT_HISTORY_LIMIT = 1000;
  */
 export const AUTOMATION_ALERT_LIMIT = 2000;
 
-/** How many of a built-in rule's newest occurrences its drawer lists. */
-export const BUILT_IN_OCCURRENCE_LIMIT = 5;
+/** How many of a built-in rule's newest occurrences its Recent Firings dialog lists. */
+export const BUILT_IN_OCCURRENCE_LIMIT = 20;
 
 /**
  * History's Overview read, telemetry_coverage() (0245), as its bounds are: one row a device, so no
@@ -2388,7 +2388,7 @@ const apiMethods = {
 
   /**
    * The automations rendered as a document, all of them or the keys asked for: `{ automations,
-   * devices }`, which renderAutomationsYaml() writes as YAML. What an export and an open automation share.
+   * devices }`, which renderAutomationsYaml() writes as YAML. What an export and Edit YAML share.
    */
   automationsDocument: async (keys = null) => {
     const { data, error } = await supabase.rpc('automations_document', { p_keys: keys });
@@ -2397,32 +2397,18 @@ const apiMethods = {
   },
 
   /**
-   * One automation's row: its uuid (the Audit Trail's key for it) and trigger ids, by its `id:`.
-   * Null when none has the key.
-   */
-  automationRow: async (key) => {
-    const { data, error } = await supabase
-      .from('automations')
-      .select('id, key, created_at, updated_at, automation_triggers(id, is_archived)')
-      .eq('key', key)
-      .maybeSingle();
-    if (error) throw new Error(error.message || 'Could not read the automation');
-    return data;
-  },
-
-  /**
    * The automation that owns a trigger, by the trigger's id (an alert's fingerprint names it), as
-   * `{ key }`; null when the automation has gone.
+   * `{ key, alias }`; null when the automation has gone.
    */
   automationOfTrigger: async (triggerId) => {
     if (!isUuid(triggerId)) return null;
     const { data, error } = await supabase
       .from('automation_triggers')
-      .select('automations(key)')
+      .select('automations(key, alias)')
       .eq('id', triggerId)
       .maybeSingle();
     if (error) throw new Error(error.message || 'Could not read the automation');
-    return data?.automations ? { key: data.automations.key } : null;
+    return data?.automations ? { key: data.automations.key, alias: data.automations.alias } : null;
   },
 
   /**

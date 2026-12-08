@@ -221,7 +221,7 @@ confirming them.
 
 `backtest_automation(p_doc, p_from, p_to)` replays a file of one automation, saved or not, over a past
 window, and says when it would have fired. It writes nothing, sends nothing, and is not an Audit Trail
-event. The editor's **Try Against History** calls it.
+event. **Try Against History**, beside **Save** in an automation's Edit YAML dialog, calls it.
 
 - **It is checked as the save checks it**, by `apply_automations(p_doc, true)`. An Administrator or a
   Shopfloor Manager may call it, with the second factor where the switch asks for one. A draft the save
@@ -290,8 +290,8 @@ it twice: once with `p_dry_run` true for the preview, once with it false when th
   holds at most 500 automations and 10,000 devices across its triggers.
 - **All or nothing.** With any refusal, nothing is written. A preview writes nothing either.
 - **A file never deletes.** An automation the file leaves out is left alone. Deleting one is a
-  separate act on the page. Home Assistant's `automations.yaml` is the whole set; an Aber file is a
-  batch of changes.
+  separate act, its drawer's **Delete Automation**. Home Assistant's `automations.yaml` is the whole
+  set; an Aber file is a batch of changes.
 - **An automation is found by its `id`.** A changed one keeps the trigger rows of the same type that
   still name the same device and metric, or name none, so an alert already firing for them keeps its
   fingerprint.

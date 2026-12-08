@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api'
 import { REALTIME_ENABLED, grafanaAlertUrl, refreshInterval } from '../../constants'
 import { useUrlState } from '../../hooks/useUrlState'
@@ -16,12 +16,13 @@ import { OverflowText } from '../common/OverflowText'
 import { SearchInput } from '../common/SearchInput'
 import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { Tooltip } from '../common/Tooltip'
+import { RecentFiringsModal } from '../modals/RecentFiringsModal'
 import { BuiltInAlertDrawer } from './BuiltInAlertDrawer'
-import { severityOf } from '../../utils/alertHistory'
-import { holdSeconds } from '../../utils/automations'
+import { lengthText, severityOf } from '../../utils/alertHistory'
+import { holdSeconds, pairsText } from '../../utils/automations'
 import {
   BUILT_IN_RULES, EVALUATOR_WORDS, SEVERITY_RANK, SUBJECT_WORDS, builtInRule, builtInSearchText, builtInStates, grafanaEvaluatesBuiltIns,
-  holdWords,
+  holdWords, isNotEvaluated, occurrenceSubject,
 } from '../../utils/builtInAlerts'
 
 /** The sortable columns; with none chosen, the rules are in the file's order, group by group. */
@@ -34,19 +35,70 @@ const COLUMNS = {
   state: { type: 'number', value: r => (r.state ? (r.state.firing > 0 ? 2 : 0) + (r.state.notEvaluated > 0 ? 1 : 0) : 0) },
 }
 
+/** What an alert is about: a node's id as it is written, or the words for the platform or a token. */
+const subjectOf = (row) => (row.sparkplug_id ? <span className="mono">{row.sparkplug_id}</span> : occurrenceSubject(row))
+
+/**
+ * A rule's Recent Firings dialog: its newest occurrences, read when it opens and again when the rule's
+ * count of firing instances changes. `firingIds` is the ids of the rows firing now, or null when they
+ * could not be read: a row is then firing by its own status.
+ */
+function BuiltInFirings({ rule, version, firingIds, onClose }) {
+  const [found, setFound] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api.readBuiltInOccurrences(rule.uid, { signal: controller.signal }).then(
+      rows => { setFound(rows); setError(null) },
+      e => { if (!controller.signal.aborted) setError(e.message || 'They could not be read.') }
+    )
+    return () => controller.abort()
+  }, [rule.uid, version])
+
+  const rows = useMemo(() => found && found.map(row => {
+    const firing = row.status === 'firing' && (!firingIds || firingIds.has(row.id))
+    return {
+      id: row.id,
+      startsAt: row.starts_at,
+      subject: occurrenceSubject(row),
+      severity: row.severity,
+      notEvaluated: isNotEvaluated(row),
+      firing,
+      // A resolved row without its end says nothing of how long it fired.
+      length: firing || row.ends_at ? lengthText({ starts_at: row.starts_at, ended_at: firing ? null : row.ends_at, firing }) : null,
+      labels: pairsText(row.labels),
+    }
+  }), [found, firingIds])
+
+  return (
+    <RecentFiringsModal
+      subject={rule.title}
+      lead="The newest times this rule raised an alert, newest first, with the labels each carried. Those that record it could not be evaluated are here too."
+      rows={rows}
+      error={error}
+      subjectHeading="Subject"
+      emptyText="No alert from this rule is on record."
+      onClose={onClose}
+    />
+  )
+}
+
 /**
  * The Built-in tab of the Automations page: every alert Aber raises about itself, read from the file
  * that provisions the rules (builtInAlerts.generated.json), never from Grafana. Read-only, and every
  * role reads it. Each row says what the rule is about, how long it holds, what fires it and what
  * evaluates it, and its state: how many instances are firing, whether a rule could not be evaluated,
  * or "Not firing", never "OK". A row opens the rule's drawer, `?rule=<uid>`, which is where every
- * surface that shows a platform alert leads.
+ * surface that shows a platform alert leads, with the rule's title in the search; its Recent Firings
+ * dialog is `?firings=1`.
  *
  * @param {node} head The page's heading and tab strip, which the Automations tab owns.
  */
 export function BuiltInAlerts({ head, showToast }) {
   const [search, setSearch] = useUrlState('search', '')
   const [ruleUid, setRuleUid] = useUrlState('rule', '')
+  const [showingFirings, setShowingFirings] = useUrlState('firings', false)
   // The alerts firing now: null until the first read, and again whenever a read has failed.
   const [active, setActive] = useState(null)
   const [error, setError] = useState(null)
@@ -81,8 +133,18 @@ export function BuiltInAlerts({ head, showToast }) {
   // A uid no built-in rule has: a rule a site wrote for itself, or one a release retired.
   const unlisted = ruleUid !== '' && !builtInRule(ruleUid)
   const firingIds = useMemo(() => (active ? new Set(active.map(a => a.id)) : null), [active])
+  // The open rule's alerts firing now: undefined while the first read is out, null once a read has failed.
+  const firing = useMemo(() => {
+    if (!selected) return undefined
+    if (!active) return error ? null : undefined
+    return active.filter(a => a.rule_uid === selected.uid)
+      .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at))
+      .map(a => ({ id: a.id, severity: a.severity, notEvaluated: isNotEvaluated(a), subject: subjectOf(a), startsAt: a.starts_at }))
+  }, [selected, active, error])
 
-  const selectRow = (e) => setRuleUid(current => (current === e.uid ? '' : e.uid))
+  // Another rule, or none, leaves the dialog of the one before closed.
+  const selectRow = (e) => { setShowingFirings(false); setRuleUid(current => (current === e.uid ? '' : e.uid)) }
+  const closeDrawer = () => { setShowingFirings(false); setRuleUid('') }
   const rowProps = (e) => ({
     className: `row-selectable${ruleUid === e.uid ? ' row-selected' : ''}`,
     tabIndex: 0,
@@ -169,7 +231,7 @@ export function BuiltInAlerts({ head, showToast }) {
                         <OverflowText className="cell-meta mono">{e.uid}</OverflowText>
                       </td>
                       <td className="cell-meta fit-1280"><div className="cut-line"><OverflowText>{e.group}</OverflowText></div></td>
-                      <td><Badge size="sm" tone={severityOf(e.severity).tone}>{severityOf(e.severity).label}</Badge></td>
+                      <td><div className="badge-line"><Badge size="sm" tone={severityOf(e.severity).tone}>{severityOf(e.severity).label}</Badge></div></td>
                       <td className="cell-meta fit-880"><div className="cut-line"><OverflowText>{SUBJECT_WORDS[e.subject] ?? e.subject}</OverflowText></div></td>
                       <td className="cell-meta fit-1100"><div className="cut-line"><OverflowText>{holdWords(e.hold)}</OverflowText></div></td>
                       <td className="fit-520">
@@ -180,7 +242,7 @@ export function BuiltInAlerts({ head, showToast }) {
                         </div>
                       </td>
                       <td className="cell-meta fit-1400"><div className="cut-line"><OverflowText>{EVALUATOR_WORDS[e.evaluator] ?? e.evaluator}</OverflowText></div></td>
-                      <td className="built-in-state-cell"><BuiltInStateBadge rule={e} state={e.state} /></td>
+                      <td className="built-in-state-cell"><div className="badge-line"><BuiltInStateBadge rule={e} state={e.state} /></div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -193,10 +255,20 @@ export function BuiltInAlerts({ head, showToast }) {
       <BuiltInAlertDrawer
         rule={selected}
         state={selected?.state}
-        firingIds={firingIds}
-        onClose={() => setRuleUid('')}
+        firing={firing}
+        onFirings={() => setShowingFirings(true)}
+        onClose={closeDrawer}
         onCopy={showToast}
       />
+      {selected && showingFirings && (
+        <BuiltInFirings
+          key={selected.uid}
+          rule={selected}
+          version={`${selected.state?.firing}:${selected.state?.notEvaluated}`}
+          firingIds={firingIds}
+          onClose={() => setShowingFirings(false)}
+        />
+      )}
     </div>
   )
 }

@@ -9122,8 +9122,8 @@ ol.gateway-steps {
 .schema-detail-modal .modal-actions { flex-wrap: wrap; }
 
 /* AUTOMATIONS. The list's select and switch columns, the chip that names the entity a list is
-   narrowed to, the page of one automation, the editor's frame and the apply dialog's results. Every
-   colour is a theme token. The editor itself is drawn in a shadow root (AutomationEditor.jsx), which
+   narrowed to, an automation's drawer and its Edit YAML and Recent Firings dialogs, the editor's frame
+   and the apply dialog's results. Every colour is a theme token. The editor itself is drawn in a shadow root (AutomationEditor.jsx), which
    inherits these tokens, so only its frame is styled here. */
 .automation-select { width: 36px; padding-right: 0; }
 .automation-select input,
@@ -9169,20 +9169,22 @@ ol.gateway-steps {
 .automation-chip-clear:focus-visible { background: var(--bg-glass); color: var(--text-primary); }
 .automation-chip-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.automation-body {
+/* The drawer's Watches: a trigger a line, each wrapped whole. */
+.automation-watches { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+/* Edit YAML's editor and what is said around it, spaced as the Derived tab's editor is. */
+.automation-editor-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* In their dialogs (`<Modal fill>`, the stack its `.modal-fill`), both YAML editors take the height the
+   rest leaves, and a long text scrolls inside the editor while the dialog's body stays put. Below
+   200px of editor the body scrolls instead. */
+.automation-editor-stack > *,
+.derived-editor-stack > * { flex-shrink: 0; }
+.automation-editor-stack > .automation-editor,
+.derived-editor-stack > .automation-editor { flex: 1 1 auto; min-height: 200px; }
+.automation-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.automation-note code { font-family: var(--font-mono); font-size: 11px; color: var(--text-primary); }
+.automation-editor {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: var(--inset);
-}
-.automation-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.automation-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
-.automation-hint,
-.automation-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
-.automation-note code,
-.automation-hint code { font-family: var(--font-mono); font-size: 11px; color: var(--text-primary); }
-.automation-editor {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -9198,9 +9200,14 @@ ol.gateway-steps {
   font-size: 12px;
   color: var(--text-muted);
 }
+/* The line is the dialog's last. The copy chip's negative margin (`.copyable-id`) would put its edge
+   2px past the body's, and the body would scroll for those 2px. */
+.automation-schema-line .copyable-id { margin-block: 0; }
 .automation-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .automation-section-title { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
-.automation-pairs { max-width: 260px; font-size: 12px; color: var(--text-muted); }
+/* Recent Firings: a start is one line, as Try Against History's are, so every row is one height. */
+.recent-firings-table td.cell-meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.apply-note.recent-firings-note { margin: 12px 0 0; }
 /* Try Against History: the window's switch above the result, and the result's sentences and tables. */
 .backtest-window { display: flex; margin-bottom: 12px; }
 .backtest-result { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -9230,7 +9237,7 @@ ol.gateway-steps {
 .apply-none { color: var(--text-muted); font-style: italic; }
 
 /* The Automations page's Built-in tab: its rows' state, and the rule drawer (tabs/BuiltInAlerts.jsx,
-   tabs/BuiltInAlertDrawer.jsx). New colours here would have to pass themeContrast.test.js; none are. */
+   tabs/BuiltInAlertDrawer.jsx), whose Firing now is an automation's drawer's too (common/FiringNow.jsx). New colours here would have to pass themeContrast.test.js; none are. */
 .built-in-state,
 .built-in-subtitle { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 /* In the table the state is one line, whole: the column it stays in gives way to nothing. */
@@ -9257,10 +9264,10 @@ ol.gateway-steps {
 }
 .built-in-pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .built-in-labels > div { overflow-wrap: anywhere; }
-.built-in-occurrences { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.built-in-occurrences > .context-panel-section-label { margin-bottom: 0; }
-.built-in-occurrence-list { list-style: none; margin: 0; padding: 0; width: 100%; }
-.built-in-occurrence {
+.firing-now { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.firing-now > .context-panel-section-label { margin-bottom: 0; }
+.firing-now-list { list-style: none; margin: 0; padding: 0; width: 100%; }
+.firing-now-item {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -9268,13 +9275,10 @@ ol.gateway-steps {
   border-top: 1px solid var(--border);
   font-size: 11px;
 }
-.built-in-occurrence:first-child { border-top: none; padding-top: 2px; }
-.built-in-occurrence-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.built-in-occurrence-subject { font-size: 11px; color: var(--text-primary); overflow-wrap: anywhere; }
-.built-in-occurrence-meta { color: var(--text-muted); line-height: 1.35; }
-.built-in-occurrences-link { font-size: 12px; font-weight: 500; color: var(--accent-text); text-decoration: none; }
-.built-in-occurrences-link:hover,
-.built-in-occurrences-link:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+.firing-now-item:first-child { border-top: none; padding-top: 2px; }
+.firing-now-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.firing-now-subject { font-size: 12px; color: var(--text-primary); overflow-wrap: anywhere; }
+.firing-now-meta { color: var(--text-muted); line-height: 1.35; overflow-wrap: anywhere; }
 
 /* VOCABULARY. `.vocab-sections` is the card's scroller (`.card-fill-scroll`). A section header is a
    GroupHeading; the strip behind it is the header colour, and pins to the top of the scroller for as

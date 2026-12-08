@@ -476,7 +476,7 @@ describe('a firing platform alert', () => {
     expect(alertToastUrl({ ...failed, labels: { job: 'capture job 7d2c' } })).toBe('/capture/captures?job=7d2c')
     expect(alertToastUrl({ ...failed, rule_uid: 'aber-playback-worker-stale', labels: {} })).toBe('/capture/playbacks')
     // A row written before 0220 has no labels, and its link stays the rule's Built-in entry.
-    expect(alertToastUrl({ ...failed, labels: null })).toBe('/automations/built-in?rule=aber-job-failed')
+    expect(alertToastUrl({ ...failed, labels: null })).toBe('/automations/built-in?rule=aber-job-failed&search=Capture+or+Playback+Failed')
   })
 
   it("leads an automation's alert to its device, and to nowhere when it names none", () => {
@@ -492,7 +492,7 @@ describe('a firing platform alert', () => {
 
   it("links straight to the rule's drawer by its uid, firing and resolved", async () => {
     const firing = await mountAlerts([{ ...row, rule_uid: 'aber-backup-stale' }])
-    const ruleView = '/automations/built-in?rule=aber-backup-stale'
+    const ruleView = '/automations/built-in?rule=aber-backup-stale&search=Historian+Backup+Stale'
     expect(screen.getByRole('link', { name: /Historian Backup Stale/ })).toHaveAttribute('href', ruleView)
     await firing([])
     expect(hook.toasts.find(t => t.msg === 'Resolved — Historian Backup Stale').to).toBe(ruleView)

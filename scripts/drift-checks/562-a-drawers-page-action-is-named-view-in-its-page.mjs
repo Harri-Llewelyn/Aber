@@ -5,9 +5,9 @@ import { allFiles, fail, pass, read } from './lib.mjs';
 // own name as the rail has it: "View in Audit Trail", or "View in Devices (3)" with what it would
 // show. The actions are read out of every component that draws a ContextPanel: an object literal
 // with a `label` and a `to`. The address says which page (PAGE_OF_URL), so a name that says another
-// page fails too. The one action that keeps its words is listed (DOES_SOMETHING). An automation's own
-// page, which is no drawer, names its link to the Audit Trail the same way. No help page and no doc
-// quotes a name an action used to have; a released upgrade note says what its release did, and is left.
+// page fails too. The one action that keeps its words is listed (DOES_SOMETHING). No help page and no
+// doc quotes a name an action used to have; a released upgrade note says what its release did, and is
+// left.
 // -------------------------------------------------------------------------------------------------
 export default function check() {
   const offences = [];
@@ -119,10 +119,6 @@ export default function check() {
     }
   }
   if (found < 18) offences.push(`read only ${found} actions that open a page out of the drawers`);
-
-  if (!read('frontend/src/components/tabs/AutomationDetail.jsx').includes('/> View in Audit Trail')) {
-    offences.push('frontend/src/components/tabs/AutomationDetail.jsx does not name its link View in Audit Trail, as the drawers do');
-  }
 
   const RETIRED = ['View Audit Trail', 'View History', 'View Their Changes', 'Show Its Devices', 'Open on Cells page',
     'Open on Areas page', 'Open Devices page', 'Open Gateways page', 'View N Devices', '**Open Profile**'];
