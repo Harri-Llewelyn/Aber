@@ -1,5 +1,6 @@
 -- The telemetry rollups (1m -> 5m -> 1h), telemetry_latest, telemetry_horizons, the job that
--- refreshes a late replay, and telemetry_gapfill(), reconciled on every boot. Variables:
+-- refreshes a late replay and the hours a long stop left, and telemetry_gapfill(), reconciled on
+-- every boot. Variables:
 --     -v rollup_1m_retain='180 days' -v rollup_5m_retain='1 year' -v rollup_1h_retain='5 years'
 --     -v rollup_compress_after='2 days'
 -- 'never' (also off, none, disabled) removes a rollup's retention or compression policy without
@@ -214,7 +215,8 @@ DECLARE
 
   -- Must exceed ingestion's 24h window for live readings. An older replay is refreshed by
   -- refresh_requested_rollups() below, from the hours ingestion records once a reading is older
-  -- than ROLLUP_POLICY_REACH_SECONDS, which must stay at least an hour inside this.
+  -- than ROLLUP_POLICY_REACH_SECONDS, which must stay at least an hour inside this. So are the
+  -- hours a policy never reached because it did not run for longer than this.
   -- Cheap: only buckets the invalidation log marks are refreshed.
   late_data CONSTANT interval := INTERVAL '25 hours';
 
@@ -345,8 +347,89 @@ COMMENT ON TABLE public.rollup_refresh_requests IS
   'replay after an outage), recorded by ingestion and refreshed in every rollup by '
   'refresh_requested_rollups(). A row is deleted once its window is refreshed.';
 
--- Refreshes each recorded window in every rollup, parents first. Rows are claimed and committed
--- before any refresh, so a reading committed meanwhile records its window again for the next run;
+-- The newest successful run of each rollup's refresh policy that refresh_requested_rollups() has
+-- seen. By rollup, not by job: a boot removes and re-adds every policy. Kept across boots.
+CREATE TABLE IF NOT EXISTS public.rollup_policy_runs (
+    view_name    text PRIMARY KEY,
+    last_success timestamptz NOT NULL
+);
+
+COMMENT ON TABLE public.rollup_policy_runs IS
+  'The newest successful run of each rollup''s refresh policy that refresh_requested_rollups() has '
+  'seen, so the hours a policy never reached after a stop longer than its reach are found.';
+
+-- Records in rollup_refresh_requests each hour a refresh policy never reached because it did not
+-- run for longer than it reaches back, as after a stop: from an hour before its last seen run's
+-- window ended to an hour past its next run's start, which covers a run of up to an hour and the
+-- buckets' alignment. Only hours holding a raw reading, a probe each, and none older than raw.
+CREATE OR REPLACE FUNCTION public.record_missed_rollup_hours(rollups text[])
+RETURNS integer
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $fn$
+DECLARE
+    v_policy record;
+    v_from   timestamptz;
+    v_to     timestamptz;
+    v_raw    interval;
+    v_hour   timestamptz;
+    v_added  integer;
+    v_count  integer := 0;
+BEGIN
+    FOR v_policy IN
+        SELECT p.view_name, p.finished,
+               public.time_bucket(INTERVAL '1 hour', r.last_success - p.end_offset) - INTERVAL '1 hour' AS missed_from,
+               public.time_bucket(INTERVAL '1 hour', p.finished - p.start_offset) + INTERVAL '1 hour' AS missed_to
+          FROM (SELECT format('%I.%I', j.hypertable_schema, j.hypertable_name) AS view_name,
+                       (j.config ->> 'start_offset')::interval AS start_offset,
+                       (j.config ->> 'end_offset')::interval AS end_offset,
+                       s.last_successful_finish AS finished
+                  FROM timescaledb_information.jobs j
+                  JOIN timescaledb_information.job_stats s ON s.job_id = j.job_id
+                 WHERE j.proc_name = 'policy_refresh_continuous_aggregate'
+                   AND s.last_successful_finish > '-infinity') p
+          LEFT JOIN public.rollup_policy_runs r ON r.view_name = p.view_name
+         WHERE p.view_name = ANY (rollups)
+    LOOP
+        IF v_policy.missed_from < v_policy.missed_to THEN
+            v_from := LEAST(v_from, v_policy.missed_from);
+            v_to   := GREATEST(v_to, v_policy.missed_to);
+        END IF;
+        INSERT INTO public.rollup_policy_runs (view_name, last_success)
+        VALUES (v_policy.view_name, v_policy.finished)
+        ON CONFLICT (view_name) DO UPDATE SET last_success = EXCLUDED.last_success;
+    END LOOP;
+    IF v_from IS NULL THEN
+        RETURN 0;
+    END IF;
+
+    SELECT w.raw_window INTO v_raw FROM public.telemetry_raw_window w;
+    IF v_raw IS NOT NULL THEN
+        v_from := GREATEST(v_from, public.time_bucket(INTERVAL '1 hour', now() - v_raw) + INTERVAL '1 hour');
+    END IF;
+    -- The next hour holding a reading, so a stop's empty hours cost one probe in all.
+    v_hour := v_from;
+    LOOP
+        SELECT public.time_bucket(INTERVAL '1 hour', min(t."time")) INTO v_hour
+          FROM public.telemetry t
+         WHERE t."time" >= v_hour AND t."time" < v_to;
+        EXIT WHEN v_hour IS NULL;
+        INSERT INTO public.rollup_refresh_requests (window_start, window_end)
+        VALUES (v_hour, v_hour + INTERVAL '1 hour')
+        ON CONFLICT DO NOTHING;
+        GET DIAGNOSTICS v_added = ROW_COUNT;
+        v_count := v_count + v_added;
+        v_hour := v_hour + INTERVAL '1 hour';
+    END LOOP;
+    RAISE LOG 'record_missed_rollup_hours: a refresh policy did not run for longer than it reaches back; '
+              '% hour(s) holding readings between % and % recorded', v_count, v_from, v_to;
+    RETURN v_count;
+END $fn$;
+REVOKE ALL ON FUNCTION public.record_missed_rollup_hours(text[]) FROM PUBLIC;
+
+-- Records the hours a long stop left, then refreshes each recorded window in every rollup, parents
+-- first. Rows are claimed and committed before any refresh, so a reading committed meanwhile
+-- records its window again for the next run;
 -- a failed run leaves its rows claimed and the next takes them. No SET clause: a procedure with one
 -- runs atomically, and refresh_continuous_aggregate() refuses to run there. Nothing older than the
 -- raw window is refreshed: rebuilt from a dropped range, a bucket would lose every other series.
@@ -363,6 +446,13 @@ DECLARE
     v_floor   timestamptz := '-infinity';
     v_done    integer := 0;
 BEGIN
+    -- Caught so a failure leaves ingestion's windows refreshed. No refresh inside: one refuses to
+    -- run in a block that catches.
+    BEGIN
+        PERFORM public.record_missed_rollup_hours(v_rollups);
+    EXCEPTION WHEN others THEN
+        RAISE WARNING 'refresh_requested_rollups: the hours the refresh policies missed were not recorded: %', SQLERRM;
+    END;
     UPDATE public.rollup_refresh_requests
        SET claimed_at = pg_catalog.now()
      WHERE claimed_at IS NULL;
