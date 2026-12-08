@@ -697,6 +697,112 @@ and merging them would tie service discovery to an external IP allocation.
 `replicas: 1`, `strategy: Recreate`. Clustering Mosquitto is not a thing; HA needs a different
 broker (EMQX/HiveMQ) and is out of scope.
 
+#### What the broker's template decides
+
+`templates/messaging/mosquitto.yaml` says at each line what it does; the reasons are here, in the
+file's order.
+
+**The packet ceiling is the one line of `mosquitto.conf` a site sets** (`mosquitto.maxPacketSize`).
+Mosquitto refuses a value under 20, and MQTT cannot encode a packet over 268,435,456 bytes, so the
+render refuses both. The three listeners authenticate and authorise alike because `mosquitto.conf`
+declares `allow_anonymous` and the plugin globally, not per listener.
+
+**The broker's certificate is cert-manager's, for renewal.** One made by hand expires mid-shift 90
+days later, and every gateway then refuses to connect at once, with an expiry the broker does not
+log. cert-manager renews at `renewBefore`, and the reload sidecar below makes the broker read the
+new one without dropping a connected gateway. It is a server certificate only: the listener runs
+`require_certificate false`, and a client proves itself with the password it uses on 1883
+(`mosquitto-tls.conf` says why). RSA 2048 matches the root (`deploy/k8s/internal-ca.yaml`).
+
+**The SAN list hides its own mistake.** In-cluster clients dial `mosquitto`, which is in the list,
+so they verify the moment TLS is on, and that is where it gets tested. Gateways dial an IP address,
+because there is rarely plant DNS for the broker. Without that address in the certificate every
+gateway fails verification while the stack reports healthy, which is why §12.2 refuses that render.
+`external.loadBalancerIP` is added automatically, and anything else the fleet dials goes in
+`tls.extraIpSans` or `tls.extraDnsSans`. `mqtt.<publicBaseDomain>` is in the list so that a
+browser-side MQTT client verifies too.
+
+**The credential Secret is created empty and never overwritten.** It holds the playback delivery
+file, which the credential service patches and playback reads through its own projection. `helm
+upgrade` re-renders it, so the template carries its current contents through `lookup`;
+`resource-policy: keep` governs deletion, not update. Gateway accounts are not in it: they are in
+the plugin's document.
+
+**The plugin's document is the broker's one PVC.** It is the only copy of every issued gateway
+account, and the plugin rewrites it on each change. `resource-policy: keep` stops an uninstall from
+disconnecting the fleet; an operator deletes the claim by hand when that is what they mean.
+ReadWriteOnce is enough under `Recreate`. Mosquitto's own `persistence` stays off, since retained
+queues for offline subscribers are not part of this design: Sparkplug rebirths instead.
+
+**What the Services publish is what is reachable.** 1883 leaves the in-cluster Service once no
+client outside the broker's pod dials it (`tls.internalClients` on, and `external.plaintext`
+withdrawn). The listener then binds to loopback, for the two sidecars that share the pod's network.
+The initContainer refuses to start if `mosquitto.conf` has no `listener 1883 0.0.0.0` line to
+rebind, because a listener left on every address is what the rebind exists to end. The metrics port
+is on the in-cluster Service alone: the statistics describe the whole fleet, and
+`mosquitto-external` is reachable from the plant network.
+
+**The pod rolls when the policy or a listener changes.** `checksum/policy` covers the policy, the TLS
+stanza and the loopback rebind. The roles are applied by the reconcile at start, and turning TLS on
+adds a listener, which SIGHUP cannot do: without the checksum the ConfigMap would declare 8883 while
+the running broker refused it. `checksum/principals` covers the platform accounts' usernames, since
+the reconcile creates a renamed account only at start; it hashes names, never a password. The
+scripts are in the `gateway-credential` image, whose tag rolls the pod.
+
+**The assemble-config initContainer runs on the credential service's image, as 1883.** The
+reconcile needs node beside the broker's own `mosquitto_passwd`, and that image is built from the
+broker's for this. It runs as 1883 because the document is the broker's at mode 0600, and the plugin
+warns on anything wider. It refuses to append the MQTTS listener before its certificate exists:
+mosquitto would exit 1 on three lines of OpenSSL output naming neither the file nor the option, and
+the pod would CrashLoopBackOff far from the pending Certificate. The image has no `openssl`, so
+`kubectl describe certificate` is where the certificate's SANs and expiry are read. The validator
+account is a fixture: a production install leaves its password empty and gets no account.
+
+**Every container runs as 1883 (M5).** The broker starts as it, so the entrypoint skips its chown and
+the broker its privilege drop. It writes only its document, which `fsGroup` makes group-writable.
+The probes authenticate as the monitoring principal, which reads `$SYS` and publishes nothing. A
+probe given the ingestion account would leave a credential that can write Sparkplug topics in the
+broker's environment, for the sake of a health check.
+
+**The certificate is read from the Secret's mount and reloaded by SIGHUP.** cert-manager rewrites the
+Secret in place, and nothing restarts the broker, which read its certificate once at start. It would
+serve the old one until it expired, and then every gateway would fail at once, weeks after the
+renewal, with cert-manager reporting the certificate valid. So the broker reads the projected files
+directly, never a copy, and the `certificate-reload` sidecar sends SIGHUP when their content changes.
+That changes the certificate on an established listener with no restart and no disconnection
+(verified on eclipse-mosquitto 2.1.2-alpine, with the symlinks a projected Secret uses). The sidecar
+compares content, not mtime, because a projected volume's timestamps move on every kubelet sync. It
+finds the broker by name, because the pause container is PID 1, and that signal is the only reason
+the pod shares a PID namespace. The volume is not optional: a missing Secret holds the pod in
+`ContainerCreating` with an event naming it, where an empty mount would trip the initContainer's
+guard, one layer further from the cause. It is 0440, read by group 1883; a Secret's default 0644
+would leave the private key readable by anything in the container.
+
+**The credential service is a sidecar for its shape, not for a mechanism.** It sends the plugin's
+commands to the broker over loopback as the plugin's admin, and the broker applies each change and
+rewrites its own document, so nothing is signalled, shared or copied. In this pod, the CA it returns
+to an enrolling appliance is the Secret the broker serves from, so the two cannot drift, and the
+NetworkPolicy's one edge into credential issuance stays a port on the broker's pods. `/healthz`, its
+one unauthenticated route, reports liveness and the target, never which accounts exist.
+
+**Only the credential service holds a ServiceAccount token.** The pod sets
+`automountServiceAccountToken: false`: the default would hand a token that can patch the playback
+delivery Secret to the broker and the exporter, the two most exposed containers in the pod. The token
+is projected into the credential service's container alone, and its Role permits `get` and `patch`
+on that one Secret, by name. A projected token is short-lived and rotated in place by the kubelet, so
+the service reads it from disk on every API call. A token cached at boot expires while the process
+runs, and every write then fails 401 hours after a healthy start.
+
+**The metrics exporter is an MQTT client.** Mosquitto publishes its statistics as `$SYS/broker/#`
+topics and has no HTTP endpoint, so the exporter subscribes as the monitoring principal and
+re-serves them. It dials plaintext 1883 on loopback even with MQTTS on: the traffic never leaves the
+pod, 8883 would make it verify a certificate whose SANs name the Service and not `127.0.0.1`, and
+1883 always listens on loopback. Its password variable is `MQTT_PASS`, not `MQTT_PASSWORD`; given the
+shared block it would connect unauthenticated and report a connection failure rather than a
+credential one. Its readiness probe is a real scrape, because it binds its port before it has
+connected to the broker. Its series are prefixed `broker_`, not `mosquitto_`, and an alert on the
+latter matches nothing.
+
 ### 5.2 Ingestion daemon
 
 Deployment, **`replicas: 1`, `strategy: Recreate`, and a comment saying why.** The daemon does a
