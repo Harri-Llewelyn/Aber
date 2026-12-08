@@ -1052,10 +1052,10 @@ draws that order, so no page chooses its own.
   stopped short of the close button.
 - **A person or a machine identity links where the viewer can follow it.** In the Audit Trail's
   drawer, User ID and Machine identity are the name as a link to Access Control › People
-  (`personUrl`, which opens a removed person too) or › Machine identities (`identityUrl`, by the
-  principal id), for a viewer the rail shows Access Control to (`tabIsVisible`). For anyone else
-  the name is text. The id's `CopyableId` chip sits beside the name, since a link and a copy cannot
-  share one click. In the Approvals drawer, Proposed by and the decider (`ActorLabel`) are a
+  (`personUrl`, which opens a removed person too) or the identity's drawer on › Machine identities
+  (`machineIdentityUrl`, which opens a withdrawn one too), for a viewer the rail shows Access
+  Control to (`tabIsVisible`). For anyone else the name is text. The id's `CopyableId` chip sits
+  beside the name, since a link and a copy cannot share one click. In the Approvals drawer, Proposed by and the decider (`ActorLabel`) are a
   `RecordChip` to the person's drawer on People (`personUrl`) or the identity's on Machine
   identities (`machineIdentityUrl`), "you" to your own, under the same test. A person's chip is their
   name, with the address stamped from their token under it, since a name alone is anyone's to type.
@@ -1399,8 +1399,14 @@ The **Machine identities** tab lists `list_service_principals()`. A row is the i
 principal ID, what it holds and reaches, and how many of its tokens are active, a count it sorts by.
 A click or Enter opens its drawer (`components/tabs/MachineIdentityDrawer.jsx`), in the address as
 `?identity=<principal id>` (`machineIdentityUrl()`), which the tab checks against every identity it
-read, filtered or not; a withdrawn one's link shows the withdrawn. The drawer gives the facts, then
-the tokens, then the actions: Issue Token or Reinstate, Copy Command, Edit Details for an identity
+read, filtered or not; a withdrawn one's link shows the withdrawn. When the id names a withdrawn
+identity, the arrival (`useArrivalSelection`) turns Show withdrawn on, once both reads are in, so its
+row is in view beside the drawer, as People does for a removed person; the Audit Trail and the
+Approvals drawer, which cannot know, leave `machineIdentityUrl()`'s `withdrawn` off. A token alert
+opens its identity's drawer too (`alertPage()`), since it names one identity by its principal id.
+So does `entityUrl('identity', …)`, which the search bar, the Entities drawer and the Audit Trail's
+record links use, since `entity_directory` names an identity by its principal id as well.
+The drawer gives the facts, then the tokens, then the actions: Issue Token or Reinstate, Copy Command, Edit Details for an identity
 created here, View in Audit Trail (`changesByUrl()`, what it changed, offered as People's is), and
 Withdraw. The tokens are each mint the Audit Trail recorded, the expired left off until **Show expired
 (N)** is on, the tab's Show withdrawn drawn in the section's grid and kept in the address as

@@ -341,7 +341,7 @@ describe('an entity\'s drawer', () => {
     ['Parts/RATE', 'View in Metrics', `/metrics/derived?metric=${DERIVED.id}`],
     ['Coolant is low', 'View in Automations', '/automations/coolant-low'],
     ['20261124T031500Z', 'View in Backups', `/backups?run=${uuid(99)}`],
-    ['Line 4 report', 'View in Access Control', `/access-control/identities?search=${IDENTITY.id}`],
+    ['Line 4 report', 'View in Access Control', `/access-control/identities?identity=${IDENTITY.id}`],
     ['Ada Lovelace', 'View in Access Control', `/access-control/people?person=${PERSON.user_id}`],
     ['bob@example.test', 'View in Access Control', `/access-control/people?removed=1&person=${REMOVED.user_id}`],
   ])('takes %s to its own page first, by %s', async (name, label, href) => {

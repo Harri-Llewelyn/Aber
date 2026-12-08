@@ -28,6 +28,7 @@ import { SearchInput } from '../common/SearchInput'
 import { TagList } from '../common/TagList'
 import { TabStrip } from '../common/TabStrip'
 import { useUrlList, useUrlState, useUrlTab } from '../../hooks/useUrlState'
+import { useArrivalSelection } from '../../hooks/useArrivalSelection'
 import { FilterDropdown } from '../common/FilterChecklist'
 import { applyFacets } from '../../utils/listFilters'
 import { ACCESS_CONTROL_APPS_TAB, ACCESS_CONTROL_PEOPLE_TAB, ACCESS_CONTROL_TABS } from '../../navigation'
@@ -124,6 +125,7 @@ export const SECTIONS = ACCESS_CONTROL_TABS
 
 /** No list filter chosen. */
 const NO_STATES = Object.freeze([])
+const NO_PRINCIPALS = Object.freeze([])
 
 /**
  * Access Control: people, broker credentials and machine identities, as tabs of one card.
@@ -191,6 +193,8 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
   // Principal id -> its `revoked_service_principals` row. A MAP, not a Set: the row carries when and
   // why, and both are shown.
   const [revokedPrincipals, setRevokedPrincipals] = useState(() => new Map())
+  // Whether that read has answered, so an arrival knows which identities are withdrawn.
+  const [withdrawnRead, setWithdrawnRead] = useState(false)
   // { principal, name, revocation, activeTokens } while the withdraw/reinstate dialog is open.
   const [revokeIdentity, setRevokeIdentity] = useState(null)
   // True while the create dialog is open. On success the token dialog opens for the new identity,
@@ -209,6 +213,11 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
   // Whoever the list holds, filtered out or not, as People opens a person.
   const [openIdentity, setOpenIdentity] = useUrlState('identity', '', {
     allowed: principalsLoading ? null : (value) => principals.some(p => p.principal_id === value),
+  })
+  // Arriving at a withdrawn identity shows the withdrawn, once, so its row is listed beside its
+  // drawer, as People shows the removed for a removed person. Asked once both reads are in.
+  useArrivalSelection(openIdentity, withdrawnRead ? principals : NO_PRINCIPALS, (p, id) => p.principal_id === id, (p) => {
+    if (revokedPrincipals.has(p.principal_id)) setShowWithdrawn(true)
   })
 
   const load = useCallback((isInitial = false) => {
@@ -259,8 +268,8 @@ export function AccessControlTab({ showToast, userRole = null, currentUserId = n
     // Its own read, for the same reason: different table, different authority, and an identity
     // list that renders beats one blanked by a refusal.
     api.listRevokedServicePrincipals()
-      .then(setRevokedPrincipals)
-      .catch(() => setRevokedPrincipals(new Map()))
+      .then(m => { setRevokedPrincipals(m); setWithdrawnRead(true) })
+      .catch(() => { setRevokedPrincipals(new Map()); setWithdrawnRead(true) })
   }, [])
 
   useEffect(() => { load(true) }, [load])

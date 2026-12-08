@@ -49,7 +49,7 @@ import { AxisNowRow } from '../common/AxisNowRow'
 import CopyableId from '../common/CopyableId'
 import { RecordChip } from '../common/RecordChip'
 import { RouteLink } from '../common/RouteLink'
-import { identityUrl, personUrl } from '../../routes'
+import { machineIdentityUrl, personUrl } from '../../routes'
 import { trailRecordLink } from '../../utils/entityPages'
 import { mayOpenPage, useAccessControl } from '../../hooks/useMayOpenPage'
 
@@ -2008,7 +2008,7 @@ export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }
     const machine = isMachineRow(event, machinePrincipals)
     const label = machine ? 'Machine identity' : 'User ID'
     const name = entityNames.get(id)
-    const to = canOpenAccessControl && name ? (machine ? identityUrl(id) : personUrl(id)) : null
+    const to = canOpenAccessControl && name ? (machine ? machineIdentityUrl(id) : personUrl(id)) : null
     return {
       label,
       value: (
@@ -2358,7 +2358,7 @@ export function AuditTrailTab({ userRole, showToast, hasPermission = ALLOW_ALL }
       return (
         <RecordChip
           kind={machine ? 'service_principals' : 'user_roles'}
-          to={machine ? identityUrl(id) : personUrl(id)}
+          to={machine ? machineIdentityUrl(id) : personUrl(id)}
           name={name}
           title={`Open ${name} on Access Control › ${machine ? 'Machine identities' : 'People'}`}
         />
