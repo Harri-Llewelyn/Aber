@@ -425,7 +425,7 @@ class ASecondTriggerType(TypesBase):
         self.assertIn(("$[0].triggers[0].equals", "`equals` is the number it fires at."), reasons)
         # With two types, a trigger of neither is refused at its type alone.
         self.assertEqual([p for p, _ in reasons if p.startswith("$[0].triggers[1]")], ["$[0].triggers[1].trigger"])
-        self.assertIn("This release has `stopped_reporting`, `test_equal` and `threshold`.", dict(reasons)["$[0].triggers[1].trigger"])
+        self.assertIn("This release has `frozen_value`, `stopped_reporting`, `test_equal` and `threshold`.", dict(reasons)["$[0].triggers[1].trigger"])
 
     def test_it_is_read_held_fired_with_its_words_and_resolved(self):
         self.apply([automation(triggers=[equal_trigger(**{"for": "2m"})])])
