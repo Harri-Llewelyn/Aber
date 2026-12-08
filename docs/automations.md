@@ -315,14 +315,16 @@ event. **Try Against History**, beside **Save** in an automation's Edit YAML dia
 - **The hold is the evaluator's**, `automation_hold()`, so `for`, the firing and the end are judged as a
   run judges them, a minute apart.
 - **The window reaches as far back as the one-minute rollups do**, 180 days by default.
-- **It is bounded.** The devices and metrics it watches, times the minutes of the window, may be at most
-  500,000: a week on 49 devices, a day on 346, or eight hours on 1,000. A derived metric counts each of
-  its inputs twice, over the window and, for a rate or a time in state, the hour before it: an input's
-  minute costs two to three times a measured one to read and compute, and gives a row only where the
-  value changes. So a rate fits a week on 24 devices or three hours on 1,000, and a sum of two inputs a
-  week on 12 or two hours on 1,000. Above it, the refusal says how many devices fit the window and how
-  long a window fits the devices. The bound keeps a backtest of readings every minute within a few
-  seconds, under the 8 s a signed-in call may take.
+- **It is bounded.** The devices and metrics it watches, each counted over the minutes of the window and
+  240 more, may be at most 500,000 pair-minutes: a week on 48 devices, a day on 297, or 4 hours 20
+  minutes on 1,000. The 240 are what a pair costs whatever the window, most of it in checking the draft
+  as the save does. A derived metric counts each of its inputs twice, over the window and, for a rate or
+  a time in state, the hour before it: an input's minute costs two to three times a measured one to read
+  and compute, and gives a row only where the value changes. So a rate fits a week on 24 devices or an
+  hour on 694, and a sum of two inputs a week on 12 or an hour on 416. Neither fits 1,000 devices.
+  Above it, the refusal says how many devices fit the window and how long a window fits the devices.
+  The bound keeps a backtest of readings every minute within a few seconds, under the 8 s a signed-in
+  call may take.
 
 A refusal is `{status: "refused", reasons}`, each reason `{path, message}` as the save's are, and the
 editor marks its lines. What only a backtest cannot try is `{status: "cannot_try", reasons}`, in the

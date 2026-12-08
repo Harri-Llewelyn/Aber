@@ -71,7 +71,7 @@ Things to know:
 - **A derived metric is judged by its own rule.** A rate or a time in state is judged over the hour before each minute. A sum is judged at the minute before. Aber computes each value from the readings of its inputs, as an alert would.
 - **Each device starts from its last reading before the window**, up to 14 days back, as Aber would have read it then. A device that was quiet keeps that reading until it reports again.
 - **It reads the minutes the historian keeps**, 180 days by default.
-- **A big automation over a long window cannot be tried.** The reason says how many devices, or how long a window, would fit. Try fewer devices or a shorter window. A derived metric counts each of its inputs twice, and a rate or a time in state the hour before the window too.
+- **A big automation over a long window cannot be tried.** The reason says how many devices, or how long a window, would fit. Try fewer devices or a shorter window. Each device counts 4 hours on top of the window. A derived metric counts each of its inputs twice, and a rate or a time in state the hour before the window too.
 - **Some automations cannot be tried yet**: one with conditions, and a `stopped_reporting` trigger. The dialog says which line. Nothing is wrong with the automation, so the editor marks nothing, and **Save** is not affected.
 - **What Save would refuse is refused here too.** The dialog names its line, and the editor marks it, as for **Save**. Nothing was tried.
 

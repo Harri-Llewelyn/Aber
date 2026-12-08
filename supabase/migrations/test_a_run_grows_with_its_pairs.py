@@ -4,6 +4,8 @@
 #     pairs breaching at once, at the runs that raise, confirm and resolve their alerts and where a
 #     condition holds them back, no statement of the run compares the pairs with each other (auto_explain
 #     counts the rows its filters threw away), and the alerts are raised, confirmed and resolved as before.
+#     A backtest's bound counts each pair a fixed number of minutes beyond its window, and its refusal
+#     says so and suggests what fits by the same count.
 
 """
 A run grows with its pairs (0378).
@@ -11,15 +13,17 @@ A run grows with its pairs (0378).
     python supabase/migrations/test_a_run_grows_with_its_pairs.py
 
 Requires a migrated Supabase database (54322 by default; `npm run test:db` starts a throwaway one).
-The db lane has no historian, so a local table stands in for the foreign telemetry_latest inside the
-transaction, as the evaluator's suite does. Every test rolls back.
+The db lane has no historian, so local tables stand in for the foreign telemetry_latest and rollups
+inside the transaction, as the evaluator's and the backtest's suites do. Every test rolls back.
 
 The work is counted, not timed. auto_explain, which the database image preloads, gives every statement
 of a run its plan with the rows it threw away: by a join filter, and by a filter in a node run once for
 each row of another. A statement that compares every pair with every other throws away about the pairs
 squared; one that looks each pair up throws away none, or a few rows of a small table for each. Between
 runs the pairs' states are analysed, as autovacuum would in the minute between, so the planner knows
-them as a site's does: the run's instant, which no statistic has seen, is estimated at a row.
+them as a site's does: the run's instant, which no statistic has seen, is estimated at a row. The
+triggers are analysed before the automation is saved, so their statistics are a site's that has just
+saved one for many devices.
 
 What is held here:
 
@@ -28,10 +32,14 @@ What is held here:
     So does a run where a condition holds every pair back.
   * The verdicts. Each pair's alert fires at the first run, is confirmed by the next and resolves at the
     one that finds it well, and a pair a condition holds back waits, pending, with no alert.
+  * The backtest's bound. Each pair counts c_pair minutes beyond its window, so pairs that fit by their
+    minutes alone may not. The refusal says so, and the devices and the window it suggests fit by the
+    same count.
 """
 import collections
 import json
 import os
+import re
 import unittest
 from datetime import timedelta
 
@@ -139,6 +147,8 @@ class ManyPairs(unittest.TestCase):
         self.cur.execute("SELECT set_config('request.jwt.claims', '', true);")
 
     def apply(self, conditions=()):
+        # Statistics taken before the automation is saved, as a site's are until autovacuum comes round.
+        self.cur.execute("ANALYZE public.automations, public.automation_triggers;")
         self.cur.execute("SELECT set_config('request.jwt.claims', %s, true);",
                          (json.dumps({"sub": MANAGER_ID, "role": "authenticated", "aal": "aal1"}),))
         self.cur.execute("SET LOCAL ROLE authenticated;")
@@ -217,6 +227,81 @@ class ManyPairs(unittest.TestCase):
         self.assertLess(removed, PAIRS * PER_PAIR, "the run that holds pairs back compares them with each other")
         self.cur.execute("SELECT pending_since, firing_since, count(*) FROM public.automation_trigger_states GROUP BY 1, 2;")
         self.assertEqual(self.cur.fetchall(), [(self.at(60), None, PAIRS)], "each waits, pending since the breach began")
+
+
+class TheBacktestsBound(unittest.TestCase):
+    def setUp(self):
+        self.conn = get_connection()
+        self.cur = self.conn.cursor()
+        self.cur.execute("SELECT prosrc FROM pg_proc"
+                         " WHERE oid = 'public.backtest_automation(jsonb, timestamp with time zone, timestamp with time zone)'::regprocedure;")
+        source = self.cur.fetchone()[0]
+        pair = re.search(r"c_pair +CONSTANT integer := (\d+)", source)
+        if not pair:
+            self.skipTest("0378 is not applied to this database")
+        self.pair = int(pair.group(1))
+        self.most = int(re.search(r"c_most +CONSTANT bigint := (\d+)", source).group(1))
+        self.cur.execute("INSERT INTO auth.users (id, email, encrypted_password, created_at)"
+                         " VALUES (%s, '78a2@pairs.test', 'not-a-real-hash', now()) ON CONFLICT (id) DO NOTHING;", (MANAGER_ID,))
+        self.cur.execute("INSERT INTO public.user_roles (user_id, role_id)"
+                         " SELECT %s, id FROM public.roles WHERE name = 'Shopfloor_Manager' ON CONFLICT DO NOTHING;", (MANAGER_ID,))
+        self.cur.execute("UPDATE public.system_settings SET value = 'false'::jsonb WHERE key = %s;", (SWITCH,))
+        self.cur.execute("INSERT INTO public.metric_catalog (name, datatype) VALUES (%s, 10);", (METRIC,))
+        self.cur.execute("INSERT INTO public.areas (name) VALUES ('Test_0378_Machining') RETURNING id;")
+        area = self.cur.fetchone()[0]
+        self.cur.execute("INSERT INTO public.cells (name, area_id) VALUES ('Test_0378_Cell', %s) RETURNING id;", (area,))
+        cell = self.cur.fetchone()[0]
+        self.cur.execute("INSERT INTO public.devices (id, name, cell_id, location_scope)"
+                         " SELECT (lpad(to_hex(n), 8, '0') || '-0378-4000-8000-000000000378')::uuid,"
+                         "        format('Test_0378_%%s', lpad(n::text, 4, '0')), %s, 'cell'"
+                         "   FROM generate_series(1, 3) n RETURNING id::text;", (cell,))
+        self.devices = sorted(r[0] for r in self.cur.fetchall())
+        self.cur.execute("DROP FOREIGN TABLE timescale.telemetry_latest CASCADE;"
+                         "CREATE TABLE timescale.telemetry_latest ("
+                         ' "time" timestamptz NOT NULL, asset_id text NOT NULL, metric_name text NOT NULL,'
+                         " val_double double precision, val_string text, val_bool boolean);")
+        for rollup in ("telemetry_1m", "telemetry_1h"):
+            self.cur.execute(
+                f"DROP FOREIGN TABLE timescale.{rollup} CASCADE;"
+                f"CREATE TABLE timescale.{rollup} (bucket timestamptz NOT NULL, asset_id text NOT NULL,"
+                " metric_name text NOT NULL, sum_double double precision, n_double bigint, min_double double precision,"
+                " max_double double precision, last_double double precision, last_string text, last_bool boolean,"
+                " n_rows bigint);")
+        self.cur.execute("SELECT date_trunc('minute', now()) - interval '1 hour';")
+        self.t0 = self.cur.fetchone()[0]
+
+    def tearDown(self):
+        self.conn.rollback()
+        self.conn.close()
+
+    def backtest(self, devices, minutes):
+        """A threshold on these devices, tried over the `minutes` whole minutes up to t0."""
+        document = [{"id": "many", "alias": "Spindle hot",
+                     "triggers": [{"trigger": "threshold", "device": devices, "metric": METRIC, "above": 80}],
+                     "actions": [{"action": "alert", "severity": "warning"}]}]
+        self.cur.execute("SELECT set_config('request.jwt.claims', %s, true);",
+                         (json.dumps({"sub": MANAGER_ID, "role": "authenticated", "aal": "aal1"}),))
+        self.cur.execute("SET LOCAL ROLE authenticated;")
+        self.cur.execute("SELECT public.backtest_automation(%s::jsonb, %s, %s);",
+                         (Json(document), self.t0 - timedelta(minutes=minutes - 1), self.t0))
+        result = self.cur.fetchone()[0]
+        self.cur.execute("RESET ROLE;")
+        return result
+
+    def test_each_pair_counts_its_minutes_beyond_its_window(self):
+        # Three pairs fit by their minutes alone, and not with each pair's own.
+        minutes = self.most // 3 - self.pair // 2
+        self.assertLessEqual(3 * minutes, self.most)
+        result = self.backtest(self.devices, minutes)
+        self.assertEqual(result["status"], "cannot_try", result)
+        (reason,) = result["reasons"]
+        self.assertEqual(reason["path"], "$[0].triggers")
+        self.assertIn(f"{3 * (minutes + self.pair):,} pair-minutes, counting each pair {self.pair} minutes longer, "
+                      f"and a backtest reads at most {self.most:,}", reason["message"])
+        self.assertIn(f"Name at most {self.most // (minutes + self.pair)} of them over this window", reason["message"])
+        self.assertIn(f"try a window of at most {(self.most - 3 * self.pair) // 3 // 1440} days", reason["message"])
+        fits = self.backtest(self.devices[:2], minutes)
+        self.assertEqual(fits["status"], "tried", "two devices over the same window fit")
 
 
 if __name__ == "__main__":
