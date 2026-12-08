@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { api, JOB_HISTORY_SORT } from '../../api'
 import { useDisplayNames } from '../../hooks/useDisplayNames'
 import { useTableSort } from '../../hooks/useTableSort'
-import { TABS, tabIsVisible } from '../../navigation'
+import { useAccessControl } from '../../hooks/useMayOpenPage'
 import { captureSubjectUrl, personUrl } from '../../routes'
 import { Badge } from '../common/Badge'
 import { Callout } from '../common/Callout'
@@ -100,10 +100,7 @@ const PeopleLinked = createContext(false)
 export function JobHistory({ kind, refreshKey, findSubject, userRole, search = '', jobId = '', onShowAll }) {
   const sort = useTableSort(JOB_HISTORY_SORT)
   // Whether Started by opens the person on Access Control, as the rail decides who may open it.
-  const linkPeople = useMemo(() => {
-    const page = TABS.find(t => t.id === 'access-control')
-    return Boolean(page) && tabIsVisible(page, () => true, userRole)
-  }, [userRole])
+  const linkPeople = useAccessControl(userRole).people
   return (
     <PeopleLinked.Provider value={linkPeople}>
       {jobId
