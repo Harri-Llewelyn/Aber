@@ -172,7 +172,7 @@ describe('a backtest of an automation made from a blueprint', () => {
 })
 
 describe('the editor beside use_blueprint', () => {
-  const keysAt = (text) => (completionsAt(text.replace('|', ''), text.indexOf('|'), null)?.options ?? []).map(o => o.label)
+  const keysAt = (text) => (completionsAt(text.split('|').join(''), text.indexOf('|'), null)?.options ?? []).map(o => o.label)
 
   it('offers use_blueprint or the rows, never both', () => {
     const made = keysAt('- id: a\n  alias: A\n  use_blueprint:\n    blueprint: b\n  |')
@@ -187,7 +187,7 @@ describe('the editor beside use_blueprint', () => {
   })
 
   it('marks use_blueprint required once it is written, and the rows required until it is', () => {
-    const over = (text) => hoverAt(text.replace('|', ''), text.indexOf('|'), { metrics: new Map(), devices: [], deviceById: new Map() })
+    const over = (text) => hoverAt(text.split('|').join(''), text.indexOf('|'), { metrics: new Map(), devices: [], deviceById: new Map() })
     expect(over('- id: a\n  alias: A\n  use_|blueprint:\n    blueprint: b\n').title).toBe('use_blueprint (required)')
     expect(over('- id: a\n  alias: A\n  trig|gers: []\n').title).toBe('triggers (required)')
   })
