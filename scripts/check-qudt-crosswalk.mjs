@@ -12,12 +12,13 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { crosswalkProblems, mtconnectUnitNames, units } from './lib/qudt-vocabulary.mjs';
+import { latestReleaseFile } from './lib/vocabulary-release.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 
 const crosswalk = JSON.parse(read('scripts/vocabularies/mtconnect-units-to-qudt.json'));
-const names = mtconnectUnitNames(read('supabase/migrations/0002_seed_data.sql'));
+const names = mtconnectUnitNames(read(latestReleaseFile('mtconnect_vocabulary', 'supabase/migrations/0002_seed_data.sql')));
 if (names.length < 100) {
   console.error(`QUDT crosswalk check FAILED: found ${names.length} MTConnect unit names in 0002, where 100 existed.`);
   console.error('  The seed\'s form changed, so this check would read nothing.');

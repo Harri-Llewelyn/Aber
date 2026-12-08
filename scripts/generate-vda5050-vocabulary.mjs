@@ -16,6 +16,11 @@
  * THE BLOCK IS IN 0302, NOT 0002. 0002 is released, and this vocabulary arrived after it, in a table
  * of its own (docs/vocabularies.md). scripts/check-vda5050-seed-sync.mjs recomputes the digest the
  * block carries, and CI runs this generator first, which fails on a source that has moved.
+ *
+ * A LATER RELEASE OF A RELEASED ROW. 0302's block is released and stays as it is. A correction, or a new
+ * schema release, is an entry in LATER_RELEASES.vda5050_vocabulary (scripts/lib/vocabulary-release.mjs)
+ * naming the release it revises and the migration whose block seeds it. The generator then writes every field
+ * into that block, each row naming its release, and ends it with a DELETE of the rows of older releases.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -23,6 +28,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { vocabularyRows } from './lib/vda5050-vocabulary.mjs';
+import { FIRST_RELEASE, LATER_RELEASES, olderReleasesDelete, releaseChain, releaseRowStatement } from './lib/vocabulary-release.mjs';
 
 /** Pinned by content: a different file is refused rather than read. */
 const SCHEMA_FILE = 'scripts/vocabularies/vda5050-3.0.0-state.schema';
@@ -30,7 +36,12 @@ const SCHEMA_SHA256 = 'f00d6620e0d1d20efa99f8ce3bd1a25a578f0c01e96cc9b52548259f4
 const VDA_VERSION = '3.0.0';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const MIGRATION_FILE = 'supabase/migrations/0302_an_agv_reading_has_a_vocabulary.sql';
+const FIRST = { since: '0302', file: 'supabase/migrations/0302_an_agv_reading_has_a_vocabulary.sql' };
+const COLUMNS = ['name', 'datatype', 'unit', 'description', 'permitted_values', 'semantic_id'];
+
+// The latest release's block is the one written: 0302's while no later release is named.
+const { release, file: MIGRATION_FILE } = releaseChain(LATER_RELEASES.vda5050_vocabulary,
+  { what: 'vda5050_vocabulary', first: FIRST }).at(-1);
 const BEGIN_MARKER = '-- >>> BEGIN GENERATED vda5050_vocabulary';
 const END_MARKER = '-- <<< END GENERATED vda5050_vocabulary';
 
@@ -52,11 +63,12 @@ const rows = vocabularyRows(JSON.parse(source.toString('utf8')));
  * is rewritten only where something differs: db-init replays this file on every boot, and a settled
  * database should write nothing.
  */
-const statement = (row) =>
-  `INSERT INTO public.vda5050_vocabulary VALUES (${sqlString(row.name)}, ${sqlString(row.datatype)}, ` +
-  `${orNull(row.unit, sqlString)}, ${orNull(row.description, sqlString)}, ` +
-  `${orNull(row.permittedValues, (values) => `ARRAY[${values.map(sqlString).join(', ')}]`)}, ` +
-  `${sqlString(row.semanticId)})\n` +
+const valuesOf = (row) => [sqlString(row.name), sqlString(row.datatype), orNull(row.unit, sqlString),
+  orNull(row.description, sqlString), orNull(row.permittedValues, (values) => `ARRAY[${values.map(sqlString).join(', ')}]`),
+  sqlString(row.semanticId)];
+const statement = (row) => (release > FIRST_RELEASE
+  ? releaseRowStatement({ table: 'vda5050_vocabulary', columns: COLUMNS, values: valuesOf(row), release })
+  : `INSERT INTO public.vda5050_vocabulary VALUES (${valuesOf(row).join(', ')})\n` +
   `ON CONFLICT (name) DO UPDATE SET\n` +
   `  datatype         = EXCLUDED.datatype,\n` +
   `  unit             = EXCLUDED.unit,\n` +
@@ -66,12 +78,13 @@ const statement = (row) =>
   ` WHERE (vda5050_vocabulary.datatype, vda5050_vocabulary.unit, vda5050_vocabulary.description,\n` +
   `        vda5050_vocabulary.permitted_values, vda5050_vocabulary.semantic_id)\n` +
   `       IS DISTINCT FROM (EXCLUDED.datatype, EXCLUDED.unit, EXCLUDED.description,\n` +
-  `                         EXCLUDED.permitted_values, EXCLUDED.semantic_id);`;
+  `                         EXCLUDED.permitted_values, EXCLUDED.semantic_id);`);
 
-const body = rows.map(statement).join('\n');
+const body = rows.map(statement).join('\n') +
+  (release > FIRST_RELEASE ? `\n${olderReleasesDelete({ table: 'vda5050_vocabulary', release })}` : '');
 const digest = createHash('sha256').update(body).digest('hex').slice(0, 16);
 const header =
-  `${BEGIN_MARKER} -- VDA 5050 ${VDA_VERSION}, ${rows.length} rows, sha256:${digest}\n` +
+  `${BEGIN_MARKER} -- VDA 5050 ${VDA_VERSION}, ${release > FIRST_RELEASE ? `release ${release}, ` : ''}${rows.length} rows, sha256:${digest}\n` +
   `-- GENERATED from ${SCHEMA_FILE} by scripts/generate-vda5050-vocabulary.mjs.\n` +
   `-- Do not edit these rows by hand: change the script and re-run it. CI verifies the digest above.`;
 

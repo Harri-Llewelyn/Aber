@@ -481,9 +481,14 @@ A self-check stays structural: the trigger and the order of literal releases, ne
 The proof is a db-lane suite that runs the generator's own statements for made-up releases as a fresh boot
 and a second one.
 
-**The vocabularies have not taken it yet.** Their rows carry no release, and `opcua_vocabulary` and its
-siblings are keyed by name. The same four steps need a release column on each table, written by its
-generator's blocks, before a released vocabulary row can be corrected.
+**The six seeded vocabularies take it from `0370`.** `opcua_vocabulary`, `mtconnect_vocabulary`,
+`iso22400_vocabulary`, `qudt_quantity_kinds`, `ashrae223_vocabulary` and `vda5050_vocabulary` carry
+`seed_release`, a whole number from 1, and one trigger skips an older release. Two things differ from the
+templates. A release is held per companion specification in `opcua_vocabulary` and for the whole table in
+the other five, not per row's key, because a release can drop a row and a dropped row's key holds nothing.
+And the trigger also skips an UPDATE that keeps or lowers a later release, because a released migration
+that updates vocabulary rows (`0301`, `0305`) replays too. The `0370` section says how a later release is
+seeded.
 
 ### Saying "not found" (`0165`)
 
