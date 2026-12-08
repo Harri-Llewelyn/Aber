@@ -10,7 +10,8 @@ documented with [Studio's door](../supabase/README.md#the-second-listener-which-
 and [the forge's door](../supabase/README.md#the-forges-door-and-the-room-behind-it-archived-migration-0094)).
 
 The Deployment, its pod labels and its Service are all `supabase-envoy`, and every in-cluster
-consumer reaches the gateway as `http://supabase-envoy:8000`.
+consumer reaches the gateway as `http://supabase-envoy:8000`. i3X, Node-RED and Grafana have no
+cluster here: each is published on its own port.
 
 ## The API keys
 
@@ -78,15 +79,17 @@ boundary of exactly 252 bytes (CVE-2026-19484). A conforming boundary is 1 to 70
 - a multipart `Content-Type` over 200 characters or outside printable ASCII.
 
 The second rule covers the other spellings busboy reads: spaces, quotes and `boundary*=charset''`.
-None of them can reach 252 bytes in 200 characters. Both rules use regexes longer than RE2's
-default program size, so the template raises `re2.max_program_size.error_level`. The chart also
+None of them can reach 252 bytes in 200 characters. RE2 refuses a regex over 100 program
+instructions by default, and these two compile to about 460 and 410 (Envoy 1.39), since each counts
+71 or 191 characters; so the template raises `re2.max_program_size.error_level` to 1000. The chart also
 turns storage-api's S3 protocol off (`S3_PROTOCOL_ENABLED`): nothing here uses it, and its routes
 read a form before checking any credential. The static check tests both regexes against fixtures,
 and `--authenticated` sends them.
 
-Envoy semantics that produce a stack that looks fine and is not are listed in the template's
-header: first-match route order, the key in Realtime's query string, Realtime reading its tenant
-from the Host label, per-route credential hiding, and the Directory routes keeping their path.
+Envoy semantics that produce a stack that looks fine and is not are listed in
+[`supabase/README.md`](../supabase/README.md#what-the-file-relies-on-that-envoy-does-not-say):
+first-match route order, the key in Realtime's query string, Realtime reading its tenant from the
+Host label, per-route credential hiding, and the Directory routes keeping their path.
 
 **The path is resolved before a route is chosen** (`normalize_path` on the API listener). The edge
 runtime resolves dot segments itself, after the gateway has routed, so a raw `/v1/../../<function>`
@@ -122,7 +125,8 @@ Two filters decide it, after the key check and before the router:
   `POST /auth/v1/logout?scope=local`, and `GET` of the discovery document, its RFC 8414 twin and
   the key set under `/auth/v1/.well-known/`. Everything else answers `403 {"message":"This token
   was issued to an app, and reaches only that app's own routes"}`, the key check's shape, from
-  `local_reply_config`.
+  `local_reply_config`. The mapper matches that 403 on the token's `client_id`, because `rbac`'s
+  verdict is not yet in the metadata when its reply is mapped (measured).
 
 An outside app's token cannot change the person's password or email, touch their second factors,
 list or revoke their approvals, or approve another app's sign-in: each is a route under `/auth/v1/`
@@ -150,7 +154,9 @@ An `ext_authz` filter after `rbac` decides it, and is off on every route but one
 - **It fails closed** (`failure_mode_allow: false`). A 5xx or no answer within 3 seconds is the
   gateway's own `503 {"code":503,"error_code":"consent_check_unavailable",…}`, mapped in
   `local_reply_config` on the `UAEX` flag. No app's sign-in is approved meanwhile, Grafana's too;
-  the dashboard and open app sessions are untouched.
+  the dashboard and open app sessions are untouched. No claim on this listener can stand in for
+  `consent-gate`'s check, so the step fails closed. The doors' steps fail open, because `rbac` has
+  already checked a claim there.
 - **`auth-v1-consent-spellings`**, just after it, answers `404` itself to any other spelling of the
   prefix: a doubled slash, another case, an encoded slash. GoTrue's router matches the path as
   sent, so none of them would reach its consent handler either way.
@@ -256,7 +262,8 @@ the sign-in limit refused. `client` is the address above. `key` is `publishable`
 the key a gated route admitted, and `-` elsewhere. `app` is the `client_id` of a verified token
 GoTrue issued to an app, and `-` for any other. No header that carries a credential is written.
 The studio and forge listeners write the same kind of line, prefixed `aber-studio` and
-`aber-forge`.
+`aber-forge`. Theirs carry `user` and `role` from the verified token, so a 403 line names who was
+refused, and leave the query out because the callback carries the authorization code in it.
 
 ```logql
 {service="supabase-envoy"} |= "aber-api" |= "status=429"
@@ -279,7 +286,8 @@ The template carries eighteen `__UPPER_SNAKE__` placeholders. The initContainer 
 at boot, refuses an empty key or JWT (an empty key would be matched by any caller sending an empty
 `apikey` header), and scans the rendered file for leftovers. Substitution is not done in Helm
 because with `secrets.existingSecret` set the chart cannot see the keys. The rendered file lives
-in an `emptyDir` and never in a manifest.
+in an `emptyDir` and never in a manifest. Studio's listener and cluster each sit between a
+`# studio:begin` and a `# studio:end` line, and the chart removes both spans when Studio is off.
 
 The `checksum/envoy-template` annotation rolls the gateway when the routes change. It does not
 cover the keys, which come from the Secret: rotating one needs
@@ -302,6 +310,21 @@ The anon and service-role JWTs the API listener hands its upstreams are signed E
 key. Re-signing them is
 `npm run keys:rotate -- --apply --anon-and-service-role`, which restarts the gateway
 ([supabase/README.md](../supabase/README.md#re-signing-the-anon-and-service-role-keys)).
+
+## The two doors
+
+Studio's door and the forge's are documented in
+[`supabase/README.md`](../supabase/README.md#the-second-listener-which-is-studios-login-archived-migration-0081).
+Three things the template relies on are not said there:
+
+- **The session cap replaces a seven-day default.** The door's cookie is verified locally, so it
+  outlives a dashboard sign-out; `default_refresh_token_expires_in: 3600s` bounds it, where Envoy
+  would keep it seven days.
+- **The forge's API ignores the identity headers**, and its route removes them as well. A clone
+  over smart HTTP ends at a redirect by design: clones are over SSH, through `gitea-external`.
+- **The authorization endpoint is the public one, and the code exchange is in-cluster.** The
+  browser follows `__SUPABASE_PUBLIC_URL__/auth/v1/oauth/authorize`; Envoy calls
+  `supabase-auth:9999` for the token.
 
 ## Verifying it
 

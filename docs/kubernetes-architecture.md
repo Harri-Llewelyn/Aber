@@ -462,14 +462,16 @@ over-stated the payload by about 27 KB and pointed the step's own advice at byte
 | The broker's reconcile, the credential service and the backup service into their images | **Taken** | ~72 KB. Declined at first, so that a script change needed no image rebuild; taken when 1.4 passed the failure line. The containers that run them were already on the `gateway-credential` and `backup-service` images, so nothing moved between images. |
 | The Grafana dashboards and alert rules | **Kept** | There is no custom Grafana image, and this is the group that grows. It is what the headroom is for. Panel descriptions are held to about thirty words; the argument behind each lives in `ingestion/README.md` and `docs/remote-gateways.md`, not in the panel. |
 | The argument inside the chart's `files/` and `_helpers.tpl`, moved to the README beside each | **Taken, as eight PRs (#450)** | Half the payload was comment text. Moving each file's reasoning into its README and keeping one or two lines per decision recovered 40-76% of the delete-every-comment bound per file, where the three template sweeps above, which kept every fact in place, recovered a tenth. The bytes leave the release only when the argument leaves the file. The rule that came out of it: a comment states what is true at the line, and why is in the README. |
+| The same move again, for `_helpers.tpl`, the gateway's `envoy.yaml` and the broker's template | **Taken (#1909)** | 1.12 brought the chart back to the failure line. The argument went to the docs that already held each subject: §12 for the helpers, `docs/gateway.md` for the gateway, and §5.1 for the broker. About 28 KB, 8.7, 10.5 and 8.7 KB per file in that order. `templates/networkpolicy.yaml` is the next file by the size of its comments. |
 | Helm's `sql` storage driver | **Declined** | It removes the ceiling, but it is a property of the operator's Helm client rather than of the chart, so every operator would have to set it. |
 
 **Result: 775,537 gzip bytes to 557,372, or 98.6% of the ceiling to 70.9%.** A week of
 additions then took it back to 628,884 (80.0%), past the warning; the comment sweep of 2026-09-27
 took it to **540,748, or 68.8%**, measured on `main` with the CI step's own method. 1.4 took it to
 669,089 (85.1%), past the failure line; moving the broker's and the backup service's scripts into
-their images took it to **596,582, or 75.9%**. The CI step's
-thresholds are set against the measured figure — a warning at 75% and a failure at 85% — leaving
+their images took it to **596,582, or 75.9%**. 1.12 took it to 668,162 (85.0%), 305 bytes under the
+failure line; the second comment move took it to **640,526, or 81.4%**, measured by the CI step on
+its pull request. The CI step's thresholds are set against the measured figure — a warning at 75% and a failure at 85% — leaving
 room for the roughly 1% it reads low, since the release also carries `info`, `config` and the hook
 objects' own framing that the estimate does not reconstruct.
 
@@ -696,6 +698,113 @@ and merging them would tie service discovery to an external IP allocation.
 
 `replicas: 1`, `strategy: Recreate`. Clustering Mosquitto is not a thing; HA needs a different
 broker (EMQX/HiveMQ) and is out of scope.
+
+#### What the broker's template decides
+
+`templates/messaging/mosquitto.yaml` says at each line what it does; the reasons are here, in the
+file's order.
+
+**The packet ceiling is the one line of `mosquitto.conf` a site sets** (`mosquitto.maxPacketSize`).
+Mosquitto refuses a value under 20, and MQTT cannot encode a packet over 268,435,456 bytes, so the
+render refuses both. The three listeners authenticate and authorise alike because `mosquitto.conf`
+declares `allow_anonymous` and the plugin globally, not per listener.
+
+**The broker's certificate is cert-manager's, for renewal.** One made by hand expires mid-shift 90
+days later, and every gateway then refuses to connect at once, with an expiry the broker does not
+log. cert-manager renews at `renewBefore`, and the reload sidecar below makes the broker read the
+new one without dropping a connected gateway. It is a server certificate only: the listener runs
+`require_certificate false`, and a client proves itself with the password it uses on 1883
+(`mosquitto-tls.conf` says why). RSA 2048 matches the root (`deploy/k8s/internal-ca.yaml`).
+
+**The SAN list hides its own mistake.** In-cluster clients dial `mosquitto`, which is in the list,
+so they verify the moment TLS is on, and that is where it gets tested. Gateways dial an IP address,
+because there is rarely plant DNS for the broker. Without that address in the certificate every
+gateway fails verification while the stack reports healthy, which is why §12.2 refuses that render.
+`external.loadBalancerIP` is added automatically, and anything else the fleet dials goes in
+`tls.extraIpSans` or `tls.extraDnsSans`. `mqtt.<publicBaseDomain>` is in the list so that a
+browser-side MQTT client verifies too.
+
+**The credential Secret is created empty and never overwritten.** It holds the playback delivery
+file, which the credential service patches and playback reads through its own projection. `helm
+upgrade` re-renders it, so the template carries its current contents through `lookup`;
+`resource-policy: keep` governs deletion, not update. Gateway accounts are not in it: they are in
+the plugin's document.
+
+**The plugin's document is the broker's one PVC.** It is the only copy of every issued gateway
+account, and the plugin rewrites it on each change. `resource-policy: keep` stops an uninstall from
+disconnecting the fleet; an operator deletes the claim by hand when that is what they mean.
+ReadWriteOnce is enough under `Recreate`. Mosquitto's own `persistence` stays off, since retained
+queues for offline subscribers are not part of this design: Sparkplug rebirths instead.
+
+**What the Services publish is what is reachable.** 1883 leaves the in-cluster Service once no
+client outside the broker's pod dials it (`tls.internalClients` on, and `external.plaintext`
+withdrawn). The listener then binds to loopback, for the two sidecars that share the pod's network.
+The initContainer refuses to start if `mosquitto.conf` has no `listener 1883 0.0.0.0` line to
+rebind, because a listener left on every address is what the rebind exists to end. The metrics port
+is on the in-cluster Service alone: the statistics describe the whole fleet, and
+`mosquitto-external` is reachable from the plant network.
+
+**The pod rolls when the policy or a listener changes.** `checksum/policy` covers the policy, the TLS
+stanza and the loopback rebind. The roles are applied by the reconcile at start, and turning TLS on
+adds a listener, which SIGHUP cannot do: without the checksum the ConfigMap would declare 8883 while
+the running broker refused it. `checksum/principals` covers the platform accounts' usernames, since
+the reconcile creates a renamed account only at start; it hashes names, never a password. The
+scripts are in the `gateway-credential` image, whose tag rolls the pod.
+
+**The assemble-config initContainer runs on the credential service's image, as 1883.** The
+reconcile needs node beside the broker's own `mosquitto_passwd`, and that image is built from the
+broker's for this. It runs as 1883, the document's owner (`mosquitto/README.md`, *The credential
+service and the boot reconcile*, says why). It refuses to append the MQTTS listener before its certificate exists:
+mosquitto would exit 1 on three lines of OpenSSL output naming neither the file nor the option, and
+the pod would CrashLoopBackOff far from the pending Certificate. The image has no `openssl`, so
+`kubectl describe certificate` is where the certificate's SANs and expiry are read. The validator
+account is a fixture: a production install leaves its password empty and gets no account.
+
+**Every container runs as 1883 (M5).** The broker starts as it, so the entrypoint skips its chown and
+the broker its privilege drop. It writes only its document, which `fsGroup` makes group-writable.
+The probes authenticate as the monitoring principal, which reads `$SYS` and publishes nothing. A
+probe given the ingestion account would leave a credential that can write Sparkplug topics in the
+broker's environment, for the sake of a health check.
+
+**The certificate is read from the Secret's mount and reloaded by SIGHUP.** cert-manager rewrites the
+Secret in place, and nothing restarts the broker, which read its certificate once at start. It would
+serve the old one until it expired, and then every gateway would fail at once, weeks after the
+renewal, with cert-manager reporting the certificate valid. So the broker reads the projected files
+directly, never a copy, and the `certificate-reload` sidecar sends SIGHUP when their content changes.
+That changes the certificate on an established listener with no restart and no disconnection
+(verified on eclipse-mosquitto 2.1.2-alpine, with the symlinks a projected Secret uses). The sidecar
+compares content, not mtime, because a projected volume's timestamps move on every kubelet sync. It
+finds the broker by name, because the pause container is PID 1, and that signal is the only reason
+the pod shares a PID namespace. The volume is not optional: a missing Secret holds the pod in
+`ContainerCreating` with an event naming it, where an empty mount would trip the initContainer's
+guard, one layer further from the cause. It is 0440, read by group 1883; a Secret's default 0644
+would leave the private key readable by anything in the container.
+
+**The credential service is a sidecar for its shape, not for a mechanism.** It sends the plugin's
+commands to the broker over loopback as the plugin's admin, and the broker applies each change and
+rewrites its own document, so nothing is signalled, shared or copied. In this pod it reads the CA
+from the Secret the broker serves from (`mosquitto/README.md` says why that matters to an enrolling
+appliance), and the NetworkPolicy's one edge into credential issuance stays a port on the broker's
+pods. `/healthz`, its
+one unauthenticated route, reports liveness and the target, never which accounts exist.
+
+**Only the credential service holds a ServiceAccount token.** The pod sets
+`automountServiceAccountToken: false`: the default would hand a token that can patch the playback
+delivery Secret to the broker and the exporter, the two most exposed containers in the pod. The token
+is projected into the credential service's container alone, and its Role permits `get` and `patch`
+on that one Secret, by name. A projected token is short-lived and rotated in place by the kubelet, so
+the service reads it from disk on every API call. A token cached at boot expires while the process
+runs, and every write then fails 401 hours after a healthy start.
+
+**The metrics exporter is an MQTT client.** Mosquitto publishes its statistics as `$SYS/broker/#`
+topics and has no HTTP endpoint, so the exporter subscribes as the monitoring principal and
+re-serves them. It dials plaintext 1883 on loopback even with MQTTS on: the traffic never leaves the
+pod, 8883 would make it verify a certificate whose SANs name the Service and not `127.0.0.1`, and
+1883 always listens on loopback. Its password variable is `MQTT_PASS`, not `MQTT_PASSWORD`; given the
+shared block it would connect unauthenticated and report a connection failure rather than a
+credential one. Its readiness probe is a real scrape, because it binds its port before it has
+connected to the broker. Its series are prefixed `broker_`, not `mosquitto_`, and an alert on the
+latter matches nothing.
 
 ### 5.2 Ingestion daemon
 
@@ -1433,6 +1542,12 @@ checked here before it is changed.
 addresses by name from inside the stack (Secrets, ConfigMaps, Jobs). Two releases in one namespace
 is therefore not a supported configuration; two namespaces is.
 
+**A StatefulSet's claim templates carry the selector labels and nothing a release changes.**
+Kubernetes refuses any change to a `volumeClaimTemplates` entry once the StatefulSet exists, so the
+chart version, `appVersion` or `global.commonLabels` there would fail every `helm upgrade`.
+`aber.claimTemplateLabels` is the selector labels alone, and the claim-templates pre-upgrade hook
+compares the live templates with them.
+
 **`aber.image` defaults an empty tag to `appVersion`, for the images this repository builds only.**
 Chart and images then ship from one release tag, and an explicit tag still wins so one component
 can be pulled at a different build without forking the chart. Third-party pins are never floated
@@ -1451,7 +1566,9 @@ preference. Both are validated to one topic level, since a `/`, `+`, `#` or
 whitespace in either addresses a subtree nothing grants, and the broker drops the publish silently
 at QoS 0. The Directory prefix is derived from the group unless named, and the broker's ingestion
 role is granted `<prefix>/#` at reconcile time from the same value; the two could disagree when
-the prefix was a literal in `values.yaml` and another in the roles file.
+the prefix was a literal in `values.yaml` and another in the roles file. The daemon publishes its
+STATE under the host id, and the reconcile grants write on `spBv1.0/STATE/<id>` from that value too;
+the Unified Namespace's root (`uns` when empty) is granted `<root>/#` the same way.
 
 ### 12.2 Validation
 
@@ -1466,16 +1583,34 @@ alone, and beside Realtime's and Storage's own secrets on every render (reading 
 with `lookup` where Helm can), and `publishableKey` and `secretKey` are what callers present for
 the gateway to translate; generating one without the others invalidates the rest, and every request then fails at
 the gateway against a stack that looks fine. The chart never generates them, and the check is
-skipped under `existingSecret`, when the values are not the chart's to see (§3.2). Beyond the set,
+skipped under `existingSecret`, when the values are not the chart's to see (§3.2). `jwtSecret`
+belongs to the set too: GoTrue requires it and signs nothing with it. Beyond the set,
 each conditional requirement is stated with the failure it prevents: the BI reader password when
-Grafana is enabled (its datasource initContainer refuses to start without one); the two
+Grafana is enabled, its only consumer (the maintenance Job reads an empty one as "do not create the
+role", and Grafana's datasource initContainer then refuses to start); the two
 machine-principal keys unconditionally, the playback key even while playback is off, because
 `helm install` reports success while the ingestion daemon halts itself rather than run fail-open
 and the only symptom is `0 of 1 updated replicas are available`; the credential service's token at
 32 characters, because the service exits 2 on less rather than running open and, as a sidecar in
 the broker's pod, takes the pod's readiness with it while the rollout error names `i3x-service`;
-the plugin's admin password, without which the broker's initContainer exits 1; and the release
-check's key when the release check is on, without which every run fails at the gate.
+the plugin's admin password, the account the credential service and nothing else signs in as,
+without which the broker's initContainer exits 1 with the same rollout timeout; and the release
+check's key when the release check is on, without which every run fails at the gate and the only
+sign is a menu that never says anything. `mqttPlaybackCredentials` is not required: no broker
+credential is correct for a stack that has issued no playback targets yet.
+
+**The signing set is checked on every render**, `supabaseAuth.es256Signing: false` included.
+Every token is signed ES256 by the private key in `jwtKeys` and verified against `jwtJwks`, which
+hold EC keys alone, because an `oct` key there would verify a token signed with `jwtSecret`.
+Realtime and Storage verify HS256 with secrets of their own, each different from `jwtSecret` and
+from the other. Under `existingSecret` the Secret is read with `lookup`, which answers on install
+and upgrade and is empty under `helm template` and GitOps renders; there the pods' required keys
+and the gateway's initContainer refuse instead ([`docs/gateway.md`](gateway.md#the-signing-keys)).
+
+**The first administrator is checked before db-init would fail on it.** A malformed address, or a
+password the chart can see is missing or shorter than 12 characters, would otherwise fail the
+db-init hook after the install had created everything else. Under `existingSecret` the password is
+not the chart's to see, and migration 0163 refuses an empty one itself.
 
 **The demo secret is refused on anything not plainly local.** `values-dev.yaml` legitimately
 carries the published Supabase demo credentials and CI installs with it, so the value alone cannot
@@ -1493,6 +1628,7 @@ token the `/metrics` endpoint requires and sharing the API signing key would let
 mint metrics tokens. The Service name must lead with `realtime-dev` (§3.4): Realtime resolves the
 tenant from the leading label of the Host header, which the gateway rewrites to the Service name,
 so any other name fails every WebSocket handshake with a bare 403 that names nothing.
+`METRICS_JWT_SECRET` has no length rule; it only has to exist.
 
 **Browser-facing URLs, scheme and hosts.** A URL that resolves to the empty string is worse than a
 missing one: GoTrue builds every user-facing redirect from `GOTRUE_SITE_URL`, so `/oauth/authorize`
@@ -1519,7 +1655,8 @@ own rather than a representative one, since the message used to explain `ingesti
 been asked for. Both parses are guarded against failing open: `fromYaml` answers a map carrying an
 `Error` key rather than failing, so an unparseable block would silently empty the refusal set, and
 the guard checks each list against a floor rather than an exact count so adding a workload does not
-mean editing two places.
+mean editing two places. An unparseable allow-list would fail the other way, refusing every
+component, the correct four included, and is guarded the same way.
 
 **Broker TLS refuses the two ways of asking for a broker nobody can reach.** `external.plaintext:
 false` with TLS off leaves the external Service with no ports, which the API server rejects as
@@ -1539,7 +1676,12 @@ message it publishes silently dropped, with nothing logged at either end: an edg
 connects and produces no telemetry, which reads as a broken simulator or a broken daemon. The
 monitoring account's password is required because the broker's own probes authenticate as it, and
 an empty one leaves the pod permanently NotReady, taking down every workload that waits on it with
-events that mention neither MQTT nor the setting.
+events that mention neither MQTT nor the setting. An empty ingestion or i3X password stops the
+broker's init container. None of these checks runs under `existingSecret`.
+
+**Studio and postgres-meta are on or off together.** postgres-meta serves Studio's database pages
+and nothing else: Studio without it opens to pages that fail, and postgres-meta without Studio runs
+SQL as `supabase_admin`, with no login, for no one.
 
 **Two doors need their credentials to be doors.** Publishing `ingress.routes.studio` names the
 gateway's studio listener, which is the console behind an OAuth flow and an `Administrator` check,
@@ -1548,7 +1690,8 @@ credentials that cannot authenticate and no client is registered, so the route p
 hostname whose every request ends at a login nobody can complete. Fail-closed is the right runtime
 behaviour and the wrong install behaviour for an operator who has just asked for the route by name,
 because the redirect loop ending in `invalid client` reads as a broken proxy rather than as two
-empty values. Both login listeners sign in through Envoy's `oauth2` filter, which sets every
+empty values. The two secrets are not checked under `existingSecret`, which holds them out of the
+chart's sight. Both login listeners sign in through Envoy's `oauth2` filter, which sets every
 cookie it uses with the Secure attribute, and a browser keeps those only on an https origin or on
 `localhost` and `*.localhost`; on any other http host the round trip returns to a callback holding
 no state and Envoy answers 401 `CSRF token validation failed`, with nothing crashing and no pod
@@ -1649,13 +1792,20 @@ helpers makes it impossible for the list to name a host the chart does not serve
 does; a four-origin localhost literal shipped here for as long as Kubernetes did, so on a real
 cluster the dashboard authenticated and then could not read a single response, and nothing caught
 it because `curl` sends no Origin and does not enforce the answer. The i3X server's route bypasses
-the gateway, so the chart hands it the same list. `corsExtraOrigins` is appended
+the gateway, so the chart hands it the same list (`I3X_CORS_ORIGINS`). `corsExtraOrigins` is appended
 rather than replacing, so adding a proxy or a tunnel cannot drop the dashboard's own origin. An
 empty list is refused, since `origins: []` renders a gateway that starts and refuses every browser
 request; but only when there is something to refuse for, because an install with no public
 surface is already refused, more specifically, by the URL and hostname guards, and this helper is
 reached first, so failing here as well masked them. CI's chart guard-rail suite asserts each
 guard's own message.
+
+**Grafana's datasources never point at nothing.** `aber.prometheusUrl` and `aber.lokiUrl` answer
+`grafana.prometheusUrl` or `grafana.lokiUrl` when set, otherwise the chart's own Prometheus or Loki
+when `observability.enabled`, and with neither they fail the render: a datasource pointed at
+nothing gives every alert rule `DatasourceError` against a healthy stack. `aber.lokiUrlOrNone` is
+the same Loki for the functions' `LOKI_URL` (System › Logs), and it never fails: the functions run
+with Grafana off, and `service-logs` answers an unset address as observability off.
 
 **Three routes are the whole control for what they publish.** Studio's route names the gateway's
 studio listener on 8001, never `supabase-studio:3000`, which is a database console with no login,
@@ -1700,6 +1850,12 @@ and is load-bearing for that: `node-red-init.mjs` evaluates the `settings.js` it
 resolves every value from `process.env` at load time, so a value present when the file was
 written and absent when it is read makes the settings look wrong on every boot and get rewritten
 forever, silently, because an unloadable `settings.js` is already handled as "replace it".
+
+**The signing set's checksum is a pod annotation**, so a pod that reads the set from the Secret
+restarts when it changes: a Secret's change alone restarts nothing. `aber.signingChecksum` hashes the
+values, or under `existingSecret` the Secret `lookup` reads (nothing under `helm template`). Its
+leading marker rolled every reader once on the upgrade that ended HS256, where GoTrue's and
+PostgREST's specs need not change at all.
 
 **A Service carries its component's name, the gateway's included.** NetworkPolicy and the
 ServiceMonitors select pod labels, not Service names, and the ingress-controller policy selects the
