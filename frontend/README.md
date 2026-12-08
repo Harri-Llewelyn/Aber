@@ -1830,9 +1830,12 @@ each refusal. `npm run dev` sends no policy, and nor does the image without the 
   names stay the same (the icons, the 3D decoders). An upgrade is seen on the next load. `/config.js`
   keeps its `no-store`.
 
-The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It is now 312 kB in
-2.9 s, and help's 263 kB follow in the background. `test-harness/frontend-delivery.mjs` checks
-each rule above through the ingress, in CI's stack job.
+The sign-in page's first load was 2,074 kB in 12.7 s at DevTools' *Slow 4G*. It is now about
+314 kB, gzipped as nginx sends it: 282 kB for the page, the entry chunk, the dashboard's chunk that
+`main.jsx` imports, the chunks those import and their styles, and 32 kB for the Latin face of the
+text font. At *Slow 4G* the form shows in about 4.1 s, after three requests in turn: the page, the
+entry chunk, then the dashboard's chunk and its imports. Help's 277 kB follow once it is drawn.
+`test-harness/frontend-delivery.mjs` checks each rule above through the ingress, in CI's stack job.
 
 ### A page whose file has gone offers Reload
 
@@ -3788,7 +3791,7 @@ to one file of its own, `assets/help-<hash>.json`, named by its content, so a re
 no help sends none. `prefetchHelp()` (`main.jsx`) fetches it once the browser is idle after the
 first page is drawn, and `JSON.parse` reads it, five times faster than the same data as a script.
 The trees then stay in memory for the page's life, so help opens with the server unreachable.
-nginx sends the file gzipped (263 kB) and the browser keeps it a year (*Configuration*, below).
+nginx sends the file gzipped (277 kB) and the browser keeps it a year (*Configuration*, below).
 
 - **Opened first**, the panel says *Loading help…*. If the trees did not arrive, it says so and
   offers **Try Again**; opening the panel again tries too. The titles, the drawer's title and a
@@ -4327,7 +4330,10 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     letters; under 520px a tag with an icon (Archived) is its icon and Derived its letter, the
     word still its text and its tooltip saying what it means. Any other text is one line,
     cut to the room its column is given (`.cut-line`); a chip column is one line (`TagList`'s `line`),
-    a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`).
+    a line of text high when its chips are badges; badges beside a status are one line (`.badge-line`),
+    and so is a badge alone in a cell, a type, a state or a severity: its border makes it about a
+    pixel taller than the text. The Automations page's firing counts and the Built-in alerts'
+    severities and states are not on one yet.
     The Devices tables' Status is such a line of badges, a firing alert first, then the state and the
     findings (Gateways' status line puts its alert first too): at a 342px card a state, an alert and both findings are wider than the room the name
     leaves, and the line has room for one badge and "and N more", which opens the device's drawer. A row's button (End, Revoke, Delete) takes no more height than a line of

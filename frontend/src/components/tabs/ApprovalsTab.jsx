@@ -449,9 +449,9 @@ function ProposalTable({ rows, selectedId, onSelect, loading, filtered, emptyMes
                     )}
                   </div>
                 </td>
-                <td className="fit-880"><Badge size="sm">{kind?.label || p.entity_type}</Badge></td>
+                <td className="fit-880"><div className="badge-line"><Badge size="sm">{kind?.label || p.entity_type}</Badge></div></td>
                 <td className="cell-meta fit-700"><div className="cut-line"><OverflowText>{summary}</OverflowText></div></td>
-                <td><ProposalStatus status={p.status} /></td>
+                <td><div className="badge-line"><ProposalStatus status={p.status} /></div></td>
                 <Tooltip text={formatDateTime(p.decided_at || p.proposed_at)}>
                   <td className="cell-meta"><div className="cut-line"><OverflowText>{formatRelative(p.decided_at || p.proposed_at)}</OverflowText></div></td>
                 </Tooltip>

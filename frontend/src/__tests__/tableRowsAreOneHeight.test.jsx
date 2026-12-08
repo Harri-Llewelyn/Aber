@@ -132,6 +132,26 @@ function expectOneLineCells(table, key, nameIndex) {
   }
 }
 
+/**
+ * Where a badge may stand in a cell: on a line a line of text high, as App.css draws `.badge-line`, the
+ * name's line and a chip line of badges. A badge alone in a cell is a little taller than the text, its
+ * border, so its row would be taller than one with a word or a dash in its place.
+ */
+const BADGE_LINE = '.badge-line, .fit-name-line, .tag-list-shown'
+
+function expectBadgesOnALine(table, key) {
+  const heads = [...table.querySelector('thead tr').children].map(labelOf)
+  const loose = new Set()
+  for (const tr of bodyRows(table)) {
+    ;[...tr.children].forEach((td, i) => {
+      for (const badge of td.querySelectorAll('.badge')) {
+        if (!badge.closest(BADGE_LINE)) loose.add(`${heads[i] || `column ${i + 1}`}: ${badge.textContent.trim()}`)
+      }
+    })
+  }
+  expect([...loose], `${key}: badges not on a line a line of text high`).toEqual([])
+}
+
 describe('the tables outside the list pages', () => {
   beforeEach(primeOutsideReads)
   const OUTSIDE = outsideRows(README)
@@ -159,6 +179,41 @@ describe('the tables outside the list pages', () => {
       }
     }
     expectOneLineCells(table, key, key === 'System Logs' ? -1 : at)
+  })
+})
+
+/** A row of each place the fixtures' one row does not draw, each a badge: Site-Wide, Area-Wide, no cell, no area. */
+const LANE_ROWS = {
+  '/api/v1/gateways': (g) => [g,
+    { ...g, gateway_id: 'g-site', id: 'g-site', gateway_name: 'Yard_Gateway', name: 'Yard_Gateway', sparkplug_id: 'gwysite', location_scope: 'site_wide', cell_id: null },
+    { ...g, gateway_id: 'g-area', id: 'g-area', gateway_name: 'Hall_Gateway', name: 'Hall_Gateway', sparkplug_id: 'gwyarea', location_scope: 'area_wide', area_id: 'area-1', cell_id: null }],
+  '/api/v1/devices': (d) => [d,
+    { ...d, asset_id: 'd-site', id: 'd-site', asset_name: 'Forklift_01', name: 'Forklift_01', sparkplug_id: 'devsite', location_source: 'site_wide', effective_cell_id: null },
+    { ...d, asset_id: 'd-none', id: 'd-none', asset_name: 'Spare_Robot', name: 'Spare_Robot', sparkplug_id: 'devnone', location_source: 'unassigned', effective_cell_id: null }],
+  '/api/v1/cells': (c) => [c, { ...c, cell_id: 'cell-2', cell_name: 'Spare Bench', area_id: null }],
+}
+
+describe('a badge in a row', () => {
+  beforeEach(() => {
+    const read = api.get.getMockImplementation()
+    api.get.mockImplementation(async (p) => {
+      const rows = await read(p)
+      const lanes = Object.entries(LANE_ROWS).find(([r]) => p.startsWith(r))
+      return lanes && rows.length === 1 ? lanes[1](rows[0]) : rows
+    })
+  })
+
+  it.each(Object.keys(PAGES).map(key => [key]))('%s stands on a line a line of text high', async (key) => {
+    expectBadgesOnALine(await tableOf(key), key)
+  })
+
+  describe('outside the list pages', () => {
+    beforeEach(primeOutsideReads)
+    // The Built-in alerts' Severity and State are not on a line yet.
+    const NOT_YET = ['Automations Built-in']
+    it.each(outsideRows(README).filter(r => !NOT_YET.includes(r.key)).map(r => [r.key]))('%s stands on a line a line of text high', async (key) => {
+      expectBadgesOnALine(await outsideTableOf(key), key)
+    })
   })
 })
 

@@ -476,7 +476,7 @@ export function CellsTab({ showToast, onSelectDevice, onSelectGateway, onSelectA
                             a chip that opens the area, flagged while the cell has no place on its plan
                             (the default outline takes a place as a plan does). */}
                         {!c.area_id
-                          ? <Badge tone="warning" size="sm">Unfiled</Badge>
+                          ? <div className="badge-line"><Badge tone="warning" size="sm">Unfiled</Badge></div>
                           : (
                             <RecordChip
                               kind="areas"

@@ -9,15 +9,21 @@ Fixtures and suites that need the assembled stack rather than a module.
 | File | Purpose |
 | :--- | :--- |
 | [`Dockerfile`](Dockerfile) | The `test-runner` image: the ingestion image plus `jsonschema`, the AAS suites and the load generator |
+| [`requirements.txt`](requirements.txt) | The Python packages the unit lane's tests import and no image ships, pinned exactly |
 | [`load_generator.py`](load_generator.py) | Synthetic Sparkplug load, and the report that says what gave way |
 | [`test_load_generator.py`](test_load_generator.py) | The generator's arithmetic — the part that decides what a run reports — and its behaviour as a Sparkplug edge node: `seq`, rebirth, primary host, buffer and replay |
 | [`test_load_generator_payloads.py`](test_load_generator_payloads.py) | Its Sparkplug payloads, read back with the real protobuf module: bdSeq, NDEATH without `seq`, a timestamp on every metric, `is_historical` |
 | [`sparkplug_tck.py`](sparkplug_tck.py) | Eclipse's Sparkplug TCK against an ingestion instance: the Host Application profile's six tests, and what each reports that is not a pass ([*The Sparkplug TCK*](#the-sparkplug-tck)) |
 | [`test_sparkplug_tck.py`](test_sparkplug_tck.py) | That driver with no broker: its verdict on a summary, the prompts answered from the stack's record, the release unpacked only when both sums match |
+| [`test_sparkplug_tck_retry.py`](test_sparkplug_tck_retry.py) | That driver starting a test once more only when it asked nothing: a second stall fails the run, a test that answered a prompt is never started again, and none is once the run's budget is spent |
+| [`test_sparkplug_tck_devices.py`](test_sparkplug_tck_devices.py) | That driver's answer after the edge node's death: every device of the gateway reads OFFLINE, its change recorded during the test |
 | [`sparkplug_tck_broker.py`](sparkplug_tck_broker.py) | The same TCK against the broker Aber ships: the MQTT Broker profile's CompliantBrokerTest ([*The MQTT Broker profile*](#the-mqtt-broker-profile)) |
 | [`test_sparkplug_tck_broker.py`](test_sparkplug_tck_broker.py) | That profile with no broker: the conf and document it judges, the listener check, its verdict on a summary |
 | [`test_log_pipeline.py`](test_log_pipeline.py) | A drop is countable in Prometheus *and* readable in Loki, for the same device |
 | [`aas_fixture.py`](aas_fixture.py) | The device both AAS suites provision and assert against |
+| [`test_aas_fixture.py`](test_aas_fixture.py) | That device against a PostgREST that answers from a list: one that cannot be finished is removed, and a teardown removes its own rows alone |
+| [`aas_conformance.py`](aas_conformance.py) | IDTA's own test engine against aas-api: the AAS and Submodel Repositories' read profiles, what passes, and why the rest fails |
+| [`test_aas_conformance.py`](test_aas_conformance.py) | That verdict with no engine, from the engine's result tree: a recorded pass that fails, or a server error, fails the run, and a new pass is named |
 | [`stack_exec.py`](stack_exec.py) | Reaching into the stack's own processes — `kubectl exec`, a Service taken off the network |
 | [`test_stack_exec.py`](test_stack_exec.py) | The broker's verdict on a publish: a timeout is retried, and is never read as a refusal |
 | [`stack_sign_in.py`](stack_sign_in.py) | Every stack suite's password sign-in: a 429 is waited out, then fails naming the status |
