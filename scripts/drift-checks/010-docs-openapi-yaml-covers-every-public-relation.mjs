@@ -75,6 +75,10 @@ export default function check() {
       'RBAC internals (0166): the role an Administrator removed with a person\'s access, kept for '
       + 'restoring it. RLS on with no policy and nothing granted to anon/authenticated; the People '
       + 'tab reads it through list_people(), which is Administrator-only',
+    app_grants:
+      'RBAC internals (0381): what each outside app may read as the person who signed in. RLS on '
+      + 'and nothing granted to an API role; the Apps tab reads it through list_app_grants(), '
+      + 'which is Administrator-only, and the consent page through app_reads_for_consent()',
     principal_permissions:
       'RBAC internals — the machine-side twin of role_permissions (0080). A browser reads it only '
       + 'through list_machine_principals(), which is Administrator-only and returns permission '

@@ -2655,9 +2655,9 @@ did something outlive them. Counted on `0222` from the catalog of a database the
   `machine_principals.principal_id`, `person_profiles.user_id`, `principal_permissions.principal_id`,
   `user_roles.user_id`, `user_settings.user_id`.
 - **`NO ACTION`, so a deletion is refused while the trail names them (1):** `audit_trail.changed_by`.
-- **`SET NULL` (6):** `access_removals.removed_by`, `backup_jobs.requested_by`,
-  `backups.released_by`, `backups.requested_by`, `machine_principals.created_by`,
-  `person_profiles.updated_by`.
+- **`SET NULL` (7):** `access_removals.removed_by`, `app_grants.granted_by`,
+  `backup_jobs.requested_by`, `backups.released_by`, `backups.requested_by`,
+  `machine_principals.created_by`, `person_profiles.updated_by`.
 - **No foreign key (18):** `asset_exports.taken_by`, `capture_downloads.created_by`,
   `capture_jobs.requested_by`, `capture_uploads.created_by`, `captures.created_by`,
   `change_proposals.decided_by`, `change_proposals.proposed_by`, `device_nameplate.updated_by`,
@@ -4083,6 +4083,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `acknowledge_alert()` | `0231` | no | An Operator's write as much as a manager's: acknowledging an alert changes no platform state. |
 | `add_site_template()` | `0371` | yes | Adds a submodel template read from an AAS file, or a later release of one: Administrator only |
 | `app_approvals()` | `0217` | no | A read: who allows an app. |
+| `app_reads_for_consent()` | `0381` | no | A read: what an app will read as the person, on the consent page. |
 | `apply_automations()` | `0256` | yes | Applies a document of automations (a preview too: the same call) |
 | `apply_derived_metrics()` | `0297` | yes | Applies a document of derived metrics: adds the new and changes a description (a preview too: the same call) |
 | `apply_device_schemas()` | `0318` | yes | Applies a document of device schemas (a preview too: the same call; schema:manage) |
@@ -4121,6 +4122,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `issue_gateway_enrollment_token()` | `0312` | yes | Mints a gateway enrolment token |
 | `issue_notification_signing_key()` | `0248` | yes | Issues or rotates the webhook's signing key |
 | `keep_gateway_credential()` | `0196` | yes | Keeps a gateway's password |
+| `list_app_grants()` | `0381` | no | A read: what each app may read, on the Apps tab. |
 | `list_app_people()` | `0366` | no | A read: the Apps table's People column. |
 | `list_apps()` | `0217` | no | A read: the Apps tab. |
 | `list_machine_principals()` | `0001` | no | A read: Machine identities. |
@@ -4156,6 +4158,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `revoke_service_principal()` | `0001` | yes | Revokes a machine identity |
 | `revoke_service_token()` | `0001` | yes | Revokes a service token |
 | `schedule_alert_suppression_window()` | `0240` | yes | Schedules a suppression window, which keeps a machine's alerts quiet |
+| `set_app_grant()` | `0381` | yes | Changes what an outside app may read |
 | `set_automation_enabled()` | `0256` | yes | Turns an automation on or off |
 | `set_backup_offsite_destination()` | `0001` | yes | Sets the off-site backup destination |
 | `set_device_schemas()` | `0168` | yes | Changes a device's schemas |
