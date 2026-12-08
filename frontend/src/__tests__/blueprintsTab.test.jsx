@@ -24,6 +24,7 @@ vi.mock('../api', async () => {
     ...actual,
     api: {
       readAutomationBlueprints: vi.fn(),
+      readAutomationBlueprint: vi.fn(),
       applyAutomationBlueprint: vi.fn(),
       deleteAutomationBlueprint: vi.fn(),
       readAutomations: vi.fn(),
@@ -72,6 +73,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   download.blobs.length = 0
   api.readAutomationBlueprints.mockResolvedValue([HOT, SPARE])
+  api.readAutomationBlueprint.mockImplementation(async key => [HOT, SPARE].find(b => b.key === key) ?? null)
   api.get.mockResolvedValue([])
 })
 afterEach(() => { window.history.replaceState(null, '', '/') })

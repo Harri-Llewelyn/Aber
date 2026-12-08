@@ -524,7 +524,7 @@ export function AutomationsTab({ showToast, userRole, hasPermission }) {
       <CardHeading
         icon={<IconZap size={15} />}
         title="Automations"
-        description="Rules that watch a device's readings and raise an alert. Write one as YAML, or upload a file. A blueprint is one rule used for many machines. Built-in lists the alerts Aber raises about itself."
+        description="Rules that watch a device's readings and raise an alert. Write one as YAML, from a blueprint, or upload a file. Built-in lists Aber's own alerts."
       />
       <TabStrip
         ariaLabel="Automations"
