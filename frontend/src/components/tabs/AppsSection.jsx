@@ -8,7 +8,7 @@ import { ClearFilters } from '../common/ClearFilters'
 import { ContextPanel, rowSelectHandler } from '../common/ContextPanel'
 import { EmptyState } from '../common/EmptyState'
 import { HelpTip } from '../common/HelpTip'
-import { IconGlobe, IconHistory, IconPlus, IconShieldAlert, IconTrash } from '../common/Icons'
+import { IconGlobe, IconHistory, IconPlus, IconShieldAlert, IconShieldCheck, IconTrash } from '../common/Icons'
 import { LoadingState } from '../common/LoadingState'
 import { OverflowText } from '../common/OverflowText'
 import { PersonName } from '../common/PersonName'
@@ -17,6 +17,7 @@ import { SearchInput } from '../common/SearchInput'
 import { ColumnHeader, SortHeader } from '../common/SortHeader'
 import { TagList } from '../common/TagList'
 import { Tooltip } from '../common/Tooltip'
+import { AppGrantModal } from '../modals/AppGrantModal'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { RegisterAppModal } from '../modals/RegisterAppModal'
 import { SUPABASE_URL } from '../../config'
@@ -25,7 +26,7 @@ import { useSortableRows } from '../../hooks/useTableSort'
 import { appUrl, personUrl, tabUrl, trailUrl } from '../../routes'
 import { NO_VALUE, formatDateTime, plural } from '../../utils/format'
 import {
-  OUTSIDE_APP_REACH, appLabel, appRegistration, clientTypeLabel, removeQuestion, revokeQuestion, siteDomainOf,
+  appLabel, appRegistration, clientTypeLabel, outsideAppReach, removeQuestion, revokeQuestion, siteDomainOf,
 } from '../../utils/apps'
 
 /** The Apps table's sortable columns. Aber's own sort before the rest under Registered. */
@@ -58,7 +59,8 @@ const peopleTags = (a) => (a.people_shown || []).map(p => ({
  * (`?app=<id>`), which lists the people who allowed it (`app_approvals()`) with Revoke for each
  * (`revoke_app_approval()`), and offers Remove App (`remove_app()`). Aber's own apps are marked
  * and cannot be removed: they are registered again each time Aber starts. Register App adds an
- * outside app (`register_app()`, RegisterAppModal), which signs people in and reaches nothing else.
+ * outside app (`register_app()`, RegisterAppModal), which signs people in and reads nothing until
+ * Change Grant, in its drawer, gives it reads (`set_app_grant()`, AppGrantModal, 0381).
  *
  * `drawerHost` is the element the drawer is drawn into, beside the page's card. `canReadTrail` offers
  * View in Audit Trail, the app's own lane.
@@ -73,7 +75,7 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
   const [openApp, setOpenApp] = useUrlState('app', '', { allowed: loading ? null : apps.map(a => a.id) })
   const selected = useMemo(() => apps.find(a => a.id === openApp) || null, [apps, openApp])
   const [people, setPeople] = useState(NO_LIST)
-  // { act: 'revoke', app, person } or { act: 'remove', app } while its dialog is open.
+  // { act: 'revoke', app, person }, { act: 'remove', app } or { act: 'grant', app } while its dialog is open.
   const [confirming, setConfirming] = useState(null)
 
   const load = useCallback(() => {
@@ -162,7 +164,7 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
             full: true,
           },
           { label: 'Client type', value: type.label, help: type.detail || undefined },
-          ...(a.part_of_stack ? [] : [OUTSIDE_APP_REACH]),
+          ...(a.part_of_stack ? [] : [outsideAppReach(a.grant)]),
           ...(a.client_uri ? [{ label: 'Address', value: a.client_uri, mono: true, full: true }] : []),
           {
             label: 'Sends people back to',
@@ -203,6 +205,12 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
           </section>
         )}
         actions={a ? [
+          // Aber's own reach their own routes and are given no grant, so theirs is not offered.
+          !a.part_of_stack && {
+            label: 'Change Grant', icon: <IconShieldCheck size={13} />,
+            onClick: () => setConfirming({ act: 'grant', app: a }),
+            title: 'Choose what it may read as the person who signed in. It never changes anything.',
+          },
           {
             label: 'Remove App', icon: <IconTrash size={13} />,
             onClick: () => setConfirming({ act: 'remove', app: a }),
@@ -216,7 +224,7 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
           canReadTrail && {
             label: 'View in Audit Trail', icon: <IconHistory size={13} />,
             to: trailUrl(a.id, 'APP'),
-            title: 'Open the Audit Trail filtered to this app: its registration and removal. A person allowing it is in their own history.',
+            title: 'Open the Audit Trail filtered to this app: its registration, its grant and its removal. A person allowing it is in their own history.',
           },
         ].filter(Boolean) : []}
       />
@@ -237,9 +245,9 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
             <ClearFilters count={query ? 1 : 0} onClear={() => setSearch('')} />
             <HelpTip
               label="About apps"
-              text="An app signs people in with their Aber account, and each person allows it once. Aber's own are Grafana, Node-RED and the forge, and Studio where the site runs it. Register App adds another that reaches nothing but the sign-in. Revoke one person's approval in an app's drawer, or remove an app that is not Aber's own."
+              text="An app signs people in with their Aber account, and each person allows it once. Aber's own are Grafana, Node-RED and the forge, and Studio where the site runs it. Register App adds another, which reads nothing until Change Grant in its drawer lets it read as the person. Revoke one person's approval in an app's drawer, or remove an app that is not Aber's own."
             />
-            <Tooltip text="Add an app that signs people in with their Aber account and reaches nothing else.">
+            <Tooltip text="Add an app that signs people in with their Aber account. It reads nothing until you give it a grant.">
               <button className="btn btn-primary btn-sm" onClick={() => setRegistering(true)}>
                 <IconPlus size={13} /> Register App
               </button>
@@ -351,6 +359,15 @@ export function AppsSection({ showToast, drawerHost = null, canReadTrail = false
           showToast={showToast}
           siteDomain={siteDomainOf(SUPABASE_URL)}
           authUrl={`${SUPABASE_URL}/auth/v1`}
+        />
+      )}
+
+      {confirming?.act === 'grant' && (
+        <AppGrantModal
+          app={confirming.app}
+          onClose={() => setConfirming(null)}
+          onChanged={load}
+          showToast={showToast}
         />
       )}
 

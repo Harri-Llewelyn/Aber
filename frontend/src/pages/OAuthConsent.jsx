@@ -5,6 +5,7 @@ import { SecondFactorChallenge } from '../components/auth/SecondFactorChallenge'
 import { ActionButton } from '../components/common/ActionButton'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { MFA_TAB_URL } from '../hooks/useToast'
+import { appReadDetail, appReadLabel } from '../utils/apps'
 import { isMfaRequired, secondFactorDue } from '../utils/secondFactor'
 import { signOutOfThisBrowser } from '../utils/signOut'
 
@@ -15,7 +16,9 @@ import { signOutOfThisBrowser } from '../utils/signOut'
  * GOTRUE_OAUTH_SERVER_AUTHORIZATION_PATH with ?authorization_id=..., and this page POSTs the
  * decision back. Approving requires the user's Supabase access token, so arriving without a session
  * shows a prompt to sign in first; this is not an identity provider login screen. A session that
- * still owes its MFA code gives it here first, as the dashboard asks for it.
+ * still owes its MFA code gives it here first, as the dashboard asks for it. Beside the app's name
+ * it says what the app will read as the person: its grant, in words, from Aber's own record
+ * (`app_reads_for_consent()`, 0381), since the sign-in service carries no grant in the scope.
  */
 const API_BASE = `${SUPABASE_URL}/auth/v1`
 
@@ -71,7 +74,19 @@ export function OAuthConsent() {
           return
         }
 
-        setState({ status: 'ready', details: body, token: session.access_token })
+        // What the app's grant lets it read as this person, read before the page shows, so the
+        // person decides knowing it. Aber's own apps and an app with none read nothing.
+        let reads = []
+        let readsError = null
+        if (body.client?.id) {
+          try {
+            reads = await api.appReadsForConsent(body.client.id)
+          } catch (err) {
+            readsError = err.message
+          }
+        }
+        if (cancelled) return
+        setState({ status: 'ready', details: body, token: session.access_token, reads, readsError })
       } catch (err) {
         if (!cancelled) setState({ status: 'error', message: err.message })
       }
@@ -182,6 +197,9 @@ export function OAuthConsent() {
   }
 
   const { client, user, scope } = state.details || {}
+  const reads = state.reads || []
+  const yours = reads.filter(r => r.held)
+  const notYours = reads.filter(r => !r.held)
 
   return shell(
     <>
@@ -193,6 +211,33 @@ export function OAuthConsent() {
       <p style={{ fontSize: 13, opacity: 0.8 }}>
         Requested scope: <span className="mono">{scope || 'openid'}</span>
       </p>
+      <section aria-label={`What ${client?.name || 'the application'} may read`}>
+        {state.readsError ? (
+          <p style={{ fontSize: 13 }}>What it may read in Aber could not be read: {state.readsError}</p>
+        ) : yours.length === 0 ? (
+          <p style={{ fontSize: 13 }}>It learns who you are, and reads nothing else in Aber.</p>
+        ) : (
+          <>
+            <p style={{ fontSize: 13, marginBottom: 6 }}>
+              It may also read, as you, and change nothing:
+            </p>
+            <ul style={{ fontSize: 13, marginTop: 0, paddingLeft: 20 }}>
+              {yours.map(r => (
+                <li key={r.permission}>
+                  <strong>{appReadLabel(r.permission)}</strong>
+                  {appReadDetail(r.permission) && <>: {appReadDetail(r.permission)}</>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {!state.readsError && notYours.length > 0 && (
+          <p style={{ fontSize: 13, opacity: 0.8 }}>
+            Its grant names {notYours.map(r => appReadLabel(r.permission)).join(' and ')} too, which
+            your role does not read, so it does not read {notYours.length === 1 ? 'it' : 'them'} as you.
+          </p>
+        )}
+      </section>
       <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
         <ActionButton className="btn btn-primary" pending={submitting} pendingLabel="Working…" onClick={() => decide('approve')}>
           Approve

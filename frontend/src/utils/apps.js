@@ -37,11 +37,68 @@ export function appRegistration(app) {
   }
 }
 
-/** What an app that is not Aber's own may reach, for its drawer: who the person is, and nothing else. */
-export const OUTSIDE_APP_REACH = {
-  label: 'What it may reach',
-  value: 'Sign-in only',
-  help: 'It learns who the person is. Its token reaches no data and changes nothing in Aber.',
+/**
+ * What an Administrator may let an outside app read as the person who signed in to it, in the
+ * order `app_grantable_reads()` lists them (0381); mirror check 242 holds the two to each other.
+ * Each is a permission the roles hold, so the app reads it only where the person's own role does.
+ */
+export const APP_READS = [
+  {
+    permission: 'telemetry:read',
+    label: 'Read AAS',
+    detail: 'The areas, cells, gateways and devices with their schemas, nameplates and AAS; their '
+      + 'readings, live and past; the platform alerts and the alerts fired; and what data is held, '
+      + 'from when to when, Cold Storage included.',
+  },
+  {
+    permission: 'audit_trail:read',
+    label: 'Read Audit Trail',
+    detail: 'The Audit Trail\'s asset lane: who changed an asset, a schema, a metric or a proposal, '
+      + 'and when, and the record of deleted assets, with the names of the people in them that the '
+      + 'person is shown. Not the security lane.',
+  },
+]
+
+/** One read of an app's grant in words: its label, or the permission for one the menu lacks. */
+export function appReadLabel(permission) {
+  return APP_READS.find(r => r.permission === permission)?.label || permission
+}
+
+/** What one read lets the app read, or null for one the menu lacks. */
+export function appReadDetail(permission) {
+  return APP_READS.find(r => r.permission === permission)?.detail || null
+}
+
+/**
+ * What an outside app may reach, for its drawer: who the person is, and the reads its grant names.
+ * `grant` is undefined while it could not be read.
+ */
+export function outsideAppReach(grant) {
+  if (grant === undefined) {
+    return { label: 'What it may reach', value: 'Not read', help: 'What it may read could not be read.' }
+  }
+  if (!grant.length) {
+    return {
+      label: 'What it may reach',
+      value: 'Sign-in only',
+      help: 'It learns who the person is. Its token reads no data and changes nothing in Aber. '
+        + 'Change Grant lets it read as the person.',
+    }
+  }
+  return {
+    label: 'What it may reach',
+    value: grant.map(appReadLabel).join(', '),
+    help: 'It reads these as the person who signed in, and only where their own role reads them too. '
+      + 'It changes nothing in Aber.',
+  }
+}
+
+/** The toast after Change Grant: what the app reads now. */
+export function grantChangedText(appName, grant) {
+  const app = appLabel(appName)
+  return grant.length
+    ? `${app} now reads, as the person who signed in: ${grant.map(appReadLabel).join(', ')}.`
+    : `${app} is sign-in only: it reads nothing in Aber.`
 }
 
 /** The longest app name, and the most redirect addresses, register_app() takes (0260). Mirror check 75. */

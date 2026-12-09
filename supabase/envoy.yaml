@@ -618,6 +618,19 @@ static_resources:
                               - and_rules: { rules: [{ header: { name: ":method", string_match: { exact: GET } } }, { url_path: { path: { exact: "/auth/v1/.well-known/oauth-authorization-server" } } }] }
                               - and_rules: { rules: [{ header: { name: ":method", string_match: { exact: GET } } }, { url_path: { path: { exact: "/auth/v1/.well-known/jwks.json" } } }] }
                             principals: [{ any: true }]
+                          # Any app's but the stack's own: reads, which its grant decides in the database (docs/gateway.md).
+                          outside-apps-read:
+                            permissions:
+                              - and_rules: { rules: [{ header: { name: ":method", string_match: { exact: GET } } }, { url_path: { path: { prefix: "/rest/v1/" } } }] }
+                              - and_rules: { rules: [{ header: { name: ":method", string_match: { exact: HEAD } } }, { url_path: { path: { prefix: "/rest/v1/" } } }] }
+                              - and_rules: { rules: [{ header: { name: ":method", string_match: { exact: GET } } }, { url_path: { path: { prefix: "/functions/v1/aas-api/" } } }] }
+                            principals:
+                              - and_ids:
+                                  ids:
+                                    - not_id: { sourced_metadata: { metadata_source: DYNAMIC, metadata_matcher: { filter: envoy.filters.http.jwt_authn, path: [{ key: jwt_payload }, { key: client_id }], value: { string_match: { exact: c0ffee00-0000-4000-8000-000000000001 } } } } }
+                                    - not_id: { sourced_metadata: { metadata_source: DYNAMIC, metadata_matcher: { filter: envoy.filters.http.jwt_authn, path: [{ key: jwt_payload }, { key: client_id }], value: { string_match: { exact: c0ffee00-0000-4000-8000-000000000002 } } } } }
+                                    - not_id: { sourced_metadata: { metadata_source: DYNAMIC, metadata_matcher: { filter: envoy.filters.http.jwt_authn, path: [{ key: jwt_payload }, { key: client_id }], value: { string_match: { exact: c0ffee00-0000-4000-8000-000000000003 } } } } }
+                                    - not_id: { sourced_metadata: { metadata_source: DYNAMIC, metadata_matcher: { filter: envoy.filters.http.jwt_authn, path: [{ key: jwt_payload }, { key: client_id }], value: { string_match: { exact: c0ffee00-0000-4000-8000-000000000004 } } } } }
                           grafana-userinfo:
                             permissions: [{ url_path: { path: { exact: "/functions/v1/grafana-userinfo" } } }]
                             principals:

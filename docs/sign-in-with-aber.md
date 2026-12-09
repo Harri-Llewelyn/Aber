@@ -1,25 +1,27 @@
 # Sign in with Aber: a guide for an app's author
 
 **In short:** how to let people sign in to an app you built with their Aber account, so they
-need no second login. This reference page is for the person who builds the app. It covers
-registration, the sign-in flow, checking the ID token, token lifetimes, and what the app's token can
-and cannot reach.
+need no second login, and how the app reads Aber's data as them. This reference page is for the
+person who builds the app. It covers registration, the sign-in flow, checking the ID token, token
+lifetimes, reading as the person, and what the app's token can and cannot reach.
 
-An Administrator registers the app. The app then learns who the person is, and nothing more. It
-cannot read Aber's data or change anything in Aber.
+An Administrator registers the app. The app then learns who the person is, and nothing more, until
+the Administrator gives it a grant. With a grant it reads what the grant names, as the person, and
+only what their own role reads too. It never changes anything in Aber.
 
 ## What your app gets
 
 - **Who the person is.** An OpenID Connect ID token when you ask for the `openid` scope. The
   user-info endpoint, with their email address and name when you ask for `email` and `profile`.
-- **Nothing else.** The access token Aber gives your app is refused by every part of Aber that holds
-  data. That covers the API, file storage and every Aber function. It reaches only the sign-in
-  endpoints in [What the app's token can reach](#what-the-apps-token-can-reach).
+- **Reads, if the Administrator grants them.** With no grant, the access token Aber gives your app
+  is refused by every part of Aber that holds data. With one, it reads the API and the AAS as the
+  person, by `GET` alone. See [8. Read as the person](#8-read-as-the-person).
+- **No writes, ever.** File storage, every other Aber function and every write are refused whatever
+  the grant. See [What the app's token can reach](#what-the-apps-token-can-reach).
 - **A session that is always `aal1`.** See [A second factor ends the app's session](#a-second-factor-ends-the-apps-session).
 
-If your app also needs to read Aber's data, that is a separate grant that Aber does not offer yet.
-Ask the Administrator for a read-only API client's token for that, and sign people in with Aber for
-who they are.
+A program that reads with no person behind it, such as a nightly export, holds a machine
+identity's token instead. Ask the Administrator for one.
 
 ## 1. Ask an Administrator to register the app
 
@@ -82,8 +84,9 @@ Send the person's browser to the `authorization_endpoint` with these parameters:
 | `code_challenge` | The challenge |
 | `code_challenge_method` | `S256` |
 
-Aber asks the person to sign in. The first time, it also shows your app's name and the scopes you
-asked for, and the person allows it. They answer once, and Aber remembers.
+Aber asks the person to sign in. The first time, it also shows your app's name, the scopes you
+asked for and what your app's grant lets it read as them, and the person allows it. They answer
+once, and Aber remembers.
 
 While Settings requires a second factor, an Administrator or Shopfloor Manager gives a code before
 they can allow an app. Other roles are not asked.
@@ -156,6 +159,48 @@ POST https://api.<site>/auth/v1/logout?scope=local
 Authorization: Bearer <access token>
 ```
 
+## 8. Read as the person
+
+An Administrator gives your app a grant on **Access Control › Apps**, with **Change Grant** in its
+drawer. The grant is Aber's record of your app, not a scope: ask for the same scopes as before, and
+the grant applies to every token your app holds, the ones it holds already included.
+
+| Read | What it opens |
+| :--- | :--- |
+| **Read AAS** | The areas, cells, gateways and devices, with their schemas, nameplates and AAS (`/functions/v1/aas-api/`); their readings, live and past; the platform alerts and the alerts fired; and what data is held, from when to when, with the spans on Cold Storage where the person's role reads that page |
+| **Read Audit Trail** | The Audit Trail's asset lane and the record of deleted assets, with the names Aber shows the person for the people in them (`rpc/display_names_for`). Never its security lane |
+
+**Your app reads a read only where the person's own role reads it too.** An Auditor's role reads no
+asset, so an Auditor signed in to an app with both reads gets the Audit Trail alone. A person with
+no role reads nothing through your app.
+
+Call the API with the access token as the bearer, and the site's publishable key as `apikey`. The
+key is public: every browser that opens the dashboard is given it, and a person can copy it on their
+**Profile** page.
+
+```
+GET https://api.<site>/rest/v1/devices?select=id,name
+Authorization: Bearer <access token>
+apikey: <publishable key>
+```
+
+The AAS needs the bearer alone:
+
+```
+GET https://api.<site>/functions/v1/aas-api/shells
+Authorization: Bearer <access token>
+```
+
+- **`GET` and `HEAD` alone.** A `POST`, `PATCH`, `PUT` or `DELETE` is refused by the gateway,
+  a function called by `POST` included. Call a function by `GET`, with its arguments in the query.
+- **The routes a read opens, and no others.** History is read through `/rest/v1/rpc/telemetry_page`
+  and `/rest/v1/rpc/telemetry_rollup_page`, which bound a read, never the raw table. A route the
+  grant does not open, the site's settings among them, is refused with a 403 that names it.
+- **A change answers at once.** A grant taken away, the app removed or the person's role changed is
+  refused from your app's next request.
+- **Realtime** sends your app the changes it reads with **Read AAS**: the areas, cells, devices,
+  gateways and platform alerts. Without that read it sends none.
+
 ## Token lifetimes
 
 | Token | Lifetime |
@@ -197,12 +242,23 @@ person who has enrolled a second factor.
 | `GET /auth/v1/.well-known/oauth-authorization-server` | The same document, for a library that asks for it by its other name |
 | `GET /auth/v1/.well-known/jwks.json` | The key set that verifies a token |
 
+With a grant, it reaches these too, and the database decides which reads it serves:
+
+| Request | What it is for |
+| :--- | :--- |
+| `GET` or `HEAD` `/rest/v1/...` | The reads the grant opens, as the person ([8. Read as the person](#8-read-as-the-person)) |
+| `GET /functions/v1/aas-api/...` | The AAS, with **Read AAS** |
+
 **Everything else is refused with a 403 from the gateway.** That covers the rest of `/auth/v1/`: the
 person's password and email, their second factors, their other approvals and the consent calls. It
-covers the data API, file storage and every Aber function too.
+covers every write to the API, file storage and every other Aber function too.
 
 The gateway decides this on the token's `client_id`, so a token an app holds cannot be exchanged for
-more. The rules are in the [security model](security-model.md#an-apps-token-reaches-only-its-own-routes).
+more. The database refuses a read the grant and the person's role do not both allow, with a 403 of
+its own. With no grant, every read is refused there: `this token was issued to an app, and reaches
+only that app's own routes`. The rules are in the
+[security model](security-model.md#an-apps-token-reaches-only-its-own-routes), and the grant's in
+[its own section](security-model.md#an-outside-apps-token-reads-what-its-grant-allows).
 
 ## If something fails
 
@@ -210,7 +266,12 @@ more. The rules are in the [security model](security-model.md#an-apps-token-reac
   character for character. A trailing slash counts.
 - **`invalid credentials` at the token endpoint.** A confidential app sent its secret the wrong way.
   Use HTTP Basic. A public app must send no secret.
-- **A 403 from the gateway.** The app's token was sent somewhere it cannot reach.
+- **A 403 from the gateway.** The app's token was sent somewhere it cannot reach, or by a method
+  other than `GET` or `HEAD`.
+- **A 403 that says `this app's grant does not reach` a path.** The grant, or the person's role,
+  does not open that route. Ask the Administrator, or read it through a route the grant opens.
+- **A 401 from the AAS.** The app's token reads nothing as this person: it has no grant, or the
+  person's role holds none of its reads.
 - **A refusal on refresh.** The session has ended. Send the person through sign-in again.
 - **A browser app's call to the token endpoint is blocked by the browser.** The site allows only
   the origins it lists. The person who installs Aber adds your app's origin to

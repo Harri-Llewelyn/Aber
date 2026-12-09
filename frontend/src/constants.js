@@ -94,6 +94,8 @@ export const AUDIT_TRAIL_ACTIONS = {
   APP_REGISTERED:       'App registered',
   APP_REMOVED:          'App removed',
   APP_RESTORED:         'App restored',
+  // What an outside app may read as the person who signed in, changed by an Administrator (0381).
+  APP_GRANT_CHANGED:    'App grant changed',
   APP_APPROVED:         'App allowed',
   APP_APPROVAL_REVOKED: 'App approval revoked',
   // Written by `ingest_record_gateway_health()` (archive/0100_a_deployed_flow_is_an_event_and_a_reading_is_not.sql)
@@ -290,7 +292,7 @@ export const AUDIT_TRAIL_ACTION_GROUPS = [
   },
   {
     label: 'Apps',
-    actions: ['APP_REGISTERED', 'APP_REMOVED', 'APP_RESTORED', 'APP_APPROVED', 'APP_APPROVAL_REVOKED'],
+    actions: ['APP_REGISTERED', 'APP_REMOVED', 'APP_RESTORED', 'APP_GRANT_CHANGED', 'APP_APPROVED', 'APP_APPROVAL_REVOKED'],
   },
   {
     label: 'Machine identities and credentials',
@@ -366,6 +368,7 @@ export const AUDIT_TRAIL_ACTION_KINDS = [
   ['APP_REGISTERED', ['oauth_clients'], ['configuration']],
   ['APP_REMOVED', ['oauth_clients'], ['configuration']],
   ['APP_RESTORED', ['oauth_clients'], ['configuration']],
+  ['APP_GRANT_CHANGED', ['oauth_clients'], ['configuration']],
   // Machine identities and credentials.
   ['PRINCIPAL_REVOKED', ['service_principals'], ['configuration']],
   ['PRINCIPAL_REINSTATED', ['service_principals'], ['configuration']],

@@ -1,12 +1,13 @@
 # suite:
 #   lanes: db
-#   why: 0235 -- that a token GoTrue issued to an app, which carries a client_id, is refused by
-#     auth_pre_request() before any other arm and holds no role or permission in has_role() and
-#     has_authority(), so a row a role gates is closed to it; and that a token with no client_id is
-#     served and answered as before: a false refusal here is the whole API down.
+#   why: 0235, 0381, 0382 -- that a token GoTrue issued to an app that holds no grant, which carries
+#     a client_id, is refused by auth_pre_request() before any other arm and holds no role or
+#     permission in has_role() and has_authority(), so a row a role gates is closed to it and so is
+#     a row any signed-in account reads; and that a token with no client_id is served and answered
+#     as before: a false refusal here is the whole API down.
 
 """
-A token GoTrue issued to an app reaches no role and no part of the API (0235).
+A token GoTrue issued to an app with no grant reaches no role and no part of the API (0235, 0381).
 
     python supabase/migrations/test_an_app_s_token_reaches_only_its_own_routes.py
 
@@ -15,9 +16,10 @@ Requires a migrated Supabase database (54322 by default; `npm run test:db` start
 What is held here: that auth_pre_request(), PostgREST's db-pre-request hook, refuses a token whose
 claims carry a client_id, for every app and every API role, before any other arm; that has_role()
 and has_authority() answer false for one, a person's and a machine's arm alike, so a row a role
-gates is not read with it; that the rows any signed-in account reads stay readable with it, the
-gap Realtime keeps; and that a token with no client_id, or an empty or null one, is served and
-answered as before. The gateway's half is the stack lane's
+gates is not read with it; that the rows any signed-in account reads are not read with it either,
+which is what Realtime asks (0382); and that a token with no client_id, or an empty or null one, is
+served and answered as before. What a grant opens is
+test_an_outside_app_reads_what_its_grant_allows.py's. The gateway's half is the stack lane's
 (supabase/test_each_app_s_token_reaches_only_its_own_routes.py).
 
 EVERY TEST ROLLS BACK.
@@ -137,7 +139,7 @@ class AppTokenBase(unittest.TestCase):
         self.assertIsInstance(refused, psycopg2.errors.InsufficientPrivilege, refused)
         self.assertEqual(refused.diag.message_primary, REFUSAL)
         self.assertEqual(refused.diag.message_detail, f"client {client_id}")
-        self.assertIn("never the API", refused.diag.message_hint)
+        self.assertIn("reads nothing as this person", refused.diag.message_hint)
 
 
 class TheHookRefusesAnAppsToken(AppTokenBase):
@@ -228,13 +230,15 @@ class TheRoleChecksAnswerFalse(AppTokenBase):
         self.assertGreater(self.as_token(self.dashboard(), count, (ADMIN_ID,)), 0)
         self.assertEqual(self.as_token(self.app(GRAFANA), count, (ADMIN_ID,)), 0)
 
-    def test_rows_any_signed_in_account_reads_stay_readable_the_gap_realtime_keeps(self):
-        # areas is read TO authenticated USING (true). Realtime delivers its changes to any
-        # subscriber the policy admits, and an app's token is one (docs/security-model.md).
+    def test_rows_any_signed_in_account_reads_are_closed_to_an_app_with_no_grant(self):
+        # areas is read TO authenticated USING (true), and Realtime delivers its changes to any
+        # subscriber the policies admit. The restrictive policy asks for the app's grant (0382).
         self.cur.execute("INSERT INTO public.areas (name) VALUES (%s) RETURNING id;", (f"App token area {uuid.uuid4().hex[:8]}",))
         area = self.cur.fetchone()[0]
         read = "SELECT count(*) FROM public.areas WHERE id = %s"
-        self.assertEqual(self.as_token(self.app(GRAFANA), read, (area,)), 1)
+        self.assertEqual(self.as_token(self.dashboard(), read, (area,)), 1)
+        for client_id in APPS:
+            self.assertEqual(self.as_token(self.app(client_id), read, (area,)), 0, client_id)
 
 
 if __name__ == "__main__":

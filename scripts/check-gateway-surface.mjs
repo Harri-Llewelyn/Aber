@@ -212,6 +212,18 @@ const OUTSIDE_SIGN_IN = [
   'GET /auth/v1/.well-known/jwks.json',
 ];
 
+/**
+ * What a token issued to an outside app reaches beyond the sign-in: reads of the API and of the AAS,
+ * a method and a path prefix. The gateway admits them to any app but the stack's four, and
+ * auth_pre_request() serves the reads the app's grant and its person both hold, refusing the rest
+ * (0381). aas-api reads as its caller through the same hook.
+ */
+const OUTSIDE_READS = [
+  'GET /rest/v1/',
+  'HEAD /rest/v1/',
+  'GET /functions/v1/aas-api/',
+];
+
 /** The gateway's answer to an app's token off its own routes; clients and this script read it. */
 const APP_REFUSAL = '{"message":"This token was issued to an app, and reaches only that app\'s own routes"}';
 
@@ -1322,7 +1334,7 @@ const routeText = (name) => linesAfter(routeLines.map((l) => l.trim()), `- name:
 // ---- 7. An app's token reaches only its own routes. ---------------------------------------------
 // jwt_authn verifies the bearer and records its claims without refusing anything; rbac then admits a
 // token with no client_id anywhere, one of the stack's four on all of /auth/v1/ and on APP_ROUTES'
-// functions, and a token issued to any other app on OUTSIDE_SIGN_IN alone.
+// functions, and a token issued to any other app on OUTSIDE_SIGN_IN and OUTSIDE_READS alone.
 {
   const before = problems.length;
   const need = (text, fragment, what) => {
@@ -1370,10 +1382,22 @@ const routeText = (name) => linesAfter(routeLines.map((l) => l.trim()), `- name:
   const outsideRules = (text) => [...text.matchAll(
     /and_rules: \{ rules: \[\{ header: \{ name: ":method", string_match: \{ exact: (\w+) \} \} \}, \{ (?:url_path: \{ path: \{ exact: "([^"]+)" \} \}|header: \{ name: ":path", string_match: \{ exact: "([^"]+)" \} \}) \}\] \}/g,
   )].map((m) => `${m[1]} ${m[2] ?? m[3]}`);
-  const noApp = policies.filter((p) => p.text.includes('not_id:'));
+  // One permission of the outside apps' reads: a method, and a path prefix.
+  const readRules = (text) => [...text.matchAll(
+    /and_rules: \{ rules: \[\{ header: \{ name: ":method", string_match: \{ exact: (\w+) \} \} \}, \{ url_path: \{ path: \{ prefix: "([^"]+)" \} \} \}\] \}/g,
+  )].map((m) => `${m[1]} ${m[2]}`);
+  // A principal that matches every token but one stack app's.
+  const notApp = (id) => '- not_id: { sourced_metadata: { metadata_source: DYNAMIC, metadata_matcher: { filter: '
+    + 'envoy.filters.http.jwt_authn, path: [{ key: jwt_payload }, { key: client_id }], value: { string_match: '
+    + `{ exact: ${id} } } } } }`;
+  const noApp = policies.filter((p) => p.name === 'a-token-issued-to-no-app');
   const stackIn = policies.filter((p) => p.name === 'stack-apps-sign-in');
   const outsideIn = policies.filter((p) => p.name === 'outside-apps-sign-in');
-  const perApp = policies.filter((p) => !noApp.includes(p) && !stackIn.includes(p) && !outsideIn.includes(p));
+  const outsideReads = policies.filter((p) => p.name === 'outside-apps-read');
+  const perApp = policies.filter((p) => ![...noApp, ...stackIn, ...outsideIn, ...outsideReads].includes(p));
+  if (policies.filter((p) => p.text.includes('not_id:') && !noApp.includes(p) && !outsideReads.includes(p)).length) {
+    fail(`${ENVOY_TEMPLATE}: an app check policy other than a-token-issued-to-no-app and outside-apps-read admits by what a token is not.`);
+  }
   if (noApp.length !== 1 || !noApp[0].text.includes('permissions: [{ any: true }]')
     || !noApp[0].text.includes('path: [{ key: jwt_payload }, { key: client_id }]')
     || !noApp[0].text.includes('safe_regex: { regex: "(?s).+" }')) {
@@ -1396,6 +1420,30 @@ const routeText = (name) => linesAfter(routeLines.map((l) => l.trim()), `- name:
       + `OUTSIDE_SIGN_IN alone (${OUTSIDE_SIGN_IN.join(', ')}); it admits [${outside.join(', ')}].`
     );
   }
+  // Any app's but the stack's four: the reads alone, each refused in the database unless the app's
+  // grant and its person both hold it. A not_id for each stack app, and for nothing else.
+  const reads = outsideReads.length === 1 ? readRules(outsideReads[0].text) : [];
+  const notStack = outsideReads.length === 1 ? clientIds(outsideReads[0].text).sort() : [];
+  if (outsideReads.length !== 1 || outsideReads[0].text.includes('any: true')
+    || reads.length !== (outsideReads[0].text.match(/and_rules:/g) || []).length
+    || [...reads].sort().join() !== [...OUTSIDE_READS].sort().join()
+    || !/principals:\s*\n\s*- and_ids:\s*\n\s*ids:\s*\n/.test(outsideReads[0].text)
+    || notStack.length !== (outsideReads[0].text.match(/not_id:/g) || []).length
+    || notStack.some((id) => !outsideReads[0].text.includes(notApp(id)))
+    || notStack.join() !== Object.keys(APP_ROUTES).sort().join()) {
+    fail(
+      `${ENVOY_TEMPLATE}: the app check has no single policy outside-apps-read admitting a token issued to any app but the `
+      + `stack's ${Object.keys(APP_ROUTES).length} on OUTSIDE_READS alone (${OUTSIDE_READS.join(', ')}); it admits [${reads.join(', ')}] `
+      + `to every app but [${notStack.join(', ')}].`
+    );
+  }
+  for (const read of OUTSIDE_READS) {
+    const prefix = read.split(' ')[1];
+    if (!routeNames.some((n) => routeText(n).includes(`match: { prefix: "${prefix}" }`))) {
+      fail(`${ENVOY_TEMPLATE}: OUTSIDE_READS names ${prefix}, which no API route matches as a prefix.`);
+    }
+  }
+
   const found = {};
   for (const p of perApp) {
     const ids = clientIds(p.text);
@@ -1429,7 +1477,7 @@ const routeText = (name) => linesAfter(routeLines.map((l) => l.trim()), `- name:
     pass(
       `the stack's apps reach /auth/v1/ and their own functions alone (${Object.keys(wanted).length} app(s) with functions, `
       + `${Object.keys(APP_ROUTES).length - Object.keys(wanted).length} with none), any other app's token reaches the `
-      + `${OUTSIDE_SIGN_IN.length} sign-in endpoints alone, decided on the verified client_id`
+      + `${OUTSIDE_SIGN_IN.length} sign-in endpoints and ${OUTSIDE_READS.length} reads alone, decided on the verified client_id`
     );
   }
 }

@@ -20,7 +20,7 @@ unrecognised role produces `403`.
 | :--- | :--- |
 | **Broker** | `allow_anonymous false`; the Dynamic Security plugin's roles ([`mosquitto/dynsec-roles.json`](../mosquitto/dynsec-roles.json), [`mosquitto/README.md`](../mosquitto/README.md)) confine each gateway to `spBv1.0/+/+/<own-id>/#`, and revocation drops a live session |
 | **Ingestion** | Gateway↔device binding; quarantine gating; append-only historian writes — a **grant**, not a promise: the daemon connects as `ingest_writer` (`ingestion.dbUser`, with `secrets.ingestWriterPassword`), which may INSERT and cannot UPDATE, DELETE or TRUNCATE, and it refuses to run as the historian superuser — see [Historian roles](#historian-roles) |
-| **Gateway** | Envoy's `apikey` check on `/rest`, `/realtime`, `/storage`, `/functions` — with **five** documented exemptions ([`supabase/README.md`](../supabase/README.md)); a token GoTrue issued to an app reaches only `/auth/v1/` and its own app's functions ([below](#an-apps-token-reaches-only-its-own-routes)); password sign-ins and recovery limited per client address and in total, ahead of GoTrue's own limits; a multipart boundary over 70 characters refused before storage-api; `nosniff` on every response, `no-store` on sign-in, `Strict-Transport-Security` under `https`; every request in an access log that leaves out the query and credentials ([`docs/gateway.md`](gateway.md)) |
+| **Gateway** | Envoy's `apikey` check on `/rest`, `/realtime`, `/storage`, `/functions` — with **five** documented exemptions ([`supabase/README.md`](../supabase/README.md)); a token GoTrue issued to an app reaches only `/auth/v1/` and its own app's functions, and an outside app's the reads its grant allows ([below](#an-apps-token-reaches-only-its-own-routes)); password sign-ins and recovery limited per client address and in total, ahead of GoTrue's own limits; a multipart boundary over 70 characters refused before storage-api; `nosniff` on every response, `no-store` on sign-in, `Strict-Transport-Security` under `https`; every request in an access log that leaves out the query and credentials ([`docs/gateway.md`](gateway.md)) |
 | **API** | PostgREST JWT verification plus RLS on every table |
 | **Database** | `has_role()` reads `user_roles` directly, so revocation is immediate; `audit_trail` is append-only against `service_role` too |
 | **Edge functions** | Explicit router allow-list; per-function secret scoping; role resolved from the database, never a stale JWT claim |
@@ -402,24 +402,26 @@ The mechanism and its limits are in
 
 GoTrue's OAuth server signs a person in to an app, and the app gets an access token that names the
 person. The token also names the app, in its `client_id` claim. A token with a `client_id` reaches
-GoTrue and its own app's functions, and nothing else. The person's role does not travel with it
-(`0235`). A token with no `client_id` is the dashboard's, a script's or a machine identity's, and
-is unchanged.
+GoTrue and its own app's functions. The person's role does not travel with it (`0235`). A token with
+no `client_id` is the dashboard's, a script's or a machine identity's, and is unchanged.
 
 An Administrator can register an app of their own on Access Control › Apps (`0260`, the
-[app author's guide](sign-in-with-aber.md)). **An outside app is sign-in only.** It learns who the
-person is, and the gateway lets its token reach the sign-in endpoints and nothing else. The stack's
-four apps keep all of GoTrue.
+[app author's guide](sign-in-with-aber.md)). **An outside app is sign-in only until an
+Administrator gives it a grant.** It learns who the person is, and the gateway lets its token reach
+the sign-in endpoints. With a grant it also reads, as the person, what the grant and the person's own
+role both allow, and never writes ([below](#an-outside-apps-token-reads-what-its-grant-allows),
+`0381`). The stack's four apps keep all of GoTrue, and are given no grant.
 
 | Surface | A token GoTrue issued to one of the stack's four apps | A token issued to any other app |
 | :--- | :--- | :--- |
 | GoTrue's sign-in endpoints: the token endpoints, `GET /auth/v1/user` and the user-info endpoint, a local logout, discovery and the key set | Reached: every app's functions check the session at `/auth/v1/user`, and the forge's sign-out ends it at `/auth/v1/logout` | Reached |
 | The rest of `/auth/v1/`: the person's password and email (`PUT /user`), their second factors, their other approvals, the consent calls, the admin routes | Reached, as the person's own session reaches it | 403 at the gateway |
 | Its own app's functions | Reached, on the API listener: `grafana-userinfo` for Grafana, `nodered-userinfo` for Node-RED | 403 at the gateway |
+| `aas-api` | 403 at the gateway | `GET` passes the gateway. `aas-api` reads as its caller, so the database serves what the grant allows, and with no grant answers 401 |
 | Every other function, gated or exempt | 403 at the gateway | 403 at the gateway |
-| PostgREST, directly or relayed by i3X, `aas-api` or the Directory | 403 at the gateway. `auth_pre_request()` refuses it too, before every other check, since the gateway cannot tell a relayed request from a direct one | The same |
-| Storage | 403 at the gateway. `has_role()` and `has_authority()` answer false for it, so a row a role gates is closed even to a request that reached Storage another way | The same |
-| Realtime | 403 at the gateway when the token is in the handshake. Inside the join message the gateway cannot see it: a row a role gates is still closed, and a row any signed-in account reads is delivered, [an accepted risk](#an-apps-token-still-receives-what-realtime-sends-any-signed-in-account) | The same |
+| PostgREST, directly or relayed by i3X, `aas-api` or the Directory | 403 at the gateway. `auth_pre_request()` refuses it too, before every other check, since the gateway cannot tell a relayed request from a direct one | A write: 403 at the gateway. `GET` and `HEAD` pass it, and `auth_pre_request()` serves only the routes the reads its grant and its person both hold open, refusing every other with 403 and, with no such read, all of them |
+| Storage | 403 at the gateway. `has_role()` and `has_authority()` answer false for it, so a row a role gates is closed even to a request that reached Storage another way | 403 at the gateway. `has_role()` answers false, and `has_authority()` the grant's intersection |
+| Realtime | 403 at the gateway when the token is in the handshake. Inside the join message the gateway cannot see it: a row a role gates is closed, and so is a row any signed-in account reads, by `0382`'s restrictive policies, since no stack app holds a grant | 403 at the gateway in the handshake. Inside the join message: the published rows of the five tables any signed-in account reads only with `telemetry:read` in the intersection, and a row a role gates never |
 
 The refusal is decided on a token the gateway has verified. A token that does not verify, has
 expired or carries no `client_id` goes on as before, and its upstream answers it.
@@ -442,12 +444,12 @@ requests: the OAuth token endpoint and GoTrue's own, `GET` of the user-info endp
 `/auth/v1/user`, a logout of the local scope, and `GET` of the discovery document, its RFC 8414 twin and the key set.
 The rest of `/auth/v1/` is closed to it, so it cannot do what the person's own session can: change
 their password or email, add or remove a second factor, list or revoke their approvals, or approve
-another app's sign-in. Nothing it holds reaches Aber's data or functions, by the rows above. What it
-learns is the person's identity: their account id, and with the scopes it asked for and the person
-allowed, their email address and name. It never learns their role.
+another app's sign-in. With no grant nothing it holds reaches Aber's data or functions, by the rows
+above. What it learns is the person's identity: their account id, and with the scopes it asked for
+and the person allowed, their email address and name. It never learns their role.
 
-- **The person allows each app once**, on Aber's consent page, which shows the app's name and the
-  scopes. While Settings requires a second factor, an Administrator or Shopfloor Manager gives a code
+- **The person allows each app once**, on Aber's consent page, which shows the app's name, the
+  scopes and what its grant lets it read as them. While Settings requires a second factor, an Administrator or Shopfloor Manager gives a code
   first, as for every app but Grafana ([MFA required to change the platform](#mfa-required-to-change-the-platform)).
 - **An Administrator registers it, never the app,** and the registration is an Audit Trail row that
   names them. The secret of a confidential app is shown once and kept only as a hash. Dynamic
@@ -467,13 +469,48 @@ the issuer was set still verifies, and PostgREST, Realtime, Storage and the edge
 A site changes nothing.
 
 The routes are fixed in the gateway's configuration (`supabase/envoy.yaml`, the API listener's
-`rbac` filter). `scripts/check-gateway-surface.mjs` holds them as `APP_ROUTES` and `OUTSIDE_SIGN_IN`,
-and mirror check 48 holds their client ids to the apps the stack registers and their functions to the
-ones that exist. The [app author's guide](sign-in-with-aber.md) says what an app is given and how
-to use it.
+`rbac` filter). `scripts/check-gateway-surface.mjs` holds them as `APP_ROUTES`, `OUTSIDE_SIGN_IN`
+and `OUTSIDE_READS`, and mirror check 48 holds their client ids to the apps the stack registers and
+their functions to the ones that exist. The [app author's guide](sign-in-with-aber.md) says what an
+app is given and how to use it.
 
-**Revisit when** an app that is not Aber's is given more than a sign-in. What such an app may reach
-is then a grant an Administrator chooses for that app, designed once with the MCP clients' sign-in.
+### An outside app's token reads what its grant allows
+
+**An Administrator chooses what an outside app may read as the person who signed in** (`0381`),
+with **Change Grant** in its drawer on Access Control › Apps. The grant is Aber's record, kept per
+app by its `client_id` in `app_grants`: GoTrue v2.197.0 accepts no scope beyond its five OpenID
+ones, so a grant cannot travel in the token, and the token an app holds already answers to a changed
+grant at its next request.
+
+- **Reads alone, from a fixed menu.** `telemetry:read` (Read AAS: the assets, their readings, the
+  AAS, the platform alerts and the alerts fired, and what data is held, Cold Storage's catalogue
+  among it) and `audit_trail:read` (Read Audit Trail: the asset lane, the record of deleted assets,
+  and the names `display_names_for()` gives the person). They are permissions the
+  roles hold, so the grant compares with a role directly. An app's token is `aal1`, so a write
+  would be refused for the people a second factor covers in any case, and none is offered.
+- **The intersection, never more.** A read is served only where the app's grant names it and the
+  person's own role holds it (`app_token_reads()`). `has_authority()` answers that intersection,
+  so a policy that admits a permission admits the app exactly where both allow. `has_role()` stays
+  false for an app's token, so every row and act a role gates stays closed to it, and a function
+  that answers by a role answers an app less than its person. One is given an arm of its own:
+  `cold_storage_rows()` answers an app that reads telemetry for a person whose role reads the Cold
+  Storage page, or every app would be told nothing is on Cold Storage.
+- **Where, as well as what.** The gateway admits an outside app's `GET` and `HEAD` on
+  `/rest/v1/` and its `GET` on `/functions/v1/aas-api/`, and refuses every other method and
+  route as before. In the database, `auth_pre_request()` serves an app's token only on a `GET` or
+  `HEAD` of a route its reads open (`app_read_routes()`), in the `public` schema, so a relation a
+  policy leaves open to any signed-in account, such as the site's settings, is not read through an
+  app. History is read through the functions that bound a read, not the raw table. A served request
+  then meets every check after it: a removed person, an ended session, a revoked token.
+- **Realtime.** It never runs `auth_pre_request()`, so `0382` puts a restrictive policy on the five
+  published tables any signed-in account reads, asking `app_may_read('telemetry:read')`. A token
+  that names no app is answered as before.
+- **Only an Administrator changes a grant**, with a second factor while Settings requires one, never
+  for the stack's own four apps, and each change is an `APP_GRANT_CHANGED` row in the app's lane
+  with the grant before and after.
+
+**Revisit when** an app needs a write, or a read that is not a permission a role holds, or a
+published table carries something a person's role alone should read.
 
 ## An alert or an event that leaves the site
 
@@ -623,8 +660,8 @@ Three windows remain:
   refused. Grafana maps a role only at sign-in, so a role changed without a removal lasts until the
   next sign-in.
 - **Storage and Realtime, up to an hour.** Read-only, and only what any signed-in account reads.
-  An app's token reads the same over Realtime for as long as the app is allowed
-  ([below](#an-apps-token-still-receives-what-realtime-sends-any-signed-in-account)).
+  An app's token reads over Realtime only what its grant reads
+  ([above](#an-outside-apps-token-reads-what-its-grant-allows)).
 - **Studio when its check fails.** A 5xx from `studio-admission` admits on the token's claim, so a
   removed Administrator could reach Studio while the edge runtime or the API is down, until the
   door's cookie expires (3600 s).
@@ -635,23 +672,6 @@ the token's expiry, which was the bound on every surface before `0170`.
 
 **Revisit if** `jwtExpiry` is raised, which lengthens the Grafana, Storage and Realtime windows with
 it, or if a role change in Grafana ever has to be immediate.
-
-### An app's token still receives what Realtime sends any signed-in account
-
-An [app's token reaches only its own routes](#an-apps-token-reaches-only-its-own-routes), with one
-gap. A Realtime client sends its token inside the WebSocket's join message, where the gateway
-cannot read it, and Realtime does not run `auth_pre_request()`. So an allowed app's token still
-receives, over Realtime, the changes to published rows any signed-in account may read: `areas`,
-`cells`, `devices` and `gateways`, and the platform alerts that are not about a service identity.
-A row a role gates is refused, because `has_role()` and `has_authority()` answer false for the
-token: capture and playback jobs, and a service identity's alerts.
-
-**Accepted because** it is read-only, and only what any signed-in account reads. The four apps that
-can be allowed are Aber's own, and none of them opens Realtime. An Administrator sees every app a
-person allowed, and taking the approval back ends the app's sessions.
-
-**Revisit when** an app that is not Aber's is given a grant of its own, or a published table
-carries something a person's role alone should read.
 
 ### An ended session keeps Storage, Realtime and Grafana until its token expires
 

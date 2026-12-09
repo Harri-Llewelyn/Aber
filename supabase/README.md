@@ -2655,9 +2655,9 @@ did something outlive them. Counted on `0222` from the catalog of a database the
   `machine_principals.principal_id`, `person_profiles.user_id`, `principal_permissions.principal_id`,
   `user_roles.user_id`, `user_settings.user_id`.
 - **`NO ACTION`, so a deletion is refused while the trail names them (1):** `audit_trail.changed_by`.
-- **`SET NULL` (6):** `access_removals.removed_by`, `backup_jobs.requested_by`,
-  `backups.released_by`, `backups.requested_by`, `machine_principals.created_by`,
-  `person_profiles.updated_by`.
+- **`SET NULL` (7):** `access_removals.removed_by`, `app_grants.granted_by`,
+  `backup_jobs.requested_by`, `backups.released_by`, `backups.requested_by`,
+  `machine_principals.created_by`, `person_profiles.updated_by`.
 - **No foreign key (18):** `asset_exports.taken_by`, `capture_downloads.created_by`,
   `capture_jobs.requested_by`, `capture_uploads.created_by`, `captures.created_by`,
   `change_proposals.decided_by`, `change_proposals.proposed_by`, `device_nameplate.updated_by`,
@@ -3328,8 +3328,8 @@ an Administrator register, could then change anything the person who allowed it 
 sessions, scripts, machine identities, the i3X and MCP clients' tokens, and the publishable and
 secret keys. Each is served and answered as before. Realtime still delivers to an app's token the
 changes to rows any signed-in account reads, because the token is inside the join message, where
-the gateway cannot see it. That gap is accepted, in
-[`docs/security-model.md`](../docs/security-model.md#an-apps-token-still-receives-what-realtime-sends-any-signed-in-account).
+the gateway cannot see it. That gap was accepted until `0382` closed it, in
+[`docs/security-model.md`](../docs/security-model.md#an-outside-apps-token-reads-what-its-grant-allows).
 
 **Each body is declared where it is stated, as `0227` declared its form.** `0001` declares
 `has_role()` and `has_authority()` in place, and `0205`, whose body is the one the API runs,
@@ -4084,11 +4084,12 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `acknowledge_alert()` | `0231` | no | An Operator's write as much as a manager's: acknowledging an alert changes no platform state. |
 | `add_site_template()` | `0371` | yes | Adds a submodel template read from an AAS file, or a later release of one: Administrator only |
 | `app_approvals()` | `0217` | no | A read: who allows an app. |
+| `app_reads_for_consent()` | `0381` | no | A read: what an app will read as the person, on the consent page. |
 | `apply_automation_blueprint()` | `0376` | yes | Saves a blueprint and expands every automation made from it again (a preview too: the same call) |
 | `apply_automations()` | `0376` | yes | Applies a document of automations (a preview too: the same call) |
 | `apply_derived_metrics()` | `0297` | yes | Applies a document of derived metrics: adds the new and changes a description (a preview too: the same call) |
-| `apply_device_schemas()` | `0318` | yes | Applies a document of device schemas (a preview too: the same call; schema:manage) |
-| `approve_proposal()` | `0165` | yes | Applies a proposed change |
+| `apply_device_schemas()` | `0343` | yes | Applies a document of device schemas (a preview too: the same call; schema:manage) |
+| `approve_proposal()` | `0324` | yes | Applies a proposed change |
 | `audit_trail_backup_job_ids_matching()` | `0001` | no | A read: the Audit Trail's search. |
 | `audit_trail_user_ids_matching()` | `0203` | no | A read: the Audit Trail's search. |
 | `authorize_host_gateway_credential()` | `0196` | yes | Authorises a gateway's broker credential |
@@ -4100,19 +4101,19 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `clear_backup_offsite_destination()` | `0001` | yes | Removes it |
 | `clear_notification_webhook_url()` | `0373` | yes | Removes the webhook's address |
 | `cold_archive_backlog()` | `0001` | no | A read: the Cold Storage page. |
-| `cold_storage_rows()` | `0001` | no | A read: the Cold Storage page. |
+| `cold_storage_rows()` | `0381` | no | A read: the Cold Storage page. |
 | `create_machine_principal()` | `0001` | yes | Creates a machine identity |
 | `delete_automation()` | `0256` | yes | Deletes an automation |
 | `delete_automation_blueprint()` | `0376` | yes | Deletes a blueprint no automation is made from |
 | `describe_machine_principal()` | `0001` | yes | Renames a machine identity |
 | `detach_automation_blueprint()` | `0376` | yes | Detaches an automation from its blueprint, keeping its rows |
 | `discard_schema_draft()` | `0165` | yes | Discards a schema draft (schema:manage) |
-| `display_names_for()` | `0290` | no | A read: the names the dashboard shows. |
+| `display_names_for()` | `0361` | no | A read: the names the dashboard shows. |
 | `end_alert_suppression_window()` | `0240` | yes | Ends or cancels a suppression window |
 | `end_my_other_sessions()` | `0211` | no | A person's own sessions, in any role. |
 | `end_my_session()` | `0211` | no | A person's own session, in any role. |
 | `expand_automation_blueprints()` | `0376` | no | A read: an automation made from a blueprint, expanded for Try Against History; it writes nothing. |
-| `export_telemetry()` | `0279` | yes | Exports readings from History, which is data leaving the site |
+| `export_telemetry()` | `0349` | yes | Exports readings from History, which is data leaving the site |
 | `foreign_credential_is_set()` | `0178` | no | A read: whether a credential is set, never what it is. |
 | `fork_schema()` | `0318` | yes | Versions a schema (schema:manage) |
 | `gateway_is_playback_delivery_target()` | `0183` | no | A read the playback dialog makes. |
@@ -4126,6 +4127,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `issue_gateway_enrollment_token()` | `0312` | yes | Mints a gateway enrolment token |
 | `issue_notification_signing_key()` | `0248` | yes | Issues or rotates the webhook's signing key |
 | `keep_gateway_credential()` | `0196` | yes | Keeps a gateway's password |
+| `list_app_grants()` | `0381` | no | A read: what each app may read, on the Apps tab. |
 | `list_app_people()` | `0366` | no | A read: the Apps table's People column. |
 | `list_apps()` | `0217` | no | A read: the Apps tab. |
 | `list_machine_principals()` | `0001` | no | A read: Machine identities. |
@@ -4153,16 +4155,17 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `reinstate_service_principal()` | `0001` | yes | Reinstates a machine identity |
 | `reject_proposal()` | `0165` | yes | Decides a proposal |
 | `release_backup()` | `0001` | yes | Releases a kept backup |
-| `relocate_devices()` | `0165` | yes | Moves devices between cells |
+| `relocate_devices()` | `0293` | yes | Moves devices between cells |
 | `remove_app()` | `0217` | yes | Removes an app |
 | `remove_event_subscription()` | `0373` | yes | Stops sending a receiver the platform's events |
 | `remove_site_template()` | `0371` | yes | Removes a submodel template the site added, its elements and its earlier releases |
-| `remove_site_vocabulary()` | `0306` | yes | Removes an imported vocabulary and its concepts |
+| `remove_site_vocabulary()` | `0357` | yes | Removes an imported vocabulary and its concepts |
 | `request_backup()` | `0001` | yes | Takes a backup |
 | `revoke_service_principal()` | `0001` | yes | Revokes a machine identity |
 | `revoke_service_token()` | `0001` | yes | Revokes a service token |
 | `save_event_subscription()` | `0373` | yes | Adds or changes where the platform's events are sent |
 | `schedule_alert_suppression_window()` | `0240` | yes | Schedules a suppression window, which keeps a machine's alerts quiet |
+| `set_app_grant()` | `0381` | yes | Changes what an outside app may read |
 | `set_automation_enabled()` | `0256` | yes | Turns an automation on or off |
 | `set_backup_offsite_destination()` | `0001` | yes | Sets the off-site backup destination |
 | `set_device_schemas()` | `0168` | yes | Changes a device's schemas |
@@ -4170,7 +4173,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `set_foreign_credential()` | `0178` | yes | Writes a credential to Vault: the archive, the backups, and each later one |
 | `set_notification_webhook_url()` | `0248` | yes | Sets where the platform's alerts are sent |
 | `set_own_picture()` | `0213` | no | A person's own picture, in any role. |
-| `set_site_vocabulary_sharing()` | `0306` | yes | Confirms, or withdraws, that an imported vocabulary's definitions may be shared |
+| `set_site_vocabulary_sharing()` | `0357` | yes | Confirms, or withdraws, that an imported vocabulary's definitions may be shared |
 | `show_gateway_credential()` | `0164` | no | Shows a stored gateway credential again: a read, which the switch never refuses. |
 | `withdraw_alert_acknowledgement()` | `0231` | no | The other half of acknowledging an alert, which an Operator may do too. |
 
@@ -4582,8 +4585,9 @@ gateway's `rbac` filter admits a token whose `client_id` is one of `stack_app_id
 `PUT /user`, `/factors…`, `/user/oauth/grants`, `/reauthenticate`, the consent calls under
 `/oauth/authorizations/` and `/admin/…`.
 
-- **Matching is on the path as sent.** The API listener does not normalise, so a trailing slash, a
-  doubled slash or another case is a 403 and never a pass.
+- **Matching is on the path with its dot segments resolved** (`normalize_path`), and nothing more:
+  the API listener merges no slashes and folds no case, so a trailing slash, a doubled slash or
+  another case is a 403 and never a pass.
 - **The logout is the local scope alone,** because GoTrue's default (`global`) deletes every session
   of the person, the dashboard's among them. Matching it takes the `:path` header, query included, so
   `?scope=local` must be the whole query.
@@ -4596,8 +4600,9 @@ gateway's `rbac` filter admits a token whose `client_id` is one of `stack_app_id
 
 **An outside app's token reaches no data API** (`0235`, unchanged). The gateway answers 403 on
 PostgREST, Storage and every function, `auth_pre_request()` refuses it in the database, and
-`has_role()` and `has_authority()` answer false. Realtime's join message is the accepted gap in
-[`docs/security-model.md`](../docs/security-model.md#an-apps-token-still-receives-what-realtime-sends-any-signed-in-account).
+`has_role()` and `has_authority()` answer false. Realtime's join message was the accepted gap until
+`0381` gave an outside app a grant and `0382` closed it
+([`docs/security-model.md`](../docs/security-model.md#an-outside-apps-token-reads-what-its-grant-allows)).
 
 **GoTrue's issuer is the site's public auth address.** The chart sets `GOTRUE_JWT_ISSUER` to
 `<API address>/auth/v1` (`aber.supabaseUrl`, which `API_EXTERNAL_URL` uses). GoTrue builds the
