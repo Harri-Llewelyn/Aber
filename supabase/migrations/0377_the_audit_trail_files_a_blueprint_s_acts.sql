@@ -12,8 +12,8 @@
 --   automation_blueprints there too, and carries 0353's other arms unchanged
 -- Redefines public.audit_event_class: 0353 classes a template's two acts. 0377 classes a blueprint's
 --   three (created, configuration, lifecycle) after an automation's, and carries 0353's rules unchanged
--- Redefines public.audit_trail_action_kinds: 0365 lists PICTURE_REMOVED. 0377 lists a blueprint's three
---   acts after an automation's, and carries 0365's rows unchanged
+-- Redefines public.audit_trail_action_kinds: 0373 lists a subscription's three acts. 0377 lists a
+--   blueprint's three after an automation's, and carries 0373's rows unchanged
 
 -- -------------------------------------------------------------------------------------------------
 -- 1. The lane, the class and the map of kinds
@@ -267,6 +267,10 @@ RETURNS TABLE (action text, entity_type text, classes text[])
       ('AUTOMATION_BLUEPRINT_DELETED', ARRAY['automation_blueprints'], ARRAY['lifecycle']),
       -- The webhook's signing key, issued or rotated, in the webhook's lane.
       ('SIGNING_KEY_ISSUED', ARRAY['notification_channels'], ARRAY['configuration']),
+      -- A subscription's acts, each in its own lane among the channels (0373): added, changed, removed.
+      ('EVENT_SUBSCRIPTION_ADDED', ARRAY['notification_channels'], ARRAY['configuration']),
+      ('EVENT_SUBSCRIPTION_CHANGED', ARRAY['notification_channels'], ARRAY['configuration']),
+      ('EVENT_SUBSCRIPTION_REMOVED', ARRAY['notification_channels'], ARRAY['configuration']),
       -- A site's imported vocabulary, in its own lane (0306): imported, removed, and shared or not.
       ('SITE_VOCABULARY_IMPORTED', ARRAY['site_vocabularies'], ARRAY['created']),
       ('SITE_VOCABULARY_REMOVED', ARRAY['site_vocabularies'], ARRAY['lifecycle']),

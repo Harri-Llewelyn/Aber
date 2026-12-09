@@ -2,13 +2,15 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { api } from '../../api'
 import { useUrlState } from '../../hooks/useUrlState'
 import { deliveryLogUrl, notificationsUrl } from '../../routes'
-import { ActionButton } from '../common/ActionButton'
 import { Callout } from '../common/Callout'
-import { IconAlertTriangle, IconClipboardList, IconGlobe, IconLock, IconMail, IconZap } from '../common/Icons'
+import { IconAlertTriangle, IconBell, IconClipboardList, IconGlobe, IconLock, IconMail, IconPlus, IconZap } from '../common/Icons'
+import { SplitButton } from '../common/SplitButton'
 import { Tooltip } from '../common/Tooltip'
 import { DeliveryLogModal } from '../modals/DeliveryLogModal'
 import { EmailModal } from '../modals/EmailModal'
 import { SigningKeyModal } from '../modals/SigningKeyModal'
+import { SubscriptionModal } from '../modals/SubscriptionModal'
+import { SubscriptionsModal } from '../modals/SubscriptionsModal'
 import { WebhookModal } from '../modals/WebhookModal'
 import { formatDateTime } from '../../utils/format'
 import { ALLOWED_HOSTS_KEY, DELIVERY_LOG_LIMIT, EMAIL_ROLES_KEY, roleLabel } from '../../utils/notifications'
@@ -18,82 +20,126 @@ const TEST_POLL_MS = 1000
 const TEST_WAIT_MS = 30_000
 
 /**
- * The webhook's toolbar button. Unset or incomplete is a warning, as the Backups destination's is:
- * nothing is sent until it has an address and a signing key. Set, it is filled and its tooltip says
- * where the hosts stand.
+ * The webhook and its test, as one control (SplitButton): the filled half sets it up or changes it,
+ * and its menu holds Send a Test, held with its reason until the webhook has an address and a key.
+ * Unset or incomplete is a warning, as the Backups destination's is: nothing is sent until it has
+ * an address and a signing key. Set, its tooltip says where the hosts stand.
  */
-function WebhookButton({ webhook, onEdit }) {
-  const descriptionId = useId()
+function WebhookButton({ webhook, onEdit, test }) {
   const ready = webhook.urlSet && webhook.signingKeyIssuedAt
+  const items = [{ key: 'test', label: 'Send a Test', icon: <IconZap size={14} />, ...test }]
   if (ready) {
     return (
-      <Tooltip text={`Posts to an address on ${webhook.allowedHosts.length ? webhook.allowedHosts.join(', ') : 'no allowed host yet'}`}>
-        <button className="btn btn-primary btn-sm" onClick={onEdit}><IconGlobe size={14} /> Change Webhook</button>
-      </Tooltip>
+      <SplitButton
+        label="Webhook"
+        menuLabel="More webhook actions"
+        onClick={onEdit}
+        tip={`Posts to an address on ${webhook.allowedHosts.length ? webhook.allowedHosts.join(', ') : 'no allowed host yet'}`}
+        items={items}
+      >
+        <IconGlobe size={14} /> Change Webhook
+      </SplitButton>
     )
   }
-  const message = webhook.urlSet
-    ? 'Nothing is sent until a signing key is issued.'
-    : 'Nothing is sent: the webhook has no address.'
   return (
-    <>
-      <Tooltip text={message} describe={false}>
-        <button className="btn btn-warning btn-sm" onClick={onEdit} aria-describedby={descriptionId}>
-          <IconAlertTriangle size={14} /> {webhook.urlSet ? 'Change Webhook' : 'Set Up the Webhook'}
-        </button>
-      </Tooltip>
-      <span id={descriptionId} className="sr-only">{message}</span>
-    </>
+    <SplitButton
+      label="Webhook"
+      menuLabel="More webhook actions"
+      onClick={onEdit}
+      tone="warning"
+      description={webhook.urlSet ? 'Nothing is sent until a signing key is issued.' : 'Nothing is sent: the webhook has no address.'}
+      items={items}
+    >
+      <IconAlertTriangle size={14} /> {webhook.urlSet ? 'Change Webhook' : 'Set Up the Webhook'}
+    </SplitButton>
   )
 }
 
 /**
- * The email's toolbar button, as the webhook's: nothing told, or no relay to send through, is a
- * warning that nothing is sent; set, it is filled and its tooltip says who is told.
+ * Email and its test, as the webhook's are: nothing told, or no relay to send through, is a warning
+ * that nothing is sent; set, its tooltip says who is told. Its menu holds Email a Test, held with
+ * the relay's reason while the site cannot send.
  */
-function EmailButton({ email, onEdit }) {
-  const descriptionId = useId()
+function EmailButton({ email, onEdit, test }) {
   const told = email.roles.length > 0
   const unavailable = email.relay !== null && !email.relay.available
+  const items = [{ key: 'test', label: 'Email a Test', icon: <IconMail size={14} />, ...test }]
   if (told && !unavailable) {
     return (
-      <Tooltip text={`Emails the ${email.roles.map(roleLabel).join(', ')} role${email.roles.length === 1 ? '' : 's'}`}>
-        <button className="btn btn-primary btn-sm" onClick={onEdit}><IconMail size={14} /> Change Email</button>
-      </Tooltip>
+      <SplitButton
+        label="Email"
+        menuLabel="More email actions"
+        onClick={onEdit}
+        tip={`Emails the ${email.roles.map(roleLabel).join(', ')} role${email.roles.length === 1 ? '' : 's'}`}
+        items={items}
+      >
+        <IconMail size={14} /> Change Email
+      </SplitButton>
     )
   }
-  const message = unavailable ? 'Nothing is sent: this site has no mail relay yet.' : 'Nothing is emailed: no role is told.'
   return (
-    <>
-      <Tooltip text={message} describe={false}>
-        <button className="btn btn-warning btn-sm" onClick={onEdit} aria-describedby={descriptionId}>
-          <IconAlertTriangle size={14} /> {told ? 'Change Email' : 'Set Up Email'}
-        </button>
-      </Tooltip>
-      <span id={descriptionId} className="sr-only">{message}</span>
-    </>
+    <SplitButton
+      label="Email"
+      menuLabel="More email actions"
+      onClick={onEdit}
+      tone="warning"
+      description={unavailable ? 'Nothing is sent: this site has no mail relay yet.' : 'Nothing is emailed: no role is told.'}
+      items={items}
+    >
+      <IconAlertTriangle size={14} /> {told ? 'Change Email' : 'Set Up Email'}
+    </SplitButton>
   )
 }
 
 /**
- * Who is emailed, and whether this site can send at all, in words, for every role: the roles are not
- * a secret, and a person told by email should be able to see why. The lowest severity is the row
- * of the table below.
+ * Whether this site can send email at all, in words, for every role, between the toolbar and the
+ * table: the relay is the functions pod's, so the page says so rather than leave a person waiting
+ * for an email that cannot come. Nothing while it can.
  */
-function EmailStatus({ email }) {
-  const told = email.roles.length > 0
-  const unavailable = email.relay !== null && !email.relay.available
+function RelayWarning({ email }) {
+  if (email.relay === null || email.relay.available) return null
   return (
-    <section className="notification-email" aria-label="Email" data-testid="email-status">
-      {unavailable && (
-        <Callout tone="warning">Email cannot be sent yet. {email.relay.reason}</Callout>
-      )}
-      <p className="notification-log-lead">
-        {told
-          ? `Alerts are emailed to people with the ${email.roles.map(roleLabel).join(', ')} role${email.roles.length === 1 ? '' : 's'} who have an email address on their account.`
-          : 'Nobody is emailed about alerts yet. An Administrator chooses the roles.'}
-      </p>
-    </section>
+    <div className="card-body">
+      <Callout tone="warning">Email cannot be sent yet. {email.relay.reason}</Callout>
+    </div>
+  )
+}
+
+/**
+ * Where the platform's events go, counted, which opens the Subscriptions dialog: every role's while
+ * there are any. An Administrator's holds Add Subscription in its menu, and is a warning while no
+ * signing key is issued, since no event is sent until one is; with none, theirs is Add Subscription
+ * alone, and another role has no button.
+ */
+function SubscriptionsButton({ count, admin, unsigned, onOpen, onAdd }) {
+  const addTip = 'Send the platform’s events to another system, such as an ERP'
+  if (count === 0) {
+    return admin ? (
+      <Tooltip text={addTip}>
+        <button className="btn btn-primary btn-sm" onClick={onAdd}><IconPlus size={14} /> Add Subscription</button>
+      </Tooltip>
+    ) : null
+  }
+  const words = <><IconBell size={14} /> Subscriptions ({count})</>
+  if (!admin) {
+    return (
+      <Tooltip text="The systems the platform’s events are sent to">
+        <button className="btn btn-primary btn-sm" onClick={onOpen}>{words}</button>
+      </Tooltip>
+    )
+  }
+  return (
+    <SplitButton
+      label="Subscriptions"
+      menuLabel="More subscription actions"
+      onClick={onOpen}
+      tip={unsigned ? null : 'The systems the platform’s events are sent to'}
+      tone={unsigned ? 'warning' : 'primary'}
+      description={unsigned ? 'No event is sent until a signing key is issued.' : null}
+      items={[{ key: 'add', label: 'Add Subscription', icon: <IconPlus size={14} />, tip: addTip, onSelect: onAdd }]}
+    >
+      {unsigned ? <IconAlertTriangle size={14} /> : <IconBell size={14} />} Subscriptions ({count})
+    </SplitButton>
   )
 }
 
@@ -124,11 +170,12 @@ function DeliveryLogButton({ failed, onOpen }) {
 }
 
 /**
- * The Notifications category: the toolbar for the webhook, its signing key and a test, and for
- * email, who it tells and a test; who is emailed and whether the site can send, in words, for every
- * role; and the category's settings table (`children`), as every category has one. The toolbar is
- * an Administrator's, as every change on Settings is, but for Delivery Log, which every role reads.
- * The log is a dialog with an address (`?log=1`, with `&delivery=<id>` at a message's row).
+ * The Notifications category: the toolbar, a warning when the site cannot send email, and the
+ * category's settings table (`children`), as every category has one. The toolbar holds the signing
+ * key, the webhook and email each with its test, where the platform's events go, and the delivery
+ * log. It is an Administrator's, as every change on Settings is, but for Subscriptions and Delivery
+ * Log, which every role reads, each a dialog: the page shows one table. The log has an address
+ * (`?log=1`, with `&delivery=<id>` at a message's row).
  */
 export function NotificationsPanel({ children, showToast, readOnly = false }) {
   const [webhook, setWebhook] = useState(null)
@@ -142,6 +189,11 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
   const [editing, setEditing] = useState(false)
   const [issuing, setIssuing] = useState(false)
   const [testing, setTesting] = useState(false)
+  const [subscriptions, setSubscriptions] = useState(null)
+  const [subscriptionsError, setSubscriptionsError] = useState(null)
+  const [subscriptionsOpen, setSubscriptionsOpen] = useState(false)
+  // null, 'new', or the subscription being changed.
+  const [subscribing, setSubscribing] = useState(null)
   const [logOpen, setLogOpen] = useUrlState('log', false)
   const [foundDelivery, setFoundDelivery] = useUrlState('delivery', '')
   // Set again on every mount, so a remount (React's strict mode makes one) reads as alive.
@@ -178,9 +230,18 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
     }
   }, [])
 
+  const loadSubscriptions = useCallback(async () => {
+    try {
+      const data = await api.eventSubscriptions()
+      if (alive.current) { setSubscriptions(data); setSubscriptionsError(null) }
+    } catch (err) {
+      if (alive.current) setSubscriptionsError(err.message)
+    }
+  }, [])
+
   // The log is read on opening, for the button's count, and after each test; the dialog reads it
   // every 30 seconds while open.
-  useEffect(() => { loadWebhook(); loadEmail(); loadLog() }, [loadWebhook, loadEmail, loadLog])
+  useEffect(() => { loadWebhook(); loadEmail(); loadSubscriptions(); loadLog() }, [loadWebhook, loadEmail, loadSubscriptions, loadLog])
   // Failed, as deliveryOutcome() words it.
   const failed = rows.filter(row => row.state === 'dead').length
   const closeLog = () => { setLogOpen(false); setFoundDelivery('') }
@@ -232,6 +293,26 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
   const sendTest = () => runTest('webhook', api.sendTestNotification, setTesting)
   const sendTestEmail = () => runTest('email', api.sendTestEmailNotification, setEmailTesting)
 
+  // The dialog's save and remove, here so the toast follows the write. A host allowed in the dialog
+  // is saved first, as the webhook's dialog saves its hosts before its address.
+  const saveSubscription = async ({ id, name, eventTypes, url, allowHost }) => {
+    if (allowHost) await api.patchSetting(ALLOWED_HOSTS_KEY, [...(webhook?.allowedHosts || []), allowHost])
+    await api.saveEventSubscription({ id, name, eventTypes, url })
+    setSubscribing(null)
+    showToast(id ? `Subscription ${name} saved.` : `Subscription ${name} added. Its events are posted to it from now on.`,
+      'success', { to: notificationsUrl() })
+    await Promise.all([loadSubscriptions(), allowHost && loadWebhook()])
+  }
+
+  const removeSubscription = async () => {
+    const { id, name } = subscribing
+    const dropped = await api.removeEventSubscription(id)
+    setSubscribing(null)
+    showToast(dropped ? `Subscription ${name} removed. ${dropped} waiting event${dropped === 1 ? ' was' : 's were'} dropped.` : `Subscription ${name} removed.`,
+      'success', { to: notificationsUrl() })
+    await Promise.all([loadSubscriptions(), loadLog()])
+  }
+
   const onEmailSaved = async (roles) => {
     setEditingEmail(false)
     showToast(roles.length
@@ -241,22 +322,23 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
   }
 
   const emailUnavailable = email?.relay != null && !email.relay.available
-  const ready = webhook?.urlSet && webhook?.signingKeyIssuedAt
   const testBlocked = !webhook?.urlSet ? 'Set the webhook’s address first'
     : !webhook?.signingKeyIssuedAt ? 'Issue a signing key first: every message is signed' : null
+  const admin = !readOnly && !!webhook?.visible
 
   return (
     <>
       {/* The page's actions, under the tab bar, as a toolbar's are: an Administrator's, but for
-          Delivery Log, which every role reads, so it sits outside that check. */}
+          Subscriptions and Delivery Log, which every role reads, so they sit outside that check. */}
       <div className="filter-bar">
         {(readOnly || (webhook && !webhook.visible)) && (
           <span className="setting-fixed notification-admin-note">
-            Only an Administrator sees and changes the webhook and who is emailed. Every role reads the delivery log.
+            Only an Administrator sees and changes the webhook and who is emailed, and changes where events go. Every role reads the delivery log.
           </span>
         )}
         <div className="filter-bar-actions">
-          {!readOnly && webhook?.visible && (<>
+          {admin && (<>
+            {/* Its own button, not in the webhook's menu: the key signs every subscription's events too. */}
             <Tooltip text={webhook.signingKeyIssuedAt
               ? `Issued ${formatDateTime(webhook.signingKeyIssuedAt)}. Rotating stops the old key at once.`
               : 'Generate the key each message is signed with. It is shown once.'}>
@@ -264,42 +346,51 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
                 <IconLock size={14} /> {webhook.signingKeyIssuedAt ? 'Rotate Signing Key' : 'Issue Signing Key'}
               </button>
             </Tooltip>
-            <ActionButton
-              className="btn btn-primary btn-sm"
-              onClick={sendTest}
-              disabled={!ready}
-              title={testBlocked || 'Post an aber.test message and show how it went'}
-              pending={testing}
-              pendingLabel="Sending…"
-            >
-              <IconZap size={14} /> Send a Test
-            </ActionButton>
-            <WebhookButton webhook={webhook} onEdit={() => setEditing(true)} />
-            {email && <EmailButton email={email} onEdit={() => setEditingEmail(true)} />}
+            <WebhookButton
+              webhook={webhook}
+              onEdit={() => setEditing(true)}
+              test={{
+                tip: 'Post an aber.test message and show how it went',
+                disabledReason: testBlocked,
+                onSelect: sendTest,
+                pending: testing,
+                pendingLabel: 'Sending…',
+              }}
+            />
             {email && (
-              <ActionButton
-                className="btn btn-primary btn-sm"
-                onClick={sendTestEmail}
-                disabled={emailUnavailable}
-                title={emailUnavailable ? email.relay.reason : 'Email a test to your own address and show how it went'}
-                pending={emailTesting}
-                pendingLabel="Sending…"
-              >
-                <IconMail size={14} /> Email a Test
-              </ActionButton>
+              <EmailButton
+                email={email}
+                onEdit={() => setEditingEmail(true)}
+                test={{
+                  tip: 'Email a test to your own address and show how it went',
+                  disabledReason: emailUnavailable ? email.relay.reason : null,
+                  onSelect: sendTestEmail,
+                  pending: emailTesting,
+                  pendingLabel: 'Sending…',
+                }}
+              />
             )}
           </>)}
+          {subscriptions && (
+            <SubscriptionsButton
+              count={subscriptions.length}
+              admin={admin}
+              unsigned={admin && !webhook.signingKeyIssuedAt}
+              onOpen={() => setSubscriptionsOpen(true)}
+              onAdd={() => setSubscribing('new')}
+            />
+          )}
           <DeliveryLogButton failed={failed} onOpen={() => setLogOpen(true)} />
         </div>
       </div>
 
-      {(webhookError || emailError) && (
+      {(webhookError || emailError || subscriptionsError) && (
         <div className="card-body">
-          <Callout tone="danger">{webhookError || emailError}</Callout>
+          <Callout tone="danger">{webhookError || emailError || subscriptionsError}</Callout>
         </div>
       )}
 
-      {email && <EmailStatus email={email} />}
+      {email && <RelayWarning email={email} />}
 
       <div className="table-wrap settings-wrap">{children}</div>
 
@@ -320,6 +411,24 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
           saveRoles={roles => api.patchSetting(EMAIL_ROLES_KEY, roles)}
           onSaved={onEmailSaved}
           onClose={() => setEditingEmail(false)}
+        />
+      )}
+      {subscriptionsOpen && subscriptions && (
+        <SubscriptionsModal
+          subscriptions={subscriptions}
+          unsigned={admin && !webhook.signingKeyIssuedAt}
+          onOpen={admin ? setSubscribing : null}
+          onClose={() => setSubscriptionsOpen(false)}
+        />
+      )}
+      {subscribing && webhook && (
+        <SubscriptionModal
+          subscription={subscribing === 'new' ? null : subscribing}
+          allowedHosts={webhook.allowedHosts}
+          signingKeyIssued={!!webhook.signingKeyIssuedAt}
+          save={saveSubscription}
+          remove={removeSubscription}
+          onClose={() => setSubscribing(null)}
         />
       )}
       {logOpen && (

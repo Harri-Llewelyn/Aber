@@ -1,9 +1,9 @@
 /**
- * Settings › Notifications: the webhook's toolbar, its signing key shown once, a test that shows
- * how it went, and the delivery log's dialog, by role; and email, who it tells, whether the site can
- * send and a test of its own. Every role reads the log, the routes and who is emailed; only an
- * Administrator sees and changes the webhook and the roles told, as the database decides (0247,
- * 0248, 0262, 0263).
+ * Settings › Notifications: the webhook's toolbar, its signing key shown once, a test in its menu
+ * that shows how it went, and the delivery log's dialog, by role; and email, who it tells, whether
+ * the site can send and a test of its own. Every role reads the log, the routes and whether the site
+ * can send email; only an Administrator sees and changes the webhook and the roles told, as the
+ * database decides (0247, 0248, 0262, 0263).
  */
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -30,6 +30,7 @@ vi.mock('../api', async () => {
       clearNotificationWebhookUrl: vi.fn(),
       issueNotificationSigningKey: vi.fn(),
       sendTestNotification: vi.fn(),
+      eventSubscriptions: vi.fn(),
     },
   }
 })
@@ -84,6 +85,14 @@ const show = async ({ readOnly = false } = {}) => {
 }
 
 const toolbar = () => document.querySelector('.filter-bar')
+/** The toolbar's controls by name: a button's words, or a chevron's label. */
+const controls = () => within(toolbar()).getAllByRole('button').map(b => b.getAttribute('aria-label') || b.textContent.trim())
+
+/** Opens a toolbar control's menu by its chevron (`menuLabel`), and returns its item named `name`. */
+const menuItem = (menuLabel, name) => {
+  fireEvent.click(within(toolbar()).getByRole('button', { name: menuLabel }))
+  return within(screen.getByRole('menu', { name: menuLabel })).getByRole('menuitem', { name })
+}
 
 /** Opens the delivery log's dialog from the toolbar, and returns its table once the rows are in. */
 const openLog = async () => {
@@ -100,6 +109,7 @@ beforeEach(() => {
   api.notificationWebhook.mockResolvedValue(SET_UP)
   api.notificationDeliveries.mockResolvedValue(LOG)
   api.notificationEmail.mockResolvedValue(EMAIL_OFF)
+  api.eventSubscriptions.mockResolvedValue([])
 })
 
 describe('the category', () => {
@@ -151,12 +161,18 @@ describe('for an Administrator', () => {
     api.notificationWebhook.mockResolvedValue(NOTHING)
     await show()
     const setUp = within(toolbar()).getByRole('button', { name: /Set Up the Webhook/ })
-    expect(setUp).toHaveClass('btn-warning')
+    expect(setUp.closest('.split-button')).toHaveClass('split-button-warning')
     expect(setUp).toHaveAccessibleDescription('Nothing is sent: the webhook has no address.')
-    expect(within(toolbar()).getByRole('button', { name: /Send a Test/ })).toHaveAttribute('aria-disabled', 'true')
-    // Greyed out as every refused action is, not only inert.
-    expect(within(toolbar()).getByRole('button', { name: /Send a Test/ })).toHaveClass('btn-disabled')
+    // In the webhook's menu, listed and held, with the reason it cannot go yet.
+    const test = menuItem('More webhook actions', /Send a Test/)
+    expect(test).toHaveAttribute('aria-disabled', 'true')
+    expect(test).toHaveAccessibleDescription('Set the webhook’s address first')
+    fireEvent.click(test)
+    expect(api.sendTestNotification).not.toHaveBeenCalled()
+    // Its own button, not in the webhook's menu: the key signs every subscription's events too.
     expect(within(toolbar()).getByRole('button', { name: /Issue Signing Key/ })).toBeEnabled()
+    expect(controls()).toEqual(['Issue Signing Key', 'Set Up the Webhook', 'More webhook actions', 'Set Up Email',
+      'More email actions', 'Add Subscription', 'Delivery Log (1)'])
   })
 
   it('shows the signing key once, then never again', async () => {
@@ -193,7 +209,8 @@ describe('for an Administrator', () => {
       ? [{ id, event: 'test', state: 'sent', attempts: 1, response_status: 204, last_error: null, created_at: '2026-11-05T09:10:00Z' }]
       : LOG))
     await show()
-    await act(async () => { fireEvent.click(within(toolbar()).getByRole('button', { name: /Send a Test/ })) })
+    const test = menuItem('More webhook actions', /Send a Test/)
+    await act(async () => { fireEvent.click(test) })
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Test sent: the receiver answered 204.', 'success',
       { to: '/settings/notifications?log=1&delivery=t-1' }), { timeout: 4000 })
     expect(api.notificationDeliveries).toHaveBeenCalledWith({ id: 't-1', limit: 1 })
@@ -206,7 +223,8 @@ describe('for an Administrator', () => {
         last_error: 'The receiver answered 302, a redirect, which is not followed.', created_at: '2026-11-05T09:10:00Z' }]
       : LOG))
     await show()
-    await act(async () => { fireEvent.click(within(toolbar()).getByRole('button', { name: /Send a Test/ })) })
+    const test = menuItem('More webhook actions', /Send a Test/)
+    await act(async () => { fireEvent.click(test) })
     await waitFor(() => expect(showToast).toHaveBeenCalledWith(
       'Test failed: The receiver answered 302, a redirect, which is not followed.', 'error', { to: '/settings/notifications?log=1&delivery=t-2' }),
     { timeout: 4000 })
@@ -252,7 +270,7 @@ describe('the delivery log', () => {
     await show()
     const table = await openLog()
     expect(within(table).getAllByRole('columnheader').map(h => h.textContent))
-      .toEqual(['Time', 'Event', 'Channel', 'Alert', 'Outcome', 'Attempts', 'Last error'])
+      .toEqual(['Time', 'Event', 'Channel', 'About', 'Outcome', 'Attempts', 'Last error'])
     const rows = within(table).getAllByRole('row').slice(1)
     expect(rows.map(r => within(r).getAllByRole('cell')[1].textContent)).toEqual(['Firing', 'Reminder', 'Test', 'Firing'])
     expect(rows.map(r => within(r).getAllByRole('cell')[2].textContent)).toEqual(['Webhook', 'Webhook', 'Webhook', 'Email'])
@@ -271,39 +289,44 @@ describe('the delivery log', () => {
 })
 
 describe('email', () => {
-  it('says to every role who is emailed, and nobody until a role is named', async () => {
-    api.notificationWebhook.mockResolvedValue(HIDDEN)
-    await show({ readOnly: true })
-    expect(await screen.findByTestId('email-status')).toHaveTextContent('Nobody is emailed about alerts yet. An Administrator chooses the roles.')
-    await waitFor(() => expect(within(toolbar()).getAllByRole('button').map(b => b.textContent.trim())).toEqual(['Delivery Log (1)']))
-  })
-
-  it('names the roles told, for a role that cannot change them', async () => {
+  it('tells another role nothing about who is emailed, and nothing at all while the site can send', async () => {
     api.notificationWebhook.mockResolvedValue(HIDDEN)
     api.notificationEmail.mockResolvedValue(EMAIL_ON)
     await show({ readOnly: true })
-    expect(await screen.findByTestId('email-status')).toHaveTextContent(
-      'Alerts are emailed to people with the Administrator, Shopfloor Manager roles who have an email address on their account.')
+    await waitFor(() => expect(controls()).toEqual(['Delivery Log (1)']))
+    expect(api.notificationEmail).toHaveBeenCalled()
+    expect(screen.queryByText(/Alerts are emailed|Nobody is emailed/)).toBeNull()
+    expect(screen.queryByText(/cannot be sent/)).toBeNull()
+    expect(toolbar()).toHaveTextContent('Only an Administrator sees and changes the webhook and who is emailed, and changes where events go. Every role reads the delivery log.')
   })
 
-  it('says in words that the site has no relay, to every role, and holds the test back', async () => {
+  it('says in words that the site has no relay, to every role', async () => {
+    api.notificationWebhook.mockResolvedValue(HIDDEN)
+    api.notificationEmail.mockResolvedValue(NO_RELAY)
+    await show({ readOnly: true })
+    expect(await screen.findByText(/Email cannot be sent yet\. No mail relay is set up/)).toBeInTheDocument()
+  })
+
+  it('holds the test back without a relay, with the relay’s reason, and marks email as a warning', async () => {
     api.notificationEmail.mockResolvedValue(NO_RELAY)
     await show()
-    const status = await screen.findByTestId('email-status')
-    expect(status).toHaveTextContent('Email cannot be sent yet. No mail relay is set up')
-    expect(within(toolbar()).getByRole('button', { name: /Email a Test/ })).toHaveAttribute('aria-disabled', 'true')
-    expect(within(toolbar()).getByRole('button', { name: /Email a Test/ })).toHaveClass('btn-disabled')
+    expect(await screen.findByText(/Email cannot be sent yet\. No mail relay is set up/)).toBeInTheDocument()
     const change = within(toolbar()).getByRole('button', { name: /Change Email/ })
-    expect(change).toHaveClass('btn-warning')
+    expect(change.closest('.split-button')).toHaveClass('split-button-warning')
     expect(change).toHaveAccessibleDescription('Nothing is sent: this site has no mail relay yet.')
+    const test = menuItem('More email actions', /Email a Test/)
+    expect(test).toHaveAttribute('aria-disabled', 'true')
+    expect(test).toHaveAccessibleDescription(NO_RELAY.relay.reason)
+    fireEvent.click(test)
+    expect(api.sendTestEmailNotification).not.toHaveBeenCalled()
   })
 
   it('marks email with no role told as a warning, and sets it up from the toolbar', async () => {
     await show()
     const setUp = await within(toolbar()).findByRole('button', { name: /Set Up Email/ })
-    expect(setUp).toHaveClass('btn-warning')
+    expect(setUp.closest('.split-button')).toHaveClass('split-button-warning')
     expect(setUp).toHaveAccessibleDescription('Nothing is emailed: no role is told.')
-    expect(within(toolbar()).getByRole('button', { name: /Email a Test/ })).toBeEnabled()
+    expect(menuItem('More email actions', /Email a Test/)).not.toHaveAttribute('aria-disabled')
   })
 
   it('keeps who is emailed out of the settings table, which has the lowest severity as a choice', async () => {
@@ -375,7 +398,9 @@ describe('email', () => {
         recipients: 1, refused: 0, created_at: '2026-11-05T09:10:00Z' }]
       : LOG))
     await show()
-    await act(async () => { fireEvent.click(await within(toolbar()).findByRole('button', { name: /Email a Test/ })) })
+    await within(toolbar()).findByRole('button', { name: /Change Email/ })
+    const test = menuItem('More email actions', /Email a Test/)
+    await act(async () => { fireEvent.click(test) })
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Test email sent: the mail relay accepted it for your address.',
       'success', { to: '/settings/notifications?log=1&delivery=t-3' }), { timeout: 4000 })
     expect(api.sendTestEmailNotification).toHaveBeenCalledTimes(1)
@@ -390,7 +415,9 @@ describe('email', () => {
         last_error: "The relay's certificate has expired.", created_at: '2026-11-05T09:10:00Z' }]
       : LOG))
     await show()
-    await act(async () => { fireEvent.click(await within(toolbar()).findByRole('button', { name: /Email a Test/ })) })
+    await within(toolbar()).findByRole('button', { name: /Change Email/ })
+    const test = menuItem('More email actions', /Email a Test/)
+    await act(async () => { fireEvent.click(test) })
     await waitFor(() => expect(showToast).toHaveBeenCalledWith("Test email failed: The relay's certificate has expired.",
       'error', { to: '/settings/notifications?log=1&delivery=t-4' }), { timeout: 4000 })
   })
@@ -398,8 +425,9 @@ describe('email', () => {
   it('does not stop the page when the dispatcher cannot be asked about the relay', async () => {
     api.notificationEmail.mockResolvedValue({ ...EMAIL_ON, relay: null })
     await show()
-    expect(await screen.findByTestId('email-status')).not.toHaveTextContent('cannot be sent')
-    expect(within(toolbar()).getByRole('button', { name: /Email a Test/ })).toBeEnabled()
+    await within(toolbar()).findByRole('button', { name: /Change Email/ })
+    expect(screen.queryByText(/cannot be sent/)).toBeNull()
+    expect(menuItem('More email actions', /Email a Test/)).not.toHaveAttribute('aria-disabled')
   })
 })
 

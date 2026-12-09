@@ -6,14 +6,17 @@ import { serviceRoleClient } from "../_shared/serviceClient.ts";
 import { serverError } from "../_shared/failure.ts";
 import { type Decision, deliver, type Destination, type Due, type Outcome, type Recorded } from "./dispatch.ts";
 import { emailSettingsFrom, relayStatus } from "./email.ts";
+import { deliverEvent, type EventDue } from "./events.ts";
 import { sendMessage } from "./smtp.ts";
 
 /**
  * Aber's dispatcher: drains public.notification_deliveries, the queue 0247's trigger fills as an
  * alert starts firing or resolves and as a reminder comes due, and sends each message down its
  * channel: a post to the webhook 0248 configures, or an email to the people 0263 resolves through
- * the relay GoTrue's own SMTP settings name. The database asks for a pass through pg_net as it
- * queues a row, and pg_cron's sweep asks every minute while a row is due (sweep_forge()'s shape).
+ * the relay GoTrue's own SMTP settings name. Then it sends the platform's events, which 0373 queues
+ * for each subscription that names them, each to its subscription's address (events.ts). The
+ * database asks for a pass through pg_net as it queues a row, and pg_cron's sweep asks every minute
+ * while a row is due (sweep_forge()'s shape).
  *
  * A GET answers the Settings page whether this site can send email at all (the relay and the sender
  * are this pod's environment, which the database cannot see). It takes any signed-in person's token
@@ -152,22 +155,31 @@ export default async function handler(req: Request): Promise<Response> {
       },
     };
 
-    pass: while (true) {
-      const due = await rpc<Due[]>(admin, "notification_deliveries_due", { p_holder: lease, p_limit: BATCH });
-      if (!due?.length) break;
-      for (const row of due) {
-        if (Date.now() - started > PASS_BUDGET_MS) {
-          again = true;
-          break pass;
+    /** Every due row one read returns, a batch at a time. False when the pass stopped short. */
+    const drain = async <T>(read: string, send: (row: T) => Promise<Outcome>): Promise<boolean> => {
+      while (true) {
+        const due = await rpc<T[]>(admin, read, { p_holder: lease, p_limit: BATCH });
+        if (!due?.length) return true;
+        for (const row of due) {
+          if (Date.now() - started > PASS_BUDGET_MS) {
+            again = true;
+            return false;
+          }
+          // Renewed before each post, so a pass that lost its lease sends nothing more.
+          if (!await rpc<boolean>(admin, "renew_notification_dispatch", { p_holder: lease, p_seconds: LEASE_SECONDS })) {
+            console.warn("notification-dispatch: the lease lapsed during the pass; stopping");
+            return false;
+          }
+          counts[await send(row)] += 1;
         }
-        // Renewed before each post, so a pass that lost its lease sends nothing more.
-        if (!await rpc<boolean>(admin, "renew_notification_dispatch", { p_holder: lease, p_seconds: LEASE_SECONDS })) {
-          console.warn("notification-dispatch: the lease lapsed during the pass; stopping");
-          break pass;
-        }
-        counts[await deliver(row, deps)] += 1;
+        if (due.length < BATCH) return true;
       }
-      if (due.length < BATCH) break;
+    };
+
+    // An alert's messages first: people wait on those. The events follow in the same pass, or in
+    // the one the budget asks for.
+    if (await drain<Due>("notification_deliveries_due", (row) => deliver(row, deps))) {
+      await drain<EventDue>("notification_event_deliveries_due", (row) => deliverEvent(row, deps));
     }
   } catch (err) {
     return serverError(req, "notification-dispatch", err, {

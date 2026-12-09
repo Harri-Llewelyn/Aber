@@ -3008,14 +3008,57 @@ const apiMethods = {
   },
 
   /**
-   * The delivery log, newest first, each with the alert it is about. The alert is read through its
-   * own policy, so a row about one the reader may not see is not returned at all.
+   * The subscriptions, by name, for every role: which of the platform's events go to which receiver.
+   * The address is a vault secret, so nothing here reads it.
+   */
+  eventSubscriptions: async () => {
+    const { data, error } = await supabase
+      .from('event_subscriptions')
+      .select('id,name,event_types,created_at,updated_at')
+      .order('name');
+    if (error) throw new Error(error.message || 'Could not read the subscriptions');
+    return data || [];
+  },
+
+  /**
+   * Add a subscription (`id` null, `url` required) or change one: `url` null keeps the stored
+   * address. Returns its id. The database's sentence says what it refused; a refusal for the role
+   * carries `status: 403`.
+   */
+  saveEventSubscription: async ({ id = null, name, eventTypes, url = null }) => {
+    const { data, error } = await supabase.rpc('save_event_subscription', {
+      p_id: id, p_name: name, p_event_types: eventTypes, p_url: url
+    });
+    if (error) {
+      throw Object.assign(new Error(error.code === '42501'
+        ? 'Only an Administrator can change a subscription'
+        : (error.message || 'Could not save the subscription')), error.code === '42501' ? { status: 403 } : {});
+    }
+    return data;
+  },
+
+  /** Remove a subscription and its address; what was waiting for it is dropped. Returns how many. */
+  removeEventSubscription: async (id) => {
+    const { data, error } = await supabase.rpc('remove_event_subscription', { p_id: id });
+    if (error) {
+      throw new Error(error.code === '42501'
+        ? 'Only an Administrator can remove a subscription'
+        : (error.message || 'Could not remove the subscription'));
+    }
+    return data ?? 0;
+  },
+
+  /**
+   * The delivery log, newest first, each with the alert it is about, or for one of the platform's
+   * events the event and its subscription. The alert and the event are read through their own
+   * policies, so a row about one the reader may not see is not returned at all.
    */
   notificationDeliveries: async ({ limit = DELIVERY_LOG_LIMIT, id = null } = {}) => {
     let query = supabase
       .from('notification_deliveries')
       .select('id,event,channel,state,attempts,next_attempt_at,last_attempt_at,finished_at,response_status,'
-        + 'last_error,recipients,refused,created_at,platform_alerts(alert_name,severity,entity_type,sparkplug_id)')
+        + 'last_error,recipients,refused,created_at,platform_alerts(alert_name,severity,entity_type,sparkplug_id),'
+        + 'event_outbox(type,entity_type,entity_id,subject_name),event_subscriptions(name)')
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(limit);
