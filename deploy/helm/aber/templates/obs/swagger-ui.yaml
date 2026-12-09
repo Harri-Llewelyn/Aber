@@ -6,7 +6,7 @@ Swagger UI, serving the two curated API specifications.
 THE SPECS ARE IN THE IMAGE, not in a ConfigMap: they are read by this pod and by nothing else, and
 at ~270 KB they were the largest single thing in Helm's 1 MiB release Secret, which holds the chart
 archive and the rendered manifest both. swagger-ui/Dockerfile copies them from docs/, the way
-supabase/db-init/Dockerfile carries the migrations. An edit to docs/*.yaml therefore reaches a
+supabase/db-init/Dockerfile carries the migrations. An edit to either spec therefore reaches a
 cluster with the next image build rather than the next upgrade.
 */}}
 ---
