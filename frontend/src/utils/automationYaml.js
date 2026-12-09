@@ -22,13 +22,32 @@ import { Document, LineCounter, isMap, isScalar, isSeq, parseDocument } from 'ya
 /*
  * Automations as YAML: the text the editor shows, and the document the database is handed. The
  * rows are the record and the YAML is never stored, so this renders it from `automations_document()`
- * and parses it back, and maps a refusal's JSON path to the line it is on.
+ * and parses it back, and maps a refusal's JSON path to the line it is on. A blueprint's file is read
+ * and written here too (0376).
  */
 
 /** The keys of each map, in the order a file writes them. The database's jsonb has its own. */
-const AUTOMATION_KEYS = ['id', 'alias', 'description', 'enabled', 'triggers', 'conditions', 'actions']
+const AUTOMATION_KEYS = ['id', 'alias', 'description', 'enabled', 'use_blueprint', 'triggers', 'conditions', 'actions']
 const TRIGGER_KEYS = ['trigger', 'device', 'metric', 'above', 'below', 'for']
 const ACTION_KEYS = ['action', 'severity']
+const BLUEPRINT_KEYS = ['id', 'name', 'description', 'input']
+const INPUT_KEYS = ['name', 'description', 'default', 'selector']
+
+/**
+ * `!input <name>`, where a blueprint's input goes, and its JSON form, `{"!input": "<name>"}`, which is
+ * what the database is handed and gives back (0376). Read and written both ways, so a blueprint's file
+ * applies back as it was rendered.
+ */
+export const INPUT_TAG = {
+  tag: '!input',
+  identify: (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+    && Object.keys(v).length === 1 && typeof v['!input'] === 'string',
+  resolve: (name) => ({ '!input': name }),
+  stringify: (item) => item.value['!input'],
+}
+
+/** The input a value names, `{"!input": name}` and nothing else, or null. */
+export const inputMarker = (value) => (INPUT_TAG.identify(value) ? value['!input'] : null)
 
 /** `source`'s keys in `order`, then any it has beyond them, so a key a later release adds is not lost. */
 export const ordered = (source, order) => {
@@ -38,10 +57,20 @@ export const ordered = (source, order) => {
   return out
 }
 
-/** One automation as a file writes it: its keys in order, and an empty `description` left out. */
+/**
+ * One automation as a file writes it: its keys in order, and an empty `description` left out. One made
+ * from a blueprint is its `use_blueprint`: its rows are the blueprint's, so they are not written.
+ */
 const automationShape = (automation) => {
   const shaped = ordered(automation, AUTOMATION_KEYS)
   if (shaped.description === '') delete shaped.description
+  if (automation.use_blueprint) {
+    delete shaped.triggers
+    delete shaped.conditions
+    delete shaped.actions
+    shaped.use_blueprint = ordered(automation.use_blueprint, ['blueprint', 'input'])
+    return shaped
+  }
   shaped.triggers = (automation.triggers || []).map(t => ordered(t, TRIGGER_KEYS))
   shaped.actions = (automation.actions || []).map(a => ordered(a, ACTION_KEYS))
   return shaped
@@ -62,21 +91,49 @@ export function deviceComment(devices, id) {
  */
 export function renderAutomationsYaml(automations, devices = {}) {
   if (!automations?.length) return ''
-  const doc = new Document(automations.map(automationShape))
-  automations.forEach((automation, a) => {
-    ;(automation.triggers || []).forEach((trigger, t) => {
-      const ids = Array.isArray(trigger.device) ? trigger.device : [trigger.device]
-      ids.forEach((id, d) => {
-        const comment = deviceComment(devices, id)
-        if (!comment) return
-        const path = Array.isArray(trigger.device) ? [a, 'triggers', t, 'device', d] : [a, 'triggers', t, 'device']
-        const node = doc.getIn(path, true)
-        if (node) node.comment = ` ${comment}`
-      })
+  const doc = new Document(automations.map(automationShape), { customTags: [INPUT_TAG] })
+  // A device id, or each of a list of them, with its name beside it.
+  const name = (value, path) => {
+    const ids = Array.isArray(value) ? value : [value]
+    ids.forEach((id, d) => {
+      const comment = typeof id === 'string' ? deviceComment(devices, id) : null
+      if (!comment) return
+      const node = doc.getIn(Array.isArray(value) ? [...path, d] : path, true)
+      if (node) node.comment = ` ${comment}`
     })
+  }
+  automations.forEach((automation, a) => {
+    if (automation.use_blueprint) {
+      // An input that holds a device id, which only a device input does.
+      for (const [input, value] of Object.entries(automation.use_blueprint.input || {})) name(value, [a, 'use_blueprint', 'input', input])
+      return
+    }
+    ;(automation.triggers || []).forEach((trigger, t) => name(trigger.device, [a, 'triggers', t, 'device']))
   })
   // No folding: a long description stays on its lines, as the person wrote it.
   return doc.toString({ lineWidth: 0 })
+}
+
+/**
+ * A blueprint as its file writes it, from the row `automation_blueprints` keeps: `{ key, name,
+ * description, inputs, triggers, conditions, actions }`, `inputs` each declaration with its name as
+ * `input`. Each `{"!input": name}` is written `!input name`, and `conditions` only when it holds one.
+ */
+export function renderBlueprintYaml(blueprint) {
+  if (!blueprint) return ''
+  const header = ordered({
+    id: blueprint.key,
+    name: blueprint.name,
+    ...(blueprint.description ? { description: blueprint.description } : {}),
+    input: Object.fromEntries((blueprint.inputs || []).map(({ input, ...declared }) => [input, ordered(declared, INPUT_KEYS)])),
+  }, BLUEPRINT_KEYS)
+  const file = {
+    blueprint: header,
+    triggers: (blueprint.triggers || []).map(t => ordered(t, TRIGGER_KEYS)),
+    ...(blueprint.conditions?.length ? { conditions: blueprint.conditions } : {}),
+    actions: (blueprint.actions || []).map(a => ordered(a, ACTION_KEYS)),
+  }
+  return new Document(file, { customTags: [INPUT_TAG] }).toString({ lineWidth: 0 })
 }
 
 /** The most a file the page reads may hold. A file holds at most 500 automations and 10,000 devices. */
@@ -90,7 +147,7 @@ export const AUTOMATION_FILE_MAX_BYTES = 2 * 1024 * 1024
  */
 export function parseAutomationsYaml(text) {
   const lineCounter = new LineCounter()
-  const source = parseDocument(text, { lineCounter, prettyErrors: false })
+  const source = parseDocument(text, { lineCounter, prettyErrors: false, customTags: [INPUT_TAG] })
   const at = (pos) => lineCounter.linePos(Math.min(pos, text.length)).line
   const errors = source.errors.map(e => ({
     message: String(e.message).split('\n')[0],
@@ -98,6 +155,11 @@ export function parseAutomationsYaml(text) {
     to: Math.max(e.pos[1], e.pos[0]),
     line: at(e.pos[0]),
   }))
+  // `!input` names one input: on a list or a map it would be read as that list or map, silently.
+  for (const w of source.warnings) {
+    if (!/tag: !input\b/.test(String(w.message))) continue
+    errors.push({ message: '`!input` takes the name of one input, as `above: !input limit`.', from: w.pos[0], to: Math.max(w.pos[1], w.pos[0]), line: at(w.pos[0]) })
+  }
   const empty = source.contents === null || source.contents === undefined
   let document = null
   if (errors.length === 0 && !empty) {

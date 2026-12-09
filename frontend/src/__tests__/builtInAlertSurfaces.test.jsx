@@ -29,7 +29,7 @@ const automation = { ...platform, fingerprint: 'condition:5d1f0c1e-0000-4000-800
 
 describe('where a platform alert leads', () => {
   it('names the tab by the page\'s own list, and the rule by its uid', () => {
-    expect(builtInAlertsUrl()).toBe(tabHref('automations', AUTOMATIONS_TABS[1].id))
+    expect(builtInAlertsUrl()).toBe(tabHref('automations', AUTOMATIONS_TABS.find(t => t.label === 'Built-in').id))
     expect(builtInAlertsUrl()).toBe('/automations/built-in')
     expect(builtInRuleUrl('aber-gateway-stale')).toBe('/automations/built-in?rule=aber-gateway-stale')
     // A uid that is not one cannot leave the query.

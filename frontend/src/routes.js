@@ -136,6 +136,7 @@ const brokerAccountEntityUrl = () => tabUrl('access-control', 'accounts')
 const proposalEntityUrl = (id, variant) => proposalUrl(id, variant === 'decided')
 // An automation's address takes its id alone: its second argument is what the address adds.
 const automationEntityUrl = (id) => automationUrl(id)
+const blueprintEntityUrl = (id) => blueprintUrl(id)
 
 /**
  * One record by its kind, or null for a kind with no page or a record with no id to open it by. The id is
@@ -145,7 +146,7 @@ const automationEntityUrl = (id) => automationUrl(id)
  */
 export const entityUrl = (type, id, variant = null, state = null) => {
   const url = { device: deviceEntityUrl, gateway: gatewayEntityUrl, cell: cellEntityUrl, area: areaEntityUrl, schema: schemaUrl, metric: metricEntityUrl,
-    capture: captureEntityUrl, backup: backupUrl, automation: automationEntityUrl, identity: identityEntityUrl, person: personEntityUrl,
+    capture: captureEntityUrl, backup: backupUrl, automation: automationEntityUrl, blueprint: blueprintEntityUrl, identity: identityEntityUrl, person: personEntityUrl,
     recording: recordingEntityUrl, playback: playbackEntityUrl, vocabulary: siteVocabularyUrl, app: appUrl, broker: brokerAccountEntityUrl,
     setting: settingUrl, notifications: notificationsUrl, proposal: proposalEntityUrl }[type]
   return url && id ? url(id, variant, state) : null
@@ -238,17 +239,26 @@ export const tabUrl = (page, tab = '') => pageUrl(page, {}, tab)
 export const automationsUrl = (params = {}) => pageUrl('automations', params)
 /** A new automation: the list, with the YAML editor open on the example. No `?open=1`, which names a saved automation whose id is `new`. */
 export const newAutomationUrl = (params = {}) => pageUrl('automations', params, 'new')
+/** A new automation made from a blueprint: the YAML editor open on `use_blueprint:` with its inputs to fill in. */
+export const newAutomationFromBlueprintUrl = (key) => newAutomationUrl({ from: key })
 /**
  * One automation, by its `id:` in the file, in its drawer beside the list; `params` add to the address,
- * as `{ edit: true }` opens its YAML. `new` opens the starter and `built-in` the Built-in tab, so an
- * automation with either id opens with `?open=1` to say it is that one.
+ * as `{ edit: true }` opens its YAML. `new` opens the starter, `blueprints` the Blueprints tab and
+ * `built-in` the Built-in tab, so an automation with one of those ids opens with `?open=1` to say it is that one.
  */
 export const automationUrl = (key, params = {}) =>
-  pageUrl('automations', { open: key === 'new' || key === 'built-in', ...params }, encodeURIComponent(key))
+  pageUrl('automations', { open: key === 'new' || key === 'blueprints' || key === 'built-in', ...params }, encodeURIComponent(key))
 /** Every automation that applies to one device (or any entity), and why. */
 export const automationsForEntityUrl = (id) => pageUrl('automations', { entity: id })
+/** Every automation made from one blueprint, by the blueprint's id: Blueprints' View in Automations. */
+export const automationsForBlueprintUrl = (key) => pageUrl('automations', { blueprint: key })
 /** The automation that owns a trigger, by the trigger's id: the page opens its drawer, its name in the search. */
 export const automationForTriggerUrl = (triggerId) => pageUrl('automations', { trigger: triggerId })
+
+/** The Automations page's Blueprints tab: one rule with inputs, used for many machines. Its id is navigation.jsx's. */
+export const blueprintsUrl = (params = {}) => pageUrl('automations', params, 'blueprints')
+/** One blueprint, by its `id:` in the file, with its drawer open on the Blueprints tab; `params` add to the address. */
+export const blueprintUrl = (key, params = {}) => blueprintsUrl({ ...params, blueprint: key })
 
 /** The Automations page's Built-in tab: the alerts Aber raises about itself. Its id is navigation.jsx's. */
 export const builtInAlertsUrl = () => tabUrl('automations', 'built-in')

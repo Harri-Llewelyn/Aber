@@ -42,6 +42,7 @@ vi.mock('../api', async () => {
       notificationEmail: vi.fn(),
       notificationDeliveries: vi.fn(),
       sendTestNotification: vi.fn(),
+      eventSubscriptions: vi.fn().mockResolvedValue([]),
     },
   }
 })
@@ -106,8 +107,9 @@ afterEach(() => { delete Element.prototype.scrollIntoView })
 describe('the Delivery Log button', () => {
   it('ends an Administrator\'s toolbar', async () => {
     await show({ log: ALL_SENT })
-    await waitFor(() => expect(within(toolbar()).getAllByRole('button').map(b => b.textContent.trim())).toEqual(
-      ['Rotate Signing Key', 'Send a Test', 'Change Webhook', 'Change Email', 'Email a Test', 'Delivery Log']))
+    await waitFor(() => expect(within(toolbar()).getAllByRole('button').map(b => b.getAttribute('aria-label') || b.textContent.trim())).toEqual(
+      ['Rotate Signing Key', 'Change Webhook', 'More webhook actions', 'Change Email', 'More email actions', 'Add Subscription',
+        'Delivery Log']))
   })
 
   it('stands beside the note for every other role, whose only button it is', async () => {
@@ -191,7 +193,8 @@ describe('the dialog', () => {
     api.notificationDeliveries.mockImplementation(async ({ id } = {}) => (id ? [test] : [test, ...LOG]))
     window.history.replaceState(null, '', '/settings')
     await act(async () => { render(<SettingsTab showToast={showToast} />) })
-    fireEvent.click(await within(toolbar()).findByRole('button', { name: /Send a Test/ }))
+    fireEvent.click(await within(toolbar()).findByRole('button', { name: 'More webhook actions' }))
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: /Send a Test/ }))
     await waitFor(() => expect(showToast).toHaveBeenCalled(), { timeout: 4000 })
     const [, tone, { to }] = showToast.mock.calls[0]
     expect(tone).toBe('error')

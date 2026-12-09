@@ -1,4 +1,4 @@
-import { compare, lastDefinition, need, read, SCHEMA } from './lib.mjs';
+import { compare, lastDefinition, need, problems, read, SCHEMA } from './lib.mjs';
 
 // 58. The Notifications vocabulary, one closed set in each place it is written (0247, 0248): the
 // severities a route may name, as notification_setting_guard() admits them, notification_severity_carried()
@@ -23,8 +23,10 @@ export default function check() {
     compare('notificationSeverities', `the severities the page offers and the route ranks, lowest first (${rank.file})`, js, words(ranked[1]));
   }
 
-  const check = need(SCHEMA, /CONSTRAINT notification_deliveries_event_valid\s+CHECK \(\(event = ANY \(ARRAY\[([^\]]*)\]\)\)\)/,
-    'notification_deliveries_event_valid in the migrations');
+  // The last declaration stands: 0247 creates the table with four events and 0373 adds its own.
+  const declared = [...SCHEMA.matchAll(/CONSTRAINT notification_deliveries_event_valid\s+CHECK \(\(event = ANY \(ARRAY\[([^\]]*)\]\)\)\)/g)];
+  const check = declared.length ? declared[declared.length - 1] : null;
+  if (!check) problems.push('notificationEvents: found no notification_deliveries_event_valid in the migrations -- the shape this check reads has changed');
   const labels = need(notifications, /export const EVENT_LABELS = \{([^}]*)\}/, 'EVENT_LABELS in utils/notifications.js');
   const typed = need(dispatch, /export type Event = ([^;]*);/, 'the Event type in notification-dispatch/dispatch.ts');
   if (check && labels && typed) {

@@ -1,8 +1,9 @@
 /**
  * The Notifications settings and the delivery log, as the database states them (0247, 0248, 0262,
- * 0263). The webhook's allowed hosts are edited in the webhook's dialog, beside its address, and the
- * roles email goes to in the email dialog, so the Settings table leaves them out, as it leaves out
- * the Cold Storage and Backups destinations.
+ * 0263), and the platform's events a subscription is sent (0373). The webhook's allowed hosts are
+ * edited in the webhook's dialog, beside its address, and the roles email goes to in the email
+ * dialog, so the Settings table leaves them out, as it leaves out the Cold Storage and Backups
+ * destinations.
  */
 
 /** The category the Settings page draws its own panel for. */
@@ -72,8 +73,45 @@ export function hostOf(url) {
   }
 }
 
-/** Each event as the log names it. */
-export const EVENT_LABELS = { firing: 'Firing', resolved: 'Resolved', reminder: 'Reminder', test: 'Test' }
+/** Each event as the log names it; mirror check 58 holds the set against the queue's CHECK. */
+export const EVENT_LABELS = { firing: 'Firing', resolved: 'Resolved', reminder: 'Reminder', test: 'Test', event: 'Event' }
+
+/**
+ * The platform's events a subscription may be sent, in event_outbox_vocabulary()'s order, each as
+ * the dialog and the log name it; mirror check 237 holds the two together. The CloudEvents type is
+ * aber.<type>.
+ */
+export const OUTBOX_EVENTS = [
+  { type: 'device.created', label: 'Device added' },
+  { type: 'device.quarantined', label: 'Device held in Quarantine' },
+  { type: 'device.approved', label: 'Device approved' },
+  { type: 'device.archived', label: 'Device archived' },
+  { type: 'device.restored', label: 'Device restored' },
+  { type: 'device.deleted', label: 'Device deleted' },
+  { type: 'gateway.created', label: 'Gateway added' },
+  { type: 'gateway.archived', label: 'Gateway archived' },
+  { type: 'gateway.restored', label: 'Gateway restored' },
+  { type: 'gateway.deleted', label: 'Gateway deleted' },
+  { type: 'gateway.credential_issued', label: 'Gateway credential issued' },
+  { type: 'schema.created', label: 'Schema added' }
+]
+
+/** An event type as the page names it, or the type itself for one this dashboard does not know. */
+export function outboxEventLabel(type) {
+  return OUTBOX_EVENTS.find(e => e.type === type)?.label || type
+}
+
+/** A subscription's event types, in the vocabulary's order, named: "Device added, Device deleted". */
+export function subscriptionEvents(types) {
+  const chosen = new Set(types || [])
+  return OUTBOX_EVENTS.filter(e => chosen.has(e.type)).map(e => e.label).join(', ')
+}
+
+/** Where a log row went: its channel, or for an event the subscription it was sent to. */
+export function deliveryChannel(row) {
+  if (row.event === 'event') return row.event_subscriptions?.name || 'A removed subscription'
+  return CHANNEL_LABELS[row.channel] || row.channel
+}
 
 /**
  * What became of a message, as `{ label, tone, detail }`: the label says it, so the badge's colour
@@ -86,6 +124,9 @@ export function deliveryOutcome(row) {
       return { label: 'Sent', tone: 'success', detail: `The mail relay took it for ${peopleCount(row.recipients ?? 0)}.${refused}` }
     }
     return { label: 'Sent', tone: 'success', detail: row.response_status ? `The receiver answered ${row.response_status}.` : 'The receiver accepted it.' }
+  }
+  if (row.state === 'dropped' && row.event === 'event') {
+    return { label: 'Not sent', tone: 'neutral', detail: 'Its subscription was removed before it was sent.' }
   }
   if (row.state === 'dropped') {
     return {
@@ -103,9 +144,14 @@ export function deliveryOutcome(row) {
   return { label: 'Waiting', tone: 'pending', detail: 'Queued, and sent on the dispatcher’s next pass.' }
 }
 
-/** What a log row is about: the alert and its subject, or the test. */
+/** What a log row is about: the alert and its subject, the test, or the event and what it is about. */
 export function deliverySubject(row) {
   if (row.event === 'test') return 'A test, sent from this page'
+  if (row.event === 'event') {
+    const event = row.event_outbox
+    if (!event) return 'An event no longer kept'
+    return `${outboxEventLabel(event.type)} · ${event.subject_name || event.entity_id}`
+  }
   const alert = row.platform_alerts
   if (!alert) return 'An alert no longer kept'
   return alert.sparkplug_id ? `${alert.alert_name} · ${alert.sparkplug_id}` : alert.alert_name

@@ -97,6 +97,7 @@ const NO_LINK = [
   { file: 'components/tabs/DevicesTab.jsx', piece: "Quarantined device '${item.asset_name}' rejected", why: 'a rejected device is deleted' },
   { file: 'components/tabs/SchemasTab.jsx', piece: 'discarded', why: 'a discarded draft is deleted' },
   { file: 'components/tabs/AutomationsTab.jsx', piece: 'Exported ${', why: 'a file, in the downloads' },
+  { file: 'components/tabs/BlueprintsTab.jsx', piece: 'Exported blueprint ', why: 'a file, in the downloads' },
 ]
 
 describe('a notification about a record links to it', () => {

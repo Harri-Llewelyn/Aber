@@ -3835,8 +3835,8 @@ as `TOKEN_MINTED` does for a machine identity's token, and keeps `CREDENTIAL_SHO
 kept copy again, so there is no second row. `notification_webhook_status()` tells an Administrator
 whether the address is set and when the key was issued; anybody else is told `visible: false`.
 
-**The message is a CloudEvents 1.0 event in structured JSON mode**, the envelope #306 settled and will
-extend. It is posted as `application/cloudevents+json`:
+**The message is a CloudEvents 1.0 event in structured JSON mode**, the envelope #306 settled, which
+the platform's events share (`0373`). It is posted as `application/cloudevents+json`:
 
 - `specversion` `1.0`; `id` the queue row's, the same on every retry, so a receiver can drop a
   repeat; `source` the dashboard's address (`FRONTEND_PUBLIC_URL`), or `urn:aber` without one;
@@ -4028,6 +4028,7 @@ next request.
 | `directory_services` | `directory_services_delete_privileged` | DELETE | A, M | yes | Removes a Directory service |
 | `directory_services` | `directory_services_insert_privileged` | INSERT | A, M | yes | Adds a Directory service |
 | `directory_services` | `directory_services_update_privileged` | UPDATE | A, M | yes | Changes a Directory service |
+| `event_outbox` | `event_outbox_select_authenticated` | SELECT | A, M, Au | no | A read, which the switch never refuses |
 | `gateways` | `gateways_delete_privileged` | DELETE | A, M | yes | Removes a gateway |
 | `gateways` | `gateways_insert_privileged` | INSERT | A, M | yes | Adds a gateway |
 | `gateways` | `gateways_update_privileged` | UPDATE | A, M | yes | Changes a gateway |
@@ -4083,7 +4084,8 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `acknowledge_alert()` | `0231` | no | An Operator's write as much as a manager's: acknowledging an alert changes no platform state. |
 | `add_site_template()` | `0371` | yes | Adds a submodel template read from an AAS file, or a later release of one: Administrator only |
 | `app_approvals()` | `0217` | no | A read: who allows an app. |
-| `apply_automations()` | `0256` | yes | Applies a document of automations (a preview too: the same call) |
+| `apply_automation_blueprint()` | `0376` | yes | Saves a blueprint and expands every automation made from it again (a preview too: the same call) |
+| `apply_automations()` | `0376` | yes | Applies a document of automations (a preview too: the same call) |
 | `apply_derived_metrics()` | `0297` | yes | Applies a document of derived metrics: adds the new and changes a description (a preview too: the same call) |
 | `apply_device_schemas()` | `0318` | yes | Applies a document of device schemas (a preview too: the same call; schema:manage) |
 | `approve_proposal()` | `0165` | yes | Applies a proposed change |
@@ -4096,17 +4098,20 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `change_alert_suppression_window()` | `0240` | yes | Changes a suppression window |
 | `check_person_act()` | `0166` | yes | Every People act: role, access, password, email, sessions, MFA reset, approvals |
 | `clear_backup_offsite_destination()` | `0001` | yes | Removes it |
-| `clear_notification_webhook_url()` | `0248` | yes | Removes the webhook's address |
+| `clear_notification_webhook_url()` | `0373` | yes | Removes the webhook's address |
 | `cold_archive_backlog()` | `0001` | no | A read: the Cold Storage page. |
 | `cold_storage_rows()` | `0001` | no | A read: the Cold Storage page. |
 | `create_machine_principal()` | `0001` | yes | Creates a machine identity |
 | `delete_automation()` | `0256` | yes | Deletes an automation |
+| `delete_automation_blueprint()` | `0376` | yes | Deletes a blueprint no automation is made from |
 | `describe_machine_principal()` | `0001` | yes | Renames a machine identity |
+| `detach_automation_blueprint()` | `0376` | yes | Detaches an automation from its blueprint, keeping its rows |
 | `discard_schema_draft()` | `0165` | yes | Discards a schema draft (schema:manage) |
 | `display_names_for()` | `0290` | no | A read: the names the dashboard shows. |
 | `end_alert_suppression_window()` | `0240` | yes | Ends or cancels a suppression window |
 | `end_my_other_sessions()` | `0211` | no | A person's own sessions, in any role. |
 | `end_my_session()` | `0211` | no | A person's own session, in any role. |
+| `expand_automation_blueprints()` | `0376` | no | A read: an automation made from a blueprint, expanded for Try Against History; it writes nothing. |
 | `export_telemetry()` | `0279` | yes | Exports readings from History, which is data leaving the site |
 | `foreign_credential_is_set()` | `0178` | no | A read: whether a credential is set, never what it is. |
 | `fork_schema()` | `0318` | yes | Versions a schema (schema:manage) |
@@ -4150,11 +4155,13 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `release_backup()` | `0001` | yes | Releases a kept backup |
 | `relocate_devices()` | `0165` | yes | Moves devices between cells |
 | `remove_app()` | `0217` | yes | Removes an app |
+| `remove_event_subscription()` | `0373` | yes | Stops sending a receiver the platform's events |
 | `remove_site_template()` | `0371` | yes | Removes a submodel template the site added, its elements and its earlier releases |
 | `remove_site_vocabulary()` | `0306` | yes | Removes an imported vocabulary and its concepts |
 | `request_backup()` | `0001` | yes | Takes a backup |
 | `revoke_service_principal()` | `0001` | yes | Revokes a machine identity |
 | `revoke_service_token()` | `0001` | yes | Revokes a service token |
+| `save_event_subscription()` | `0373` | yes | Adds or changes where the platform's events are sent |
 | `schedule_alert_suppression_window()` | `0240` | yes | Schedules a suppression window, which keeps a machine's alerts quiet |
 | `set_automation_enabled()` | `0256` | yes | Turns an automation on or off |
 | `set_backup_offsite_destination()` | `0001` | yes | Sets the off-site backup destination |

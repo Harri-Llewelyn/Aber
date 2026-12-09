@@ -4,9 +4,9 @@ import { ContextPanel } from '../common/ContextPanel'
 import { FiringNow } from '../common/FiringNow'
 import { RecordChip } from '../common/RecordChip'
 import { RouteLink } from '../common/RouteLink'
-import { IconBell, IconBellOff, IconClipboardList, IconDownload, IconHistory, IconPencil, IconTrash, IconZap } from '../common/Icons'
+import { IconBell, IconBellOff, IconClipboardList, IconDownload, IconHistory, IconGitBranch, IconPencil, IconTrash, IconZap } from '../common/Icons'
 import { ConfirmModal } from '../modals/ConfirmModal'
-import { automationsUrl, deviceUrl, trailUrl } from '../../routes'
+import { automationUrl, automationsUrl, blueprintUrl, deviceUrl, trailUrl } from '../../routes'
 import { APPLIES_BECAUSE, AUTOMATION_WRITE_TITLE, fingerprintParts, triggerDevices, triggerWords } from '../../utils/automations'
 import { formatDateTime, formatRelative } from '../../utils/format'
 
@@ -39,18 +39,27 @@ function firingRows(entry, devices) {
 /**
  * One automation's drawer, beside the Automations list, as a built-in rule's is beside its tab: its id
  * and description, what it watches, whether it is enabled, the devices it applies to and when it last
- * fired, then what it is firing now. Its actions open its YAML (Edit YAML) and its recent firings, each
- * a dialog the page draws, then Disable or Enable, Export, View in Audit Trail (for a reader of the
- * trail) and Delete Automation, which asks for the name. A role that may not write has its write
- * actions held, with who may.
+ * fired, then what it is firing now. One made from a blueprint says which, opening it on the Blueprints
+ * tab. Its actions open its YAML (Edit YAML) and its recent firings, each a dialog the page draws, then
+ * Disable or Enable, Export, Detach From Blueprint (for one made from a blueprint: it keeps its rows and
+ * drops the link), View in Audit Trail (for a reader of the trail) and Delete Automation, which asks
+ * for the name. A role that may not write has its write actions held, with who may.
  *
  * @param {object|null} entry The automation as automationEntries() gives it, or null when closed.
  * @param {object} devices The name and place of each device the document names, by id.
  */
 export function AutomationDrawer({
-  entry, devices, canWrite, canReadTrail, toggling, showToast, onClose, onEdit, onFirings, onToggle, onExport, onDeleted,
+  entry, devices, canWrite, canReadTrail, toggling, showToast, onClose, onEdit, onFirings, onToggle, onExport, onDeleted, onDetached,
 }) {
   const [deleting, setDeleting] = useState(null)
+  const [detaching, setDetaching] = useState(null)
+
+  const detach = async () => {
+    await api.detachAutomationBlueprint(detaching.key)
+    setDetaching(null)
+    showToast(`Automation '${detaching.alias}' detached from its blueprint`, 'success', { to: automationUrl(detaching.key) })
+    onDetached?.()
+  }
 
   const remove = async () => {
     await api.deleteAutomation(deleting.key)
@@ -60,7 +69,18 @@ export function AutomationDrawer({
   }
 
   const named = entry ? namedDevices(entry, devices) : []
+  const blueprint = entry?.blueprint ?? null
   const fields = entry ? [
+    blueprint && {
+      label: 'Made From',
+      value: (
+        <div className="context-device-list">
+          <RecordChip kind="automation_blueprints" to={blueprintUrl(blueprint.key)} name={blueprint.name || blueprint.key} />
+        </div>
+      ),
+      full: true,
+      help: "The blueprint it is made from. Its triggers and actions are the blueprint's, with the inputs it gives, and they change when the blueprint does. Edit YAML changes its inputs.",
+    },
     {
       label: 'Watches',
       value: (entry.triggers || []).length === 0 ? null : (
@@ -86,7 +106,7 @@ export function AutomationDrawer({
       label: 'Last Fired',
       value: entry.lastFiredAt ? `${formatRelative(entry.lastFiredAt)} (${formatDateTime(entry.lastFiredAt)})` : 'Never',
     },
-  ] : []
+  ].filter(Boolean) : []
 
   const actions = entry ? [
     {
@@ -118,6 +138,13 @@ export function AutomationDrawer({
       title: 'Download this automation as automations.yaml',
       onClick: onExport,
     },
+    blueprint && {
+      label: 'Detach From Blueprint',
+      icon: <IconGitBranch size={13} />,
+      disabled: !canWrite,
+      title: canWrite ? "Keep its triggers and actions as they are now, and edit them as any other automation's. A change of the blueprint no longer reaches it" : AUTOMATION_WRITE_TITLE,
+      onClick: () => setDetaching(entry),
+    },
     canReadTrail && entry.uuid && {
       label: 'View in Audit Trail', icon: <IconHistory size={13} />,
       to: trailUrl(entry.uuid, 'AUTOMATION'),
@@ -148,6 +175,18 @@ export function AutomationDrawer({
         beforeActions={entry && <FiringNow rows={firingRows(entry, devices)} />}
         actions={actions}
       />
+      {detaching && (
+        <ConfirmModal
+          title="Detach From Blueprint"
+          subject={detaching.alias}
+          icon={<IconGitBranch size={18} />}
+          message={<>Detach <strong>{detaching.alias}</strong> from {detaching.blueprint?.name || detaching.blueprint?.key}? It keeps its triggers and actions as they are now, and Edit YAML then shows them in full. A change of the blueprint no longer reaches it. To make it from the blueprint again, write its <code>use_blueprint</code> in Edit YAML.</>}
+          confirmLabel="Detach"
+          pendingLabel="Detaching…"
+          onConfirm={detach}
+          onCancel={() => setDetaching(null)}
+        />
+      )}
       {deleting && (
         <ConfirmModal
           title="Delete Automation"

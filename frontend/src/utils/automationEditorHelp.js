@@ -362,7 +362,36 @@ function cursorLine(text, pos) {
 
 const describe = (kind, key, model, object) => propertyOf(kind, key, model, object)?.description
 
-const requiredOf = (kind, model, object) => new Set(definitionOf(kind, object, model)?.required || [])
+/** Whether a `oneOf` branch's `not` holds for these keys: every key it requires is there, or any of its `anyOf`'s. */
+const forbids = (not, keys) => Boolean(not) && (
+  ((not.required || []).length > 0 && not.required.every(k => keys.has(k)))
+  || (not.anyOf || []).some(n => forbids(n, keys)))
+
+/**
+ * The branches of a definition's `oneOf` that a map with these keys still fits: an automation written
+ * whole, with `triggers` and `actions`, or one made from a blueprint, with `use_blueprint` (0376).
+ */
+const branchesOf = (definition, keys) => (definition?.oneOf || []).filter(b => b && typeof b === 'object' && !forbids(b.not, keys))
+
+/**
+ * The keys a map must have: its definition's, and, where its `oneOf` is of shapes that rule each other
+ * out (each with a `not`), those of the first shape its keys still fit, the schema listing the usual
+ * one first: an automation is written whole until it says `use_blueprint`. A `oneOf` of alternatives,
+ * as a threshold's `above` or `below`, makes neither required.
+ */
+const requiredOf = (kind, model, object, keys = new Set(Object.keys(object || {}))) => {
+  const definition = definitionOf(kind, object, model)
+  const required = new Set(definition?.required || [])
+  const shape = branchesOf(definition, keys).find(b => b.not)
+  for (const k of shape?.required || []) required.add(k)
+  return required
+}
+
+/** A key the map cannot take beside the keys it has: every `oneOf` branch it still fits forbids it. */
+const barredBy = (definition, keys) => {
+  const live = branchesOf(definition, keys)
+  return (key) => live.length > 0 && live.every(b => forbids(b.not, new Set([...keys, key])))
+}
 
 /** How well typed text matches a candidate: every word of it must be in the candidate. */
 const matches = (typed, haystack) => {
@@ -381,11 +410,14 @@ const byStart = (typed) => (a, b) => {
 export const MOST_OPTIONS = 50
 
 function keyOptions(kind, siblings, typed, model, object) {
-  const props = definitionOf(kind, object, model).properties
-  const required = requiredOf(kind, model, object)
+  const definition = definitionOf(kind, object, model)
+  const props = definition.properties
   const present = new Set(siblings)
+  const required = requiredOf(kind, model, object, present)
+  // `use_blueprint` stands in place of `triggers`, `conditions` and `actions`: one or the others.
+  const barred = barredBy(definition, present)
   return Object.keys(props)
-    .filter(key => !present.has(key))
+    .filter(key => !present.has(key) && !barred(key))
     // One of `above` and `below`, never both.
     .filter(key => !(key === 'above' && present.has('below')) && !(key === 'below' && present.has('above')))
     .filter(key => key.startsWith(typed))

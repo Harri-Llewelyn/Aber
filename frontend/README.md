@@ -1511,8 +1511,14 @@ writes the key when the dialog saves, before archiving is switched on, and names
 
 A settings row holds a string, a number, a boolean or JSON, and the webhook needs more:
 `NotificationsPanel` (`components/tabs/NotificationsPanel.jsx`) wraps the category's table, which
-keeps its header row, with a toolbar above it. The toolbar is an Administrator's, as every change on
-Settings is; anyone else is told whose it is. Its last button, **Delivery Log**, is every role's.
+keeps its header row, with a toolbar above it and, between them, only the relay's warning. The
+toolbar is an Administrator's, as every change on Settings is; anyone else is told whose it is. An
+Administrator's reads, left to right: **Issue Signing Key** (**Rotate** once issued), a button of its
+own because the key signs the webhook and every subscription; the webhook's `SplitButton`, **Set Up
+the Webhook** or **Change Webhook** with **Send a Test** in its menu; email's, **Set Up Email** or
+**Change Email** with **Email a Test**; **Subscriptions (n)** with **Add Subscription**; and
+**Delivery Log**. Subscriptions (n) and Delivery Log are every role's. A test that cannot be sent yet
+stays in its menu, with its reason.
 
 - **`WebhookModal`** holds the address, a `CredentialField` as the destination dialogs' keys are, and
   the allowed hosts, so `notifications.webhook_allowed_hosts` is left out of the table
@@ -1520,7 +1526,7 @@ Settings is; anyone else is told whose it is. Its last button, **Delivery Log**,
   address, and an address whose host is not listed is said while it is typed.
 - **`SigningKeyModal`** shows the key once, as `ServiceTokenModal` shows a machine identity's token:
   asked first, revealed with a copy button, gone on close. Rotating says the old key stops at once.
-- **Send a Test** queues the message through `queue_test_notification()`, since the dispatcher is
+- **Send a Test**, in the webhook button's menu, queues the message through `queue_test_notification()`, since the dispatcher is
   never reachable from a browser, and reads its log row each second until it has left `pending`.
   Its toast links to the log at that row (`deliveryLogUrl(id)`).
 - **The delivery log is a dialog**, `DeliveryLogModal`, not a section under the table: it is not a
@@ -1529,28 +1535,46 @@ Settings is; anyone else is told whose it is. Its last button, **Delivery Log**,
   once as it opens and after each test, for the button's count; the dialog reads it every 30 seconds
   while open, as Backups polls. It sorts by Time, Event, Channel and Outcome in the browser
   (`useLocalSortableRows`), as the token inventory does: a sort orders the newest 50 only.
-- **Delivery Log warns while messages are failing**, as Change Webhook and Change Email warn while
+- **Delivery Log warns while messages are failing**, as the webhook and email buttons warn while
   nothing can be sent: `btn-warning`, the number among the newest 50 whose state is `dead`, and a
   tooltip that says so. Each outcome in the dialog is a word in its badge, and a long subject or
   error is cut and slides on hover (`OverflowText`). The table fits the dialog (`table-fit`): below
-  700px Event, Channel and Attempts give way, and the Alert cell takes the event and the channel as
+  700px Event, Channel and Attempts give way, and the About cell takes the event and the channel as
   a second line in every row.
 - **`notifications.webhook_min_severity`** is a choice in its row, from `SETTING_OPTIONS`
   (`utils/notifications.js`), which mirror check 58 holds to the database's guard.
-- **Email has the webhook's layout.** The toolbar adds **Set Up Email** (a warning while no role is
-  told or the site has no relay, **Change Email** after) and **Email a Test**. **`EmailModal`** ticks
+- **Email has the webhook's layout.** Its button is **Set Up Email** (amber while no role is told or
+  the site has no relay, **Change Email** after), with **Email a Test** in its menu. **`EmailModal`** ticks
   the roles told, in the dashboard's order (`PERSON_ROLES`), and saves
   `notifications.email_roles`, which is left out of the table (`EMAIL_DIALOG_KEYS`) as the hosts are.
   A save that changes no role sends nothing. `notifications.email_min_severity` is a choice in its row.
   **Email a Test** queues `queue_test_email_notification()` and toasts how it went, in the
   dispatcher's words.
-- **Every role reads who is emailed.** A line under the toolbar names the roles told, or says nobody is
-  yet, and a warning above it says in words when the site cannot send: the relay and the sender are
-  the functions pod's environment, so the page asks the dispatcher (`GET
+- **Who is emailed is an Administrator's to read**, in the email button's tooltip, as the webhook's
+  address is. Every role reads the warning under the toolbar that says in words when the site cannot
+  send: the relay and the sender are the functions pod's environment, so the page asks the dispatcher (`GET
   /functions/v1/notification-dispatch`, `api.notificationEmail()`). If it cannot be asked the page
   says nothing about the relay rather than guess.
 - **The delivery log has a Channel column**, and an email row's badge says how many people the relay
   took it for. The log never holds an address.
+- **The platform's events go to subscriptions** (`0373`). Every role reads them in a dialog,
+  **`SubscriptionsModal`**, that the toolbar's **Subscriptions (n)** opens, as Delivery Log opens the
+  log, since a page shows one table ([The toolbar](#the-toolbar)): the name, the events it is sent in
+  words, and when it changed, sorted in the browser. The address is a vault secret and never shown.
+  With none, an Administrator's button is a plain **Add Subscription** and anyone else has none. For
+  an Administrator **Add Subscription** is in the button's menu, each name in the dialog is a
+  link-styled button that opens **`SubscriptionModal`** over it, and the button is amber, and the
+  dialog says why, while no signing key is issued, since no event is sent until one is.
+  `SubscriptionModal` follows `WebhookModal`: the address is a `CredentialField`, the events are ticked
+  from `OUTBOX_EVENTS` (`utils/notifications.js`, which mirror check 237 holds to
+  `event_outbox_vocabulary()`) and saved in that order, and an address whose host is not allowed
+  offers **Allow It**, which the panel saves to `notifications.webhook_allowed_hosts` before the
+  subscription. The panel makes both writes and the toast, as it does for the webhook's remove.
+- **An event's row in the delivery log** has Event `Event`, its subscription's name as its Channel
+  (or *A removed subscription*), and the event and its subject's name in About, a column named for
+  a row about an alert, a test or an event alike. About links to the record as the event left it, as
+  the dispatcher's `eventPath()` does: a held device on the Quarantine tab, an archived one under
+  Archived, and nothing for a deletion.
 
 ### Why a reload waits for the auth server
 
@@ -1997,7 +2021,7 @@ path segment, and `hooks/useUrlState.js` holds everything below it.
 | Audit Trail | | `search`, `type`, `action`, `changed_by`, the time window (`span` and `at`, `range`, or `from` and `to`; [One time control](#one-time-control-for-every-period)), `deleted`; `view` (`list`) and the list's `sort` (`time`, `-time`); `event` |
 | Schemas | | `search`, `status`, `metric`, `sort`; `schema` |
 | Metrics | `derived`, `deprecated`, `uncatalogued` | `search`, `standard`, `unmapped`, `sort`; `metric`. Derived: `derived-search`, `sort`. Uncatalogued: `name`, `sort`; `declared`, the name a row's drawer is open on |
-| Automations | `<id>`, an automation's `id:`, which opens its drawer (`/automations/lathe-3-spindle-hot`); `new`, Edit YAML on the starter; `built-in` for the Built-in tab | `search`, `entity` (a device's id), `sort`; `trigger`, which opens the drawer of the automation that owns an alert's trigger, its name in `search`; `edit` (Edit YAML) and `firings` (Recent Firings), the drawer's dialogs; `open`, on `/automations/new` and `/automations/built-in`, for an automation whose id is `new` or `built-in`. Built-in: `search`, `sort`, `rule` (a built-in alert's uid, which opens its drawer), `firings` (its Recent Firings) |
+| Automations | `<id>`, an automation's `id:`, which opens its drawer (`/automations/lathe-3-spindle-hot`); `new`, Edit YAML on the starter; `blueprints` for the Blueprints tab; `built-in` for the Built-in tab | `search`, `entity` (a device's id), `blueprint` (a blueprint's id: the automations made from it), `sort`; `trigger`, which opens the drawer of the automation that owns an alert's trigger, its name in `search`; `edit` (Edit YAML) and `firings` (Recent Firings), the drawer's dialogs; `from`, on `/automations/new`, a blueprint's id, which starts the editor on a new automation made from it (Use Blueprint); `open`, on `/automations/new`, `/automations/blueprints` and `/automations/built-in`, for an automation whose id is `new`, `blueprints` or `built-in`. Blueprints: `search`, `sort`, `blueprint` (a blueprint's id, which opens its drawer). Built-in: `search`, `sort`, `rule` (a built-in alert's uid, which opens its drawer), `firings` (its Recent Firings) |
 | Vocabulary | the standard, as a slug (`opc-ua`), or `templates` or `imported` | `search`; on Imported, `sort` and `file`, an imported vocabulary's id, which opens its drawer and its concepts |
 | Approvals | `decided` | `kind`, `search`, `sort`; `proposal` |
 | Capture | `device`, `captures`, `playbacks` | Gateways and Devices: `stored`, `search`, `gateway`, `sort`; `subject`. Captures and Playbacks: `search`, `sort`; `job` |
@@ -2152,7 +2176,7 @@ const [view, setView, viewHref] = useUrlTab('devices', DEVICES_TABS.map(t => t.i
 | `GatewaysTab` | Every action is in the details drawer, with one primary listed first; **Restore replaces Edit** on an archived gateway. The toolbar is Devices': search, Status and the page's toggles in the row, and Lifecycle, Type and the Playback check in the Filters panel, so it keeps to one line at 1366px. The seeded Playback gateway, found by `is_shadow`, is left off the list until **Show Playback gateway** is on (`utils/playbackGateway.js`), as History's replay lanes are; the Devices page lists its lanes on a Replay tab of their own. Its drawer opening turns that on. Something wrong with it lists it with the check off, and the check says so. It is taken out after the facets have counted, so every count includes it. It reads Playing back or Idle rather than Offline. **Has quarantined devices** lists the gateways a held device names. **Release waiting** lists the gateways with a platform release to approve (`releaseWaits()`, which the drawer's Platform row reads too). Each is a facet of one value, so its count is of those the other filters let through. Release waiting is drawn only while that is above zero or it is on |
 | `DevicesTab` | One card, tabs **Registered**, **Quarantine** and **Replay**. A device in the Quarantine queue renders **on the Quarantine tab only** — `filteredAssets` excludes it (`isInQueue()`) before every other filter, so no filter combination can list one twice. An archived device is not in the queue, whose births it no longer holds, and is listed with the archived. A replay lane (`shadow_of`) renders **on the Replay tab only**, so Registered's facets, Needs attention and Status count the plant's devices alone. The Replay tab's toolbar is the search and Filters (Lifecycle, and Status without Awaiting first birth (24h+), which a lane never is); its table is the name, **Machine** (the device the lane plays back, `deviceChipProps()`; `fit-520`, and the drawer's Machine row has it) and the status, drawn by `statusCell()` as Registered's is, and a row opens the lane's drawer, the Registered drawer with that one row more. A link to a lane lands on that tab: `deviceUrl()` by `useArrivalSelection`, which moves a lane's arrival there as it moves a held device's to Quarantine, and `replayLaneUrl()`, `replayLanesUrl()` and `devicesOnGatewayUrl(id, true)` name it directly. A `?device=` opens a drawer only on the tab that lists that device. An old `?replay=1`, from when Registered showed the lanes behind a check, opens the Replay tab. `suggestMatches()` offers no lane as a merge target. A Quarantine row opens a drawer of its own (`QuarantineDrawer`, by `?device=` on that tab, where a link to a held device lands): every field the row has, each metric its birth declared (a catalogued one a link to its entry), its suggested match, and the row's acts. The row keeps **Approve & Onboard** until the narrowest step; Reject is the drawer's. A registered device held again has **Archive Device** in that drawer for Reject, the Registered drawer's `ArchiveModal`, and is then deleted from Entities. **Approve & Onboard** starts from the device's own location and gateway when it was registered before (`requarantined_at`), and from Follow Gateway when nobody registered it (`utils/quarantineHold.js`). For a `GATEWAY_MISMATCH` it names the gateway the device came through under the picker, which stays on the one it is bound to. The Filters panel's **Area** is the device's `effective_area_id`: its cell's area, or the one it or its gateway is Area-Wide in, so the Areas table's devices' "and N more" opens on it (`devicesInAreaUrl()`). The panel's **Export…** opens `modals/DeviceExportModal.jsx` (AAS JSON, AASX or Bundle), which Entities opens too. The panel's **Unified Namespace Topic** is the device's row in `device_uns_paths` (0214) under the chart's root, or the reason it has none in words (`utils/unsPath.js`); while the bridge is off (`VITE_UNS_MQTT_ENABLED`) it says so, and no page reads the view. Its **Sparkplug Topic Path** is the device's `ddata_topic` in `device_sparkplug_topics` (0346, `/api/v1/sparkplug-topics`), never built in the browser, so it names the group the gateway last published under, as the shell's Asset Interfaces Description does; a device with no gateway has wildcards for the group and the edge node (`sparkplugTopicField()`, `utils/sparkplugId.js`). A metric group, in the Metric groups column and the drawer's row, sets the Metric groups filter (`?group=`) to that group alone (`devicesInGroupUrl()`) |
 | `SchemasTab` | The schema registry: each schema, its versions and the devices on it. **Building from the catalog is the form for a schema, and Upload the file** ([Schemas read and write YAML](#schemas-read-and-write-yaml)); changing one is versioning, not editing. **Metric**, under Filters, lists the versions that model a metric or name a derived one (`?metric=`), and a line under the toolbar names it, as Devices names its schema; the Metrics drawer's "and N more" opens on it |
-| `AutomationsTab` | The Automations page (tab id `automations`), ungated: rules that watch a device's readings and raise an alert, written as YAML ([Automations and its editor](#automations-and-its-editor)). The list shows each automation's alias, its triggers in words, whether it is enabled, firing now and last fired, and a row opens `AutomationDrawer`. Its dialogs are `AutomationEditorModal` (Edit YAML, and a new one on an example) and `RecentFiringsModal`. The page's second tab, **Built-in**, is `BuiltInAlerts` and its drawer `BuiltInAlertDrawer`: the alerts Aber raises about itself, read-only ([The Built-in tab](#the-built-in-tab-lists-the-alerts-aber-raises-about-itself)) |
+| `AutomationsTab` | The Automations page (tab id `automations`), ungated: rules that watch a device's readings and raise an alert, written as YAML ([Automations and its editor](#automations-and-its-editor)). The list shows each automation's alias, its triggers in words, whether it is enabled, firing now and last fired, and a row opens `AutomationDrawer`. Its dialogs are `AutomationEditorModal` (Edit YAML, and a new one on an example) and `RecentFiringsModal`. The page's second tab, **Blueprints**, is `BlueprintsTab` and its drawer `BlueprintDrawer`, with Upload's dialog `ApplyBlueprintModal`: one rule with inputs, used for many machines ([The Blueprints tab](#the-blueprints-tab-makes-one-rule-for-many-machines)). Its third, **Built-in**, is `BuiltInAlerts` and its drawer `BuiltInAlertDrawer`: the alerts Aber raises about itself, read-only ([The Built-in tab](#the-built-in-tab-lists-the-alerts-aber-raises-about-itself)) |
 | `AuditTrailTab` | Audit trail. The log records what was true when each row was written, and the UI says so |
 | `SystemTab` | The read-only registry of the services this deployment runs, a tab per group, with each one's version, address and reach. A service's row opens its drawer (`ServiceDrawer`, `?service=<uuid>`) with every field, the columns a narrow card hides among them, and Open Endpoint or Copy Endpoint URL pinned; Liveness's *Not observed* is the shared `NotObserved`. The Ingestion & Messaging tab opens with `SystemFigures`: what the stack is doing now, from `directory_figures_fresh` and two live counts (`utils/systemFigures.js`), each figure *Not observed* (`NotObserved`) when it has no fresh value (a Prometheus figure older than 3 minutes, `FIGURE_FRESH_MINUTES`, or a live count that could not be read), and each with a Grafana panel linked to it when this browser can reach Grafana. **Logs**, an Administrator's alone, is `SystemLogs`: a service's newest lines from `service-logs`, rendered as text, each with a copy button. The filter is read once typing settles, since each new read writes an Audit Trail row. The window is the shared `TimeWindowControl` with Day and Week only: a rolling window is sent as its range and any other as its `from` and `to`, so a refresh repeats a fixed window exactly and writes no row. The Service list follows the window, read again when it moves, and a chosen service the new list lacks is kept and said so |
 | `EntitiesTab` | The Entities page (tab id `entities`), ungated: one card, a tab for each state of one lifecycle, and one search over the three ([The Entities page](#the-entities-page-lists-every-kind-and-finds-any-id)). Each tab's rows are groups by kind, with `EntityDrawer` for the open row. **Active**: everything in service this reader may see, of every kind. **Archived**: areas, cells, gateways and devices taken out of commission, with Restore, Permanent Delete (behind a [typed gate](#typed-text-guards-removing-access-and-what-cannot-be-undone)) and, on a device, Export Bundle in the drawer, which downloads the AASX with its history (`/api/v1/devices/asset-export`). **Retired**: the tombstones `retired_entities` holds for rows that were archived and then deleted, each drawer linking to what survives it: the Audit Trail page with deleted entities shown, a gateway's forge repository, and any bundle taken while it was alive (`api.assetExportDownloadUrl`) |
@@ -2198,6 +2222,20 @@ right half sets how often it happens by itself: Off, then the page's intervals. 
 refreshes both by hand and on a timer uses it, not a button and a select apart: System › Logs and
 History. `everyDisabledReason`, a sentence, turns the interval half off and is its tooltip, while
 the Refresh half still reads; History passes one while its window has ended.
+
+**Actions on one thing are one control**, `SplitButton` (`common/SplitButton.jsx`), as Refresh and
+its interval are. Its filled half does the main action, and its chevron opens a menu of the rest:
+the arrow keys, Home and End move through it, and Escape returns to the chevron. An action that
+cannot run yet stays in the menu, with its reason as its tooltip. Settings › Notifications' toolbar
+is the example: Change Webhook with Send a Test, Change Email with Email a Test, and Subscriptions
+(n) with Add Subscription. Amber turns both halves. Its shape is RefreshButton's, `.split-button` in
+App.css.
+
+**A page shows one table.** A second list opens in a dialog from a toolbar button that counts it,
+as Delivery Log (n) and Subscriptions (n) do on Settings › Notifications. A list split into groups
+is one table, and a table in a drawer or a dialog does not count. `oneTablePerPage.test.js` follows
+every component a page renders, so a panel that draws a table beside the one its page hands it counts
+both. It lists the pages that draw one table per sub-tab, with their tables.
 
 **Every list filter takes several values, through one shared part**, `common/FilterChecklist.jsx`,
 as Home Assistant's entity filters do. A filter that picks from a list is never a `<select>`. Under
@@ -3184,9 +3222,32 @@ format is `docs/automations.md`'s, and the page's help is `help/pages/automation
   and the database says `enabled` is true or false. A syntax error is shown with its line and the
   database is not asked; an alias bomb is refused; a file over 2 MiB is refused before it is read.
 
+### The Blueprints tab makes one rule for many machines
+
+**A blueprint is one automation with inputs where the machines differ** (`tabs/BlueprintsTab.jsx`,
+`tabs/BlueprintDrawer.jsx`, `modals/ApplyBlueprintModal.jsx`, `utils/automationBlueprints.js`,
+`/automations/blueprints`). The format is [the reference's](../docs/automations.md#blueprints).
+
+- **The database expands, the browser does not.** `apply_automations()` expands each `use_blueprint`
+  before its parse (0376), so the page never builds an automation's rows from a blueprint. The list's
+  rows of an automation made from one are `automations_document()`'s `expanded`, merged by
+  `api.readAutomations()`. Try Against History asks `api.expandAutomationBlueprints()` for an unsaved
+  use's rows and tries those, and `placeBlueprintReasons()` puts a refusal back on the input it came from.
+- **`!input` is a YAML tag both ways.** `INPUT_TAG` in `utils/automationYaml.js` reads `!input limit`
+  as `{"!input": "limit"}`, the JSON the database takes, and writes it back. `yaml`'s "Unresolved tag"
+  warning for any other use of it is an error with the line.
+- **Use Blueprint starts the editor on `/automations/new?from=<id>`.** `blueprintStartText()` writes a
+  free id, the blueprint's name as the alias, and each input under `input:`: a required one empty, one
+  with a default as a comment, each with what it takes in a comment above it.
+- **Upload previews before it saves**, as the Automations tab's does (`useApplyPreview`): a change says
+  how many automations made from it it changes, and lists them as links. One that would leave any of
+  them refused lists those, and Save Blueprint is held.
+- **The list and the drawer read `automation_blueprints` with `automations(key, alias)`**, polled as the
+  Automations tab is. The table is not in the realtime publication.
+
 ### The Built-in tab lists the alerts Aber raises about itself
 
-**The Built-in tab is the second tab of the Automations page** (`tabs/BuiltInAlerts.jsx`,
+**The Built-in tab is the third tab of the Automations page** (`tabs/BuiltInAlerts.jsx`,
 `tabs/BuiltInAlertDrawer.jsx`, `/automations/built-in`). Every role reads it, and nothing on it
 changes anything. Its help is `help/pages/built-in-alerts.md`, one section for each rule.
 
@@ -3705,6 +3766,7 @@ second page uses one of these, its row moves to the group it belongs to.
 | Schemas | `SchemaDerivedMetrics` | A schema's derived metrics, chosen or read | |
 | Schemas | `SchemaEditor` | A schema's form, to build, edit or read | |
 | Schemas | `SchemaTemplateElements` | A template's elements no metric of a schema fills | |
+| Settings | `SplitButton` | One thing's main action, and a chevron's menu of the others on it | One action beside its setting: `RefreshButton` |
 | Sign-in | `AmbientPipeline` | The moving background behind the sign-in card | |
 | Vocabulary | `ASHRAE223VocabularyPanel` | The ASHRAE 223P tab | |
 | Vocabulary | `IDTATemplatePanel` | The Templates tab | |
@@ -4450,7 +4512,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     kept so gives back the padding a wider step gave it for the chevron or the sort arrow, or its column
     would stay a blank strip.
   - **The tables outside the list pages that read as lists follow the rule too** (#1803): Entities,
-    Approvals, Access Control's six, History's Alerts, Built-in alerts, and Profile's Sessions, Allowed
+    Approvals, Access Control's six, History's Alerts, Blueprints, Built-in alerts, and Profile's Sessions, Allowed
     Apps and MFA, which People's and Apps' drawers draw too (`SessionsTable`, `AppApprovalsTable`).
     Each takes `table-fit`, a name in `fit-name`, every other text one line, and the steps in the
     table here. Where a row opens a drawer, a column goes to it; where a row opens nothing, the name and
@@ -4473,6 +4535,7 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     | Access Control | Broker accounts | nothing | MQTT username, Broker | | | | Roles | | Purpose, Actions |
     | Access Control | Broker roles | its drawer | Role, Access, Purpose | | | | | | Rules |
     | History | Alerts | nothing | Alert, Subject, Started | | | Duration | Acknowledged | Severity | Ended |
+    | Automations | Blueprints | its drawer | Blueprint, Used by | | | Description | Inputs | | |
     | Automations | Built-in | its drawer | Alert, Severity, State | Evaluated by | Group | Hold | Subject | | Fires when |
     | Profile | Sessions | nothing | Where, Last active | | | | | | Started |
     | Profile | Allowed Apps | nothing | App, Allowed, Can read | | | | | | |

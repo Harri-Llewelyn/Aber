@@ -5,7 +5,7 @@ import { navigate, pathSegments, queryOf, useUrl, useUrlState } from '../../hook
 import { usePolling } from '../../hooks/usePolling'
 import { useRealtimeTable } from '../../hooks/useRealtimeTable'
 import { useSortableRows } from '../../hooks/useTableSort'
-import { automationUrl, automationsUrl, deviceUrl, newAutomationUrl } from '../../routes'
+import { automationUrl, automationsUrl, blueprintUrl, deviceUrl, newAutomationUrl } from '../../routes'
 import { ActionButton } from '../common/ActionButton'
 import { Callout } from '../common/Callout'
 import { CardHeading } from '../common/CardHeading'
@@ -14,6 +14,7 @@ import { rowSelectHandler } from '../common/ContextPanel'
 import { EmptyState } from '../common/EmptyState'
 import { LoadingState } from '../common/LoadingState'
 import { OverflowText } from '../common/OverflowText'
+import { RouteLink } from '../common/RouteLink'
 import { SearchInput } from '../common/SearchInput'
 import { TabStrip } from '../common/TabStrip'
 import { SortHeader, ColumnHeader } from '../common/SortHeader'
@@ -23,6 +24,7 @@ import { ApplyAutomationsModal } from '../modals/ApplyAutomationsModal'
 import { AutomationEditorModal } from '../modals/AutomationEditorModal'
 import { RecentFiringsModal } from '../modals/RecentFiringsModal'
 import { AutomationDrawer } from './AutomationDrawer'
+import { BlueprintsTab } from './BlueprintsTab'
 import { BuiltInAlerts } from './BuiltInAlerts'
 import { AUTOMATIONS_TABS, tabHref } from '../../navigation'
 import { renderAutomationsYaml } from '../../utils/automationYaml'
@@ -31,7 +33,7 @@ import { formatDateTime, formatRelative, plural } from '../../utils/format'
 import { isUuid } from '../../utils/isUuid'
 import { lengthText, severityOf } from '../../utils/alertHistory'
 import {
-  APPLIES_BECAUSE, AUTOMATIONS_FILE_NAME, AUTOMATION_WRITE_TITLE, automationEntries, fingerprintParts, mayWriteAutomations, pairsText,
+  APPLIES_BECAUSE, AUTOMATIONS_FILE_NAME, AUTOMATION_KEY_PATTERN, AUTOMATION_WRITE_TITLE, automationEntries, fingerprintParts, mayWriteAutomations, pairsText,
   reasonsByKey, recentFirings, worstSeverity,
 } from '../../utils/automations'
 
@@ -46,8 +48,8 @@ const COLUMNS = {
 /** How many recent firings the dialog lists. */
 const FIRINGS_SHOWN = 20
 
-/** The list's own part of the address, kept as a drawer or a dialog opens and closes: its search, its entity and its sort. */
-const LIST_KEYS = ['search', 'entity', 'sort']
+/** The list's own part of the address, kept as a drawer or a dialog opens and closes: its search, its entity, its blueprint and its sort. */
+const LIST_KEYS = ['search', 'entity', 'blueprint', 'sort']
 const listParams = () => {
   const query = queryOf()
   return Object.fromEntries(LIST_KEYS.map(k => [k, query.get(k) ?? '']))
@@ -82,18 +84,21 @@ function firingsOf(entry, history, devices) {
 /**
  * The Automations list: every automation with its alias, what its triggers watch in words, whether it
  * is enabled, whether it is firing now and when it last fired. Search narrows it; `?entity=<uuid>`
- * narrows it to the automations that apply to one device, each with why. A row opens the automation's
- * drawer beside the list (`/automations/<id>`), and the drawer opens its YAML (`?edit=1`) and its
- * recent firings (`?firings=1`) as dialogs; `/automations/new` opens the YAML on the example. A row's
+ * narrows it to the automations that apply to one device, each with why, and `?blueprint=<id>` to those
+ * made from one blueprint. A row opens the automation's drawer beside the list (`/automations/<id>`),
+ * and the drawer opens its YAML (`?edit=1`) and its recent firings (`?firings=1`) as dialogs;
+ * `/automations/new` opens the YAML on the example, and `/automations/new?from=<id>` on a new
+ * automation made from that blueprint (Use Blueprint). A row's
  * switch enables or disables it at once (set_automation_enabled(), audited), and a row's checkbox picks
  * it for the toolbar's Export, which exports the selection, or every automation with none. An alert's
  * link, `?trigger=<id>`, opens the automation that owns the trigger, with its name in the search.
  */
-function AutomationList({ head, showToast, canWrite, canReadTrail, openKey, creating, triggerId }) {
+function AutomationList({ head, showToast, canWrite, canReadTrail, openKey, creating, fromBlueprint, triggerId }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [search, setSearch] = useUrlState('search', '')
   const [entityId, setEntityId] = useUrlState('entity', '', { allowed: v => v === '' || isUuid(v) })
+  const [blueprintKey, setBlueprintKey] = useUrlState('blueprint', '')
   const [editing, setEditing] = useUrlState('edit', false)
   const [showingFirings, setShowingFirings] = useUrlState('firings', false)
   // The entity the filter names, and the reason each automation applies to it.
@@ -154,15 +159,18 @@ function AutomationList({ head, showToast, canWrite, canReadTrail, openKey, crea
   const needle = search.trim().toLowerCase()
   const shown = useMemo(() => entries
     .filter(e => !filtered || !entity || entity.reasons.has(e.key))
-    .filter(e => !needle || e.search.includes(needle)), [entries, filtered, entity, needle])
+    .filter(e => !blueprintKey || e.blueprint?.key === blueprintKey)
+    .filter(e => !needle || e.search.includes(needle)), [entries, filtered, entity, blueprintKey, needle])
   const [rows, sort] = useSortableRows(shown, COLUMNS)
 
   // The drawer's automation: any automation, whether or not the filters show its row.
   const open = openKey ? entries.find(e => e.key === openKey) ?? null : null
   const unknown = openKey !== null && data !== null && open === null
 
-  const clear = () => { setSearch(''); setEntityId('') }
-  const filterCount = (needle ? 1 : 0) + (entityId ? 1 : 0)
+  const clear = () => { setSearch(''); setEntityId(''); setBlueprintKey('') }
+  const filterCount = (needle ? 1 : 0) + (entityId ? 1 : 0) + (blueprintKey ? 1 : 0)
+  // The blueprint the filter names, by its name where an automation made from it says it.
+  const blueprintName = blueprintKey ? entries.find(e => e.blueprint?.key === blueprintKey)?.blueprint?.name || blueprintKey : null
 
   // A row opens its drawer, and a second press closes it; the list keeps its search and its sort.
   const select = (e) => navigate(openKey === e.key ? automationsUrl(listParams()) : automationUrl(e.key, listParams()))
@@ -238,6 +246,17 @@ function AutomationList({ head, showToast, canWrite, canReadTrail, openKey, crea
       </Tooltip>
     </span>
   ) : null
+  // The blueprint's name opens it on the Blueprints tab.
+  const blueprintChip = blueprintKey ? (
+    <span className="automation-chip">
+      <span>Made from <RouteLink to={blueprintUrl(blueprintKey)} className="count-link" title="Open this blueprint on the Blueprints tab"><strong>{blueprintName}</strong></RouteLink></span>
+      <Tooltip text="Show every automation again">
+        <button type="button" className="automation-chip-clear" aria-label="Show every automation, not only those made from this blueprint" onClick={() => setBlueprintKey('')}>
+          <IconX size={11} aria-hidden="true" />
+        </button>
+      </Tooltip>
+    </span>
+  ) : null
 
   const loading = data === null && !error
   const waiting = loading || (filtered && entity === null)
@@ -266,6 +285,7 @@ function AutomationList({ head, showToast, canWrite, canReadTrail, openKey, crea
               ariaLabel="Search automations by name, id, metric or device"
             />
             {chip}
+            {blueprintChip}
             <div className="filter-bar-actions">
               <ClearFilters count={filterCount} onClear={clear} />
               <ActionButton
@@ -319,7 +339,9 @@ function AutomationList({ head, showToast, canWrite, canReadTrail, openKey, crea
               message="No automation yet. Choose New Automation to write one, or Upload to apply a file of them."
               filteredMessage={needle
                 ? <>No automation matches <strong>{search.trim()}</strong>.</>
-                : 'No automation applies to this entity. An automation applies when a trigger names it, or is site-wide.'}
+                : blueprintKey && !entityId
+                  ? 'No automation is made from this blueprint. Use Blueprint, in its drawer on the Blueprints tab, makes one.'
+                  : 'No automation applies to this entity. An automation applies when a trigger names it, or is site-wide.'}
             />
           ) : (
             <div className="table-wrap">
@@ -430,12 +452,15 @@ function AutomationList({ head, showToast, canWrite, canReadTrail, openKey, crea
         onToggle={() => setEnabled(open, !open.enabled)}
         onExport={() => exportAutomations([open.key])}
         onDeleted={() => { closeDrawer(); reload() }}
+        onDetached={reload}
       />
 
       {(creating || (open && editing)) && (
         <AutomationEditorModal
-          key={creating ? 'new' : open.key}
+          key={creating ? `new:${fromBlueprint ?? ''}` : open.key}
           automationKey={creating ? null : open.key}
+          fromBlueprint={creating ? fromBlueprint : null}
+          takenKeys={entries.map(e => e.key)}
           alias={open?.alias}
           canWrite={canWrite}
           showToast={showToast}
@@ -472,9 +497,10 @@ function AutomationList({ head, showToast, canWrite, canReadTrail, openKey, crea
  * and written as YAML. `/automations` is the list, `/automations/<id>` the list with one automation's
  * drawer open, `/automations/new` the list with the YAML editor open on an example, and
  * `/automations?entity=<uuid>` the list of those that apply to one device (AutomationList).
- * `/automations/built-in` is the Built-in tab: the alerts Aber raises about itself, read-only
- * (BuiltInAlerts). Ungated: every role reads both. Administrators and Shopfloor Managers write, and for
- * anyone else every control that would change something is held, with who may.
+ * `/automations/blueprints` is the Blueprints tab: one rule with inputs, used for many machines
+ * (BlueprintsTab). `/automations/built-in` is the Built-in tab: the alerts Aber raises about itself,
+ * read-only (BuiltInAlerts). Ungated: every role reads all three. Administrators and Shopfloor Managers
+ * write, and for anyone else every control that would change something is held, with who may.
  */
 export function AutomationsTab({ showToast, userRole, hasPermission }) {
   const url = useUrl()
@@ -485,28 +511,31 @@ export function AutomationsTab({ showToast, userRole, hasPermission }) {
   const canReadTrail = Boolean(hasPermission?.(PERMISSION_UUIDS.AUDIT_TRAIL_READ))
   const trigger = params.get('trigger')
 
-  // `?open=1` says the segment is an automation's id, for `new` and `built-in`.
+  // `?open=1` says the segment is an automation's id, for `new`, `blueprints` and `built-in`.
   const named = params.has('open')
   const builtIn = second === 'built-in' && !named
+  const blueprints = second === 'blueprints' && !named
   const creating = second === 'new' && !named
-  const openKey = second !== null && !builtIn && !creating ? second : null
+  const openKey = second !== null && !builtIn && !blueprints && !creating ? second : null
+  const from = creating ? params.get('from') : null
 
   const head = (
     <>
       <CardHeading
         icon={<IconZap size={15} />}
         title="Automations"
-        description="Rules that watch a device's readings and raise an alert. Write one as YAML, or upload a file. Built-in lists the alerts Aber raises about itself."
+        description="Rules that watch a device's readings and raise an alert. Write one as YAML, from a blueprint, or upload a file. Built-in lists Aber's own alerts."
       />
       <TabStrip
         ariaLabel="Automations"
-        value={builtIn ? 'built-in' : 'automations'}
+        value={builtIn ? 'built-in' : blueprints ? 'blueprints' : 'automations'}
         hrefFor={id => tabHref('automations', id)}
         tabs={AUTOMATIONS_TABS}
       />
     </>
   )
   if (builtIn) return <BuiltInAlerts head={head} showToast={showToast} />
+  if (blueprints) return <BlueprintsTab head={head} showToast={showToast} canWrite={canWrite} canReadTrail={canReadTrail} />
 
   return (
     <AutomationList
@@ -516,6 +545,7 @@ export function AutomationsTab({ showToast, userRole, hasPermission }) {
       canReadTrail={canReadTrail}
       openKey={openKey}
       creating={creating}
+      fromBlueprint={from && AUTOMATION_KEY_PATTERN.test(from) ? from : null}
       triggerId={!openKey && !creating && trigger && isUuid(trigger) ? trigger : null}
     />
   )

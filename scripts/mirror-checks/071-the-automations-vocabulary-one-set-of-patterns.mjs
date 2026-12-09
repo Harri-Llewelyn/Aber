@@ -97,11 +97,14 @@ export default function check() {
     }
   }
   if (parse) {
-    // The keys an automation itself takes; each item's are its type's, above.
+    // The keys an automation itself takes; each item's are its type's, above. `use_blueprint` is
+    // taken before the parse: expand_automation_blueprints() makes it the rows the parse reads (0376).
     const admitted = need(parse.body, /NOT v_key = ANY \(ARRAY\[([^\]]*)\]\)/, `the keys automations_parse() admits on an automation (${parse.file})`);
-    if (admitted) {
-      compare('automationsVocabulary', `the keys automations_parse() admits on an automation (${parse.file}) and the schema's properties`,
-        [...admitted[1].matchAll(/'([a-z]+)'/g)].map((k) => k[1]).sort().join(', '),
+    const expand = lastDefinition('CREATE OR REPLACE FUNCTION public.expand_automation_blueprints(', '$$;', 'expand_automation_blueprints()');
+    const expanded = expand && need(expand.body, /NOT v_auto \? '(use_blueprint)'/, `the key expand_automation_blueprints() takes (${expand.file})`);
+    if (admitted && expanded) {
+      compare('automationsVocabulary', `the keys automations_parse() admits on an automation (${parse.file}), with the one expand_automation_blueprints() takes (${expand.file}), and the schema's properties`,
+        [...[...admitted[1].matchAll(/'([a-z]+)'/g)].map((k) => k[1]), expanded[1]].sort().join(', '),
         Object.keys(automation.properties).sort().join(', '));
     }
   }

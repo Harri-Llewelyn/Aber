@@ -464,8 +464,8 @@ describe.each(Object.keys(THEMES))('filled buttons: %s', (themeName) => {
        the palette moved and .btn-primary .section-count may no longer be needed`
     ).toBeLessThan(AA_TEXT)
   })
-  // The amber counterpart: .btn-warning (Set a destination, Set Up Email) fills with --warning-strong
-  // under --warning-contrast, held to both metrics as the primary button is.
+  // The amber counterpart: .btn-warning (Set a destination) and .split-button-warning (Set Up Email)
+  // fill with --warning-strong under --warning-contrast, held to both metrics as the primary button is.
   it('warning button ink clears WCAG 2 AA on its fill', () => {
     const ratio = contrast(rgb(t['--warning-contrast']), rgb(t['--warning-strong']))
     expect(
