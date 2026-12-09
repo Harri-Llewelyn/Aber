@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabaseClient'
 import { useDisplayNames } from './useDisplayNames'
 import { REALTIME_ENABLED } from '../constants'
 import { classifyRefreshError, FAILURE_SESSION } from '../lib/connectionState'
-import { alertPage, builtInAlertUrl, deviceUrl } from '../routes'
+import { alertSubjectUrl } from '../utils/alertAcknowledgement'
 import { isSuppressed, nextSuppressionChange } from '../utils/alertSuppression'
 import { withAcknowledgerNames } from '../utils/alertHistory'
 
@@ -52,13 +52,13 @@ async function upcomingWindowStarts() {
 }
 
 /**
- * Where an alert's toast leads: the page in the dashboard that alertPage() names, such as a machine
- * identity on Access Control or a job on the Capture page; for any other alert, its rule's entry on
- * Automations › Built-in. An automation's alert has no such entry: it leads to its device, or nowhere
- * when it names none.
+ * Where an alert's toast leads, as the counter's row does (alertSubjectUrl()): the page alertPage()
+ * names, such as a machine identity on Access Control or a job on the Capture page, if the viewer may
+ * open it (`canOpen`); else the device's or the gateway's drawer; else its rule's entry on
+ * Automations › Built-in (builtInAlertUrl). An automation's alert has no such entry, and leads
+ * nowhere when it names no device.
  */
-export const alertToastUrl = (row) =>
-  alertPage(row)?.to ?? builtInAlertUrl(row) ?? (row?.sparkplug_id ? deviceUrl(row.sparkplug_id) : undefined)
+export const alertToastUrl = (row, canOpen) => alertSubjectUrl(row, canOpen) ?? undefined
 
 /**
  * The live set of firing alerts, machine and platform alike, with a toast on each transition. It
@@ -77,23 +77,26 @@ export const alertToastUrl = (row) =>
  * end with nothing written, so the hook reads again at the nearest one it knows of.
  *
  * `onRead(rows)`, when given, is called with every successful read, after the toasts: it is how a
- * desktop notification (useDesktopAlerts) follows the same set the counter shows.
+ * desktop notification (useDesktopAlerts) follows the same set the counter shows. `canOpen(page)`,
+ * when given, says which pages the viewer may open, so a toast never links to one they may not.
  *
  * Each acknowledged alert comes back with `acknowledged_by_name`, the acknowledger's display name
  * when the caller may read it (display_names_for(), one call for the whole list), else null.
  */
-export function usePlatformAlerts(showToast, onRead) {
+export function usePlatformAlerts(showToast, onRead, canOpen) {
   const [active, setActive] = useState([])
   const knownRef = useRef(new Map())
   const primedRef = useRef(false)
   const showToastRef = useRef(showToast)
   const onReadRef = useRef(onRead)
+  const canOpenRef = useRef(canOpen)
   // The re-read at the next window start or end, and whether the hook is still mounted to make it.
   const changeTimerRef = useRef(null)
   const liveRef = useRef(false)
 
   useEffect(() => { showToastRef.current = showToast }, [showToast])
   useEffect(() => { onReadRef.current = onRead }, [onRead])
+  useEffect(() => { canOpenRef.current = canOpen }, [canOpen])
 
   /**
    * Re-read the active view and announce the difference. Diffs two snapshots rather than trusting
@@ -127,7 +130,7 @@ export function usePlatformAlerts(showToast, onRead) {
           showToastRef.current?.(
             row.alert_name,
             row.severity === 'critical' ? 'error' : 'warning',
-            { group: 'alert', to: alertToastUrl(row), record: false }
+            { group: 'alert', to: alertToastUrl(row, canOpenRef.current), record: false }
           )
         }
       }
@@ -135,7 +138,7 @@ export function usePlatformAlerts(showToast, onRead) {
       // learns to ignore, and "it recovered" is the half that tells them they can stop looking.
       for (const [fingerprint, row] of knownRef.current) {
         if (!next.has(fingerprint) && !isSuppressed(row)) {
-          showToastRef.current?.(`Resolved — ${row.alert_name}`, 'success', { group: 'alert', to: alertToastUrl(row), record: false })
+          showToastRef.current?.(`Resolved — ${row.alert_name}`, 'success', { group: 'alert', to: alertToastUrl(row, canOpenRef.current), record: false })
         }
       }
     }

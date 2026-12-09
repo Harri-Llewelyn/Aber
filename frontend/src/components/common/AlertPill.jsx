@@ -4,16 +4,12 @@ import { alertPage, builtInAlertUrl, deviceUrl, gatewayUrl } from '../../routes'
 import { IconAlertTriangle, IconAlertCircle, IconShieldCheck, IconX, IconCheck, IconBellOff } from './Icons'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
 import { useClickOutside } from '../../hooks/useClickOutside'
-import { REALTIME_ENABLED, isAutomationAlert } from '../../constants'
+import { REALTIME_ENABLED } from '../../constants'
 import { POLL_INTERVAL_MS, RECONCILE_MS } from '../../hooks/usePlatformAlerts'
 import { Tooltip } from './Tooltip'
-import { api } from '../../api'
 import { formatRelative, formatDateTime } from '../../utils/format'
-import {
-  isAcknowledged, reasonLabel, mayAcknowledge, mayWithdraw, alertSubjectUrl,
-} from '../../utils/alertAcknowledgement'
+import { isAcknowledged, reasonLabel } from '../../utils/alertAcknowledgement'
 import { countedAlerts, isSuppressed } from '../../utils/alertSuppression'
-import { AcknowledgeAlertModal, WithdrawAcknowledgementModal } from '../modals/AcknowledgeAlertModal'
 import { ALERTS_PATH } from '../../utils/alertHistory'
 import { PersonName } from './PersonName'
 
@@ -28,16 +24,18 @@ import { PersonName } from './PersonName'
  * The count is the firing alerts nobody has acknowledged and no suppression window keeps quiet. An
  * acknowledged alert stays in the list, after the others, with who acknowledged it, when and why,
  * and leaves the count until it resolves: red means something nobody has picked up. A suppressed
- * alert is listed last, with the window's end and reason, and counts again when the window ends. Acknowledge opens a dialog for the reason; Withdraw is
- * offered to the acknowledger, a Shopfloor Manager and an Administrator. Both write an Audit Trail
- * row and end with a toast.
+ * alert is listed last, with the window's end and reason, and counts again when the window ends.
+ * The list keeps the state, not the act: each row links to where the alert is acknowledged, a drawer
+ * whose alert has Acknowledge and Withdraw (AlertActs).
  *
  * A row goes where its subject lives, decided by the rule's `entity_type` label (checked by
  * `platform_alerts_entity_type_valid`), not by the id prefix. An alert whose subject has a page in
- * the dashboard opens it, as alertPage() names it: a machine identity's token opens the identity on
- * Access Control, a capture or playback job opens the Capture page, and an alert an automation raised
- * opens that automation. Any other platform alert has no asset and opens its rule's entry on
- * Automations › Built-in, unless Aber's own evaluator raised it: that has no built-in rule.
+ * the dashboard opens it, as alertPage() names it: a machine identity's token opens the identity's
+ * drawer on Access Control, a capture or playback job the Capture page narrowed to it, and an alert an
+ * automation raised that automation's drawer. A device's or a gateway's opens its drawer. Any other
+ * alert, a platform alert or one whose subject matched nothing, opens its rule's drawer on
+ * Automations › Built-in, or the notice there for a rule a site wrote; so does a job's, for a viewer
+ * who cannot open the Capture page.
  *
  * This is the only place in the dashboard that counts alerts: their toasts are not recorded in the
  * bell's history. What fired and cleared, from every writer, is History's Alerts tab, which the
@@ -51,25 +49,16 @@ import { PersonName } from './PersonName'
  * @param {Function} onSelectGateway The same for a `gateway` row. Optional and separate, so a
  * consumer with one page and not the other degrades to an inert row.
  *
- * @param {string} userRole The signed-in role, which decides whether Acknowledge and Withdraw are
- * offered. Without it neither is.
- *
- * @param {string} userId The signed-in person's id: an acknowledger may withdraw their own.
- *
- * @param {Function} showToast The success toast each act ends with.
+ * @param {Function} canOpen Called with a page's id: whether the viewer may open it. Optional; every
+ * page by default.
  *
  * @param {boolean} realtime Whether Realtime is carrying updates; a parameter so tests can pin both
  * branches.
  */
 export function AlertPill({
-  alerts = [], onSelectDevice, onSelectGateway, userRole = null, userId = null, showToast,
-  realtime = REALTIME_ENABLED,
+  alerts = [], onSelectDevice, onSelectGateway, canOpen = () => true, realtime = REALTIME_ENABLED,
 }) {
   const [open, setOpen] = useState(false)
-  // The alert a dialog is open for. The dialogs are drawn inside the wrapper, so a click in one is
-  // not a click outside the list, and Escape answers the dialog first.
-  const [acknowledging, setAcknowledging] = useState(null)
-  const [withdrawing, setWithdrawing] = useState(null)
   useEscapeKey(() => setOpen(false), open)
   // A click anywhere else closes it: a popover in a header with no focus trap or backdrop. The ref
   // goes on the wrapper so the pill's own click still toggles.
@@ -105,18 +94,6 @@ export function AlertPill({
     ? `${suppressed} suppressed ${suppressed === 1 ? 'alert is' : 'alerts are'} still firing. `
     : '')
   const said = suppressed > 0 ? `${spoken}, ${suppressed} suppressed` : spoken
-
-  const acknowledge = async (alert, { reason, note }) => {
-    await api.acknowledgeAlert(alert.id, reason, note)
-    setAcknowledging(null)
-    showToast?.(`Alert acknowledged: ${alert.alert_name}`, 'success', { to: alertSubjectUrl(alert) })
-  }
-
-  const withdraw = async (alert) => {
-    await api.withdrawAlertAcknowledgement(alert.id)
-    setWithdrawing(null)
-    showToast?.(`Acknowledgement withdrawn: ${alert.alert_name}`, 'success', { to: alertSubjectUrl(alert) })
-  }
 
   return (
     <div className="alert-pill-wrap" ref={wrapRef}>
@@ -163,13 +140,14 @@ export function AlertPill({
                 const onSelect = kind === 'gateway' ? onSelectGateway : kind === 'device' ? onSelectDevice : null
                 const to = kind === 'gateway' ? gatewayUrl(a.sparkplug_id) : deviceUrl(a.sparkplug_id)
                 const page = kind === 'gateway' ? 'Gateways' : 'Devices'
-                const inApp = alertPage(a)
+                const inApp = alertPage(a, canOpen)
                 // A row is a button only when it can go somewhere: an alert whose sparkplug_id
                 // matched no row has nothing to navigate to. One with a page of its own goes there,
                 // as an automation's alert goes to the automation.
                 const navigable = Boolean(onSelect && a.sparkplug_id && !inApp)
-                // The other fleet-wide rules. No page of the subject's here, so the rule's entry is its home.
-                const ruleEntry = !a.sparkplug_id && kind === 'platform' && !inApp && !isAutomationAlert(a)
+                // A fleet-wide rule's alert, or one whose subject matched nothing: its rule's drawer on
+                // Built-in, or the notice there for a site's own rule, lists it with the acts.
+                const ruleEntry = !navigable && !inApp && (kind === 'platform' || !a.sparkplug_id) && builtInAlertUrl(a)
                 const acked = isAcknowledged(a)
                 const quieted = isSuppressed(a)
                 const body = (
@@ -214,9 +192,11 @@ export function AlertPill({
                 ) : ruleEntry ? (
                   <RouteLink
                     className="alert-pill-item-link"
-                    to={builtInAlertUrl(a)}
+                    to={ruleEntry}
                     onClick={() => setOpen(false)}
-                    title="Show this alert's rule on Automations › Built-in. The alert is about the platform, not about one asset."
+                    title={kind === 'platform'
+                      ? "Show this alert's rule on Automations › Built-in. The alert is about the platform, not about one asset."
+                      : "Show this alert's rule on Automations › Built-in. Its subject matched no device or gateway here."}
                   >
                     {body}
                   </RouteLink>
@@ -225,14 +205,7 @@ export function AlertPill({
                   <li key={a.fingerprint} className={`alert-pill-item${acked ? ' alert-pill-item-acknowledged' : ''}${quieted ? ' alert-pill-item-suppressed' : ''}`}>
                     {row}
                     {quieted && <SuppressionLine alert={a} />}
-                    {/* Beside the link, not inside it: a button in a link is two controls in one. */}
-                    <AcknowledgementLine
-                      alert={a}
-                      canAcknowledge={mayAcknowledge(userRole)}
-                      canWithdraw={mayWithdraw(a, userRole, userId)}
-                      onAcknowledge={() => setAcknowledging(a)}
-                      onWithdraw={() => setWithdrawing(a)}
-                    />
+                    {acked && <AcknowledgementLine alert={a} />}
                   </li>
                 )
               })}
@@ -244,7 +217,8 @@ export function AlertPill({
                 build flag, and the question it answers is whether this count is fresh. The
                 intervals are the hook's own constants, so the sentence cannot drift from them.
                 Neither sentence names what raised an alert: more than one thing writes them. */}
-            An acknowledged alert stays listed and is not counted until it resolves.
+            Acknowledge an alert in the drawer its row opens. An acknowledged alert stays listed and
+            is not counted until it resolves.
             {' '}{realtime
               ? `Delivered live, reconciled every ${RECONCILE_MS / 1000}s.`
               : `Polled every ${POLL_INTERVAL_MS / 1000}s (Realtime disabled).`}
@@ -260,21 +234,6 @@ export function AlertPill({
             </RouteLink>
           </div>
         </div>
-      )}
-
-      {acknowledging && (
-        <AcknowledgeAlertModal
-          alert={acknowledging}
-          onConfirm={(choice) => acknowledge(acknowledging, choice)}
-          onCancel={() => setAcknowledging(null)}
-        />
-      )}
-      {withdrawing && (
-        <WithdrawAcknowledgementModal
-          alert={withdrawing}
-          onConfirm={() => withdraw(withdrawing)}
-          onCancel={() => setWithdrawing(null)}
-        />
       )}
     </div>
   )
@@ -297,20 +256,11 @@ function SuppressionLine({ alert }) {
 }
 
 /**
- * Under an alert's name: its acknowledgement, with who, when and why and the note, or the button
- * that makes one. A tick as well as the words, so an acknowledged row is told apart at a glance.
+ * Under an acknowledged alert's name: who acknowledged it, when and why, and the note. A tick as well
+ * as the words, so an acknowledged row is told apart at a glance. Read-only: the drawer the row opens
+ * has Withdraw.
  */
-function AcknowledgementLine({ alert, canAcknowledge, canWithdraw, onAcknowledge, onWithdraw }) {
-  if (!isAcknowledged(alert)) {
-    if (!canAcknowledge) return null
-    return (
-      <div className="alert-pill-ack">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onAcknowledge}>
-          <IconCheck size={12} /> Acknowledge
-        </button>
-      </div>
-    )
-  }
+function AcknowledgementLine({ alert }) {
   return (
     <div className="alert-pill-ack">
       <div className="alert-pill-ack-words">
@@ -325,11 +275,6 @@ function AcknowledgementLine({ alert, canAcknowledge, canWithdraw, onAcknowledge
         </span>
       </div>
       {alert.acknowledgement_note && <div className="alert-pill-ack-note">{alert.acknowledgement_note}</div>}
-      {canWithdraw && (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onWithdraw}>
-          Withdraw
-        </button>
-      )}
     </div>
   )
 }

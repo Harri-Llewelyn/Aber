@@ -474,7 +474,8 @@ describe('a firing platform alert', () => {
     await firing([])
     expect(hook.toasts.find(t => t.msg === 'Resolved — Capture or Playback Failed').to).toBe(`/capture/playbacks?job=${job}`)
     expect(alertToastUrl({ ...failed, labels: { job: 'capture job 7d2c' } })).toBe('/capture/captures?job=7d2c')
-    expect(alertToastUrl({ ...failed, rule_uid: 'aber-playback-worker-stale', labels: {} })).toBe('/capture/playbacks')
+    expect(alertToastUrl({ ...failed, rule_uid: 'aber-playback-worker-stale', labels: {} }))
+      .toBe('/automations/built-in?rule=aber-playback-worker-stale&search=Capture+or+Playback+Failed')
     // A row written before 0220 has no labels, and its link stays the rule's Built-in entry.
     expect(alertToastUrl({ ...failed, labels: null })).toBe('/automations/built-in?rule=aber-job-failed&search=Capture+or+Playback+Failed')
   })

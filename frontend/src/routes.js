@@ -292,30 +292,36 @@ export const triggerIdOfFingerprint = (fingerprint) =>
 const JOB_RULES = new Set(['aber-job-failed', 'aber-job-stuck'])
 const JOB_LABEL = /^(capture|playback) job (\S+)$/
 
+/** The job a capture or playback rule's alert names in its `job` label, as `{ kind, id }`, or null. */
+export const alertJob = (alert) => {
+  const job = JOB_RULES.has(alert?.rule_uid) ? JOB_LABEL.exec(alert.labels?.job ?? '') : null
+  return job ? { kind: job[1], id: job[2] } : null
+}
+
 /**
  * The page in the dashboard for a Grafana alert whose subject has one, as `{ to, title }`, or null
- * for any other alert, whose home is its rule in Grafana. The alert counter and the alert toasts
- * both link by this, so they agree.
+ * for any other alert. Each is where the alert is acknowledged: the alert counter and the alert
+ * toasts both link by this, so they agree.
  *
  * - A machine identity's token: the identity's drawer on Access Control, where a new token is issued.
  *   The alert names one identity, by its principal id, so it opens that one rather than a search.
  * - A capture or playback job: the Capture page on the tab of its kind, narrowed to that job, both
- *   read from the `job` label. The strip above every tab shows a job in flight, with Stop; the tab
- *   lists a failed one.
- * - The playback worker not reporting: the Playbacks tab, whose strip shows the waiting playback.
+ *   read from the `job` label, with the job's alerts above it. The strip above every tab shows a job
+ *   in flight, with Stop; the tab lists a failed one.
  * - An alert an automation raised: that automation, found by the trigger id its fingerprint names.
+ *
+ * The playback worker's alert has none: its rule's drawer on Built-in is where it is acknowledged.
+ * Nor does an alert whose page the viewer may not open: `canOpen` is called with the page's id, as
+ * an Operator may not open Capture, and the caller falls back to the alert's subject or its rule.
  */
-export const alertPage = (alert) => {
+export const alertPage = (alert, canOpen = () => true) => {
+  const open = (page, to, title) => (canOpen(page) ? { to, title } : null)
   if (alert?.entity_type === 'service_identity' && alert.entity_id) {
-    return { to: machineIdentityUrl(alert.entity_id), title: 'Show this machine identity on Access Control' }
+    return open('access-control', machineIdentityUrl(alert.entity_id), 'Show this machine identity on Access Control')
   }
   const trigger = triggerIdOfFingerprint(alert?.fingerprint)
-  if (trigger) return { to: automationForTriggerUrl(trigger), title: 'Show the automation that raised this alert' }
-  if (alert?.rule_uid === 'aber-playback-worker-stale') {
-    return { to: tabUrl('capture', 'playbacks'), title: 'Show the waiting playback on the Capture page' }
-  }
-  const job = JOB_RULES.has(alert?.rule_uid) ? JOB_LABEL.exec(alert.labels?.job ?? '') : null
+  if (trigger) return open('automations', automationForTriggerUrl(trigger), 'Show the automation that raised this alert')
+  const job = alertJob(alert)
   if (!job) return null
-  const [, kind, id] = job
-  return { to: captureJobUrl(kind, id), title: `Show this ${kind} on the Capture page` }
+  return open('capture', captureJobUrl(job.kind, job.id), `Show this ${job.kind} on the Capture page`)
 }

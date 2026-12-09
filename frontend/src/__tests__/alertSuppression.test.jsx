@@ -3,7 +3,7 @@ import { render, screen, fireEvent, within, waitFor, act, renderHook } from '@te
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { AlertPill } from '../components/common/AlertPill'
 import { ContextPanel } from '../components/common/ContextPanel'
-import { alertIndex, alertForDevice, alertState } from '../utils/alertSubjects'
+import { alertIndex, alertForDevice, alertsForDevice, alertState } from '../utils/alertSubjects'
 import {
   countedAlerts, isSuppressed, maySuppress, nextSuppressionChange, suppressionMaxDays, windowState,
   SUPPRESSION_MAX_DAYS, SUPPRESSION_MAX_DAYS_KEY, SUPPRESSION_WINDOW_ROLES,
@@ -90,11 +90,12 @@ describe('a suppressed alert colours nothing and is not counted', () => {
     expect(alertForDevice(alertIndex(rows), { asset_id: DEVICE_ID, sparkplug_id: 'dev1' })).toBeNull()
   })
 
-  it('is indexed for a drawer\'s banner only when asked, below a firing or an acknowledged alert', () => {
+  it('is listed among a drawer\'s banners, after a firing or an acknowledged alert', () => {
+    const device = { asset_id: DEVICE_ID, sparkplug_id: 'dev1' }
     const quiet = suppressed({ sparkplug_id: 'dev1', severity: 'critical' })
-    expect(alertIndex([quiet], 'device', { suppressed: true }).get('dev1')).toBe(quiet)
+    expect(alertsForDevice([quiet], device)).toEqual([quiet])
     const ack = acknowledged({ sparkplug_id: 'dev1', severity: 'info' })
-    expect(alertIndex([quiet, ack], 'device', { suppressed: true }).get('dev1')).toBe(ack)
+    expect(alertsForDevice([quiet, ack], device)).toEqual([ack, quiet])
     expect(alertState(quiet)).toBe('suppressed')
   })
 
@@ -231,7 +232,7 @@ describe('the counter reads again at a window\'s end', () => {
 
 describe('the drawer\'s banner', () => {
   const banner = (a) => {
-    render(<ContextPanel open title="Press_04" type="DEVICE" alert={a} onClose={() => {}} />)
+    render(<ContextPanel open title="Press_04" type="DEVICE" alerts={[a]} onClose={() => {}} />)
     return document.querySelector('.context-alert')
   }
   const foot = (el) => el.querySelector('.context-alert-foot span').textContent

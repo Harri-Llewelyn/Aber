@@ -25,8 +25,8 @@ import { countAlertedSubjects, signalFromParts } from '../utils/navSignal'
  * firing alert (`danger`) and the devices in quarantine (`warning`), Gateways the gateways with a
  * firing alert and the offline ones. `alerts` is the firing alerts `usePlatformAlerts` already
  * keeps for the header's counter, not a second read. One counts when nobody has acknowledged it and
- * no window keeps it quiet, for the viewer who may acknowledge one (the check the counter's
- * Acknowledge button uses), and the count is the devices, or gateways, not the alerts.
+ * no window keeps it quiet, for the viewer who may acknowledge one (the check a drawer's Acknowledge
+ * button uses), and the count is the devices, or gateways, not the alerts.
  *
  * Devices' alert count is of the devices its Registered tab lists by default: an alert on a replay
  * lane, an archived device or one in the Quarantine queue is left out (`deviceAlertsByTab()`). A

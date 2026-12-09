@@ -1,7 +1,9 @@
 import React from 'react'
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AlertPill } from '../components/common/AlertPill'
+import { AlertBanner } from '../components/common/ContextPanel'
+import { AlertActsContext } from '../components/common/AlertActs'
 import { AcknowledgeAlertModal } from '../components/modals/AcknowledgeAlertModal'
 import {
   ALERT_ACKNOWLEDGEMENT_REASONS, ALERT_ACKNOWLEDGEMENT_NOTE_MAX, unacknowledgedAlerts, mayAcknowledge, mayWithdraw,
@@ -12,11 +14,12 @@ import { deviceUrl, gatewayUrl, machineIdentityUrl } from '../routes'
 import { pressHeld } from '../test/dialogs'
 
 /**
- * Acknowledging an alert (0231) from the counter in the top bar. What is pinned: the counter counts
- * only the firing alerts nobody has acknowledged; an acknowledged alert stays listed, after the
- * others, saying who, when and why; Acknowledge asks for a reason from the closed set, and Other
- * for a note; Withdraw is offered to the acknowledger, a Shopfloor Manager and an Administrator;
- * and each act ends with a toast that links to what the alert is about.
+ * Acknowledging an alert (0231). What is pinned: the counter in the top bar counts only the firing
+ * alerts nobody has acknowledged; an acknowledged alert stays listed there, after the others, saying
+ * who, when and why, and the list offers no act; the drawer's alert banner has Acknowledge, which asks
+ * for a reason from the closed set, and Other for a note; Withdraw is offered to the acknowledger, a
+ * Shopfloor Manager and an Administrator; and each act ends with a toast that links to what the alert
+ * is about.
  */
 
 vi.mock('../api', async () => {
@@ -52,6 +55,13 @@ const acknowledgedBy = (who, over = {}) => alert({
 
 const pill = () => screen.getByRole('button', { name: /firing alerts?$/i })
 
+/** The first alert's banner in a drawer, read by who is looking, as App provides them. */
+const banner = (alerts, { userRole = null, userId = null, showToast } = {}) => render(
+  <AlertActsContext.Provider value={{ alerts, userRole, userId, showToast }}>
+    <AlertBanner alert={alerts[0]} open />
+  </AlertActsContext.Provider>,
+)
+
 beforeEach(() => {
   api.acknowledgeAlert.mockReset().mockResolvedValue({})
   api.withdrawAlertAcknowledgement.mockReset().mockResolvedValue({})
@@ -83,7 +93,7 @@ describe('the counter counts only what nobody has acknowledged', () => {
 
 describe('the list behind it', () => {
   it('lists an acknowledged alert after the others, with who, when, why and the note', () => {
-    render(<AlertPill alerts={[acknowledgedBy(OPERATOR), alert()]} userRole="Operator" userId={OTHER} />)
+    render(<AlertPill alerts={[acknowledgedBy(OPERATOR), alert()]} />)
     fireEvent.click(pill())
     const rows = document.querySelectorAll('.alert-pill-item')
     expect(rows[0]).toHaveTextContent('Device Offline')
@@ -96,23 +106,43 @@ describe('the list behind it', () => {
     expect(rows[1].querySelector('.alert-pill-ack-tick')).toBeTruthy()
   })
 
-  it.each(['Operator', 'Shopfloor_Manager', 'Administrator'])('offers Acknowledge to a %s', (role) => {
-    render(<AlertPill alerts={[alert()]} userRole={role} userId={OPERATOR} />)
-    fireEvent.click(pill())
-    expect(screen.getByRole('button', { name: 'Acknowledge' })).toBeInTheDocument()
-  })
-
-  it.each(['Auditor', null])('offers nothing to %s', (role) => {
-    render(<AlertPill alerts={[alert(), acknowledgedBy(OPERATOR)]} userRole={role} userId={OPERATOR} />)
+  it('keeps the state, not the act: no Acknowledge or Withdraw, whoever is looking', () => {
+    render(
+      <AlertActsContext.Provider value={{ alerts: [], userRole: 'Administrator', userId: OPERATOR }}>
+        <AlertPill alerts={[alert(), acknowledgedBy(OPERATOR)]} onSelectDevice={vi.fn()} />
+      </AlertActsContext.Provider>,
+    )
     fireEvent.click(pill())
     expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull()
+    // The foot says where the act is.
+    expect(document.querySelector('.alert-pill-foot')).toHaveTextContent(/^Acknowledge an alert in the drawer its row opens\./)
+  })
+})
+
+describe("the drawer's banner", () => {
+  it.each(['Operator', 'Shopfloor_Manager', 'Administrator'])('offers Acknowledge to a %s', (role) => {
+    banner([alert()], { userRole: role, userId: OPERATOR })
+    expect(screen.getByRole('button', { name: 'Acknowledge' })).toHaveClass('context-action')
+    expect(screen.getByRole('button', { name: 'Acknowledge' }).closest('.context-buttons')).toBeTruthy()
+  })
+
+  it.each(['Auditor', null])('offers nothing to %s', (role) => {
+    banner([alert()], { userRole: role, userId: OPERATOR })
+    expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull()
+    cleanup()
+    banner([acknowledgedBy(OPERATOR)], { userRole: role, userId: OPERATOR })
+    expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull()
+  })
+
+  it('offers nothing outside App, where nobody is known to be looking', () => {
+    render(<AlertBanner alert={alert()} open />)
+    expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull()
   })
 
   it('offers Withdraw to the acknowledger, a Shopfloor Manager and an Administrator, not another Operator', () => {
     const offered = (role, userId) => {
-      const { unmount } = render(<AlertPill alerts={[acknowledgedBy(OPERATOR)]} userRole={role} userId={userId} />)
-      fireEvent.click(pill())
+      const { unmount } = banner([acknowledgedBy(OPERATOR)], { userRole: role, userId })
       const has = Boolean(screen.queryByRole('button', { name: 'Withdraw' }))
       unmount()
       return has
@@ -127,10 +157,9 @@ describe('the list behind it', () => {
 })
 
 describe('acknowledging', () => {
-  const openDialog = (props = {}) => {
+  const openDialog = () => {
     const showToast = vi.fn()
-    render(<AlertPill alerts={[alert()]} userRole="Operator" userId={OPERATOR} showToast={showToast} {...props} />)
-    fireEvent.click(pill())
+    banner([alert()], { userRole: 'Operator', userId: OPERATOR, showToast })
     fireEvent.click(screen.getByRole('button', { name: 'Acknowledge' }))
     return { showToast, dialog: screen.getByRole('dialog', { name: /^Acknowledge Alert — / }) }
   }
@@ -190,8 +219,7 @@ describe('acknowledging', () => {
 describe('withdrawing', () => {
   it('asks first, then withdraws and toasts a link to the device', async () => {
     const showToast = vi.fn()
-    render(<AlertPill alerts={[acknowledgedBy(OPERATOR)]} userRole="Shopfloor_Manager" userId={OTHER} showToast={showToast} />)
-    fireEvent.click(pill())
+    banner([acknowledgedBy(OPERATOR)], { userRole: 'Shopfloor_Manager', userId: OTHER, showToast })
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }))
     const dialog = screen.getByRole('dialog', { name: /^Withdraw Acknowledgement — / })
     const confirm = within(dialog).getByRole('button', { name: 'Withdraw Acknowledgement' })

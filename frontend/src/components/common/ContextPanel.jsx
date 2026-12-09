@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconX, IconAlertTriangle, IconAlertCircle, IconCheck, IconBellOff } from './Icons'
 import { ActionButton } from './ActionButton'
+import { AlertActs } from './AlertActs'
 import CopyableId from './CopyableId'
 import { GroupHeading } from './GroupHeading'
 import { HelpTip } from './HelpTip'
@@ -49,9 +50,10 @@ export const HelpDrawerContext = createContext(null)
  * buttons: drawn at the drawer's full width under the header, above the fields, and kept in view
  * while the body scrolls.
  *
- * @param {object} alert The firing alert that decides the entity's state, drawn first of all: its
+ * @param {Array} alerts Every alert firing on the entity, worst first, drawn first of all: each one's
  * name, severity and summary, whether it is firing, acknowledged or suppressed, as the alert counter
- * says it, and since when. It names nothing that raised it: more than one thing writes alerts.
+ * says it, and since when, with Acknowledge or Withdraw (AlertActs). None names what raised it: more
+ * than one thing writes alerts.
  *
  * @param {Array} warnings [{ id, tone, text }], everything wrong with the entity, drawn together
  * under the alert and above the fields, `danger` before `warning`. `text` is the whole sentence; a
@@ -104,7 +106,7 @@ export const HelpDrawerContext = createContext(null)
  *
  * @param {node} headerActions Controls drawn in the header before the X: the help drawer's Pop out.
  */
-export function ContextPanel({ open, type, title, icon, subtitle, nav = null, alert = null, warnings = [], recordId = null, description = null, fields = [], beforeActions, children, actions = [], onCopy, onClose, subject = 'details', className = '', headerActions = null }) {
+export function ContextPanel({ open, type, title, icon, subtitle, nav = null, alerts = [], warnings = [], recordId = null, description = null, fields = [], beforeActions, children, actions = [], onCopy, onClose, subject = 'details', className = '', headerActions = null }) {
   const closeRef = useRef(null)
   const { actionsRef, pinned, height: actionsHeight } = useActionsPin()
 
@@ -175,12 +177,12 @@ export function ContextPanel({ open, type, title, icon, subtitle, nav = null, al
         {nav && <div className="context-panel-nav">{nav}</div>}
 
         <div className="context-panel-body" style={{ '--context-actions-height': `${actionsHeight}px` }}>
-          {/* What is wrong goes above everything else the drawer says: the alert, which has a
+          {/* What is wrong goes above everything else the drawer says: the alerts, which have a
               deadline, then the warnings. Rendered from props, because this panel knows nothing
               about entities. */}
-          {(alert || shownWarnings.length > 0) && (
+          {(alerts.length > 0 || shownWarnings.length > 0) && (
             <div className="context-panel-warnings">
-              {alert && <AlertBanner alert={alert} open={open} />}
+              {alerts.map(a => <AlertBanner key={a.fingerprint || a.id} alert={a} open={open} />)}
               {shownWarnings.length > 0 && <Warnings warnings={shownWarnings} />}
             </div>
           )}
@@ -312,11 +314,48 @@ function Warnings({ warnings }) {
 }
 
 /**
- * The alert above a drawer's fields: its name, severity and summary, and whether it is firing,
- * acknowledged or suppressed, in the alert counter's words, since when. `open` is the drawer's, so a
- * closed drawer's controls stay out of the tab order.
+ * An alert's state under its name, in the alert counter's words: who acknowledged it, and until when
+ * a window keeps it quiet, each with its reason under it. The banner and a rule's firing-now rows draw
+ * it. `open` is the drawer's, so a closed drawer's controls stay out of the tab order.
  */
-function AlertBanner({ alert, open }) {
+export function AlertStateLines({ alert, open }) {
+  return (
+    <>
+      {isAcknowledged(alert) && (
+        <>
+          <div className="context-alert-state">
+            <IconCheck size={12} aria-hidden="true" />
+            <span>
+              Acknowledged by{' '}
+              <PersonName name={alert.acknowledged_by_name} email={alert.acknowledged_by_email} emailOnHover fallback="someone" />,{' '}
+              <Tooltip text={formatDateTime(alert.acknowledged_at)}>
+                <span tabIndex={open ? 0 : -1}>{formatRelative(alert.acknowledged_at)}</span>
+              </Tooltip>
+              {' '}· {reasonLabel(alert.acknowledgement_reason)}
+            </span>
+          </div>
+          {alert.acknowledgement_note && <div className="context-alert-note">{alert.acknowledgement_note}</div>}
+        </>
+      )}
+      {isSuppressed(alert) && (
+        <>
+          <div className="context-alert-state">
+            <IconBellOff size={12} aria-hidden="true" />
+            <span>Suppressed until {formatDateTime(alert.suppressed_until)}</span>
+          </div>
+          {alert.suppression_reason && <div className="context-alert-note">{alert.suppression_reason}</div>}
+        </>
+      )}
+    </>
+  )
+}
+
+/**
+ * One alert above a drawer's fields: its name, severity and summary, its state, since when, and
+ * Acknowledge or Withdraw. `open` is the drawer's, so a closed drawer's controls stay out of the tab
+ * order.
+ */
+export function AlertBanner({ alert, open }) {
   const acked = isAcknowledged(alert)
   const quieted = isSuppressed(alert)
   const state = quieted ? 'Alert suppressed' : acked ? 'Alert acknowledged' : 'Alert firing'
@@ -335,33 +374,7 @@ function AlertBanner({ alert, open }) {
         <span className="context-alert-sev">{(alert.severity || 'warning').toUpperCase()}</span>
       </div>
       {alert.summary && <div className="context-alert-summary">{alert.summary}</div>}
-      {/* The alert counter's lines, in its words: who acknowledged it, and until when a window
-          keeps it quiet, each with its reason under it. */}
-      {acked && (
-        <>
-          <div className="context-alert-state">
-            <IconCheck size={12} aria-hidden="true" />
-            <span>
-              Acknowledged by{' '}
-              <PersonName name={alert.acknowledged_by_name} email={alert.acknowledged_by_email} emailOnHover fallback="someone" />,{' '}
-              <Tooltip text={formatDateTime(alert.acknowledged_at)}>
-                <span tabIndex={open ? 0 : -1}>{formatRelative(alert.acknowledged_at)}</span>
-              </Tooltip>
-              {' '}· {reasonLabel(alert.acknowledgement_reason)}
-            </span>
-          </div>
-          {alert.acknowledgement_note && <div className="context-alert-note">{alert.acknowledgement_note}</div>}
-        </>
-      )}
-      {quieted && (
-        <>
-          <div className="context-alert-state">
-            <IconBellOff size={12} aria-hidden="true" />
-            <span>Suppressed until {formatDateTime(alert.suppressed_until)}</span>
-          </div>
-          {alert.suppression_reason && <div className="context-alert-note">{alert.suppression_reason}</div>}
-        </>
-      )}
+      <AlertStateLines alert={alert} open={open} />
       <div className="context-alert-foot">
         <span>
           {state}{alert.starts_at ? ` · since ${formatDateTime(alert.starts_at)}` : ''}
@@ -390,6 +403,7 @@ function AlertBanner({ alert, open }) {
           )}
         </span>
       </div>
+      <AlertActs alert={alert} open={open} />
     </div>
   )
 }

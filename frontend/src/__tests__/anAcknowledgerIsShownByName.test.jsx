@@ -122,7 +122,7 @@ describe('the counter\'s list', () => {
 
 describe('the drawer\'s banner', () => {
   const banner = (a) => {
-    render(<ContextPanel open title="Press_05" type="DEVICE" alert={a} onClose={() => {}} />)
+    render(<ContextPanel open title="Press_05" type="DEVICE" alerts={[a]} onClose={() => {}} />)
     return document.querySelector('.context-alert-state')
   }
 

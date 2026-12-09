@@ -4,7 +4,7 @@ import { fail, pass, read } from './lib.mjs';
 // 437. The rail's alert counts read the list the header's counter already holds. App.jsx hands
 // useNavSignals the firing alerts usePlatformAlerts returned; the hook makes no read of an alerts
 // table and opens no channel of its own. The count is of devices or gateways, with the counter's
-// rule (unacknowledged and not suppressed), for a viewer the counter's Acknowledge button is offered
+// rule (unacknowledged and not suppressed), for a viewer a drawer's Acknowledge button is offered
 // to. The rail has a danger style beside its warning one, in both themes, and a test holds it to AA.
 // -------------------------------------------------------------------------------------------------
 export default function check() {
@@ -19,7 +19,7 @@ export default function check() {
   for (const forbidden of [/platform_alerts/, /^import[^\n]*supabase/m, /usePlatformAlerts\(/, /\.channel\(/, /api\.get\('\/api\/v1\/alerts/]) {
     if (forbidden.test(hook)) problems437.push(`useNavSignals.js touches ${forbidden}: the alert counts are handed in, not read again`);
   }
-  if (!/mayAcknowledge\(userRole\)/.test(hook)) problems437.push('useNavSignals.js does not show the alert counts by mayAcknowledge(), the check the counter\'s Acknowledge button uses');
+  if (!/mayAcknowledge\(userRole\)/.test(hook)) problems437.push('useNavSignals.js does not show the alert counts by mayAcknowledge(), the check a drawer\'s Acknowledge button uses');
   if (/Shopfloor_Manager|Administrator/.test(hook)) problems437.push('useNavSignals.js names a role: who sees the alert counts is mayAcknowledge()\'s answer');
   if (!/countedAlerts\(alerts\)/.test(util)) problems437.push('utils/navSignal.js does not count the alerts the counter counts (countedAlerts)');
 

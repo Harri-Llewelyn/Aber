@@ -1,4 +1,4 @@
-import { alertIndex, alertForDevice, alertState, statusSortRank } from '../../utils/alertSubjects'
+import { alertIndex, alertForDevice, alertsForDevice, alertState, statusSortRank } from '../../utils/alertSubjects'
 import { AlertBadge } from '../common/AlertBadge'
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { RouteLink } from '../common/RouteLink'
@@ -263,11 +263,10 @@ function QuarantineDrawer({ item, suggestion, catalog, canApprove, canReject, ca
 export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectArea, onSelectSchema, onViewTrail, onViewApprovals, hasPermission, userRole = null, activeAlerts = [], unmappedMetricsTo }) {
   /**
    * Which devices have an alert firing on them, via utils/alertSubjects.js so the Site Map, Cells and
-   * Gateways resolve alerts the same way. A suppressed alert colours nothing, so only the drawer's
-   * banner, which says it is suppressed, is handed one.
+   * Gateways resolve alerts the same way. A suppressed alert colours nothing; the drawer lists every
+   * alert on its device as its banners, a suppressed one last, which says so.
    */
   const alertsByDevice = React.useMemo(() => alertIndex(activeAlerts), [activeAlerts])
-  const bannerAlerts = React.useMemo(() => alertIndex(activeAlerts, 'device', { suppressed: true }), [activeAlerts])
 
   const alertFor = React.useCallback(
     (device) => alertForDevice(alertsByDevice, device),
@@ -1989,7 +1988,7 @@ export function DevicesTab({ showToast, onSelectGateway, onSelectCell, onSelectA
         onClose={() => setSelectedId(null)}
         type="DEVICE"
         onCopy={showToast}
-        alert={selectedDevice ? alertForDevice(bannerAlerts, selectedDevice) : null}
+        alerts={alertsForDevice(activeAlerts, selectedDevice)}
         icon={<IconCpu size={16} />}
         title={selectedDevice?.asset_name || ''}
         subtitle={selectedDevice && (

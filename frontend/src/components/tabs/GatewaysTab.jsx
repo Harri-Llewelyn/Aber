@@ -25,12 +25,12 @@ import { enrolmentStands, hadEnrolled, setupRevokesCredential } from '../../util
 import { CONVERGE_JOURNAL, FLOW_SYNC_LOG, RESET_BUNDLE_EDITOR_PASSWORD, RESET_EDITOR_PASSWORD } from '../../utils/applianceCommands'
 import { deviceChipNote, deviceChipProps, deviceDotStyle, deviceColumnTags } from '../../utils/deviceStatus'
 import { inServiceDevices } from '../../utils/inService'
-import { alertIndex, alertForDevice, alertForGateway, statusSortRank } from '../../utils/alertSubjects'
+import { alertIndex, alertForDevice, alertForGateway, alertsForGateway, statusSortRank } from '../../utils/alertSubjects'
 import { SCOPE_CELL, SCOPE_AREA_WIDE, SCOPE_SITE_WIDE, gatewayAcceptsCell } from '../../utils/cellResolution'
 import { CellIcon } from '../../utils/cellIcon'
 import { AreaIcon } from '../../utils/areaIcon'
 import { isShadowGateway } from '../../utils/fleetCounts'
-import { PLAYBACK_GATEWAY_LABEL, PLAYBACK_GATEWAY_PARAM, PLAYBACK_GATEWAY_TIP, playbackAlert, playbackProblem } from '../../utils/playbackGateway'
+import { PLAYBACK_GATEWAY_LABEL, PLAYBACK_GATEWAY_PARAM, PLAYBACK_GATEWAY_TIP, playbackAlert, playbackAlerts, playbackProblem } from '../../utils/playbackGateway'
 import { flowDriftState, flowDriftLabel, flowEditedOnAppliance, FLOW_DRIFT_GRACE_MS } from '../../utils/flowDrift'
 import {
   applianceReportMissing, gatewayHealthProblems, healthWarnings, rowTone, foldHealthRows, TONE_DANGER, TONE_WARNING
@@ -210,16 +210,16 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
   /** A device in the table's Devices column, as the drawer draws it, with its state in words too. */
   const deviceChip = (d) => <RecordChip {...deviceChipProps(d, alertForDevice(alerts, d))} onNavigate={() => onSelectDevice?.(d.asset_id)} />
   /**
-   * The gateway's own alert, drawn on its row and at the top of its drawer as Devices draws a
-   * device's. A suppressed one colours no row; only the drawer's banner, which says so, is handed one.
-   * The Playback gateway's may be one on a playback, which only it publishes (playbackAlert()).
+   * The gateway's own alert, drawn on its row as Devices draws a device's; a suppressed one colours no
+   * row. Its drawer lists every alert on it, worst first, a suppressed one last, as its banners. The
+   * Playback gateway's may be on a playback, which only it publishes (playbackAlert(), playbackAlerts()).
    */
   const gatewayAlerts = React.useMemo(() => alertIndex(activeAlerts, 'gateway'), [activeAlerts])
-  const bannerAlerts = React.useMemo(() => alertIndex(activeAlerts, 'gateway', { suppressed: true }), [activeAlerts])
-  const alertOf = React.useCallback((g, { banner = false } = {}) => (isShadowGateway(g)
-    ? playbackAlert(g, activeAlerts, { suppressed: banner })
-    : alertForGateway(banner ? bannerAlerts : gatewayAlerts, g)
-  ), [activeAlerts, bannerAlerts, gatewayAlerts])
+  const alertOf = React.useCallback((g) => (isShadowGateway(g)
+    ? playbackAlert(g, activeAlerts)
+    : alertForGateway(gatewayAlerts, g)
+  ), [activeAlerts, gatewayAlerts])
+  const alertsOf = (g) => (isShadowGateway(g) ? playbackAlerts(g, activeAlerts) : alertsForGateway(activeAlerts, g))
   const [gateways, setGateways] = useState([])
   const [assets, setAssets]     = useState([])
   const [cells, setCells]       = useState([])
@@ -1153,7 +1153,7 @@ export function GatewaysTab({ showToast, onViewTrail, onSelectCell, onSelectDevi
         onClose={() => setSelectedId(null)}
         type="GATEWAY"
         onCopy={showToast}
-        alert={selected ? alertOf(selected, { banner: true }) : null}
+        alerts={selected ? alertsOf(selected) : []}
         icon={<IconRadio size={16} />}
         title={selected?.gateway_name || ''}
         subtitle={selected && (

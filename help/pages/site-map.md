@@ -13,10 +13,10 @@ Open it to see whether the plant is up. When something is wrong, every lane, pin
 - **The lanes** hold equipment that belongs to no area: **Site-Wide**, **Simulated**, and **Unassigned** (devices and gateways nobody has given a location). Each lane has its own colour: Site-Wide is blue, Simulated grey, and Unassigned amber. A lane is filled with its colour only while it holds something. An empty lane stays grey, and shows its colour when you point at it or open it. Click a lane to list its gateways in the panel on the right, each with its devices under it (see **The tree** below). Click a name to open that item on its own page. **View in Devices** and **View in Gateways** appear in the panel only while the lane holds something to file, and the first is the main action. On a narrow card a lane shrinks to its icon; hover it for its name and counts.
 - **A device set to Follow Gateway** is placed where its gateway is: in the gateway's cell, under Area-Wide in the gateway's area, or in the Site-Wide lane. It moves when the gateway moves. If the gateway has no location, the device is in the Unassigned lane. A device with a place of its own stays there.
 - **The area cards** draw each area as its plan. Its cells, gateways and devices are counted at the top right. Area-Wide equipment is included in those counts and also shown on its own. A narrow card drops the counts: open the area to see its cells, gateways and devices in the panel's tree. A line under the plan says when some cells have no place on it.
-- **Click an area card**, or press Enter on it, to open the area in the panel. Under its UUID and description is the area as a tree: its cells, then **Area-Wide** for the gateways and devices that serve the whole area. **View in Areas** opens the page that edits the area or uploads its plan. A card turns red while an alert nobody has acknowledged fires for a device in it.
+- **Click an area card**, or press Enter on it, to open the area in the panel. Under its UUID and description is the area as a tree: its cells, then **Area-Wide** for the gateways and devices that serve the whole area. **View in Areas** opens the page that edits the area or uploads its plan. A card turns red while an alert nobody has acknowledged fires for a device in it. The panel lists every alert firing on the area's devices at the top, worst first, each with **Acknowledge**.
 - **The pins** are the cells, coloured by the state of their devices. Click one to open its area in the panel, with that cell open in the tree. The pin of the open cell is drawn selected. Click it again to close the cell. To edit a cell or move its pin, open the cell on the Cells page from its name in the tree.
 - **The tree** lists a cell's gateways under it, and each gateway's devices under the gateway. Click the arrow after a name to open or close what is under it. One cell is open at a time, and one gateway in it. A closed row says how many gateways and devices it holds. Click a name to open it on its own page.
-  - Each row shows its state. A cell has its dot, coloured as its pin is. A gateway has its status dot, and **OFFLINE** or **STALE** when it is not reporting. A device has its dot, and **ALARM**, **WARNING** or **ACKNOWLEDGED** while an alert fires on it. Point at the device for the alert's name and summary. Acknowledge it from the alert counter in the top bar.
+  - Each row shows its state. A cell has its dot, coloured as its pin is. A gateway has its status dot, and **OFFLINE** or **STALE** when it is not reporting. A device has its dot, and **ALARM**, **WARNING** or **ACKNOWLEDGED** while an alert fires on it. Point at the device for the alert's name and summary. Acknowledge it in the device's drawer: click its name, or select the alert in the alert counter in the top bar.
   - **NOT PLACED** marks a cell with no place on the plan yet.
   - A device is in its own cell, or in its gateway's cell if it has none. So a gateway can serve a cell it is not filed in. There it is dashed, with where it is filed, such as **in Paint Shop** or **Site-Wide**, and lists only the devices filed here. Point at a gateway in its own cell to see how many of its devices are filed elsewhere.
   - A device with no gateway is listed straight under its cell.
@@ -44,16 +44,26 @@ Nothing on this page changes anything. Equipment is filed on the Devices, Gatewa
 
 The alert counter is the shield or warning sign in the top bar, on every page. Its number is how many alerts are firing that nobody has acknowledged. A suppressed alert is not counted either. The browser tab's title and its icon count the same. Select the counter to list every firing alert. To see an alert start while you work in another window, turn on desktop notifications: see [Desktop notifications](profile.md#desktop-notifications).
 
+Select an alert in the list to open the place where it is acknowledged:
+
+- **A device's or a gateway's alert** opens on the Devices or Gateways page. Click the row to open its drawer.
+- **A machine identity's alert** opens the identity's drawer on the Access Control page.
+- **A recording's or a playback's alert** opens the Capture page with only that job listed. The alert is above the list. An Operator cannot open the Capture page, so for an Operator it opens the alert's rule instead.
+- **An alert an automation raised** opens that automation's drawer, under **Firing now**.
+- **Any other alert** opens its rule on the **Built-in** tab of the **Automations** page, under **Firing now**. That includes an alert about a device or a gateway that Aber does not know.
+
+The message that pops up when an alert fires or resolves opens the same place. So does a desktop notification.
+
 To acknowledge an alert:
 
-1. Select the counter, then **Acknowledge** under the alert.
+1. Open it from the counter, then select **Acknowledge** under the alert. A drawer lists every alert firing on its device or gateway at the top, worst first, each with its own button.
 2. Choose a reason: **Investigating**, **Known cause**, **Planned work**, **Sensor or model fault**, **Threshold wrong** or **Other**.
 3. Add a note if it helps. **Other** needs one. Everyone who can see the alert reads it.
 4. Select **Acknowledge Alert**.
 
-The alert stays in the list, after the others, with a tick. It says who acknowledged it, when, and why. It names the person by their display name. Point at the name to see their email address. A person with no display name shows as their email address. It leaves the number until it resolves. If it fires again before it resolves, it stays acknowledged. Once it resolves, the next time it fires it counts again.
+In the counter, the alert stays in the list, after the others, with a tick. It says who acknowledged it, when, and why. It names the person by their display name. Point at the name to see their email address. A person with no display name shows as their email address. It leaves the number until it resolves. If it fires again before it resolves, it stays acknowledged. Once it resolves, the next time it fires it counts again.
 
-Operators, Shopfloor Managers and Administrators can acknowledge an alert. If someone else acknowledged it first, the dialog says who and when. **Withdraw**, under an acknowledged alert, puts it back in the number. The person who acknowledged it can withdraw it, and so can a Shopfloor Manager or an Administrator. Each acknowledgement and withdrawal is recorded in the Audit Trail.
+Operators, Shopfloor Managers and Administrators can acknowledge an alert. If someone else acknowledged it first, the dialog says who and when. **Withdraw**, under an acknowledged alert where it is acknowledged, puts it back in the number. The person who acknowledged it can withdraw it, and so can a Shopfloor Manager or an Administrator. Each acknowledgement and withdrawal is recorded in the Audit Trail.
 
 A suppressed alert is listed last, with a crossed-out bell. It says until when, and the window's reason. It is not counted, it colours nothing, and nothing is sent about it. When its window ends, it counts again if it is still firing, and it shows as if it had just fired. See [Suppression windows](devices.md#suppression-windows).
 

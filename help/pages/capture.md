@@ -63,7 +63,7 @@ The table fits the window. With less room, it hides **Started by** first, then *
 
 A message about a recording or a playback opens its tab with only that job listed, under **Showing one recording** or **Showing one playback**. Select **Show all** to see the rest. A job that is still running is not listed until it ends. The strip above the table shows it meanwhile.
 
-A failure also raises the Grafana alert **Capture or Playback Failed**, for an hour. A recording or playback that is still queued or running long past its limits raises **Capture or Playback Stuck**. Press **Stop** to end it. A playback waiting for a playback worker that has stopped reporting raises **Playback Worker Not Reporting**. Each reaches the alert counter in the top bar, so nobody has to be watching this page. Select one there, or its pop-up message, and this page opens on the **Captures** or **Playbacks** tab, whichever the job was, with only that job listed.
+A failure also raises the Grafana alert **Capture or Playback Failed**, for an hour. A recording or playback that is still queued or running long past its limits raises **Capture or Playback Stuck**. Press **Stop** to end it. A playback waiting for a playback worker that has stopped reporting raises **Playback Worker Not Reporting**. Each reaches the alert counter in the top bar, so nobody has to be watching this page. Select one there, or its pop-up message, and this page opens on the **Captures** or **Playbacks** tab, whichever the job was, with only that job listed. The job's alert is above the list, with **Acknowledge**. **Playback Worker Not Reporting** is about no one job, so it opens its rule on the **Built-in** tab of the **Automations** page, where it is acknowledged.
 
 ## Who can use it
 

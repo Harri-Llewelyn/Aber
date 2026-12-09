@@ -211,7 +211,7 @@ There are no arrow-key rules, which a tree would bring and nobody expects in a m
   keeps for the header's counter, handed to `useNavSignals` by App: no second read and no second
   Realtime subscription. An alert counts while nobody has acknowledged it and no window keeps it
   quiet, once for each device or gateway, for a viewer who may acknowledge it (`mayAcknowledge()`,
-  the check the counter's Acknowledge button uses). The rail entry opens the tab its lead count is
+  the check a drawer's Acknowledge button uses). The rail entry opens the tab its lead count is
   about (`signalTabOf()`): Registered, the bare page, while an alert leads, Quarantine while
   quarantine is all it flags.
 - **No tooltips** on the tab entries. A tooltip on every row would flash as the pointer moves down
@@ -1058,11 +1058,12 @@ draws that order, so no page chooses its own.
   tab. An end past it is refused inline, as an end in the past is; a change of the reason alone is
   not measured, as the writer does not measure it. The section reads again at its next window's
   start or end.
-- **The alert names no evaluator.** The banner above the fields (`ContextPanel`'s `alert`) says
-  Alert firing, Alert acknowledged or Alert suppressed, since when, with the counter's lines under
-  it: who acknowledged it and why, or until when a window keeps it quiet and why. A suppressed one
-  takes a dashed neutral outline and a crossed bell, since it colours nothing. The Devices page
-  hands the banner the device's alert from `alertIndex(..., { suppressed: true })`.
+- **The alert names no evaluator.** Each banner above the fields (`ContextPanel`'s `alerts`, one
+  `AlertBanner` each) says Alert firing, Alert acknowledged or Alert suppressed, since when, with the
+  counter's lines under it (`AlertStateLines`): who acknowledged it and why, or until when a window
+  keeps it quiet and why. A suppressed one takes a dashed neutral outline and a crossed bell, since
+  it colours nothing. The Devices page hands the drawer every alert on the device, worst first
+  (`alertsForDevice()` in `utils/alertSubjects.js`), suppressed ones last.
 - **A finding is a badge in the subtitle, not a row.** A device's drawer has a **Metric groups**
   row, which holds the groups its schemas model and no finding. Each finding (Unmodelled, Out of
   vocabulary: `deviceFindings()`) is a warning badge beside the lifecycle badge, its hover text
@@ -2124,7 +2125,8 @@ a paged table does ([Sortable tables](#table-and-row-conventions)).
 - **A notification opens its job.** The toast for a recording or its stop opens Captures, one for a
   playback or its stop opens Playbacks, each narrowed to the job (`start_capture_job()` and
   `start_playback_job()` return its id), and a job's alert does the same from the `job` label
-  (`alertPage()`). A download and an upload make no job, so they open the subject whose capture it is.
+  (`alertPage()`). Narrowed to a job, the page draws the job's firing alerts at the top of its strips,
+  an `AlertBanner` each, so a job's alert is acknowledged where it leads. A download and an upload make no job, so they open the subject whose capture it is.
   The toast for a deleted capture is in `NO_LINK` (`notificationLinks.test.js`): its record is gone.
 
 ---
@@ -3174,8 +3176,8 @@ format is `docs/automations.md`'s, and the page's help is `help/pages/automation
 - **The drawer** (`AutomationDrawer`) reads as a built-in rule's does: the automation's id and
   description, **Watches** (each trigger in words), **Enabled**, **Applies To** (the devices its triggers
   name, as chips, or Site-wide when one names none) and **Last Fired**, then **Firing now**
-  (`common/FiringNow.jsx`), one row an alert with its severity, device, metric and start, and no act on
-  it. Its actions are **Edit YAML**, **Recent Firings**, Disable or Enable (at once, with a toast that
+  (`common/FiringNow.jsx`), one row an alert with its severity, device, metric and start, its state and
+  Acknowledge or Withdraw (`AlertActs`). Its actions are **Edit YAML**, **Recent Firings**, Disable or Enable (at once, with a toast that
   links to it), **Export** (this one alone), **View in Audit Trail** (its history by its row's uuid, for
   a reader of the trail) and **Delete Automation**, which asks for the name and ends on the list.
 - **Edit YAML** is `AutomationEditorModal`, a `wide` dialog as the Derived tab's editor is: the YAML in the
@@ -3284,7 +3286,8 @@ changes anything. Its help is `help/pages/built-in-alerts.md`, one section for e
   twenty occurrences (`api.readBuiltInOccurrences()`) in an automation's dialog (`RecentFiringsModal`,
   `?firings=1`), and **View in Grafana**, offered while `evaluator` is `grafana`. A uid this release does
   not ship, such as a rule a site wrote itself or one a release has retired, opens the tab with a notice and no drawer, and the
-  notice offers **View in Grafana** for that uid, where a site's own rules live.
+  notice offers **View in Grafana** for that uid, where a site's own rules live, and lists that rule's alerts
+  firing now in `FiringNow`, each with its acts.
 - **Every surface that shows a platform alert opens its drawer**, by `builtInAlertUrl()` in `routes.js`:
   the toast (`alertToastUrl()`), the counter's platform-wide rows, the drawer banner's **View rule**, the
   message about an alert (`alertSubjectUrl()`) and the desktop notification (`alertOpener()`). The link
@@ -3663,8 +3666,9 @@ that describes a component keeps the detail, and *Not* names what to use instead
 
 | Component | What it is for | Not |
 | :--- | :--- | :--- |
-| `AlertBadge` | A row's alert, beside its status: ALARM, WARNING or ACKNOWLEDGED | The drawer's: `ContextPanel`'s `alert` |
-| `AlertPill` | The top bar's alert counter, and the list behind it | |
+| `AlertActs` | Acknowledge or Withdraw for one firing alert, with their dialogs | Its state in words: `AlertStateLines` in `ContextPanel` |
+| `AlertBadge` | A row's alert, beside its status: ALARM, WARNING or ACKNOWLEDGED | The drawer's: `ContextPanel`'s `alerts` |
+| `AlertPill` | The top bar's alert counter, and the list behind it | Acknowledging one: `AlertActs`, where its row leads |
 | `Badge` | A status or category chip; `ArchivedBadge` is ARCHIVED | A gateway's status: `StatusBadge`. A derived metric: `DerivedTag` |
 | `Callout` | What the reader must not miss, tinted, with its tone's icon; `page` is a banner | A dialog's failure: `Modal`'s `error` |
 | `ConnectionStrip` | The row that says the page has stopped updating | |
@@ -4260,7 +4264,9 @@ passes `{ record: false }`, as an alert's toast does.
   cannot fan one event out to several signed-in users.
 - **Alerts are toasts only.** `usePlatformAlerts` passes `{ group: 'alert', record: false }`
   for a firing and a resolved alert. The toast shows, with the Alert group's icon and colour and a
-  link where `alertToastUrl()` says, but nothing is recorded, so the bell's badge never counts what the alert
+  link where `alertToastUrl()` says, which is where the counter's row leads: the alert's own page
+  if the viewer may open it, else its device's or gateway's drawer, else its rule on Automations ›
+  Built-in. Nothing is recorded, so the bell's badge never counts what the alert
   counter already counts. `readStoredHistory` drops any Alert entry a tab stored before this. The
   counter shows what is firing now. History's Alerts tab, linked from the counter's footer
   (**Alert history**), is the record of what fired and cleared, including an alert that came and
@@ -4272,13 +4278,28 @@ passes `{ record: false }`, as an alert's toast does.
   number, the tab title and the favicon count the firing alerts with no acknowledgement
   (`unacknowledgedAlerts()` in `utils/alertAcknowledgement.js`, which `App` passes to the title and
   the favicon). The list keeps an acknowledged alert, after the others, with a hollow dot, a tick and
-  who acknowledged it, when, the reason and the note. **Acknowledge** opens `AcknowledgeAlertModal`:
-  a reason from the closed set, unchosen to start, and a note Other requires. **Withdraw** asks
-  first, and is offered to the acknowledger, a Shopfloor Manager and an Administrator. Both write an
-  Audit Trail row, so each ends with a success toast that is recorded and links to what the alert is
-  about (`alertSubjectUrl()`). The dialogs are drawn inside the counter's wrapper, so a click in one
-  is not a click outside the list. Another person's acknowledgement arrives as an `UPDATE` on
-  `platform_alerts`, which the counter's subscription already carries. The pages draw the *Alert
+  who acknowledged it, when, the reason and the note.
+- **An alert is acknowledged in its drawer, not in the counter** (#1728). The counter keeps the
+  state, not the act: each row leads where its alert is acknowledged, and its foot says so. A
+  device's or a gateway's drawer, a machine identity's, and the Capture page narrowed to a job draw
+  one `AlertBanner` per alert; an automation's drawer and a built-in rule's list theirs in
+  `FiringNow`, as does the Built-in tab's notice for a rule a site wrote, which is where a platform
+  alert, the playback worker's and one whose subject matched nothing are acknowledged. A job's alert
+  leads to its rule for a viewer who cannot open Capture, such as an Operator: the counter's row, the
+  toasts and the desktop notification all ask `canOpen(page)`, which App answers from the pages the
+  role may open (`canOpenPage`). `anAlertLinksWhereTheViewerMayGo.test.jsx` holds them to one
+  answer. Each banner and row ends with
+  `AlertActs` (`common/AlertActs.jsx`): **Acknowledge** opens `AcknowledgeAlertModal`, a reason from
+  the closed set, unchosen to start, and a note Other requires; **Withdraw** asks first, and is
+  offered to the acknowledger, a Shopfloor Manager and an Administrator. Both write an Audit Trail
+  row, so each ends with a success toast that is recorded and links to what the alert is about
+  (`alertSubjectUrl()`). App provides `AlertActsContext` around the pages, `{ alerts, userRole,
+  userId, showToast, canOpen }`, so every surface reads the counter's live rows: a firing-now row shows its
+  alert's state as the banner does, and no page reads alerts again for it. Another person's
+  acknowledgement arrives as an `UPDATE` on `platform_alerts`, which the counter's subscription
+  already carries. `everyAlertIsAcknowledgedInItsDrawer.test.jsx` follows each kind from the
+  counter to its surface: every `entity_type` the table admits, the job rules, the worker, an
+  automation's fingerprint, a site's rule and every built-in rule. The pages draw the *Alert
   acknowledged* state from `alertIndex()` (`utils/alertSubjects.js`), where an unacknowledged alert
   outranks any acknowledged one. The acknowledger is named by display name with their email as its
   tooltip, else by email (`PersonName`, `acknowledgerName()` in `utils/alertHistory.js`), the same on
@@ -4382,10 +4403,12 @@ so a notification has the visibility the alert counter has and follows the same 
   place are read for that one alert (`api.readAlertSubject`), for at most two seconds, and the
   Sparkplug id stands in when they cannot be. No value from the summary: those are in the counter.
   The icon is `/favicon.svg`; a browser that draws no SVG icon shows its own.
-- **A click opens the alert as the counter's row does.** It focuses this window, then calls
-  `showDevice` or `showGateway` with the Sparkplug id, at the asset's own address; the page
-  `alertPage()` names for a machine identity or a capture job; or the rule's entry on Automations ›
-  Built-in, in this tab (`alertOpener` in `utils/desktopNotifications.js`).
+- **A click opens the alert where the counter's row and the toasts do.** It
+  focuses this window, then opens the page `alertPage()` names, such as a machine identity, a
+  capture job or the automation that raised it, if the person may open it (`canOpen`); else calls
+  `showDevice` or `showGateway` with the Sparkplug id, at the asset's own address; else opens the
+  rule's entry on Automations › Built-in, in this tab (`alertOpener` in
+  `utils/desktopNotifications.js`).
 - **The browser asks once per session.** A person with it on, in a browser that has not been asked,
   is asked at the first click or key press, the gesture Firefox and Safari require; the tab keeps an
   Allow Notifications button for when they dismiss it. Nothing is asked where the browser cannot raise one.

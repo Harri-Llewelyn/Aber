@@ -3,7 +3,7 @@ import { OverflowText } from '../common/OverflowText'
 import { RecordChip } from '../common/RecordChip'
 import { AREA_WIDE_BRANCH, PlaceTree, areaNodes, equipmentNodes, placeIndex } from '../common/PlaceTree'
 import { areaUrl, cellUrl, tabUrl } from '../../routes'
-import { alertIndex, alertForDevice, alertState } from '../../utils/alertSubjects'
+import { alertIndex, alertForDevice, alertsForDevices, alertState } from '../../utils/alertSubjects'
 import { api } from '../../api'
 import { REALTIME_ENABLED, STALENESS_TICK_MS, refreshInterval } from '../../constants'
 import { usePolling } from '../../hooks/usePolling'
@@ -443,6 +443,7 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
       // In the lane's hue, not the accent every other panel's icon takes.
       icon: <LaneIcon size={16} className={`${lane.className}-icon`} />,
       subtitle: stateBadge(stateOf(laneAssets), laneAssets),
+      alerts: alertsForDevices(activeAlerts, laneAssets),
       fields: [
         { label: 'What this lane holds', value: lane.hint, full: true },
         laneGateways.length === 0 && laneAssets.length === 0
@@ -481,6 +482,8 @@ export function SiteMapTab({ onSelectDevice, onSelectGateway, onSelectCell, onSe
           {selectedArea.is_archived && <ArchivedBadge size="sm" />}
         </>
       ),
+      // Every alert on a device it holds, worst first, each with its acts, as a device's drawer lists them.
+      alerts: alertsForDevices(activeAlerts, devices),
       warnings: areaWarnings(selectedArea, areaCells),
       recordId: { label: 'Area UUID', value: selectedArea.area_id },
       description: { value: selectedArea.description },

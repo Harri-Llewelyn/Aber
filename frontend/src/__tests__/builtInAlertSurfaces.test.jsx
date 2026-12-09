@@ -80,7 +80,7 @@ describe('where a platform alert leads', () => {
   })
 
   it('shows the banner\'s link as the rule, in this app, and never as Grafana', () => {
-    render(<ContextPanel open type="GATEWAY" title="Gateway 1" onClose={() => {}} alert={{ ...platform, entity_type: 'gateway', sparkplug_id: 'gw1' }} />)
+    render(<ContextPanel open type="GATEWAY" title="Gateway 1" onClose={() => {}} alerts={[{ ...platform, entity_type: 'gateway', sparkplug_id: 'gw1' }]} />)
     const link = screen.getByRole('link', { name: 'View rule' })
     expect(link).toHaveAttribute('href', '/automations/built-in?rule=aber-backup-stale&search=Backup+Stale')
     expect(link).not.toHaveAttribute('target')

@@ -11,6 +11,7 @@ import { Callout } from '../common/Callout'
 import { ClearFilters } from '../common/ClearFilters'
 import { rowSelectHandler } from '../common/ContextPanel'
 import { EmptyState } from '../common/EmptyState'
+import { FiringNow } from '../common/FiringNow'
 import { IconExternalLink, IconZap } from '../common/Icons'
 import { OverflowText } from '../common/OverflowText'
 import { SearchInput } from '../common/SearchInput'
@@ -91,7 +92,8 @@ function BuiltInFirings({ rule, version, firingIds, onClose }) {
  * evaluates it, and its state: how many instances are firing, whether a rule could not be evaluated,
  * or "Not firing", never "OK". A row opens the rule's drawer, `?rule=<uid>`, which is where every
  * surface that shows a platform alert leads, with the rule's title in the search; its Recent Firings
- * dialog is `?firings=1`.
+ * dialog is `?firings=1`. A uid no built-in rule has, a rule a site wrote for itself, gets a notice
+ * instead, which lists that rule's alerts firing now, each with Acknowledge or Withdraw as a drawer's are.
  *
  * @param {node} head The page's heading and tab strip, which the Automations tab owns.
  */
@@ -133,14 +135,15 @@ export function BuiltInAlerts({ head, showToast }) {
   // A uid no built-in rule has: a rule a site wrote for itself, or one a release retired.
   const unlisted = ruleUid !== '' && !builtInRule(ruleUid)
   const firingIds = useMemo(() => (active ? new Set(active.map(a => a.id)) : null), [active])
-  // The open rule's alerts firing now: undefined while the first read is out, null once a read has failed.
+  // The open uid's alerts firing now, a built-in rule's or a site's own: undefined while the first read is
+  // out, null once a read has failed.
   const firing = useMemo(() => {
-    if (!selected) return undefined
+    if (!ruleUid) return undefined
     if (!active) return error ? null : undefined
-    return active.filter(a => a.rule_uid === selected.uid)
+    return active.filter(a => a.rule_uid === ruleUid)
       .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at))
       .map(a => ({ id: a.id, severity: a.severity, notEvaluated: isNotEvaluated(a), subject: subjectOf(a), startsAt: a.starts_at }))
-  }, [selected, active, error])
+  }, [ruleUid, active, error])
 
   // Another rule, or none, leaves the dialog of the one before closed.
   const selectRow = (e) => { setShowingFirings(false); setRuleUid(current => (current === e.uid ? '' : e.uid)) }
@@ -195,6 +198,8 @@ export function BuiltInAlerts({ head, showToast }) {
                   , where a site's own rules live.
                 </>
               )}
+              {/* Its alerts firing now, each acknowledged here: the rule has no drawer to list them. */}
+              <FiringNow rows={firing} />
             </Callout>
           )}
 
@@ -255,7 +260,7 @@ export function BuiltInAlerts({ head, showToast }) {
       <BuiltInAlertDrawer
         rule={selected}
         state={selected?.state}
-        firing={firing}
+        firing={selected ? firing : undefined}
         onFirings={() => setShowingFirings(true)}
         onClose={closeDrawer}
         onCopy={showToast}

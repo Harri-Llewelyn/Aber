@@ -86,6 +86,7 @@ import { Tooltip } from './components/common/Tooltip'
 import { AccountAvatar } from './components/common/AccountAvatar'
 import { HelpPanel } from './components/common/HelpPanel'
 import { HelpDrawerContext } from './components/common/ContextPanel'
+import { AlertActsContext } from './components/common/AlertActs'
 import { usePlatformAlerts } from './hooks/usePlatformAlerts'
 import { useDesktopAlerts } from './hooks/useDesktopAlerts'
 import { alertOpener } from './utils/desktopNotifications'
@@ -582,12 +583,18 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
   // pages and the counter's list are handed them all.
   // A desktop notification follows the same read: one per occurrence as it starts firing, for a
   // person who turned them on. A click opens the alert as the counter's row does.
+  // Every link to an alert asks canOpenPage first, so none leads to a page the viewer may not open:
+  // an Operator's job alert leads to its rule, not to Capture.
+  const canOpenPage = useCallback(
+    (page) => visiblePages(hasPermission, userRole).some(t => t.id === page),
+    [hasPermission, userRole],
+  )
   const syncDesktopAlerts = useDesktopAlerts({
     enabled: desktopNotifications && settingsSource !== 'loading',
     userId: session?.user?.id,
-    onOpen: alertOpener({ showDevice, showGateway, navigate }),
+    onOpen: alertOpener({ showDevice, showGateway, navigate, canOpen: canOpenPage }),
   })
-  const firingAlerts = usePlatformAlerts(showToast, syncDesktopAlerts)
+  const firingAlerts = usePlatformAlerts(showToast, syncDesktopAlerts, canOpenPage)
   const countedCount = countedAlerts(firingAlerts).length
 
   // Whether the page is still refreshing, from every poll and Realtime channel. Read by the strip
@@ -605,6 +612,13 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
   // firing alert (the list the counter holds, not a second read), quarantine, offline gateways,
   // unfiled cells and waiting proposals. Owned here for the same reason the alerts are.
   const navSignals = useNavSignals({ hasPermission, userRole, userId: session?.user?.id, alerts: firingAlerts })
+
+  // What a drawer's alert banner and a rule's firing-now rows read to offer Acknowledge or Withdraw:
+  // the list the counter holds, so an acknowledgement shows everywhere at once, and who is asking.
+  const alertActs = useMemo(
+    () => ({ alerts: firingAlerts, userRole, userId: session?.user?.id, showToast, canOpen: canOpenPage }),
+    [firingAlerts, userRole, session?.user?.id, showToast, canOpenPage],
+  )
 
   // Fed by the counter every call through `api` increments, so it covers a save on a modal and a
   // tab's reconciliation poll alike without either having to report anything.
@@ -700,14 +714,13 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
         <div className="topbar-right">
           {/* A device alert goes to Devices and a gateway alert to Gateways, chosen by the alert's
               declared scope rather than its id prefix, through the same helpers every other surface
-              navigates with. */}
+              navigates with. A job's goes to the Capture page for a viewer who may open it, and to
+              its rule otherwise: each row leads to where its alert is acknowledged. */}
           <AlertPill
             alerts={firingAlerts}
             onSelectDevice={showDevice}
             onSelectGateway={showGateway}
-            userRole={userRole}
-            userId={session?.user?.id}
-            showToast={showToast}
+            canOpen={canOpenPage}
           />
 
           {/* What the toasts said, beside what is wrong now and separate from it: the pill's count
@@ -765,6 +778,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
         {/* A page's drawer closes help through this on a narrow screen (ContextPanel.jsx). The help
             drawer itself sits outside it. */}
         <HelpDrawerContext.Provider value={helpDrawer}>
+        <AlertActsContext.Provider value={alertActs}>
         {/* What a page's search box reads to say whether `/` reaches it. */}
         <SingleKeyShortcutsContext.Provider value={singleKeyShortcuts}>
         <main className="content">
@@ -848,6 +862,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
           </NewerVersionBoundary>
         </main>
         </SingleKeyShortcutsContext.Provider>
+        </AlertActsContext.Provider>
         </HelpDrawerContext.Provider>
 
         {/* Rendered beside the page so it survives tab switches (`tabId` follows `tab`) and is
