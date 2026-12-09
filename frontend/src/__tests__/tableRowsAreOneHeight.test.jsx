@@ -309,6 +309,74 @@ describe('a person\'s sessions, in their People drawer', () => {
   })
 })
 
+/** A selector list's selectors, split at its commas but not at those inside `:is()` or `:not()`. */
+function splitSelectors(list) {
+  const out = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === '(') depth++
+    else if (list[i] === ')') depth--
+    else if (list[i] === ',' && depth === 0) { out.push(list.slice(start, i).trim()); start = i + 1 }
+  }
+  out.push(list.slice(start).trim())
+  return out
+}
+
+const bySpecificity = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
+
+/**
+ * A selector's specificity, [ids, classes, types], for the shapes App.css uses: `:is()`, `:not()` and
+ * `:has()` count their most specific argument, `:where()` nothing.
+ */
+function specificity(selector) {
+  const sum = [0, 0, 0]
+  const rest = selector.replace(/:(is|not|has|where)\(((?:[^()]|\([^()]*\))*)\)/g, (_, fn, args) => {
+    if (fn !== 'where') splitSelectors(args).map(specificity).sort(bySpecificity).at(-1).forEach((n, i) => { sum[i] += n })
+    return ' '
+  })
+  sum[0] += (rest.match(/#[\w-]+/g) || []).length
+  sum[1] += (rest.match(/\.[\w-]+|\[[^\]]*\]|(?<!:):[\w-]+/g) || []).length
+  sum[2] += (rest.replace(/[.#:][\w-]+|\[[^\]]*\]/g, ' ').match(/[a-z][\w-]*/gi) || []).length
+  return sum
+}
+
+/** App.css's rules in order, comments out, each `{ selectors, body, at }`; a rule inside an at-rule too. */
+const CSS_RULES = [...APP_CSS.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .map(m => ({ selectors: splitSelectors(m[1].trim()), body: m[2], at: m.index }))
+
+/**
+ * A drawer's table of 12px cells keeps its headers at 11px: the header's rule wins the cascade against
+ * every rule of the table that gives its header cells 12px, by being more specific, or as specific
+ * and later. A header rule a selector short (`.x th` against `.x tr > :is(th, td)`) loses, and its
+ * headers are 12px.
+ */
+describe('a drawer table\'s headers', () => {
+  it('reads specificity as the cascade does', () => {
+    expect(specificity('.table-fit tr:not(.table-group-row) > :is(th, td)')).toEqual([0, 2, 2])
+    expect(specificity('.person-sessions-table tr > :is(th, td)')).toEqual([0, 1, 2])
+    expect(specificity('.person-sessions-table th')).toEqual([0, 1, 1])
+    expect(specificity('.person-sessions-table td.row-actions .btn-sm')).toEqual([0, 3, 1])
+  })
+
+  it.each([['person-sessions-table'], ['app-approvals-table'], ['identity-tokens-table']])('.%s keeps its 11px headers against its 12px cells', (table) => {
+    const setting = (size) => CSS_RULES
+      .filter(r => r.body.includes(`font-size: ${size};`))
+      .flatMap(r => r.selectors
+        .filter(s => s.startsWith(`.${table} `) && /\bth\b/.test(s))
+        .map(s => ({ s, spec: specificity(s), at: r.at })))
+    const heads = setting('11px')
+    const cells = setting('12px')
+    expect(heads.length, `${table}: no 11px header rule`).toBeGreaterThan(0)
+    expect(cells.length, `${table}: no 12px cell rule`).toBeGreaterThan(0)
+    for (const head of heads) {
+      for (const cell of cells) {
+        expect(bySpecificity(head.spec, cell.spec) || head.at - cell.at, `${head.s} loses to ${cell.s}`).toBeGreaterThan(0)
+      }
+    }
+  })
+})
+
 describe('History\'s pickers', () => {
   const at = (url) => window.history.replaceState(null, '', url)
   const device = { asset_id: 'd1', asset_name: 'Lathe_With_A_Name_Longer_Than_Its_Column', sparkplug_id: 'dev1', status: 'ONLINE', submodel_schema_ids: ['s1'], cell_id: 'c1', cell_name: 'Bay 1', area_id: 'a1', area_name: 'Hall', effective_cell_id: 'c1' }

@@ -8300,20 +8300,21 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
    Headers wrap rather than scroll, and the outer columns line up with the fields. The cells' sides
    between are `.table-fit`'s, 8px: its rule for a card under 880px, as a drawer's always is, is more
    specific than the first rule here. The outer columns' rules are as specific as that one, and later,
-   so they hold. End reaches into its cell's padding as a token's Revoke does, so a row is a line of
-   12px text high. */
+   so they hold; the headers' rule is as specific as the first, and later, so their 11px holds. End
+   reaches into its cell's padding as a token's Revoke does, so a row is a line of 12px text high. */
 .person-sessions-table tr > :is(th, td) { padding: 8px 6px; font-size: 12px; }
-.person-sessions-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
+.person-sessions-table tr > th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
 .person-sessions-table tr > :is(th, td):first-child { padding-left: 0; }
 .person-sessions-table tr > :is(th, td):last-child { padding-right: 0; }
 .person-sessions-table td.row-actions .btn-sm { margin-block: -6px; }
 
 /* The people who allow an app, in its drawer on Access Control › Apps, and a machine identity's
-   tokens, in its drawer on Machine identities: the same narrowing. */
+   tokens, in its drawer on Machine identities: the same narrowing, each header's rule as specific
+   as its cells', and later, so its 11px holds. */
 .app-approvals-table tr > :is(th, td),
 .identity-tokens-table th,
 .identity-tokens-table td { padding: 8px 6px; font-size: 12px; }
-.app-approvals-table th,
+.app-approvals-table tr > th,
 .identity-tokens-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
 .app-approvals-table tr > :is(th, td):first-child { padding-left: 0; }
 .app-approvals-table tr > :is(th, td):last-child { padding-right: 0; }
