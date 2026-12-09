@@ -4336,10 +4336,11 @@ so a notification has the visibility the alert counter has and follows the same 
   place are read for that one alert (`api.readAlertSubject`), for at most two seconds, and the
   Sparkplug id stands in when they cannot be. No value from the summary: those are in the counter.
   The icon is `/favicon.svg`; a browser that draws no SVG icon shows its own.
-- **A click opens the alert as the counter's row does.** It focuses this window, then calls
-  `showDevice` or `showGateway` with the Sparkplug id, at the asset's own address; the page
-  `alertPage()` names for a machine identity or a capture job, if the person may open it
-  (`canOpen`); or the rule's entry on Automations › Built-in, in this tab (`alertOpener` in
+- **A click opens the alert where the counter's row and the toasts do.** It
+  focuses this window, then opens the page `alertPage()` names, such as a machine identity, a
+  capture job or the automation that raised it, if the person may open it (`canOpen`); else calls
+  `showDevice` or `showGateway` with the Sparkplug id, at the asset's own address; else opens the
+  rule's entry on Automations › Built-in, in this tab (`alertOpener` in
   `utils/desktopNotifications.js`).
 - **The browser asks once per session.** A person with it on, in a browser that has not been asked,
   is asked at the first click or key press, the gesture Firefox and Safari require; the tab keeps an

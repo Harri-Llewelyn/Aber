@@ -52,7 +52,7 @@ Select an alert in the list to open the place where it is acknowledged:
 - **An alert an automation raised** opens that automation's drawer, under **Firing now**.
 - **Any other alert** opens its rule on the **Built-in** tab of the **Automations** page, under **Firing now**. That includes an alert about a device or a gateway that Aber does not know.
 
-The message that pops up when an alert fires or resolves opens the same place.
+The message that pops up when an alert fires or resolves opens the same place. So does a desktop notification.
 
 To acknowledge an alert:
 

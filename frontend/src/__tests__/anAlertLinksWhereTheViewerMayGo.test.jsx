@@ -2,8 +2,9 @@
  * Every link to an alert leads where the viewer can act on it, and all of them agree: the counter's
  * row, the toast when it fires and resolves, the acknowledgement's toast and the desktop
  * notification. A page the viewer may not open is passed over (an Operator may not open Capture, so
- * a job's alert leads to its rule), and a device's or a gateway's alert leads to its drawer before
- * its rule, which an alert with no device falls back to.
+ * a job's alert leads to its rule). An alert's own page comes first, as an automation's alert leads
+ * to the automation; then a device's or a gateway's drawer; then its rule, which an alert with no
+ * device falls back to.
  */
 import React from 'react'
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
@@ -15,7 +16,7 @@ import { alertToastUrl, POLL_INTERVAL_MS, usePlatformAlerts } from '../hooks/use
 import { alertSubjectUrl } from '../utils/alertAcknowledgement'
 import { alertOpener } from '../utils/desktopNotifications'
 import { visiblePages } from '../navigation'
-import { alertPage, builtInRuleUrl, captureJobUrl, deviceUrl, gatewayUrl, machineIdentityUrl } from '../routes'
+import { alertPage, automationForTriggerUrl, builtInRuleUrl, captureJobUrl, deviceUrl, gatewayUrl, machineIdentityUrl } from '../routes'
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual('../api')
@@ -29,6 +30,7 @@ const MANAGER = pagesOf('Shopfloor_Manager')
 
 const JOB = '7d2c0000-0000-4000-8000-000000001728'
 const PRINCIPAL = 'b0000000-0000-4000-8000-000000001728'
+const TRIGGER = 'c0000000-0000-4000-8000-000000001728'
 const base = { severity: 'warning', starts_at: '2026-12-09T09:00:00Z', summary: '', labels: {}, acknowledged_at: null }
 const jobAlert = { ...base, id: 'j1', fingerprint: 'fp-job', alert_name: 'Capture or Playback Failed', entity_type: 'platform',
   sparkplug_id: null, rule_uid: 'aber-job-failed', labels: { job: `playback job ${JOB}` } }
@@ -99,6 +101,17 @@ describe("a device's or a gateway's alert leads to its drawer before its rule", 
     ['a device that matched no row', { ...deviceAlert, sparkplug_id: null }, builtInRuleUrl('site-press-hot', 'Press Running Hot')],
     ['a gateway that matched no row', { ...gatewayAlert, sparkplug_id: null }, builtInRuleUrl('aber-gateway-stale', 'Gateway Stale')],
   ])('leads the toast for %s where the counter does', (_, alert, want) => {
+    expect(alertToastUrl(alert)).toBe(want)
+    expect(counterLeads(alert)).toBe(want)
+    expect(notificationLeads(alert)).toBe(want)
+  })
+
+  it.each([
+    ['a device', deviceAlert],
+    ['a gateway', gatewayAlert],
+  ])("leads every link to an automation's alert on %s to the automation first", (_, subject) => {
+    const alert = { ...subject, fingerprint: `condition:${TRIGGER}:${subject.sparkplug_id}:Spindle/LOAD`, rule_uid: null }
+    const want = automationForTriggerUrl(TRIGGER)
     expect(alertToastUrl(alert)).toBe(want)
     expect(counterLeads(alert)).toBe(want)
     expect(notificationLeads(alert)).toBe(want)
