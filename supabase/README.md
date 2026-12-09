@@ -4084,7 +4084,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `add_site_template()` | `0371` | yes | Adds a submodel template read from an AAS file, or a later release of one: Administrator only |
 | `app_approvals()` | `0217` | no | A read: who allows an app. |
 | `apply_automation_blueprint()` | `0376` | yes | Saves a blueprint and expands every automation made from it again (a preview too: the same call) |
-| `apply_automations()` | `0256` | yes | Applies a document of automations (a preview too: the same call) |
+| `apply_automations()` | `0376` | yes | Applies a document of automations (a preview too: the same call) |
 | `apply_derived_metrics()` | `0297` | yes | Applies a document of derived metrics: adds the new and changes a description (a preview too: the same call) |
 | `apply_device_schemas()` | `0318` | yes | Applies a document of device schemas (a preview too: the same call; schema:manage) |
 | `approve_proposal()` | `0165` | yes | Applies a proposed change |
