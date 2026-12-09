@@ -3,7 +3,8 @@
 #   why: 0378 -- a run looks each pair up in an object keyed by pair, trigger or fingerprint: with many
 #     pairs breaching at once, at the runs that raise, confirm and resolve their alerts and where a
 #     condition holds them back, no statement of the run compares the pairs with each other (auto_explain
-#     counts the rows its filters threw away), and the alerts are raised, confirmed and resolved as before.
+#     counts the rows its filters threw away), even planned with loops alone, and the alerts are raised,
+#     confirmed and resolved as before.
 #     A backtest's bound counts each pair a fixed number of minutes beyond its window, and its refusal
 #     says so and suggests what fits by the same count.
 
@@ -22,14 +23,18 @@ each row of another. A statement that compares every pair with every other throw
 squared; one that looks each pair up throws away none, or a few rows of a small table for each. Between
 runs the pairs' states are analysed, as autovacuum would in the minute between, so the planner knows
 them as a site's does: the run's instant, which no statistic has seen, is estimated at a row. The
-triggers are analysed before the automation is saved, so their statistics are a site's that has just
-saved one for many devices.
+devices and the metric are analysed before they are added, and the triggers before the automation is
+saved, so the planner takes each for empty, as a site's can until autovacuum comes round: a statement
+that joins one to another loops over one for each row of the other.
 
 What is held here:
 
   * The work. At the run that raises the pairs' alerts, the run that confirms them and the run that
     resolves them, every statement of the run together throws away fewer than ten rows for each pair.
     So does a run where a condition holds every pair back.
+  * Whatever the estimates. The same runs again, planned with hash joins, merge joins and index scans
+    switched off, throw away as little: a join left anywhere in a run could only be planned as a loop
+    over one set for each row of the other, so statistics that made the planner choose one would show.
   * The verdicts. Each pair's alert fires at the first run, is confirmed by the next and resolves at the
     one that finds it well, and a pair a condition holds back waits, pending, with no alert.
   * The backtest's bound. Each pair counts c_pair minutes beyond its window, so pairs that fit by their
@@ -99,6 +104,9 @@ def removed_by_filters(node):
 
 
 class ManyPairs(unittest.TestCase):
+    # A run planned with loops alone: what it costs where the estimates make the planner choose them.
+    loops_alone = False
+
     def setUp(self):
         self.conn = get_connection()
         # Every plan of a run arrives as a notice; a deque keeps them all, where a list keeps 50.
@@ -120,6 +128,8 @@ class ManyPairs(unittest.TestCase):
         self.cur.execute("INSERT INTO public.user_roles (user_id, role_id)"
                          " SELECT %s, id FROM public.roles WHERE name = 'Shopfloor_Manager' ON CONFLICT DO NOTHING;", (MANAGER_ID,))
         self.cur.execute("UPDATE public.system_settings SET value = 'false'::jsonb WHERE key = %s;", (SWITCH,))
+        # Statistics taken before the devices and the metric are added.
+        self.cur.execute("ANALYZE public.devices, public.metric_catalog;")
         self.cur.execute("INSERT INTO public.metric_catalog (name, datatype) VALUES (%s, 10);", (METRIC,))
         self.cur.execute("INSERT INTO public.areas (name) VALUES ('Test_0378_Machining') RETURNING id;")
         area = self.cur.fetchone()[0]
@@ -180,10 +190,16 @@ class ManyPairs(unittest.TestCase):
                          "SET LOCAL auto_explain.log_timing = off;"
                          "SET LOCAL auto_explain.log_format = json;"
                          "SET LOCAL auto_explain.log_level = notice;")
+        if self.loops_alone:
+            self.cur.execute("SET LOCAL enable_hashjoin = off; SET LOCAL enable_mergejoin = off;"
+                             "SET LOCAL enable_indexscan = off; SET LOCAL enable_indexonlyscan = off;"
+                             "SET LOCAL enable_bitmapscan = off;")
         self.conn.notices.clear()
         self.cur.execute("SELECT public.evaluate_automations(%s);", (self.at(seconds),))
         read = self.cur.fetchone()[0]
-        self.cur.execute("SET LOCAL auto_explain.log_min_duration = -1;")
+        self.cur.execute("SET LOCAL auto_explain.log_min_duration = -1;"
+                         "RESET enable_hashjoin; RESET enable_mergejoin; RESET enable_indexscan;"
+                         "RESET enable_indexonlyscan; RESET enable_bitmapscan;")
         plans = [json.loads(n.split("plan:", 1)[1]) for n in self.conn.notices if "plan:" in n]
         self.assertTrue(plans, "auto_explain gave no plan of the run")
         self.cur.execute("ANALYZE public.automation_trigger_states; ANALYZE public.platform_alerts;")
@@ -197,6 +213,20 @@ class ManyPairs(unittest.TestCase):
         return self.cur.fetchall()
 
     def test_many_pairs_raise_confirm_and_resolve_without_comparing_each_with_each(self):
+        self.raise_confirm_and_resolve()
+
+    def test_pairs_a_condition_holds_back_wait_without_comparing_each_with_each(self):
+        self.hold_back()
+
+    def test_planned_with_loops_alone_a_run_still_compares_no_pair_with_another(self):
+        self.loops_alone = True
+        self.raise_confirm_and_resolve()
+
+    def test_planned_with_loops_alone_a_run_that_holds_pairs_back_compares_none(self):
+        self.loops_alone = True
+        self.hold_back()
+
+    def raise_confirm_and_resolve(self):
         self.apply()
         self.readings(50, -30)
         self.assertEqual(self.evaluate(0)[0], PAIRS)
@@ -216,7 +246,7 @@ class ManyPairs(unittest.TestCase):
                          " WHERE pending_since IS NULL AND firing_since IS NULL AND NOT breached;")
         self.assertEqual(self.cur.fetchone()[0], PAIRS)
 
-    def test_pairs_a_condition_holds_back_wait_without_comparing_each_with_each(self):
+    def hold_back(self):
         self.cur.execute(NEVER_TYPE)
         self.apply(conditions=[{"condition": "test_never"}])
         self.readings(50, -30)
