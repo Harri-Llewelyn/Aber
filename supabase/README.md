@@ -4084,14 +4084,14 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `add_site_template()` | `0371` | yes | Adds a submodel template read from an AAS file, or a later release of one: Administrator only |
 | `app_approvals()` | `0217` | no | A read: who allows an app. |
 | `app_reads_for_consent()` | `0381` | no | A read: what an app will read as the person, on the consent page. |
-| `apply_automations()` | `0256` | yes | Applies a document of automations (a preview too: the same call) |
+| `apply_automations()` | `0360` | yes | Applies a document of automations (a preview too: the same call) |
 | `apply_derived_metrics()` | `0297` | yes | Applies a document of derived metrics: adds the new and changes a description (a preview too: the same call) |
-| `apply_device_schemas()` | `0318` | yes | Applies a document of device schemas (a preview too: the same call; schema:manage) |
-| `approve_proposal()` | `0165` | yes | Applies a proposed change |
+| `apply_device_schemas()` | `0343` | yes | Applies a document of device schemas (a preview too: the same call; schema:manage) |
+| `approve_proposal()` | `0324` | yes | Applies a proposed change |
 | `audit_trail_backup_job_ids_matching()` | `0001` | no | A read: the Audit Trail's search. |
 | `audit_trail_user_ids_matching()` | `0203` | no | A read: the Audit Trail's search. |
 | `authorize_host_gateway_credential()` | `0196` | yes | Authorises a gateway's broker credential |
-| `backtest_automation()` | `0364` | yes | Tries a draft of an automation against history and writes nothing: the same people and the same code as the save's preview it calls |
+| `backtest_automation()` | `0369` | yes | Tries a draft of an automation against history and writes nothing: the same people and the same code as the save's preview it calls |
 | `backup_summary()` | `0179` | no | A read: the Backups page's figures. |
 | `cancel_backup_job()` | `0001` | yes | Cancels a backup |
 | `change_alert_suppression_window()` | `0240` | yes | Changes a suppression window |
@@ -4104,11 +4104,11 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `delete_automation()` | `0256` | yes | Deletes an automation |
 | `describe_machine_principal()` | `0001` | yes | Renames a machine identity |
 | `discard_schema_draft()` | `0165` | yes | Discards a schema draft (schema:manage) |
-| `display_names_for()` | `0290` | no | A read: the names the dashboard shows. |
+| `display_names_for()` | `0361` | no | A read: the names the dashboard shows. |
 | `end_alert_suppression_window()` | `0240` | yes | Ends or cancels a suppression window |
 | `end_my_other_sessions()` | `0211` | no | A person's own sessions, in any role. |
 | `end_my_session()` | `0211` | no | A person's own session, in any role. |
-| `export_telemetry()` | `0279` | yes | Exports readings from History, which is data leaving the site |
+| `export_telemetry()` | `0349` | yes | Exports readings from History, which is data leaving the site |
 | `foreign_credential_is_set()` | `0178` | no | A read: whether a credential is set, never what it is. |
 | `fork_schema()` | `0318` | yes | Versions a schema (schema:manage) |
 | `gateway_is_playback_delivery_target()` | `0183` | no | A read the playback dialog makes. |
@@ -4150,10 +4150,10 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `reinstate_service_principal()` | `0001` | yes | Reinstates a machine identity |
 | `reject_proposal()` | `0165` | yes | Decides a proposal |
 | `release_backup()` | `0001` | yes | Releases a kept backup |
-| `relocate_devices()` | `0165` | yes | Moves devices between cells |
+| `relocate_devices()` | `0293` | yes | Moves devices between cells |
 | `remove_app()` | `0217` | yes | Removes an app |
 | `remove_site_template()` | `0371` | yes | Removes a submodel template the site added, its elements and its earlier releases |
-| `remove_site_vocabulary()` | `0306` | yes | Removes an imported vocabulary and its concepts |
+| `remove_site_vocabulary()` | `0357` | yes | Removes an imported vocabulary and its concepts |
 | `request_backup()` | `0001` | yes | Takes a backup |
 | `revoke_service_principal()` | `0001` | yes | Revokes a machine identity |
 | `revoke_service_token()` | `0001` | yes | Revokes a service token |
@@ -4166,7 +4166,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `set_foreign_credential()` | `0178` | yes | Writes a credential to Vault: the archive, the backups, and each later one |
 | `set_notification_webhook_url()` | `0248` | yes | Sets where the platform's alerts are sent |
 | `set_own_picture()` | `0213` | no | A person's own picture, in any role. |
-| `set_site_vocabulary_sharing()` | `0306` | yes | Confirms, or withdraws, that an imported vocabulary's definitions may be shared |
+| `set_site_vocabulary_sharing()` | `0357` | yes | Confirms, or withdraws, that an imported vocabulary's definitions may be shared |
 | `show_gateway_credential()` | `0164` | no | Shows a stored gateway credential again: a read, which the switch never refuses. |
 | `withdraw_alert_acknowledgement()` | `0231` | no | The other half of acknowledging an alert, which an Operator may do too. |
 
