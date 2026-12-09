@@ -301,14 +301,17 @@ export const alertJob = (alert) => {
  * - An alert an automation raised: that automation, found by the trigger id its fingerprint names.
  *
  * The playback worker's alert has none: its rule's drawer on Built-in is where it is acknowledged.
+ * Nor does an alert whose page the viewer may not open: `canOpen` is called with the page's id, as
+ * an Operator may not open Capture, and the caller falls back to the alert's subject or its rule.
  */
-export const alertPage = (alert) => {
+export const alertPage = (alert, canOpen = () => true) => {
+  const open = (page, to, title) => (canOpen(page) ? { to, title } : null)
   if (alert?.entity_type === 'service_identity' && alert.entity_id) {
-    return { to: machineIdentityUrl(alert.entity_id), title: 'Show this machine identity on Access Control' }
+    return open('access-control', machineIdentityUrl(alert.entity_id), 'Show this machine identity on Access Control')
   }
   const trigger = triggerIdOfFingerprint(alert?.fingerprint)
-  if (trigger) return { to: automationForTriggerUrl(trigger), title: 'Show the automation that raised this alert' }
+  if (trigger) return open('automations', automationForTriggerUrl(trigger), 'Show the automation that raised this alert')
   const job = alertJob(alert)
   if (!job) return null
-  return { to: captureJobUrl(job.kind, job.id), title: `Show this ${job.kind} on the Capture page` }
+  return open('capture', captureJobUrl(job.kind, job.id), `Show this ${job.kind} on the Capture page`)
 }

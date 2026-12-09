@@ -7,9 +7,9 @@ import { alertSubjectUrl, isAcknowledged, mayAcknowledge, mayWithdraw } from '..
 
 /**
  * The firing alerts the counter holds (`platform_alerts_active`, with each acknowledger's name) and who
- * is looking: `{ alerts, userRole, userId, showToast }`. App provides it around the pages, so every
- * drawer that shows an alert reads the same live row and offers the same acts. Absent, a surface shows
- * no act.
+ * is looking: `{ alerts, userRole, userId, showToast, canOpen }`, `canOpen(page)` saying which pages
+ * an act's toast may link to. App provides it around the pages, so every drawer that shows an alert
+ * reads the same live row and offers the same acts. Absent, a surface shows no act.
  */
 export const AlertActsContext = createContext(null)
 
@@ -41,12 +41,12 @@ export function AlertActs({ alert, open = true }) {
   const acknowledge = async ({ reason, note }) => {
     await api.acknowledgeAlert(alert.id, reason, note)
     setDialog(null)
-    acts.showToast?.(`Alert acknowledged: ${alert.alert_name}`, 'success', { to: alertSubjectUrl(alert) })
+    acts.showToast?.(`Alert acknowledged: ${alert.alert_name}`, 'success', { to: alertSubjectUrl(alert, acts.canOpen) })
   }
   const withdraw = async () => {
     await api.withdrawAlertAcknowledgement(alert.id)
     setDialog(null)
-    acts.showToast?.(`Acknowledgement withdrawn: ${alert.alert_name}`, 'success', { to: alertSubjectUrl(alert) })
+    acts.showToast?.(`Acknowledgement withdrawn: ${alert.alert_name}`, 'success', { to: alertSubjectUrl(alert, acts.canOpen) })
   }
 
   return (

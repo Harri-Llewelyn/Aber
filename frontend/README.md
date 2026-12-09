@@ -4197,7 +4197,9 @@ passes `{ record: false }`, as an alert's toast does.
   cannot fan one event out to several signed-in users.
 - **Alerts are toasts only.** `usePlatformAlerts` passes `{ group: 'alert', record: false }`
   for a firing and a resolved alert. The toast shows, with the Alert group's icon and colour and a
-  link where `alertToastUrl()` says, but nothing is recorded, so the bell's badge never counts what the alert
+  link where `alertToastUrl()` says, which is where the counter's row leads: the alert's own page
+  if the viewer may open it, else its device's or gateway's drawer, else its rule on Automations ›
+  Built-in. Nothing is recorded, so the bell's badge never counts what the alert
   counter already counts. `readStoredHistory` drops any Alert entry a tab stored before this. The
   counter shows what is firing now. History's Alerts tab, linked from the counter's footer
   (**Alert history**), is the record of what fired and cleared, including an alert that came and
@@ -4215,14 +4217,17 @@ passes `{ record: false }`, as an alert's toast does.
   device's or a gateway's drawer, a machine identity's, and the Capture page narrowed to a job draw
   one `AlertBanner` per alert; an automation's drawer and a built-in rule's list theirs in
   `FiringNow`, as does the Built-in tab's notice for a rule a site wrote, which is where a platform
-  alert, the playback worker's and one whose subject matched nothing are acknowledged. A job's row
-  leads to its rule for a viewer who cannot open Capture (`canOpen`). Each banner and row ends with
+  alert, the playback worker's and one whose subject matched nothing are acknowledged. A job's alert
+  leads to its rule for a viewer who cannot open Capture, such as an Operator: the counter's row, the
+  toasts and the desktop notification all ask `canOpen(page)`, which App answers from the pages the
+  role may open (`canOpenPage`). `anAlertLinksWhereTheViewerMayGo.test.jsx` holds them to one
+  answer. Each banner and row ends with
   `AlertActs` (`common/AlertActs.jsx`): **Acknowledge** opens `AcknowledgeAlertModal`, a reason from
   the closed set, unchosen to start, and a note Other requires; **Withdraw** asks first, and is
   offered to the acknowledger, a Shopfloor Manager and an Administrator. Both write an Audit Trail
   row, so each ends with a success toast that is recorded and links to what the alert is about
   (`alertSubjectUrl()`). App provides `AlertActsContext` around the pages, `{ alerts, userRole,
-  userId, showToast }`, so every surface reads the counter's live rows: a firing-now row shows its
+  userId, showToast, canOpen }`, so every surface reads the counter's live rows: a firing-now row shows its
   alert's state as the banner does, and no page reads alerts again for it. Another person's
   acknowledgement arrives as an `UPDATE` on `platform_alerts`, which the counter's subscription
   already carries. `everyAlertIsAcknowledgedInItsDrawer.test.jsx` follows each kind from the
@@ -4333,8 +4338,9 @@ so a notification has the visibility the alert counter has and follows the same 
   The icon is `/favicon.svg`; a browser that draws no SVG icon shows its own.
 - **A click opens the alert as the counter's row does.** It focuses this window, then calls
   `showDevice` or `showGateway` with the Sparkplug id, at the asset's own address; the page
-  `alertPage()` names for a machine identity or a capture job; or the rule's entry on Automations ›
-  Built-in, in this tab (`alertOpener` in `utils/desktopNotifications.js`).
+  `alertPage()` names for a machine identity or a capture job, if the person may open it
+  (`canOpen`); or the rule's entry on Automations › Built-in, in this tab (`alertOpener` in
+  `utils/desktopNotifications.js`).
 - **The browser asks once per session.** A person with it on, in a browser that has not been asked,
   is asked at the first click or key press, the gesture Firefox and Safari require; the tab keeps an
   Allow Notifications button for when they dismiss it. Nothing is asked where the browser cannot raise one.

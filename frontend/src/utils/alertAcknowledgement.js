@@ -49,10 +49,11 @@ export const mayWithdraw = (alert, role, userId) => isAcknowledged(alert) && (
  * Where a message about an alert leads, as its row in the counter does: the page alertPage() names
  * when it has one of its own (an automation's alert opens the automation), else the device or
  * gateway it is about, else its rule's entry on Automations › Built-in (null for an alert Aber's
- * evaluator raised, which alertPage() has already answered).
+ * evaluator raised, which alertPage() has already answered). `canOpen` is alertPage()'s: a page the
+ * viewer may not open is passed over, so an Operator's message about a job leads to its rule.
  */
-export function alertSubjectUrl(alert) {
-  const own = alertPage(alert)
+export function alertSubjectUrl(alert, canOpen) {
+  const own = alertPage(alert, canOpen)
   if (own) return own.to
   const kind = alert?.entity_type || 'device'
   if (kind === 'device' && alert?.sparkplug_id) return deviceUrl(alert.sparkplug_id)

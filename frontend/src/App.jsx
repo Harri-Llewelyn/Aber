@@ -583,12 +583,18 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
   // pages and the counter's list are handed them all.
   // A desktop notification follows the same read: one per occurrence as it starts firing, for a
   // person who turned them on. A click opens the alert as the counter's row does.
+  // Every link to an alert asks canOpenPage first, so none leads to a page the viewer may not open:
+  // an Operator's job alert leads to its rule, not to Capture.
+  const canOpenPage = useCallback(
+    (page) => visiblePages(hasPermission, userRole).some(t => t.id === page),
+    [hasPermission, userRole],
+  )
   const syncDesktopAlerts = useDesktopAlerts({
     enabled: desktopNotifications && settingsSource !== 'loading',
     userId: session?.user?.id,
-    onOpen: alertOpener({ showDevice, showGateway, navigate }),
+    onOpen: alertOpener({ showDevice, showGateway, navigate, canOpen: canOpenPage }),
   })
-  const firingAlerts = usePlatformAlerts(showToast, syncDesktopAlerts)
+  const firingAlerts = usePlatformAlerts(showToast, syncDesktopAlerts, canOpenPage)
   const countedCount = countedAlerts(firingAlerts).length
 
   // Whether the page is still refreshing, from every poll and Realtime channel. Read by the strip
@@ -610,8 +616,8 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
   // What a drawer's alert banner and a rule's firing-now rows read to offer Acknowledge or Withdraw:
   // the list the counter holds, so an acknowledgement shows everywhere at once, and who is asking.
   const alertActs = useMemo(
-    () => ({ alerts: firingAlerts, userRole, userId: session?.user?.id, showToast }),
-    [firingAlerts, userRole, session?.user?.id, showToast],
+    () => ({ alerts: firingAlerts, userRole, userId: session?.user?.id, showToast, canOpen: canOpenPage }),
+    [firingAlerts, userRole, session?.user?.id, showToast, canOpenPage],
   )
 
   // Fed by the counter every call through `api` increments, so it covers a save on a modal and a
@@ -714,7 +720,7 @@ function Dashboard({ session, onSignOut, onSignInAgain }) {
             alerts={firingAlerts}
             onSelectDevice={showDevice}
             onSelectGateway={showGateway}
-            canOpen={(page) => navTabs.some(t => t.id === page)}
+            canOpen={canOpenPage}
           />
 
           {/* What the toasts said, beside what is wrong now and separate from it: the pill's count

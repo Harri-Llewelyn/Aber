@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { RouteLink } from './RouteLink'
-import { alertJob, alertPage, builtInAlertUrl, deviceUrl, gatewayUrl } from '../../routes'
+import { alertPage, builtInAlertUrl, deviceUrl, gatewayUrl } from '../../routes'
 import { IconAlertTriangle, IconAlertCircle, IconShieldCheck, IconX, IconCheck, IconBellOff } from './Icons'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
 import { useClickOutside } from '../../hooks/useClickOutside'
@@ -140,7 +140,7 @@ export function AlertPill({
                 const onSelect = kind === 'gateway' ? onSelectGateway : kind === 'device' ? onSelectDevice : null
                 const to = kind === 'gateway' ? gatewayUrl(a.sparkplug_id) : deviceUrl(a.sparkplug_id)
                 const page = kind === 'gateway' ? 'Gateways' : 'Devices'
-                const inApp = alertJob(a) && !canOpen('capture') ? null : alertPage(a)
+                const inApp = alertPage(a, canOpen)
                 // A row is a button only when it can go somewhere: an alert whose sparkplug_id
                 // matched no row has nothing to navigate to. One with a page of its own goes there,
                 // as an automation's alert goes to the automation.

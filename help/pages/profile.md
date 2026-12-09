@@ -108,7 +108,7 @@ What you get:
 - **It is not repeated.** An alert that is still firing does not raise another notification each time it repeats.
 - **It closes by itself** when the alert resolves, or when someone acknowledges it.
 - **An acknowledged alert raises nothing.** Nor does an alert in a suppression window. When the window ends and the alert is still firing, you get the notification then.
-- **Select it** to open the dashboard on the device or gateway the alert is about.
+- **Select it** to open the dashboard on the device or gateway the alert is about. An alert about neither opens where the alert counter opens it, on a page you can open.
 
 If it does not work:
 

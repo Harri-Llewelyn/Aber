@@ -84,8 +84,10 @@ describe('where else the alert shows', () => {
   })
 
   it('leaves every other alert where it was', () => {
-    // A rule's alert with no uid opens the Built-in tab searched by its name, never Grafana.
-    expect(alertToastUrl(grafana)).toBe('/automations/built-in?search=Thermal+Excursion')
+    // A Grafana rule's toast opens the device's drawer, as the counter's row does; with no device, the
+    // Built-in tab searched by the rule's name, never Grafana.
+    expect(alertToastUrl(grafana)).toBe('/devices?search=dev220000000000400080000')
+    expect(alertToastUrl({ ...grafana, sparkplug_id: null })).toBe('/automations/built-in?search=Thermal+Excursion')
     expect(alertSubject(grafana, { devices: new Map(), gateways: new Map() }).page).toBeNull()
   })
 })

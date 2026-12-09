@@ -12,15 +12,15 @@ export const SUBJECT_WAIT_MS = 2000
 /**
  * What a click on a notification opens, as the alert counter's row does: a device or gateway through
  * `showDevice` and `showGateway`, at its own address; the page alertPage() names through
- * `navigate`; any other alert's rule on Automations › Built-in, through `navigate` too. Returns the
- * function to call with the alert.
+ * `navigate`, if the viewer may open it (`canOpen`, called with the page's id); any other alert's rule
+ * on Automations › Built-in, through `navigate` too. Returns the function to call with the alert.
  */
-export function alertOpener({ showDevice, showGateway, navigate }) {
+export function alertOpener({ showDevice, showGateway, navigate, canOpen }) {
   return (alert) => {
     const kind = alert?.entity_type || 'device'
     if (kind === 'device' && alert?.sparkplug_id) return showDevice?.(alert.sparkplug_id)
     if (kind === 'gateway' && alert?.sparkplug_id) return showGateway?.(alert.sparkplug_id)
-    const to = alertPage(alert)?.to ?? builtInAlertUrl(alert)
+    const to = alertPage(alert, canOpen)?.to ?? builtInAlertUrl(alert)
     return to ? navigate?.(to) : undefined
   }
 }
