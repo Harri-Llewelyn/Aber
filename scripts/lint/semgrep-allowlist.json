@@ -138,5 +138,6 @@
   "sqlalchemy-execute-raw-query timescaledb/test_bi_reader_grants.py c79eff3b992a": "Test SQL composed from the test's own constants (table and view names, fixture ids); no input reaches it.",
   "sqlalchemy-execute-raw-query timescaledb/test_historian_role_grants.py d6f4e49eae90": "Test SQL composed from the test's own constants (table and view names, fixture ids); no input reaches it.",
   "unsafe-formatstring frontend/src/hooks/useQuarantineAlerts.js 4b680ad024a6": "The first argument is a fixed prefix or a caller's constant label; no untrusted text reaches the position console reads format directives from.",
-  "unsafe-formatstring scripts/backup-service.mjs 6bf7c2964c53": "The first argument is a fixed prefix or a caller's constant label; no untrusted text reaches the position console reads format directives from."
+  "unsafe-formatstring scripts/backup-service.mjs 6bf7c2964c53": "The first argument is a fixed prefix or a caller's constant label; no untrusted text reaches the position console reads format directives from.",
+  "detect-non-literal-regexp scripts/lib/jsx-dialogs.mjs 02938fd29f18": "The pattern is built from a constant in the test or the script (a CSS selector, a label, an image or column name), not from input; there is no untrusted text to make it slow."
 }
