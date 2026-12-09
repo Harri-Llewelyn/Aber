@@ -42,7 +42,7 @@ beforeEach(() => {
 
 describe('the delivery log\'s cut cells', () => {
   it.each([
-    ['Alert', 'Device Offline · press-4'],
+    ['About', 'Device Offline · press-4'],
     ['Last error', 'The receiver answered 503.'],
   ])('%s shows its whole text in a tooltip that does not describe the words it repeats', async (_, text) => {
     await act(async () => { render(<SettingsTab showToast={vi.fn()} readOnly />) })
