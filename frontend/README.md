@@ -4464,7 +4464,8 @@ to these numbers; jsdom lays nothing out, so screenshots are the check that they
     one line each since its drawer replaced the page (#1727). A machine identity's tokens, in its
     drawer, are a list: one line each, and every row one height whatever its state (#1893). Revoke
     reaches further into the padding than a list's button, since the drawer's text is 12px, and
-    Revoked or Expired stands on a `.badge-line`.
+    Revoked or Expired stands on a `.badge-line`. A person's sessions, in their People drawer, are
+    the same 12px text, and End reaches as far, so a row with End is a line of text high too.
   - `tablesFitTheirCards.test.jsx` holds each list page's table to the table below, and each table
     outside the list pages to the table above: its header and every cell of a column carry the same
     step, and the steps are App.css's. `tableRowsAreOneHeight.test.jsx` holds each one's name cell to

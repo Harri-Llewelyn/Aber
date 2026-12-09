@@ -5,6 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HistoryTab } from '../components/tabs/HistoryTab'
 import { MachineIdentityDrawer } from '../components/tabs/MachineIdentityDrawer'
+import { SessionsTable } from '../components/common/SessionsTable'
 import { describePrincipal, tokenStatus } from '../utils/serviceIdentities'
 import { LED_BY_A_TIME, NAMED_BY, PAGES, primeListReads, readmeRows, tableOf } from '../test/listTables'
 import { outsideRows, outsideTableOf, primeOutsideReads } from './tablesOutsideTheLists'
@@ -220,6 +221,27 @@ describe('a badge in a row', () => {
   })
 })
 
+/** A rule's block in App.css, from its selector to its closing brace. */
+function cssRule(selector) {
+  const at = APP_CSS.indexOf(`\n${selector} {`)
+  expect(at, selector).toBeGreaterThanOrEqual(0)
+  return APP_CSS.slice(at, APP_CSS.indexOf('}', at))
+}
+const px = (block, property) => parseFloat(block.slice(block.indexOf(`${property}: `) + property.length + 2))
+
+/**
+ * A row's small button in a drawer's table of 12px text is held to a line of that text: its height, by
+ * the stylesheet's own numbers, less what `reach`, its rule's negative margin, takes into the padding.
+ */
+function expectButtonHeldToTheLine(reach) {
+  const line = 12 * Number(cssRule('html, body, #root').match(/line-height: ([\d.]+);/)[1])
+  const btn = cssRule('.btn')
+  const small = cssRule('.btn-sm')
+  const button = px(small, 'font-size') * Number(btn.match(/line-height: ([\d.]+);/)[1])
+    + 2 * Number(small.match(/padding: (\d+)px/)[1]) + 2 * Number(btn.match(/border: (\d+)px/)[1])
+  expect(button + 2 * px(cssRule(reach), 'margin-block'), reach).toBeLessThanOrEqual(line)
+}
+
 /**
  * A machine identity's tokens, in its drawer: State is Revoke, a badge (Revoked, Expired) or a dash,
  * and each row is a line of text high whichever it is. Revoke reaches into the cell's padding, so the
@@ -247,24 +269,43 @@ describe('a machine identity\'s tokens', () => {
   })
 
   it('keeps each cell to one line and holds Revoke to the line, so no state makes its row taller', () => {
-    const rule = (selector) => {
-      const at = APP_CSS.indexOf(`\n${selector} {`)
-      expect(at, selector).toBeGreaterThanOrEqual(0)
-      return APP_CSS.slice(at, APP_CSS.indexOf('}', at))
-    }
-    const px = (block, property) => parseFloat(block.slice(block.indexOf(`${property}: `) + property.length + 2))
-    expect(rule('.identity-tokens-table td')).toContain('font-size: 12px;')
+    expect(cssRule('.identity-tokens-table td')).toContain('font-size: 12px;')
     expect(APP_CSS).toContain('\n.identity-tokens-table td { white-space: nowrap; }')
-    expect(rule('.identity-tokens-table td.row-actions > .badge-line')).toContain('justify-content: end;')
+    expect(cssRule('.identity-tokens-table td.row-actions > .badge-line')).toContain('justify-content: end;')
+    expectButtonHeldToTheLine('.identity-tokens-table td.row-actions .btn-sm')
+  })
+})
 
-    // A line of the cells' text, and the button's height less what it reaches into the padding.
-    const line = 12 * Number(rule('html, body, #root').match(/line-height: ([\d.]+);/)[1])
-    const btn = rule('.btn')
-    const small = rule('.btn-sm')
-    const button = px(small, 'font-size') * Number(btn.match(/line-height: ([\d.]+);/)[1])
-      + 2 * Number(small.match(/padding: (\d+)px/)[1]) + 2 * Number(btn.match(/border: (\d+)px/)[1])
-    const reach = px(rule('.identity-tokens-table td.row-actions .btn-sm'), 'margin-block')
-    expect(button + 2 * reach).toBeLessThanOrEqual(line)
+/**
+ * A person's sessions, in their People drawer: each row ends with End, which reaches into the cell's
+ * padding as a token's Revoke does, so a row is a line of the 12px text high, with End or without.
+ */
+describe('a person\'s sessions, in their People drawer', () => {
+  const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  const sessions = [
+    { id: 's1', created_at: '2026-12-07T09:00:00Z', last_active_at: '2026-12-08T11:00:00Z', user_agent: CHROME, service_name: null, is_current: false },
+    { id: 's2', created_at: '2026-12-06T09:00:00Z', last_active_at: '2026-12-08T09:00:00Z', user_agent: null, service_name: 'grafana', is_current: false },
+  ]
+
+  it('ends each row with End, every other cell one line', () => {
+    render(<SessionsTable sessions={sessions} theirs onEnd={() => {}} className="person-sessions-table" />)
+    const table = document.querySelector('.person-sessions-table > table')
+    const rows = bodyRows(table)
+    expect(rows).toHaveLength(2)
+    for (const tr of rows) {
+      expect(tr.lastElementChild).toHaveClass('row-actions')
+      expect(tr.lastElementChild.querySelector('button')).toHaveClass('btn-sm')
+      expectCutName(tr.firstElementChild, 'Where')
+    }
+    expectOneLineCells(table, 'A person\'s sessions', 0)
+    expectBadgesOnALine(table, 'A person\'s sessions')
+  })
+
+  it('holds End to a line of the cells\' text, by a rule as specific as a list\'s and later', () => {
+    expect(cssRule('.person-sessions-table tr > :is(th, td)')).toContain('font-size: 12px;')
+    expectButtonHeldToTheLine('.person-sessions-table td.row-actions .btn-sm')
+    expect(APP_CSS.indexOf('\n.person-sessions-table td.row-actions .btn-sm {'))
+      .toBeGreaterThan(APP_CSS.indexOf('\n.table-fit td.row-actions .btn-sm {'))
   })
 })
 
