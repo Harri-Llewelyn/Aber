@@ -333,7 +333,7 @@ export function NotificationsPanel({ children, showToast, readOnly = false }) {
       <div className="filter-bar">
         {(readOnly || (webhook && !webhook.visible)) && (
           <span className="setting-fixed notification-admin-note">
-            Only an Administrator sees and changes the webhook, who is emailed and where events go. Every role reads the delivery log.
+            Only an Administrator sees and changes the webhook and who is emailed, and changes where events go. Every role reads the delivery log.
           </span>
         )}
         <div className="filter-bar-actions">

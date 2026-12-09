@@ -297,7 +297,7 @@ describe('email', () => {
     expect(api.notificationEmail).toHaveBeenCalled()
     expect(screen.queryByText(/Alerts are emailed|Nobody is emailed/)).toBeNull()
     expect(screen.queryByText(/cannot be sent/)).toBeNull()
-    expect(toolbar()).toHaveTextContent('Only an Administrator sees and changes the webhook, who is emailed')
+    expect(toolbar()).toHaveTextContent('Only an Administrator sees and changes the webhook and who is emailed, and changes where events go. Every role reads the delivery log.')
   })
 
   it('says in words that the site has no relay, to every role', async () => {

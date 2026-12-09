@@ -193,7 +193,7 @@ ALTER TABLE public.event_subscriptions ENABLE ROW LEVEL SECURITY;
 COMMENT ON TABLE public.event_subscriptions IS
   'Which events go to which receiver: one row a receiver, its name and the event types it is sent. '
   'Its address is a foreign credential in the vault, under event_subscription_url_name(id). Every '
-  'role reads the rows, as every role reads who is emailed; only save_event_subscription() and '
+  'role reads the rows, as every role reads the settings; only save_event_subscription() and '
   'remove_event_subscription(), an Administrator''s, write them. A fresh install has none (0373).';
 COMMENT ON COLUMN public.event_subscriptions.name IS
   'What the Settings page and the delivery log call the receiver: 1 to 80 characters, unique.';
