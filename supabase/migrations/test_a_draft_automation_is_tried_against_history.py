@@ -39,7 +39,7 @@ What is held here:
     that is not there or is archived; and a window with no whole minute. What only a backtest cannot
     try is cannot_try, which the editor does not mark: more pairs times minutes than the bound, with
     what would fit, a derived metric counting each input twice over the window and the minutes it looks
-    back;
+    back, and each pair c_pair minutes more (0378);
     a condition; a type with no past read, and one that fires from a queue; a threshold on a derived
     metric of a kind it cannot replay, at its `metric`; and a file of two automations.
   * The result. Near misses from a minute whose maximum (above) or minimum (below) crossed when its last
@@ -654,11 +654,12 @@ class TheDerivedMetrics(Historian):
 
     def test_a_derived_metric_counts_each_input_twice_and_the_minutes_it_looks_back_against_the_bound(self):
         # A rate on three devices counts its input twice over the window and the hour before it; a sum of
-        # two inputs counts both twice over the window. Each is refused where the minutes it looks back
-        # tip it over, and what the refusal suggests fits.
-        self.cur.execute("SELECT substring(prosrc FROM 'c_most +CONSTANT bigint := (\\d+)')::bigint FROM pg_proc"
+        # two inputs counts both twice over the window; each pair counts c_pair minutes more. Each is
+        # refused where the minutes it looks back, and its own, tip it over, and what the refusal suggests fits.
+        self.cur.execute("SELECT substring(prosrc FROM 'c_most +CONSTANT bigint := (\\d+)')::bigint,"
+                         "       coalesce(substring(prosrc FROM 'c_pair +CONSTANT integer := (\\d+)')::integer, 0) FROM pg_proc"
                          " WHERE oid = 'public.backtest_automation(jsonb, timestamp with time zone, timestamp with time zone)'::regprocedure;")
-        most = self.cur.fetchone()[0]
+        most, pair = self.cur.fetchone()
         minutes = most // 6 - 30
         start = self.at(60 - minutes + 1)
         result = self.backtest(automation("rate", triggers=[trigger([DEV_A, DEV_B, DEV_C], metric=RATE, above=5)]),
@@ -666,9 +667,10 @@ class TheDerivedMetrics(Historian):
         self.assertEqual(result["status"], "cannot_try", result)
         message = result["reasons"][0]["message"]
         self.assertLessEqual(3 * 2 * minutes, most, "over the window alone it fits")
-        self.assertIn(f"{3 * 2 * (minutes + 60):,} pair-minutes counting each input of a derived metric twice", message)
-        self.assertIn(f"Name at most {most // (2 * (minutes + 60))} of them over this window", message)
-        self.assertIn(f"a window of at most {(most - 3 * 2 * 60) // 6 // 1440} days", message)
+        self.assertIn(f"{3 * 2 * (minutes + 60 + pair):,} pair-minutes, counting each input of a derived metric twice"
+                      f" and each pair {pair} minutes longer", message)
+        self.assertIn(f"Name at most {most // (2 * (minutes + 60 + pair))} of them over this window", message)
+        self.assertIn(f"a window of at most {(most - 3 * 2 * (60 + pair)) // 6 // 1440} days", message)
         self.assertEqual(self.backtest(automation("rate", triggers=[trigger([DEV_A, DEV_B], metric=RATE, above=5)]),
                                        start, self.at(60))["status"], "tried", "two devices fit")
         result = self.backtest(automation("sum", triggers=[trigger([DEV_A, DEV_B], metric=NET, above=5)]), start, self.at(60))
