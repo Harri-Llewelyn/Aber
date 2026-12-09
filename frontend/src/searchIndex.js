@@ -92,6 +92,8 @@ export const CARDS = [
   /* No "Metric Catalog" card: the catalogue is the Metrics page now, and its page entry answers
      every query this card did. */
   { id: 'automation-yaml',       label: 'Automation YAML',      tab: 'automations',   keywords: ['yaml editor', 'new automation', 'write a rule', 'upload automations', 'export automations', 'automations.yaml', 'json schema', 'vs code', 'threshold alert'] },
+  // One rule with inputs for many machines: what somebody types who has the same rule to write twenty times.
+  { id: 'automation-blueprints', ...tabCard('automations', 'blueprints'), keywords: ['blueprint', 'use blueprint', 'same rule many machines', 'inputs', 'selector', 'template rule', '!input', 'detach'] },
   // The alerts Aber raises about itself: what somebody types who wants to know what is watched.
   { id: 'built-in-alerts',       ...tabCard('automations', 'built-in'), keywords: ['alert rules', 'platform alerts', 'what does aber watch', 'what alerts exist', 'alert thresholds', 'is it firing', 'gateway stale', 'backup stale', 'grafana rules'] },
   { id: 'vocab-mtconnect',      ...tabCard('vocabulary', 'mtconnect'), keywords: ['machine tool', 'data items', 'components'] },

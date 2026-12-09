@@ -30,7 +30,7 @@
 --   open, then meets the arms after it; with no read it is refused first, as 0235 refused it. 0205's
 --   body is otherwise unchanged
 -- Redefines public.audit_trail_action_kinds: lists APP_GRANT_CHANGED in the app's lane after
---   APP_RESTORED, and carries 0365's rows unchanged
+--   APP_RESTORED, and carries 0377's rows unchanged
 -- Redefines public.cold_storage_rows: an app's token reads the catalogue where its grant and its
 --   person read telemetry and the person's role reads the Cold Storage page; 0001's role arm and
 --   columns are unchanged
@@ -547,7 +547,7 @@ COMMENT ON FUNCTION public.app_reads_for_consent(p_client_id uuid) IS
 -- -------------------------------------------------------------------------------------------------
 -- 5. The Audit Trail's map of kinds
 -- -------------------------------------------------------------------------------------------------
--- 0365's, unchanged but for APP_GRANT_CHANGED. audit_domain_for() files oauth_clients in the
+-- 0377's, unchanged but for APP_GRANT_CHANGED. audit_domain_for() files oauth_clients in the
 -- security lane and audit_event_class() classes that lane as configuration already, so neither
 -- changes.
 CREATE OR REPLACE FUNCTION public.audit_trail_action_kinds()
@@ -640,8 +640,16 @@ RETURNS TABLE (action text, entity_type text, classes text[])
       ('AUTOMATION_ENABLED', ARRAY['automations'], ARRAY['operational']),
       ('AUTOMATION_DISABLED', ARRAY['automations'], ARRAY['operational']),
       ('AUTOMATION_DELETED', ARRAY['automations'], ARRAY['lifecycle']),
+      -- A blueprint's acts, in its own lane (0377): saved, changed and deleted.
+      ('AUTOMATION_BLUEPRINT_CREATED', ARRAY['automation_blueprints'], ARRAY['created']),
+      ('AUTOMATION_BLUEPRINT_CHANGED', ARRAY['automation_blueprints'], ARRAY['configuration']),
+      ('AUTOMATION_BLUEPRINT_DELETED', ARRAY['automation_blueprints'], ARRAY['lifecycle']),
       -- The webhook's signing key, issued or rotated, in the webhook's lane.
       ('SIGNING_KEY_ISSUED', ARRAY['notification_channels'], ARRAY['configuration']),
+      -- A subscription's acts, each in its own lane among the channels (0373): added, changed, removed.
+      ('EVENT_SUBSCRIPTION_ADDED', ARRAY['notification_channels'], ARRAY['configuration']),
+      ('EVENT_SUBSCRIPTION_CHANGED', ARRAY['notification_channels'], ARRAY['configuration']),
+      ('EVENT_SUBSCRIPTION_REMOVED', ARRAY['notification_channels'], ARRAY['configuration']),
       -- A site's imported vocabulary, in its own lane (0306): imported, removed, and shared or not.
       ('SITE_VOCABULARY_IMPORTED', ARRAY['site_vocabularies'], ARRAY['created']),
       ('SITE_VOCABULARY_REMOVED', ARRAY['site_vocabularies'], ARRAY['lifecycle']),

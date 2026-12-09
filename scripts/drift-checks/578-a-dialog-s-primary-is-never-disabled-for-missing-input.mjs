@@ -21,6 +21,7 @@ const TYPED = ['!gate.open', '!confirmed'];
 const HELD = [
   ['modals/TelemetryExportModal.jsx', 'Boolean(problem)', 'the window is too long, and is chosen on the page behind: said from the start'],
   ['modals/ApplyAutomationsModal.jsx', 'held', 'the file cannot be read or is refused, and is put right elsewhere: said from the start'],
+  ['modals/ApplyBlueprintModal.jsx', 'held', 'the file cannot be read or is refused, and is put right elsewhere: said from the start'],
   ['modals/ApplyDerivedMetricsModal.jsx', 'held', 'the file cannot be read or is refused, and is put right elsewhere: said from the start'],
   ['modals/ApplySchemasModal.jsx', 'held', 'the file cannot be read or is refused, and is put right elsewhere: said from the start'],
   ['modals/DeviceNameplateModal.jsx', 'loading', 'the nameplate is still being read, so there is nothing to save: said from the start'],

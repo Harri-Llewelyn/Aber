@@ -512,7 +512,7 @@ grant at its next request.
 **Revisit when** an app needs a write, or a read that is not a permission a role holds, or a
 published table carries something a person's role alone should read.
 
-## An alert that leaves the site
+## An alert or an event that leaves the site
 
 **Aber posts an alert to one webhook, and only where an Administrator has said it may** (`0247`,
 `0248`). The address is a foreign credential in the vault, and its host must be on
@@ -524,6 +524,13 @@ dispatcher runs as the service role, past RLS, so the database applies each row'
 itself: **no alert about a machine identity's token ever leaves**, because only an Administrator may
 read one and a webhook is read by whoever the receiver lets in. The dispatcher itself answers only
 the database, which proves itself with a secret it generated.
+
+**Aber posts the platform's events only to the systems an Administrator subscribes** (`0373`), and
+to none on a fresh install. Each event is an Audit Trail row in the asset lane, a device or gateway
+added, held, approved, archived, restored or deleted, a gateway's credential issued or a schema
+added, and goes out as the webhook's messages do: to an address in the vault, on the allowed hosts,
+signed, with no redirect followed. An event's delivery log row is read as the event is, so an
+Operator reads none. Each subscription's change is an Audit Trail row that never holds its address.
 
 **Aber emails an alert to the people in the roles an Administrator names** (`0262`, `0263`), and to
 nobody until one does. The people are found when the message is sent, from `user_roles` and the

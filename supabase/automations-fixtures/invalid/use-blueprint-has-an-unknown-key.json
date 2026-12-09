@@ -1,0 +1,17 @@
+{
+  "about": "use_blueprint takes blueprint and input, and nothing else.",
+  "path": "$[0].use_blueprint.inputs",
+  "database": false,
+  "document": [
+    {
+      "id": "lathe-3-spindle-hot",
+      "alias": "Lathe 3 spindle bearing hot",
+      "use_blueprint": {
+        "blueprint": "bearing-hot",
+        "inputs": {
+          "machine": "@DEVICE_A@"
+        }
+      }
+    }
+  ]
+}
