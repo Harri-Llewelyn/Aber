@@ -7,7 +7,9 @@
 #     second value; a series not seen for three runs is filled again; the interval is the one
 #     stopped_reporting learns, and a device with none is not judged; it is judged on a whole five
 #     minutes only; what it covers, and an alert resolves when its pair leaves; its table is no API
-#     role's; a draft with it cannot be tried against history.
+#     role's; a draft with it cannot be tried against history; with many devices, its read compares no
+#     pair with another (auto_explain counts the rows its filters threw away), even planned with loops
+#     alone.
 
 """
 A sensor stuck on one value can raise an alert (0380).
@@ -38,7 +40,15 @@ What is held here:
     last birth declared and stated. An alert resolves when its pair leaves, and its series is dropped.
   * The schedule. It answers only on a whole five minutes, and leaves its states alone between.
   * No API role reads frozen_value_series. Try Against History answers that it cannot be tried.
+  * The work, counted, not timed. auto_explain, which the database image preloads, gives every
+    statement of a read its plan with the rows it threw away: by a join filter, and by a filter in a
+    node run once for each row of another. With 300 devices named in one trigger and watched by
+    another, and a state for a pair each no longer covers, the read that sees their series first and
+    the one that folds them throw away none, whether planned as the statistics say or with hash joins,
+    merge joins and index scans switched off. A statement that joined one set to another would throw
+    away about the devices squared.
 """
+import collections
 import json
 import os
 import unittest
@@ -68,6 +78,8 @@ RATE = "Test_0380/Load_Rate"
 UNKNOWN = "Test_0380/Nothing_Has_This"
 DECLARED = [LOAD, SETPOINT, MODE]
 NUMBERS = [LOAD, SETPOINT]
+# Devices enough that the devices squared is far from the devices: 300 squared is 90,000.
+MANY = 300
 
 # A whole hour two hours back: a whole five minutes, and its hours before it are past.
 T0_SQL = "SELECT date_trunc('hour', now()) - interval '2 hours';"
@@ -89,25 +101,23 @@ def get_connection():
     return conn
 
 
+def thrown_away(node):
+    """
+    The rows a plan compared and threw away, over every loop of every node: what its join filters
+    removed, and what a filter removed in a node run more than once, the inner side of a loop.
+    """
+    loops = max(node.get("Actual Loops", 1), 1)
+    joined = node.get("Rows Removed by Join Filter", 0) * loops
+    looped = node.get("Rows Removed by Filter", 0) * loops if loops > 1 else 0
+    for child in node.get("Plans", []):
+        j, f = thrown_away(child)
+        joined, looped = joined + j, looped + f
+    return joined, looped
+
+
 class FrozenBase(unittest.TestCase):
     def setUp(self):
-        self.conn = get_connection()
-        self.cur = self.conn.cursor()
-        self.cur.execute("SELECT to_regprocedure('public.frozen_value_trigger_read(jsonb, timestamp with time zone)') IS NOT NULL;")
-        if not self.cur.fetchone()[0]:
-            self.skipTest("0380 is not applied to this database")
-        # The evaluator's lock, so pg_cron's run does nothing while this transaction runs its own.
-        self.cur.execute("SET LOCAL lock_timeout = '30s';"
-                         "SELECT pg_advisory_xact_lock(hashtextextended('evaluate_automations', 0));"
-                         "SET LOCAL lock_timeout = 0;")
-        self.cur.execute("INSERT INTO auth.users (id, email, encrypted_password, created_at)"
-                         " VALUES (%s, '80a2@frozen.test', 'not-a-real-hash', now()) ON CONFLICT (id) DO NOTHING;", (MANAGER_ID,))
-        self.cur.execute("INSERT INTO public.user_roles (user_id, role_id)"
-                         " SELECT %s, id FROM public.roles WHERE name = 'Shopfloor_Manager' ON CONFLICT DO NOTHING;", (MANAGER_ID,))
-        self.cur.execute("UPDATE public.system_settings SET value = 'false'::jsonb WHERE key = %s;", (SWITCH,))
-        self.cur.execute(T0_SQL)
-        self.t0 = self.cur.fetchone()[0]
-
+        self.begin()
         self.cur.execute("INSERT INTO public.metric_catalog (name, datatype) VALUES (%s, 10), (%s, 10), (%s, 12);",
                          (LOAD, SETPOINT, MODE))
         self.cur.execute("INSERT INTO public.metric_catalog (name, datatype, derivation) VALUES (%s, 10, %s);",
@@ -134,6 +144,25 @@ class FrozenBase(unittest.TestCase):
                              " VALUES (%s, %s, 'AUTO', 12, %s);", (self.sparkplug[device], MODE, self.at(-86400)))
             self.cur.execute("INSERT INTO public.device_submodels (device_id, schema_id) VALUES (%s, %s);", (device, schema))
         self.stand_in()
+
+    def begin(self):
+        """The transaction every test runs in: the evaluator's lock, the manager, and t0."""
+        self.conn = get_connection()
+        self.cur = self.conn.cursor()
+        self.cur.execute("SELECT to_regprocedure('public.frozen_value_trigger_read(jsonb, timestamp with time zone)') IS NOT NULL;")
+        if not self.cur.fetchone()[0]:
+            self.skipTest("0380 is not applied to this database")
+        # The evaluator's lock, so pg_cron's run does nothing while this transaction runs its own.
+        self.cur.execute("SET LOCAL lock_timeout = '30s';"
+                         "SELECT pg_advisory_xact_lock(hashtextextended('evaluate_automations', 0));"
+                         "SET LOCAL lock_timeout = 0;")
+        self.cur.execute("INSERT INTO auth.users (id, email, encrypted_password, created_at)"
+                         " VALUES (%s, '80a2@frozen.test', 'not-a-real-hash', now()) ON CONFLICT (id) DO NOTHING;", (MANAGER_ID,))
+        self.cur.execute("INSERT INTO public.user_roles (user_id, role_id)"
+                         " SELECT %s, id FROM public.roles WHERE name = 'Shopfloor_Manager' ON CONFLICT DO NOTHING;", (MANAGER_ID,))
+        self.cur.execute("UPDATE public.system_settings SET value = 'false'::jsonb WHERE key = %s;", (SWITCH,))
+        self.cur.execute(T0_SQL)
+        self.t0 = self.cur.fetchone()[0]
 
     def tearDown(self):
         self.conn.rollback()
@@ -527,6 +556,126 @@ class TryingIt(FrozenBase):
         self.assertEqual(result["status"], "cannot_try", result)
         self.assertEqual([r["path"] for r in result["reasons"]], ["$[0].triggers[0].trigger"])
         self.assertIn("`frozen_value`", result["reasons"][0]["message"])
+
+
+class ManyPairs(FrozenBase):
+    """
+    MANY devices named in one trigger, and every device watched for one number by another: on each, two
+    numbers that moved days ago and have read one value since, and a pair the first trigger no longer
+    covers, pending. The devices, what they stated, the triggers, the states and the series are analysed
+    before they are added, as a site's can be until autovacuum comes round, so the planner takes each for
+    empty.
+    """
+    # The read planned with loops alone: what it costs where the estimates make the planner choose them.
+    loops_alone = False
+
+    def setUp(self):
+        self.begin()
+        self.cur.execute("SELECT current_setting('auto_explain.log_min_duration', true) IS NOT NULL;")
+        if not self.cur.fetchone()[0]:
+            self.skipTest("auto_explain is not loaded in this database, so a read's work cannot be counted")
+        # Every plan of a read arrives as a notice; a deque keeps them all, where a list keeps 50.
+        self.conn.notices = collections.deque()
+        self.cur.execute("ANALYZE public.devices, public.device_submodels, public.asset_config, public.automations,"
+                         " public.automation_triggers, public.automation_trigger_states, public.frozen_value_series;")
+        self.cur.execute("INSERT INTO public.metric_catalog (name, datatype) VALUES (%s, 10), (%s, 10);", (LOAD, SETPOINT))
+        self.cur.execute("INSERT INTO public.areas (name) VALUES ('Test_0380_Many') RETURNING id;")
+        area = self.cur.fetchone()[0]
+        self.cur.execute("INSERT INTO public.cells (name, area_id) VALUES ('Test_0380_Many_Cell', %s) RETURNING id;", (area,))
+        cell = self.cur.fetchone()[0]
+        self.cur.execute("INSERT INTO public.schemas (schema_name, schema_definition, derived_metrics) VALUES (%s, %s, %s)"
+                         " RETURNING id;", ("Test_0380_Many_Schema", Json({"type": "object", "properties": {m: {} for m in NUMBERS}}), []))
+        schema = self.cur.fetchone()[0]
+        # Each id differs in its first block. Online, born a day ago with both numbers and a value for each,
+        # and modelled.
+        self.cur.execute("INSERT INTO public.devices (id, name, cell_id, location_scope, status, first_dbirth_at,"
+                         " last_birth_metrics, last_birth_metrics_at)"
+                         " SELECT (lpad(to_hex(n), 8, '0') || '-0380-4000-8000-000000000380')::uuid,"
+                         "        format('Test_0380_Many_%%s', lpad(n::text, 4, '0')), %s, 'cell', 'ONLINE', %s, %s, %s"
+                         "   FROM generate_series(1, %s) n RETURNING id::text;",
+                         (cell, self.at(-86400), NUMBERS, self.at(-86400), MANY))
+        self.devices = sorted(r[0] for r in self.cur.fetchall())
+        self.cur.execute("INSERT INTO public.device_submodels (device_id, schema_id)"
+                         " SELECT d.id, %s FROM public.devices d WHERE d.id::text = ANY (%s);", (schema, self.devices))
+        self.cur.execute("INSERT INTO public.asset_config (asset_id, metric_name, val_double, datatype, stated_at)"
+                         " SELECT d.sparkplug_id, m.name, 1, 10, %s FROM public.devices d CROSS JOIN unnest(%s::text[]) AS m(name)"
+                         "  WHERE d.id::text = ANY (%s);", (self.at(-86400), NUMBERS, self.devices))
+        # Each number moved three days before t0, was restated every two minutes through the three hours
+        # before it, and read 50 half a minute before it and again at 870 seconds.
+        self.stand_in()
+        self.cur.execute("CREATE TEMP TABLE many_series ON COMMIT DROP AS"
+                         " SELECT d.sparkplug_id AS asset_id, m.name AS metric_name"
+                         "   FROM public.devices d CROSS JOIN unnest(%s::text[]) AS m(name) WHERE d.id::text = ANY (%s);",
+                         (NUMBERS, self.devices))
+        self.cur.execute("INSERT INTO timescale.telemetry_1h"
+                         " SELECT %s - make_interval(hours => h), s.asset_id, s.metric_name, 30, 50, 50"
+                         "   FROM many_series s CROSS JOIN generate_series(1, 3) h;"
+                         "INSERT INTO timescale.telemetry_1h SELECT %s, s.asset_id, s.metric_name, 30, 1, 2 FROM many_series s;"
+                         "INSERT INTO timescale.telemetry (\"time\", asset_id, metric_name, val_double)"
+                         " SELECT a.at, s.asset_id, s.metric_name, 50 FROM many_series s CROSS JOIN unnest(%s::timestamptz[]) AS a(at);"
+                         "INSERT INTO timescale.telemetry_latest (\"time\", asset_id, metric_name, val_double)"
+                         " SELECT %s, s.asset_id, s.metric_name, 50 FROM many_series s;",
+                         (self.t0, self.at(-3 * 86400), [self.at(-30), self.at(870)], self.at(-30)))
+        self.applied(automation(key="many", triggers=[frozen(device=self.devices, intervals=5),
+                                                      frozen(metric=SETPOINT, intervals=5)]))
+        self.cur.execute("INSERT INTO public.automation_trigger_states (trigger_id, entity_id, metric_name, pending_since,"
+                         " last_evaluated_at, last_observed_at, breached, judged)"
+                         " SELECT t.id, t.entity_id, %s, %s, %s, %s, true, '{\"intervals\": 5, \"every\": 120, \"held\": 50}'::jsonb"
+                         "   FROM public.automation_triggers t JOIN public.automations a ON a.id = t.automation_id"
+                         "  WHERE a.key = 'many' AND t.entity_id IS NOT NULL;",
+                         (UNKNOWN, self.at(-300), self.at(-300), self.at(-600)))
+
+    def counted(self, seconds):
+        """
+        One read of the live triggers at an instant relative to t0: how many of the devices' rows it
+        answered breached and not, and the rows its statements threw away, by join filters and by
+        filters run once for each row of another.
+        """
+        self.owner()
+        self.cur.execute("SELECT public.automation_live_triggers('frozen_value');")
+        triggers = self.cur.fetchone()[0]
+        self.cur.execute("SET LOCAL auto_explain.log_min_duration = 0;"
+                         "SET LOCAL auto_explain.log_nested_statements = on;"
+                         "SET LOCAL auto_explain.log_analyze = on;"
+                         "SET LOCAL auto_explain.log_timing = off;"
+                         "SET LOCAL auto_explain.log_format = json;"
+                         "SET LOCAL auto_explain.log_level = notice;")
+        if self.loops_alone:
+            self.cur.execute("SET LOCAL enable_hashjoin = off; SET LOCAL enable_mergejoin = off;"
+                             "SET LOCAL enable_indexscan = off; SET LOCAL enable_indexonlyscan = off;"
+                             "SET LOCAL enable_bitmapscan = off;")
+        self.conn.notices.clear()
+        self.cur.execute("SELECT r.breached, count(*) FROM public.frozen_value_trigger_read(%s::jsonb, %s) r"
+                         " WHERE r.entity_id::text = ANY (%s) GROUP BY 1;", (Json(triggers), self.at(seconds), self.devices))
+        rows = dict(self.cur.fetchall())
+        self.cur.execute("SET LOCAL auto_explain.log_min_duration = -1;"
+                         "RESET enable_hashjoin; RESET enable_mergejoin; RESET enable_indexscan;"
+                         "RESET enable_indexonlyscan; RESET enable_bitmapscan;")
+        plans = [json.loads(n.split("plan:", 1)[1]) for n in self.conn.notices if "plan:" in n]
+        self.assertTrue(plans, "auto_explain gave no plan of the read")
+        joined = sum(thrown_away(p["Plan"])[0] for p in plans)
+        looped = sum(thrown_away(p["Plan"])[1] for p in plans)
+        return rows, joined, looped
+
+    def test_many_pairs_are_read_without_comparing_each_with_each(self):
+        self.read_many()
+
+    def test_planned_with_loops_alone_the_read_still_compares_no_pair_with_another(self):
+        self.loops_alone = True
+        self.read_many()
+
+    def read_many(self):
+        # Seen first: each number's two pairs and its load's one, held since its newest reading, and the
+        # pair it left, not frozen.
+        rows, joined, looped = self.counted(0)
+        self.assertEqual(rows, {False: 4 * MANY}, rows)
+        self.assertEqual(joined, 0, "the read that sees its series first joins one set to another")
+        self.assertLess(looped, MANY, "the read that sees its series first looks a set over again for each row of another")
+        # Known: folded from the readings since, each has held 50 for 900 seconds, more than five intervals.
+        rows, joined, looped = self.counted(900)
+        self.assertEqual(rows, {True: 3 * MANY, False: MANY}, rows)
+        self.assertEqual(joined, 0, "the read that folds its series joins one set to another")
+        self.assertLess(looped, MANY, "the read that folds its series looks a set over again for each row of another")
 
 
 @unittest.skipUnless(HISTORIAN, "ABER_TEST_HISTORIAN names no historian")

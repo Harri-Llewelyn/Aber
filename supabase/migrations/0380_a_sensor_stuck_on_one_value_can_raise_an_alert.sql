@@ -17,6 +17,10 @@
 --     newest reading and whether it has ever varied, so a run reads only what arrived since the last.
 --     A series it sees first is filled from its newest reading, and whether it varied from the hourly
 --     rollups of the 30 days before. Its hold starts at that reading.
+--   * Every set its read matches its pairs against (the devices it covers, what their births stated,
+--     the pairs, the series and what it knows of them) is a jsonb object built once, which each looks
+--     itself up in. No statement joins one set to another, so no estimate can make one loop over the
+--     other, whatever the statistics say of the devices.
 --   * It is judged at the evaluator's runs on a whole five minutes. A pair that leaves what the rule
 --     covers is judged not frozen, so its alert resolves.
 --   * Its alert names the device, the metric, the value and how long it has held: "Lathe 3:
@@ -146,7 +150,8 @@ COMMENT ON FUNCTION public.frozen_value_trigger_parse(jsonb, text, jsonb) IS
 -- modelled devices that are not archived or quarantined and have an interval, and each number a
 -- device's last birth declared and stated (asset_config holds it), or the trigger's one metric.
 --
--- Every set is a jsonb object keyed by series, built once, and each series looks itself up in it. A
+-- Every set is a jsonb object keyed by device, pair or series, built once, and each looks itself up in
+-- it, so no statement joins one set to another and no estimate can make one loop over the other. A
 -- series is folded from the readings since its newest, that one included: one remote query for those
 -- whose newest is within the hour of the newest of all (read whole from c_whole devices, as threshold's
 -- read is), and one by their ids for the rest. While every reading since is one value, its hold goes
@@ -172,8 +177,17 @@ DECLARE
   c_whole     CONSTANT integer := 150;
   -- How far back a series seen first is looked for a second value.
   c_varied    CONSTANT interval := INTERVAL '30 days';
+  v_everywhere boolean;
+  v_named     jsonb;
+  v_given     jsonb;
+  v_modelled  jsonb;
+  v_devices   jsonb;
+  v_wire      jsonb;
+  v_stated    jsonb;
   v_pairs     jsonb;
   v_assets    text[];
+  v_covered   jsonb;
+  v_watched   jsonb;
   v_names     text[];
   v_every     jsonb;
   v_keys      jsonb;
@@ -196,49 +210,66 @@ BEGIN
     RETURN;
   END IF;
 
-  -- A trigger that names a device is joined to it by id; one that names none covers every device.
+  -- The triggers given, and the devices they name, keyed by id; a trigger that names none covers every
+  -- device.
+  SELECT coalesce(bool_or(t.entity_id IS NULL), false),
+         coalesce(jsonb_object_agg(t.entity_id, true) FILTER (WHERE t.entity_id IS NOT NULL), '{}'::jsonb),
+         coalesce(jsonb_object_agg(t.id, true), '{}'::jsonb)
+    INTO v_everywhere, v_named, v_given
+    FROM jsonb_to_recordset(p_triggers) AS t(id uuid, entity_id uuid);
+  -- Of those, the online, modelled devices that are not archived or quarantined, keyed by id, with their
+  -- wire id and what their last birth declared, and the numbers a birth of theirs stated, keyed by series.
+  SELECT coalesce(jsonb_object_agg(s.device_id, true), '{}'::jsonb)
+    INTO v_modelled
+    FROM public.device_submodels s
+   WHERE v_everywhere OR v_named ? s.device_id::text;
+  SELECT coalesce(jsonb_object_agg(d.id, jsonb_build_object('asset_id', d.sparkplug_id,
+                                                            'declared', coalesce(to_jsonb(d.last_birth_metrics), '[]'::jsonb))),
+                  '{}'::jsonb),
+         coalesce(jsonb_object_agg(d.sparkplug_id, true), '{}'::jsonb)
+    INTO v_devices, v_wire
+    FROM public.devices d
+   WHERE (v_everywhere OR v_named ? d.id::text) AND v_modelled ? d.id::text
+     AND d.status = 'ONLINE' AND NOT coalesce(d.is_archived, false) AND NOT coalesce(d.is_quarantined, false)
+     AND d.sparkplug_id IS NOT NULL;
+  SELECT coalesce(jsonb_object_agg(c.asset_id || chr(31) || c.metric_name, true), '{}'::jsonb)
+    INTO v_stated
+    FROM public.asset_config c
+   WHERE v_wire ? c.asset_id AND c.val_double IS NOT NULL;
+
+  -- Each trigger's pairs: its device, or every device, and each number it declared and stated, or the
+  -- trigger's one metric.
   SELECT coalesce(jsonb_agg(jsonb_build_object(
-           'trigger_id', t.id, 'entity_id', d.id, 'asset_id', d.sparkplug_id, 'metric_name', m.name,
+           'trigger_id', t.id, 'entity_id', d.key, 'asset_id', d.value ->> 'asset_id', 'metric_name', m.name,
            'intervals', coalesce((t.settings ->> 'intervals')::integer, c_intervals))), '[]'::jsonb),
-         coalesce(array_agg(DISTINCT d.sparkplug_id), ARRAY[]::text[])
+         coalesce(array_agg(DISTINCT d.value ->> 'asset_id'), ARRAY[]::text[])
     INTO v_pairs, v_assets
-    FROM (SELECT x.id, x.metric_name, x.settings, e.id AS device_id
-            FROM jsonb_to_recordset(p_triggers) AS x(id uuid, entity_id uuid, metric_name text, settings jsonb)
-            JOIN public.devices e ON e.id = x.entity_id
-          UNION ALL
-          SELECT x.id, x.metric_name, x.settings, e.id
-            FROM jsonb_to_recordset(p_triggers) AS x(id uuid, entity_id uuid, metric_name text, settings jsonb)
-           CROSS JOIN public.devices e
-           WHERE x.entity_id IS NULL) t
-    JOIN public.devices d ON d.id = t.device_id
-   CROSS JOIN LATERAL unnest(d.last_birth_metrics) AS m(name)
-    JOIN public.asset_config c ON c.asset_id = d.sparkplug_id AND c.metric_name = m.name AND c.val_double IS NOT NULL
-   WHERE d.status = 'ONLINE' AND NOT coalesce(d.is_archived, false) AND NOT coalesce(d.is_quarantined, false)
-     AND d.sparkplug_id IS NOT NULL
-     AND EXISTS (SELECT 1 FROM public.device_submodels s WHERE s.device_id = d.id)
-     AND (t.metric_name IS NULL OR m.name = t.metric_name);
+    FROM jsonb_to_recordset(p_triggers) AS t(id uuid, entity_id uuid, metric_name text, settings jsonb)
+   CROSS JOIN LATERAL jsonb_each(CASE WHEN t.entity_id IS NULL THEN v_devices
+                                      ELSE jsonb_strip_nulls(jsonb_build_object(t.entity_id, v_devices -> t.entity_id::text)) END) d
+   CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN t.metric_name IS NULL THEN d.value -> 'declared'
+                                                     ELSE jsonb_build_array(t.metric_name) END) AS m(name)
+   WHERE (t.metric_name IS NULL OR (d.value -> 'declared') ? t.metric_name)
+     AND v_stated ? ((d.value ->> 'asset_id') || chr(31) || m.name);
+  SELECT coalesce(jsonb_object_agg((p ->> 'trigger_id') || (p ->> 'entity_id') || (p ->> 'metric_name'), true), '{}'::jsonb),
+         coalesce(jsonb_object_agg(p ->> 'asset_id', true), '{}'::jsonb)
+    INTO v_covered, v_watched
+    FROM jsonb_array_elements(v_pairs) p;
 
   -- What it covered and covers no longer: not frozen, so an alert it raised resolves.
   RETURN QUERY
-  WITH gone AS (
-    SELECT o.trigger_id, o.entity_id, o.metric_name
-      FROM public.automation_trigger_states o
-     WHERE o.trigger_id IN (SELECT t.id FROM jsonb_to_recordset(p_triggers) AS t(id uuid))
-       AND (o.pending_since IS NOT NULL OR o.firing_since IS NOT NULL)
-    EXCEPT
-    SELECT p.trigger_id, p.entity_id, p.metric_name
-      FROM jsonb_to_recordset(v_pairs) AS p(trigger_id uuid, entity_id uuid, metric_name text)
-  )
   SELECT s.trigger_id, s.entity_id, s.metric_name, 0::double precision, s.last_observed_at, false, s.judged
-    FROM gone g
-    JOIN public.automation_trigger_states s
-      ON s.trigger_id = g.trigger_id AND s.entity_id = g.entity_id AND s.metric_name = g.metric_name;
+    FROM public.automation_trigger_states s
+   WHERE v_given ? s.trigger_id::text AND (s.pending_since IS NOT NULL OR s.firing_since IS NOT NULL)
+     AND NOT v_covered ? (s.trigger_id::text || s.entity_id::text || s.metric_name);
 
   -- Each device's interval, from every metric it declared, as stopped_reporting learns it.
   IF jsonb_array_length(v_pairs) > 0 THEN
-    SELECT coalesce(array_agg(DISTINCT m.name), ARRAY[]::text[]) INTO v_names
-      FROM public.devices d CROSS JOIN LATERAL unnest(d.last_birth_metrics) AS m(name)
-     WHERE d.sparkplug_id = ANY (v_assets);
+    SELECT coalesce(array_agg(DISTINCT m.name), ARRAY[]::text[])
+      INTO v_names
+      FROM jsonb_each(v_devices) d
+     CROSS JOIN LATERAL jsonb_array_elements_text(d.value -> 'declared') AS m(name)
+     WHERE v_watched ? (d.value ->> 'asset_id');
     SELECT coalesce(jsonb_object_agg(i.asset_id, i.seconds), '{}'::jsonb) INTO v_every
       FROM public.automation_device_intervals(v_assets, v_names, p_at) i;
   ELSE
@@ -467,6 +498,12 @@ BEGIN
   IF position('d.status = ''ONLINE''' IN v_src) = 0 OR position('public.device_submodels' IN v_src) = 0
      OR position('public.automation_device_intervals(' IN v_src) = 0 OR position('c_every     CONSTANT integer := 5;' IN v_src) = 0 THEN
     RAISE EXCEPTION '0380: frozen_value_trigger_read() no longer covers online modelled devices in their intervals, every five minutes';
+  END IF;
+  -- It joins no set to another: each JOIN is a lateral lookup, and the devices and the states are looked
+  -- up.
+  IF regexp_count(v_src, 'JOIN') <> regexp_count(v_src, 'CROSS JOIN LATERAL') OR position(' IN (SELECT' IN v_src) > 0
+     OR position('v_devices -> t.entity_id::text' IN v_src) = 0 OR position('v_given ? s.trigger_id::text' IN v_src) = 0 THEN
+    RAISE EXCEPTION '0380: frozen_value_trigger_read() joins a set to another where it should look each pair up';
   END IF;
   -- A file needs only its type to switch it on.
   IF public.frozen_value_trigger_parse('{"trigger": "frozen_value"}'::jsonb, '$[0].triggers[0]', '{"devices": null}'::jsonb)
