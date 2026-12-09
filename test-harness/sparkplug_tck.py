@@ -98,7 +98,8 @@ NO_DCMD = ("ingestion sends no DCMD: its one command is the rebirth NCMD, and a 
 # table says "Fails" for a test listed here and "Passes" for the others (drift check 685).
 FINDINGS = {}
 
-# {test: {assertion: (result, why)}}: what each test reports that is not PASS, as measured.
+# {test: {assertion: (result, why)}}: what each test reports that is not PASS, as measured. Where a
+# race decides the result, `result` is a tuple of each it can be (recorded()).
 EXPECTED = {
     "SessionEstablishmentTest": {
         "message-flow-phid-sparkplug-clean-session-311": (NOT_EXECUTED, MQTT5),
@@ -189,6 +190,11 @@ def verdict(result):
     return result.split(" ", 1)[0]
 
 
+def recorded(want):
+    """The results an EXPECTED entry accepts: its one result, or each of a tuple of them."""
+    return (want,) if isinstance(want, str) else tuple(want)
+
+
 def judge(test, results, expected=None):
     """
     (problems, lines) for one test's {assertion: result}. Each problem is a reason the run fails:
@@ -204,17 +210,21 @@ def judge(test, results, expected=None):
     for assertion, result in sorted(results.items()):
         got = verdict(result)
         want, why = expected.get(assertion, (PASS, None))
-        if got == want:
+        wanted = recorded(want)
+        if got in wanted:
             if why:
-                lines.append(f"  {got.lower()}, as recorded: {assertion} -- {why}")
-        elif want == PASS:
+                others = " or ".join(w.lower() for w in wanted if w != got)
+                also = f" (or {others})" if others else ""
+                lines.append(f"  {got.lower()}, as recorded{also}: {assertion} -- {why}")
+        elif wanted == (PASS,):
             problems.append(f"{test}: {assertion}: {result}")
         else:
-            problems.append(f"{test}: {assertion} is recorded as {want} ({why}) and reported {result}; "
-                            "if that is the fix, move EXPECTED with it")
+            problems.append(f"{test}: {assertion} is recorded as {' or '.join(wanted)} ({why}) and reported "
+                            f"{result}; if that is the fix, move EXPECTED with it")
     for assertion, (want, why) in sorted(expected.items()):
         if assertion not in results:
-            problems.append(f"{test}: {assertion} is recorded as {want} ({why}) and was not reported")
+            problems.append(f"{test}: {assertion} is recorded as {' or '.join(recorded(want))} ({why}) "
+                            "and was not reported")
     return problems, lines
 
 
@@ -598,6 +608,7 @@ def evidence(stack, subject, since, prompted_at, timeout=10):
 class Run:
     """One run: the broker session, the instance, the stack if any, and the ids the tests take."""
 
+    PROFILE = "host"  # NEW_TEST's profile; sparkplug_tck_edge.py's runs are "edge"
     END_WAIT_S = 20  # for the summary after END_TEST
     # Between a test that asked nothing and its second start, so that the stack's record of the
     # first (its edge node's NDEATH at END_TEST) falls before evidence()'s window, which reaches 2 s
@@ -658,7 +669,7 @@ class Run:
     def new_test(self, test, *params):
         self.started = time.time()
         self.mark = self.broker.inbox.mark()
-        self.send(TEST_CONTROL, " ".join(("NEW_TEST", "host", test, *params)))
+        self.send(TEST_CONTROL, " ".join(("NEW_TEST", self.PROFILE, test, *params)))
 
     def end_test(self):
         self.send(TEST_CONTROL, "END_TEST")
@@ -838,9 +849,10 @@ def run_test(run, test, spent, transcript=None):
         return stall.text
 
 
-def run_tests(run, tests, budget=None, transcript=None):
+def run_tests(run, tests, budget=None, transcript=None, expected=None):
     """
-    (problems, lines) over the tests named, each judged as it reports. No test starts once `budget`
+    (problems, lines) over the tests named, each judged as it reports, against `expected` (EXPECTED
+    when None; sparkplug_tck_edge.py gives its own). No test starts once `budget`
     seconds have passed, nor after the TCK has stopped answering. A test that asked nothing is
     started once more within the budget (run_test()).
     """
@@ -869,7 +881,7 @@ def run_tests(run, tests, budget=None, transcript=None):
         print(f"  {name or test}: OVERALL {overall}")
         for assertion, result in sorted(results.items()):
             print(f"    {assertion}: {result}")
-        found, said = judge(test, results)
+        found, said = judge(test, results, expected)
         if not results:
             found.extend(f"{test}: TCK log: {line}" for line in run.tck_log()[-5:])
         problems.extend(found)
