@@ -18,9 +18,11 @@ which only GoTrue, the gateway and the database together can show:
   * with no grant the token reads nothing: PostgREST refuses it in auth_pre_request(), and aas-api,
     which asks auth_probe() as its caller, answers 401;
   * with telemetry:read a Shopfloor Manager's token reads the assets by GET and HEAD, through
-    PostgREST and aas-api, and is refused the Audit Trail, settings and every write: the gateway
-    refuses a write, the database a route the grant does not open;
-  * with audit_trail:read too, it reads the Audit Trail's asset lane;
+    PostgREST and aas-api, and the Cold Storage catalogue as the Manager's own session reads it,
+    and is refused the Audit Trail, people's names, settings and every write: the gateway refuses
+    a write, the database a route the grant does not open;
+  * with audit_trail:read too, it reads the Audit Trail's asset lane, and the names
+    display_names_for() gives the Manager's own session;
   * an Auditor's token through the same grant reads the Audit Trail and no asset, because an
     Auditor's role reads none;
   * app_reads_for_consent() names the grant to the person who signs in, and whether their role
@@ -54,6 +56,7 @@ ASSETS = "/rest/v1/areas?select=id&limit=1"
 AAS_SHELLS = "/functions/v1/aas-api/shells?limit=1"
 AUDIT = "/rest/v1/audit_trail?select=id&audit_domain=eq.asset&limit=1"
 SETTINGS = "/rest/v1/system_settings?select=key&limit=1"
+COLD_STORAGE = "/rest/v1/rpc/cold_storage_rows?select=range_start,range_end,on_cold_storage"
 
 
 def skip_for_mfa(text):
@@ -117,6 +120,10 @@ class AnOutsideAppReadsWhatItsGrantAllows(unittest.TestCase):
     def get(self, path, token, method="GET", body=None):
         return stack.request(path, method=method, token=token, body=body)
 
+    @staticmethod
+    def names_of(user_id):
+        return f"/rest/v1/rpc/display_names_for?p_ids=%7B{user_id}%7D"
+
     def assert_refused_by_the_database(self, path, token, message):
         status, _, text = self.get(path, token)
         self.assertEqual(status, 403, text)
@@ -143,11 +150,22 @@ class AnOutsideAppReadsWhatItsGrantAllows(unittest.TestCase):
         status, _, text = self.get(ASSETS, token, method="HEAD")
         self.assertEqual(status, 200, text)
 
+    def test_the_cold_storage_catalogue_answers_the_app_as_its_person(self):
+        self.grant(["telemetry:read"])
+        token = self.app_token(self.manager_token)
+        status, _, own = self.get(COLD_STORAGE, self.manager_token)
+        self.assertEqual(status, 200, own[:300])
+        status, _, text = self.get(COLD_STORAGE, token)
+        self.assertEqual(status, 200, text[:300])
+        self.assertEqual(json.loads(text), json.loads(own))
+
     def test_the_rest_is_refused_by_the_gateway_or_the_database(self):
         self.grant(["telemetry:read"])
         token = self.app_token(self.manager_token)
         self.assert_refused_by_the_database(AUDIT, token, "this app's grant does not reach /audit_trail")
         self.assert_refused_by_the_database(SETTINGS, token, "this app's grant does not reach /system_settings")
+        self.assert_refused_by_the_database(self.names_of(self.manager_id), token,
+                                            "this app's grant does not reach /rpc/display_names_for")
         for method, path, body in (("POST", "/rest/v1/areas", {"name": "Not Allowed"}),
                                    ("PATCH", "/rest/v1/areas?id=eq.00000000-0000-4000-8000-000000000000", {"name": "x"}),
                                    ("POST", "/rest/v1/rpc/set_app_grant", {"p_client_id": self.app["id"], "p_permissions": []}),
@@ -162,6 +180,11 @@ class AnOutsideAppReadsWhatItsGrantAllows(unittest.TestCase):
         token = self.app_token(self.manager_token)
         status, _, text = self.get(AUDIT, token)
         self.assertEqual(status, 200, text)
+        status, _, own = self.get(self.names_of(self.manager_id), self.manager_token)
+        self.assertEqual(status, 200, own)
+        status, _, text = self.get(self.names_of(self.manager_id), token)
+        self.assertEqual(status, 200, text)
+        self.assertEqual(json.loads(text), json.loads(own))
 
     def test_the_grant_never_reaches_past_the_persons_role(self):
         self.grant(["telemetry:read", "audit_trail:read"])

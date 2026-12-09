@@ -483,14 +483,18 @@ ones, so a grant cannot travel in the token, and the token an app holds already 
 grant at its next request.
 
 - **Reads alone, from a fixed menu.** `telemetry:read` (Read AAS: the assets, their readings, the
-  AAS, the platform alerts and the alerts fired, and what data is held) and `audit_trail:read`
-  (Read Audit Trail: the asset lane and the record of deleted assets). They are permissions the
+  AAS, the platform alerts and the alerts fired, and what data is held, Cold Storage's catalogue
+  among it) and `audit_trail:read` (Read Audit Trail: the asset lane, the record of deleted assets,
+  and the names `display_names_for()` gives the person). They are permissions the
   roles hold, so the grant compares with a role directly. An app's token is `aal1`, so a write
   would be refused for the people a second factor covers in any case, and none is offered.
 - **The intersection, never more.** A read is served only where the app's grant names it and the
   person's own role holds it (`app_token_reads()`). `has_authority()` answers that intersection,
   so a policy that admits a permission admits the app exactly where both allow. `has_role()` stays
-  false for an app's token, so every row and act a role gates stays closed to it.
+  false for an app's token, so every row and act a role gates stays closed to it, and a function
+  that answers by a role answers an app less than its person. One is given an arm of its own:
+  `cold_storage_rows()` answers an app that reads telemetry for a person whose role reads the Cold
+  Storage page, or every app would be told nothing is on Cold Storage.
 - **Where, as well as what.** The gateway admits an outside app's `GET` and `HEAD` on
   `/rest/v1/` and its `GET` on `/functions/v1/aas-api/`, and refuses every other method and
   route as before. In the database, `auth_pre_request()` serves an app's token only on a `GET` or

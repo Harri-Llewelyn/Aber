@@ -48,13 +48,14 @@ export const APP_READS = [
     label: 'Read AAS',
     detail: 'The areas, cells, gateways and devices with their schemas, nameplates and AAS; their '
       + 'readings, live and past; the platform alerts and the alerts fired; and what data is held, '
-      + 'from when to when.',
+      + 'from when to when, Cold Storage included.',
   },
   {
     permission: 'audit_trail:read',
     label: 'Read Audit Trail',
     detail: 'The Audit Trail\'s asset lane: who changed an asset, a schema, a metric or a proposal, '
-      + 'and when, and the record of deleted assets. Not the security lane.',
+      + 'and when, and the record of deleted assets, with the names of the people in them that the '
+      + 'person is shown. Not the security lane.',
   },
 ]
 

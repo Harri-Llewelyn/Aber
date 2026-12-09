@@ -2,7 +2,8 @@
 #   lanes: db
 #   why: 0381, 0382 -- that a token GoTrue issued to an outside app reads what its grant and its
 #     person's role both allow and nothing else: GET or HEAD of the routes those reads open, the
-#     rows behind them and the same over Realtime's policies; that an app with no grant reads
+#     rows behind them and the same over Realtime's policies; that the Cold Storage catalogue and
+#     people's names answer an app as they answer its person, never more; that an app with no grant reads
 #     nothing; that removing the grant or the app ends its reach at the next request; and that only
 #     an Administrator changes a grant, within the menu, never for the stack's own apps, with one
 #     Audit Trail row a change.
@@ -18,7 +19,9 @@ What is held here: auth_pre_request(), PostgREST's db-pre-request hook, serves a
 to an outside app on a GET or HEAD of a route app_read_routes() gives a read its app's grant names
 and its person's role holds, and refuses every other method and route; with no such read it is
 refused as 0235 refused it. has_authority() answers the same intersection and has_role() stays
-false. The restrictive policies of 0382 close areas, cells, devices, gateways and platform alerts to
+false, so cold_storage_rows(), gated on roles, has an arm of its own for an app that reads telemetry
+as a person whose role reads the Cold Storage page; display_names_for() names to an app no one it
+would not name to the person. The restrictive policies of 0382 close areas, cells, devices, gateways and platform alerts to
 an app whose reads lack telemetry:read, as Realtime asks them. set_app_grant() is an
 Administrator's, within app_grantable_reads(), never for a stack app, and writes one APP_GRANT_CHANGED
 row a change; list_app_grants() and app_reads_for_consent() read it back. The gateway's half and a
@@ -208,7 +211,8 @@ class AnAppReadsWhatItsGrantAndItsPersonAllow(GrantBase):
         claims = self.app(OPERATOR_ID)
         for path in ("/devices", "/areas", "/telemetry_latest", "/rpc/telemetry_page",
                      "/platform_alerts", "/rpc/alert_occurrences", "/telemetry_horizons",
-                     "/rpc/telemetry_coverage", "/rpc/auth_probe", "/rpc/i3x_auth_probe"):
+                     "/rpc/telemetry_coverage", "/rpc/cold_storage_rows", "/rpc/auth_probe",
+                     "/rpc/i3x_auth_probe"):
             self.assert_served(claims, "GET", path)
         self.assert_served(claims, "HEAD", "/devices")
 
@@ -216,7 +220,8 @@ class AnAppReadsWhatItsGrantAndItsPersonAllow(GrantBase):
         self.grant(VIEWER, [TELEMETRY])
         claims = self.app(ADMIN_ID)
         for path in ("/audit_trail", "/rpc/audit_trail_page", "/system_settings", "/user_roles",
-                     "/rpc/list_apps", "/rpc/cold_storage_rows", "/", "/devices/extra"):
+                     "/rpc/list_apps", "/rpc/display_names_for", "/rpc/historian_backup_state", "/",
+                     "/devices/extra"):
             refused = self.assert_refused(claims, "GET", path, f"this app's grant does not reach {path}")
             self.assertIn("Access Control > Apps", refused.diag.message_hint)
 
@@ -251,9 +256,10 @@ class AnAppReadsWhatItsGrantAndItsPersonAllow(GrantBase):
         self.grant(VIEWER, [AUDIT])
         claims = self.app(AUDITOR_ID)
         for path in ("/audit_trail", "/rpc/audit_trail_page", "/rpc/audit_trail_page_ordered",
-                     "/retired_entities", "/rpc/auth_probe"):
+                     "/retired_entities", "/rpc/display_names_for", "/rpc/auth_probe"):
             self.assert_served(claims, "GET", path)
-        self.assert_refused(claims, "GET", "/devices", "this app's grant does not reach /devices")
+        for path in ("/devices", "/rpc/cold_storage_rows"):
+            self.assert_refused(claims, "GET", path, f"this app's grant does not reach {path}")
 
     def test_a_served_app_token_still_meets_the_arms_after_it(self):
         self.grant(VIEWER, [TELEMETRY])
@@ -308,6 +314,75 @@ class TheGrantNeverExceedsThePersonsRole(GrantBase):
         self.assert_refused(self.app(ADMIN_ID, OTHER), "GET", "/devices", NO_GRANT)
         self.assert_refused(self.app(ADMIN_ID, GRAFANA), "GET", "/devices", NO_GRANT)
         self.assertFalse(self.as_token(self.app(ADMIN_ID, OTHER), "SELECT public.has_authority(ARRAY['telemetry:read'])"))
+
+
+class TheColdStorageCatalogueAnswersAnAppAsItsPerson(GrantBase):
+    """cold_storage_rows() is gated on roles, which an app's token never holds; 0381 gives it an arm."""
+
+    def setUp(self):
+        super().setUp()
+        # The manifest is the historian's, over the FDW. A local table stands in for this test alone.
+        self.cur.execute("ALTER FOREIGN TABLE timescale.telemetry_archive_manifest RENAME TO telemetry_archive_manifest_remote;")
+        self.cur.execute("CREATE TABLE timescale.telemetry_archive_manifest (LIKE timescale.telemetry_archive_manifest_remote);")
+        self.cur.execute(
+            "INSERT INTO timescale.telemetry_archive_manifest"
+            " (chunk_name, range_start, range_end, claimed_at, exported_at, verified_at, dropped_at) VALUES"
+            " ('_hyper_381_1_chunk', '2026-01-01Z', '2026-01-08Z', now(), now(), now(), now()),"
+            " ('_hyper_381_2_chunk', '2026-01-08Z', '2026-01-15Z', now(), NULL, NULL, NULL);"
+        )
+
+    def catalogue(self, claims):
+        return self.call(claims, "SELECT chunk_name, on_cold_storage FROM public.cold_storage_rows();")
+
+    def test_an_app_reading_telemetry_reads_it_where_its_person_does(self):
+        self.grant(VIEWER, [TELEMETRY])
+        expected = [("_hyper_381_2_chunk", False), ("_hyper_381_1_chunk", True)]
+        for user_id in (ADMIN_ID, MANAGER_ID):
+            with self.subTest(role=PEOPLE[user_id]):
+                self.assertEqual(self.catalogue(self.person(user_id)), expected)
+                self.assertEqual(self.catalogue(self.app(user_id)), expected)
+
+    def test_an_operators_app_reads_none_as_the_operator_reads_none(self):
+        self.grant(VIEWER, MENU)
+        self.assertEqual(self.catalogue(self.person(OPERATOR_ID)), [])
+        self.assertEqual(self.catalogue(self.app(OPERATOR_ID)), [])
+
+    def test_an_app_without_telemetry_in_its_reach_reads_none(self):
+        self.grant(VIEWER, [AUDIT])
+        self.assertEqual(self.catalogue(self.app(ADMIN_ID)), [])
+        self.grant(VIEWER, MENU)
+        self.assertEqual(len(self.catalogue(self.person(AUDITOR_ID))), 2)
+        self.assertEqual(self.catalogue(self.app(AUDITOR_ID)), [], "an Auditor's role reads no telemetry")
+        self.assertEqual(self.catalogue(self.app(ADMIN_ID, OTHER)), [], "another app's grant")
+
+
+class AnAppIsToldTheNamesItsPersonIsTold(GrantBase):
+    """display_names_for() answers an app's token by the same arms, less those that ask has_role()."""
+
+    def test_the_audit_trail_read_names_who_deleted_an_asset(self):
+        self.cur.execute(
+            "INSERT INTO public.person_profiles (user_id, display_name) VALUES (%s, 'Morgan Price')"
+            " ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name;",
+            (MANAGER_ID,),
+        )
+        self.cur.execute(
+            "INSERT INTO public.retired_entities (entity_type, entity_id, name, old_data, retired_by)"
+            " VALUES ('devices', %s, 'Retired press', '{}', %s);",
+            (str(uuid.uuid4()), MANAGER_ID),
+        )
+        self.grant(VIEWER, [AUDIT])
+        names = "SELECT user_id::text, display_name FROM public.display_names_for(%s::uuid[]);"
+        self.assert_served(self.app(AUDITOR_ID), "GET", "/rpc/display_names_for")
+        self.assertEqual(self.call(self.person(AUDITOR_ID), names, ([MANAGER_ID],)), [(MANAGER_ID, "Morgan Price")])
+        self.assertEqual(self.call(self.app(AUDITOR_ID), names, ([MANAGER_ID],)), [(MANAGER_ID, "Morgan Price")])
+
+    def test_without_the_audit_trail_read_the_names_are_closed(self):
+        self.grant(VIEWER, [TELEMETRY])
+        self.assert_refused(self.app(ADMIN_ID), "GET", "/rpc/display_names_for",
+                            "this app's grant does not reach /rpc/display_names_for")
+        self.grant(VIEWER, MENU)
+        self.assert_refused(self.app(OPERATOR_ID), "GET", "/rpc/display_names_for",
+                            "this app's grant does not reach /rpc/display_names_for")
 
 
 class ASignInOnlyAppReadsNothing(GrantBase):

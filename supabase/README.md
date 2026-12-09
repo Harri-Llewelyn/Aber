@@ -4099,7 +4099,7 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `clear_backup_offsite_destination()` | `0001` | yes | Removes it |
 | `clear_notification_webhook_url()` | `0248` | yes | Removes the webhook's address |
 | `cold_archive_backlog()` | `0001` | no | A read: the Cold Storage page. |
-| `cold_storage_rows()` | `0001` | no | A read: the Cold Storage page. |
+| `cold_storage_rows()` | `0381` | no | A read: the Cold Storage page. |
 | `create_machine_principal()` | `0001` | yes | Creates a machine identity |
 | `delete_automation()` | `0256` | yes | Deletes an automation |
 | `describe_machine_principal()` | `0001` | yes | Renames a machine identity |

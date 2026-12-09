@@ -12,6 +12,8 @@
 --     in the app's lane of the Audit Trail.
 --   * app_read_routes() names the PostgREST requests each read opens. app_token_reads() is what a
 --     token reaches: the reads its live app's grant names and its person's own role holds.
+--   * cold_storage_rows(), gated on roles, answers an app's token that reads telemetry for a person
+--     whose role reads the Cold Storage page.
 --   * auth_pre_request() serves an app's token on GET or HEAD of those routes alone, in the public
 --     schema; with no read it is refused as 0235 refused it. has_authority() answers the same intersection, and has_role()
 --     stays false for an app's token.
@@ -29,6 +31,9 @@
 --   body is otherwise unchanged
 -- Redefines public.audit_trail_action_kinds: lists APP_GRANT_CHANGED in the app's lane after
 --   APP_RESTORED, and carries 0365's rows unchanged
+-- Redefines public.cold_storage_rows: an app's token reads the catalogue where its grant and its
+--   person read telemetry and the person's role reads the Cold Storage page; 0001's role arm and
+--   columns are unchanged
 
 -- -------------------------------------------------------------------------------------------------
 -- 1. The grant
@@ -116,9 +121,10 @@ RETURNS TABLE(permission text, route text)
       ('telemetry:read', '/rpc/telemetry_changes'),
       ('telemetry:read', '/rpc/telemetry_hour_of_day'),
       ('telemetry:read', '/rpc/derived_series'),
-      -- What data is held.
+      -- What data is held, and which spans are on Cold Storage.
       ('telemetry:read', '/telemetry_horizons'),
       ('telemetry:read', '/rpc/telemetry_coverage'),
+      ('telemetry:read', '/rpc/cold_storage_rows'),
       -- The alerts.
       ('telemetry:read', '/platform_alerts'),
       ('telemetry:read', '/platform_alerts_active'),
@@ -131,6 +137,8 @@ RETURNS TABLE(permission text, route text)
       ('audit_trail:read', '/rpc/audit_trail_page'),
       ('audit_trail:read', '/rpc/audit_trail_page_ordered'),
       ('audit_trail:read', '/retired_entities'),
+      -- The names of the people they show, where Aber names them to the person.
+      ('audit_trail:read', '/rpc/display_names_for'),
       ('audit_trail:read', '/rpc/i3x_auth_probe'),
       ('audit_trail:read', '/rpc/auth_probe')
     ) AS r(permission, route)
@@ -648,6 +656,51 @@ $$;
 ALTER FUNCTION public.audit_trail_action_kinds() OWNER TO postgres;
 
 -- -------------------------------------------------------------------------------------------------
+-- 6. The Cold Storage catalogue
+-- -------------------------------------------------------------------------------------------------
+-- 0001's body but for the app arm. has_role() is false for an app's token, so the role gate alone
+-- would answer an empty catalogue to every app. An app reads it where its grant and its person both
+-- read telemetry and the person's role reads the Cold Storage page; a machine's token is unchanged.
+CREATE OR REPLACE FUNCTION public.cold_storage_rows() RETURNS TABLE(chunk_name text, range_start timestamp with time zone, range_end timestamp with time zone, row_count bigint, object_key text, object_bytes bigint, state text, on_cold_storage boolean, claimed_at timestamp with time zone, dropped_at timestamp with time zone, last_error text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_catalog'
+    AS $$
+    -- Gated on Administrator, Shopfloor_Manager and Auditor, or an app reading telemetry as one of
+    -- them, checked here because a hidden tab is not a gate and this function is SECURITY DEFINER.
+    SELECT m.chunk_name,
+           m.range_start,
+           m.range_end,
+           m.row_count,
+           m.object_key,
+           m.object_bytes,
+           CASE
+               WHEN m.dropped_at  IS NOT NULL THEN 'archived'
+               WHEN m.verified_at IS NOT NULL THEN 'verified'
+               WHEN m.exported_at IS NOT NULL THEN 'exported'
+               WHEN m.last_error  IS NOT NULL THEN 'failed'
+               ELSE 'claimed'
+           END AS state,
+           m.dropped_at IS NOT NULL AS on_cold_storage,
+           m.claimed_at,
+           m.dropped_at,
+           m.last_error
+      FROM timescale.telemetry_archive_manifest m
+     WHERE public.has_role(ARRAY['Administrator', 'Shopfloor_Manager', 'Auditor'])
+        OR (coalesce(auth.jwt() ->> 'client_id', '') <> ''
+            AND public.has_authority(ARRAY['telemetry:read'])
+            AND EXISTS (SELECT 1
+                          FROM public.user_roles ur
+                          JOIN public.roles r ON r.id = ur.role_id
+                         WHERE ur.user_id = auth.uid()
+                           AND r.name = ANY (ARRAY['Administrator', 'Shopfloor_Manager', 'Auditor'])))
+     ORDER BY m.range_start DESC;
+$$;
+
+ALTER FUNCTION public.cold_storage_rows() OWNER TO postgres;
+
+COMMENT ON FUNCTION public.cold_storage_rows() IS 'The cold telemetry catalogue, read over the FDW from the historian''s manifest. `state` is derived here so no consumer re-implements the claimed->exported->verified->dropped ordering that timescaledb/cold_archive.sql enforces with CHECK constraints. An Administrator, a Shopfloor Manager or an Auditor reads it, and an outside app''s token reads it where the app''s grant and its person both read telemetry and the person holds one of those roles (0381).';
+
+-- -------------------------------------------------------------------------------------------------
 -- What this file did, and nothing wider.
 -- -------------------------------------------------------------------------------------------------
 DO $check$
@@ -739,6 +792,20 @@ BEGIN
   END IF;
   IF NOT has_function_privilege('anon', 'public.auth_pre_request()', 'EXECUTE') THEN
     RAISE EXCEPTION '0381: anon may not execute auth_pre_request(); PostgREST would refuse every request';
+  END IF;
+
+  -- The Cold Storage catalogue keeps 0001's role arm, and opens to an app only through the grant.
+  SELECT prosrc INTO v_src FROM pg_proc
+   WHERE oid = 'public.cold_storage_rows()'::regprocedure AND provolatile = 's' AND prosecdef;
+  IF v_src IS NULL
+     OR position('public.has_role(ARRAY[''Administrator'', ''Shopfloor_Manager'', ''Auditor''])' IN v_src) = 0
+     OR position('public.has_authority(ARRAY[''telemetry:read''])' IN v_src) = 0
+     OR position('auth.jwt() ->> ''client_id''' IN v_src) = 0 THEN
+    RAISE EXCEPTION '0381: cold_storage_rows() is not STABLE SECURITY DEFINER, lost 0001''s role arm, or opens to an app without its grant';
+  END IF;
+  IF has_function_privilege('anon', 'public.cold_storage_rows()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.cold_storage_rows()', 'EXECUTE') THEN
+    RAISE EXCEPTION '0381: cold_storage_rows() is not for the signed-in roles alone';
   END IF;
 
   -- An app with no grant is refused as 0235 refused it, and a token with no client_id is served.

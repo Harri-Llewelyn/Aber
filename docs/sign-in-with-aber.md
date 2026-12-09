@@ -167,8 +167,8 @@ the grant applies to every token your app holds, the ones it holds already inclu
 
 | Read | What it opens |
 | :--- | :--- |
-| **Read AAS** | The areas, cells, gateways and devices, with their schemas, nameplates and AAS (`/functions/v1/aas-api/`); their readings, live and past; the platform alerts and the alerts fired; and what data is held, from when to when |
-| **Read Audit Trail** | The Audit Trail's asset lane and the record of deleted assets. Never its security lane |
+| **Read AAS** | The areas, cells, gateways and devices, with their schemas, nameplates and AAS (`/functions/v1/aas-api/`); their readings, live and past; the platform alerts and the alerts fired; and what data is held, from when to when, with the spans on Cold Storage where the person's role reads that page |
+| **Read Audit Trail** | The Audit Trail's asset lane and the record of deleted assets, with the names Aber shows the person for the people in them (`rpc/display_names_for`). Never its security lane |
 
 **Your app reads a read only where the person's own role reads it too.** An Auditor's role reads no
 asset, so an Auditor signed in to an app with both reads gets the Audit Trail alone. A person with
