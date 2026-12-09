@@ -1244,6 +1244,18 @@ i3xService:
   # The most HasComponent descendants one value or history request returns under `components`,
   # summed over its elementIds. Past it the rest are left out and the answer is a 206.
   maxComponents: 10000
+  # The MCP endpoint, /mcp on this server, for an AI host outside Aber (i3x/README.md -> MCP).
+  # Off, it and its metadata answer 404.
+  mcp:
+    enabled: false
+    # The client ids of the outside apps whose OAuth tokens it accepts. A machine identity's token
+    # needs none; a dashboard session is never accepted.
+    clientIds: []
+    # Tool calls one principal may make a minute.
+    callsPerMinute: 60
+    # The longest answer one tool call returns, in characters. A longer one is cut, and says how
+    # to ask for the rest.
+    resultMaxChars: 12000
   resources:
     requests: { cpu: 100m, memory: 128Mi }
     # maxQueuedMiB keeps the subscription queues inside this. Past it the pod is OOM-killed and

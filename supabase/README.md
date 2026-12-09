@@ -6434,8 +6434,9 @@ row. The Digital Nameplate reader asks it for the six OPC 40001 Machinery concep
 #### Who reads a metric's semantic id
 
 Every reader of `metric_catalog.semantic_id` was read for whether it answers "which metric carries this
-concept?". Two did and now answer across both lists, Discovery (`aas-api`, 1.10) is a third, and i3X's Nameplate
-(1.11) a fourth. The rest ask what the metric's own id is, and keep reading it alone. Drift check 450 refuses a new
+concept?". Two did and now answer across both lists, Discovery (`aas-api`, 1.10) is a third, i3X's Nameplate
+(1.11) a fourth, and the assistant's tools (1.12) a fifth. The rest ask what the metric's own id is, and keep
+reading it alone. Drift check 450 refuses a new
 reader that is not listed here.
 
 | Reader | Reads | Why |
@@ -6444,6 +6445,7 @@ reader that is not listed here.
 | `supabase/functions/aas-api/discovery.ts` | **both** | Discovery looks for the devices that may publish a serial number or a product URI under the metrics that carry its concept as their own id or a further one, as the nameplate join reads them, then builds each one's shell and matches it. |
 | `frontend/src/api.js` | **both** | The nameplate reader reads the crosswalk, own id first, so the editor shows what the exporter will write. The catalogue read carries each metric's further ids beside the row. |
 | `i3x/i3x_service.py` | **both** | A metric's i3X type is its catalogue row, in the namespace its own id is defined in (`metric_type_namespace()`). A further id names the same concept in another namespace, and the type has one. A device's Nameplate reads the crosswalk's further ids for the six Machinery concepts, as the shell's nameplate join does. |
+| `i3x/assistant_tools.py` | **both** | `look_up_semantic_id` answers which metrics carry a concept: by their own id, from the catalogue the i3X server reads, and as a further id, from the crosswalk. `describe_metric` names the metric's own id. |
 | `ingestion/validate.py` | own id | It checks that i3X types carry the own id, as the metric's `sourceTypeId`. |
 
 The device-schema document (0295) also compares a metric's `semantic_id` with the catalogue's: that is the own

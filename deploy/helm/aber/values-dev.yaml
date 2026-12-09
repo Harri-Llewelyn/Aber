@@ -184,6 +184,12 @@ supabaseFunctions:
 playback:
   enabled: true
 
+# Off by default in values.yaml. On here so the stack lane drives the i3X server's MCP endpoint
+# (i3x/test_an_mcp_host_reads_the_site_as_its_token.py).
+i3xService:
+  mcp:
+    enabled: true
+
 # REQUIRED, both, and values.yaml deliberately ships them empty. A real site names its own
 # because every gateway is configured with them; the dev cluster names the platform.
 ingestion:
