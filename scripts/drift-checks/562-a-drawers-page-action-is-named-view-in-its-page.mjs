@@ -24,7 +24,7 @@ export default function check() {
     deviceHistoryUrl: 'History', cellHistoryUrl: 'History', areaHistoryUrl: 'History', metricHistoryUrl: 'History',
     siteMapAreaUrl: 'Site Map', devicesInCellUrl: 'Devices', devicesForSchemaUrl: 'Devices',
     deviceUrl: 'Devices', gatewayUrl: 'Gateways',
-    approvalsForUrl: 'Approvals', automationsForEntityUrl: 'Automations', areaUrl: 'Areas', cellUrl: 'Cells',
+    approvalsForUrl: 'Approvals', automationsForEntityUrl: 'Automations', automationsForBlueprintUrl: 'Automations', areaUrl: 'Areas', cellUrl: 'Cells',
   };
   // It opens the subject's page to add to the open request, which is what it is named for.
   const DOES_SOMETHING = { 'Add to this proposal': 'proposalSubjectUrl' };

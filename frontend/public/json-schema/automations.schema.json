@@ -8,10 +8,10 @@
   "$defs": {
     "automation": {
       "title": "Automation",
-      "description": "One automation. Its `id` is its fixed name: uploading a file with the same `id` updates that automation instead of adding a copy.",
+      "description": "One automation. Its `id` is its fixed name: uploading a file with the same `id` updates that automation instead of adding a copy. It has its own `triggers` and `actions`, or takes them from a blueprint with `use_blueprint`.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "alias", "triggers", "actions"],
+      "required": ["id", "alias"],
       "properties": {
         "id": {
           "description": "The automation's fixed name: 1 to 64 lowercase letters, digits, hyphens or underscores, starting with a letter or a digit. A re-upload with the same id updates this automation.",
@@ -36,6 +36,10 @@
           "description": "Whether the automation is evaluated. Optional: true when left out, so a file without it turns a disabled automation back on. An enabled automation needs at least one trigger.",
           "type": "boolean",
           "default": true
+        },
+        "use_blueprint": {
+          "description": "The blueprint this automation is made from, and the values of its inputs. The blueprint gives the triggers, conditions and actions, so an automation with `use_blueprint` has none of its own. Blueprints are on the Automations page's Blueprints tab.",
+          "$ref": "#/$defs/useBlueprint"
         },
         "triggers": {
           "description": "What starts the automation. Any one of them fires it. Each device a trigger names is evaluated on its own. At least one unless `enabled` is false.",
@@ -72,6 +76,39 @@
       "then": {},
       "else": {
         "properties": { "triggers": { "minItems": 1 } }
+      },
+      "oneOf": [
+        { "required": ["triggers", "actions"], "not": { "required": ["use_blueprint"] } },
+        {
+          "required": ["use_blueprint"],
+          "not": { "anyOf": [{ "required": ["triggers"] }, { "required": ["conditions"] }, { "required": ["actions"] }] }
+        }
+      ]
+    },
+    "useBlueprint": {
+      "description": "An automation made from a blueprint: the blueprint's id, and a value for each of its inputs. An input left out takes the blueprint's default; one with no default needs a value.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blueprint"],
+      "properties": {
+        "blueprint": {
+          "description": "The id of the blueprint, as the Blueprints tab shows it. Upload the blueprint first.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+          "examples": ["bearing-hot"]
+        },
+        "input": {
+          "description": "Each input's value under its name, as the blueprint declares it: a device id or a list of them, a metric, a number, a length of time such as 5m, or a severity.",
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,63}$": {
+              "description": "The value of the input of this name. Its selector in the blueprint says what it takes.",
+              "type": ["string", "number", "array"],
+              "items": { "$ref": "#/$defs/deviceId" }
+            }
+          }
+        }
       }
     },
     "deviceId": {

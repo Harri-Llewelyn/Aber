@@ -63,6 +63,7 @@ const TABLES = {
       Retention: 'Worked out in the browser from the retention floor (floorIds), so the server has nothing to order a run by.'
     }
   },
+  'components/tabs/BlueprintsTab.jsx': { sortable: 1 },
   'components/tabs/BuiltInAlerts.jsx': { sortable: 1 },
   'components/tabs/CaptureHistory.jsx': {
     sortable: 1,

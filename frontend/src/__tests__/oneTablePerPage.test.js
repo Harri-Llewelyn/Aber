@@ -31,8 +31,8 @@ const PAGES = {
   },
   ApprovalsTab: { tables: ['ProposalTable', 'ProposalTable'], why: 'One per sub-tab: Awaiting a decision and Decided.' },
   AutomationsTab: {
-    tables: ['AutomationList', 'BuiltInAlerts'],
-    why: 'One per sub-tab: Automations, or Built-in, which the page returns in their place.',
+    tables: ['AutomationList', 'BlueprintsTab', 'BuiltInAlerts'],
+    why: 'One per sub-tab: Automations, or Blueprints or Built-in, which the page returns in its place.',
   },
   CaptureTab: {
     tables: ['CaptureTab', 'JobTable', 'JobTable'],

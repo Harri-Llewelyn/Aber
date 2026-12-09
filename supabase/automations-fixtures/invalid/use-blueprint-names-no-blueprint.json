@@ -1,0 +1,18 @@
+{
+  "about": "No blueprint has this id: the database knows which blueprints there are.",
+  "path": "$[0].use_blueprint.blueprint",
+  "database": true,
+  "document": [
+    {
+      "id": "lathe-3-spindle-hot",
+      "alias": "Lathe 3 spindle bearing hot",
+      "use_blueprint": {
+        "blueprint": "no-such-blueprint",
+        "input": {
+          "machine": "@DEVICE_A@",
+          "limit": 80
+        }
+      }
+    }
+  ]
+}
