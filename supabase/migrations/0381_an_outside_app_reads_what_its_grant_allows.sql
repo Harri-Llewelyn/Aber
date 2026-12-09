@@ -182,7 +182,7 @@ COMMENT ON FUNCTION public.app_token_reads(p_client_id text, p_user_id uuid) IS
   'The reads a token GoTrue issued to app p_client_id for person p_user_id reaches: those the live '
   'app''s grant names (app_grants) that the person''s own role also holds, sorted. Empty for a '
   'removed or unknown app, an app with no grant or a person with no role. Called by '
-  'has_authority() and auth_pre_request() (0381) and app_may_read() (0382).';
+  'has_authority(), auth_pre_request() and cold_storage_rows() (0381) and app_may_read() (0382).';
 
 -- 0001's body but for the app arm: an app's token holds the intersection, never a machine's arm.
 CREATE OR REPLACE FUNCTION public.has_authority(allowed_permissions text[]) RETURNS boolean
@@ -660,7 +660,8 @@ ALTER FUNCTION public.audit_trail_action_kinds() OWNER TO postgres;
 -- -------------------------------------------------------------------------------------------------
 -- 0001's body but for the app arm. has_role() is false for an app's token, so the role gate alone
 -- would answer an empty catalogue to every app. An app reads it where its grant and its person both
--- read telemetry and the person's role reads the Cold Storage page; a machine's token is unchanged.
+-- read telemetry and the person's role reads the Cold Storage page. The arm asks app_token_reads()
+-- and not has_authority(), which a machine passes: a machine's token is unchanged.
 CREATE OR REPLACE FUNCTION public.cold_storage_rows() RETURNS TABLE(chunk_name text, range_start timestamp with time zone, range_end timestamp with time zone, row_count bigint, object_key text, object_bytes bigint, state text, on_cold_storage boolean, claimed_at timestamp with time zone, dropped_at timestamp with time zone, last_error text)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_catalog'
@@ -687,7 +688,7 @@ CREATE OR REPLACE FUNCTION public.cold_storage_rows() RETURNS TABLE(chunk_name t
       FROM timescale.telemetry_archive_manifest m
      WHERE public.has_role(ARRAY['Administrator', 'Shopfloor_Manager', 'Auditor'])
         OR (coalesce(auth.jwt() ->> 'client_id', '') <> ''
-            AND public.has_authority(ARRAY['telemetry:read'])
+            AND 'telemetry:read' = ANY (public.app_token_reads(auth.jwt() ->> 'client_id', auth.uid()))
             AND EXISTS (SELECT 1
                           FROM public.user_roles ur
                           JOIN public.roles r ON r.id = ur.role_id
@@ -799,9 +800,9 @@ BEGIN
    WHERE oid = 'public.cold_storage_rows()'::regprocedure AND provolatile = 's' AND prosecdef;
   IF v_src IS NULL
      OR position('public.has_role(ARRAY[''Administrator'', ''Shopfloor_Manager'', ''Auditor''])' IN v_src) = 0
-     OR position('public.has_authority(ARRAY[''telemetry:read''])' IN v_src) = 0
-     OR position('auth.jwt() ->> ''client_id''' IN v_src) = 0 THEN
-    RAISE EXCEPTION '0381: cold_storage_rows() is not STABLE SECURITY DEFINER, lost 0001''s role arm, or opens to an app without its grant';
+     OR position('''telemetry:read'' = ANY (public.app_token_reads(' IN v_src) = 0
+     OR position('public.has_authority(' IN v_src) > 0 THEN
+    RAISE EXCEPTION '0381: cold_storage_rows() is not STABLE SECURITY DEFINER, lost 0001''s role arm, or opens to anything but an app''s reach';
   END IF;
   IF has_function_privilege('anon', 'public.cold_storage_rows()', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.cold_storage_rows()', 'EXECUTE') THEN
