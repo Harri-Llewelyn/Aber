@@ -24,8 +24,9 @@ device's birth or data, the driver presses the flow's own inject for the example
 for an NDATA, the heartbeat's. test-harness/README.md, "The Edge Node profile", runs one by hand.
 
 The run holds what was measured, as sparkplug_tck.py does: every assertion a test reports must PASS,
-except those EXPECTED names, which must report exactly what is recorded there. Anything else fails
-the run, a recorded one that now passes included, so the fix that makes it pass moves EXPECTED too.
+except those EXPECTED names, which must report what is recorded there, or one of the results recorded
+for a race. Anything else fails the run, a recorded one that now passes included, so the fix that
+makes it pass moves EXPECTED too.
 """
 import argparse
 import hashlib
@@ -79,6 +80,10 @@ MQTT311 = ("the broker node connects with MQTT 3.1.1 (protocolVersion 4), so the
            "and the MQTT 5 one is not")
 ONE_BROKER = ("the appliance connects to one broker; MultipleBrokerTest's second is NO_SECOND_BROKER, so "
               "the statements about a node that walks between servers are not exercised")
+WALK_RACE = (f"{ONE_BROKER}. Which of the two it reports is a race: the TCK ends the test when the second "
+             "broker refuses its host, and takes that host offline as it does; store and forward answers "
+             "with its NDEATH, as it should, and an NDEATH that reaches the TCK before the test has closed "
+             "fails -walk")
 NO_DDEATH = ("the flows publish no DDEATH: a device is the readings a flow sends, with no connection of its "
              "own to lose, and the node's NDEATH ends every device's session with its own")
 STATE_SUBSCRIPTION = ("store and forward waits for the primary host's STATE, and PrimaryHostTest passes, but the "
@@ -109,7 +114,8 @@ FINDINGS = {
     "MultipleBrokerTest": ("operational-behavior-primary-application-state-with-multiple-servers-state-subs",),
 }
 
-# {test: {assertion: (result, why)}}: what each test reports that is not PASS, as measured.
+# {test: {assertion: (result, why)}}: what each test reports that is not PASS, as measured. A race
+# records each result it can give, as a tuple (sparkplug_tck.recorded()); it is not a finding.
 EXPECTED = {
     "SessionEstablishmentTest": {
         "message-flow-edge-node-birth-publish-phid-wait": (tck.FAIL, STATE_SUBSCRIPTION),
@@ -150,7 +156,8 @@ EXPECTED = {
             tck.FAIL, f"the subscription SessionEstablishmentTest's -phid-wait reads: {STATE_SUBSCRIPTION}"),
         "operational-behavior-primary-application-state-with-multiple-servers-single-server": (
             tck.NOT_EXECUTED, ONE_BROKER),
-        "operational-behavior-primary-application-state-with-multiple-servers-walk": (tck.NOT_EXECUTED, ONE_BROKER),
+        "operational-behavior-primary-application-state-with-multiple-servers-walk": (
+            (tck.NOT_EXECUTED, tck.FAIL), WALK_RACE),
     },
 }
 

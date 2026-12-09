@@ -48,6 +48,15 @@ operational-behavior-edge-node-birth-sequence-wait: PASS;
 Monitor:payloads-state-will-message-payload: PASS;
 OVERALL: FAIL but INCOMPLETE;
 """
+WALK = "operational-behavior-primary-application-state-with-multiple-servers-walk"
+# The same test as CI reported it on 2026-12-09 (run 48317805482): the node's NDEATH, in answer to the
+# TCK taking its host offline as the test ended, reached the TCK before the test had closed.
+MULTIPLE_BROKER_RACED = MULTIPLE_BROKER.replace(
+    f"{WALK}: NOT EXECUTED;",
+    f"{WALK}: FAIL [tck-id-{WALK}] If the Primary Host Application is offline as denoted via the STATE MQTT "
+    "Message, the Edge Node MUST terminate its session with this MQTT Server and move to the next available "
+    "MQTT Server that is available. (org.eclipse.sparkplug.tck.test.edge.MultipleBrokerTest.publish("
+    "MultipleBrokerTest.java:427));")
 
 
 def template():
@@ -276,14 +285,39 @@ class TestTheVerdict(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("move EXPECTED with it", problems[0])
 
+    def test_walk_is_as_recorded_whichever_way_the_race_goes(self):
+        for summary, got, other in ((MULTIPLE_BROKER, "not executed", "fail"),
+                                    (MULTIPLE_BROKER_RACED, "fail", "not executed")):
+            _, results, _ = tck.parse_summary(summary)
+            problems, lines = tck.judge("MultipleBrokerTest", results, edge.EXPECTED)
+            self.assertEqual(problems, [])
+            self.assertTrue(any(line.startswith(f"  {got}, as recorded (or {other}): {WALK} -- ")
+                                for line in lines), lines)
+
+    def test_walk_reporting_a_pass_fails_the_run(self):
+        _, results, _ = tck.parse_summary(MULTIPLE_BROKER)
+        results[WALK] = tck.PASS
+        problems, _ = tck.judge("MultipleBrokerTest", results, edge.EXPECTED)
+        self.assertEqual(len(problems), 1)
+        self.assertIn(f"{WALK} is recorded as NOT EXECUTED or FAIL (", problems[0])
+
+    def test_walk_is_the_one_race_and_says_why(self):
+        races = {(test, assertion): why for test, found in edge.EXPECTED.items()
+                 for assertion, (result, why) in found.items() if not isinstance(result, str)}
+        self.assertEqual(list(races), [("MultipleBrokerTest", WALK)])
+        self.assertEqual(edge.EXPECTED["MultipleBrokerTest"][WALK][0], (tck.NOT_EXECUTED, tck.FAIL))
+        self.assertIn("NDEATH", races["MultipleBrokerTest", WALK])
+
     def test_the_host_profiles_record_does_not_judge_the_edge_tests(self):
         # Three test names are the same in both profiles, so the edge run passes its own EXPECTED.
         _, results, _ = tck.parse_summary(MULTIPLE_BROKER)
         self.assertNotEqual(tck.judge("MultipleBrokerTest", results)[0], [])
 
     def test_every_finding_is_recorded_as_a_fail_or_a_maybe_and_every_one_of_those_is_a_finding(self):
+        # A race that can also be not executed is not a finding.
         recorded = {(test, assertion) for test, found in edge.EXPECTED.items()
-                    for assertion, (result, _why) in found.items() if result in (tck.FAIL, edge.MAYBE)}
+                    for assertion, (result, _why) in found.items()
+                    if set(tck.recorded(result)) <= {tck.FAIL, edge.MAYBE}}
         findings = {(test, assertion) for test, found in edge.FINDINGS.items() for assertion in found}
         self.assertEqual(recorded, findings)
 
@@ -291,7 +325,8 @@ class TestTheVerdict(unittest.TestCase):
         for test, found in edge.EXPECTED.items():
             self.assertIn(test, edge.TESTS)
             for assertion, (result, why) in found.items():
-                self.assertIn(result, (tck.FAIL, edge.MAYBE, tck.NOT_EXECUTED), assertion)
+                for one in tck.recorded(result):
+                    self.assertIn(one, (tck.FAIL, edge.MAYBE, tck.NOT_EXECUTED), assertion)
                 self.assertGreater(len(why), 40, assertion)
 
     def test_no_optional_group_is_part_run_by_a_recorded_result(self):
@@ -299,8 +334,45 @@ class TestTheVerdict(unittest.TestCase):
         for test, found in edge.EXPECTED.items():
             for assertion, (result, why) in found.items():
                 if re.search(r"-(template|dataset)-|-alias-uniqueness", assertion):
-                    self.assertEqual(result, tck.NOT_EXECUTED, f"{test}: {assertion}")
+                    self.assertEqual(tck.recorded(result), (tck.NOT_EXECUTED,), f"{test}: {assertion}")
                     self.assertIn("optional", why)
+
+
+class TestARecordOfMoreThanOneResult(unittest.TestCase):
+    EXPECTED = {"T": {"race": ((tck.NOT_EXECUTED, tck.FAIL), "a race"),
+                      "one": (tck.NOT_EXECUTED, "one result")}}
+
+    def judge(self, results):
+        return tck.judge("T", results, self.EXPECTED)
+
+    def test_recorded_reads_one_result_or_a_tuple(self):
+        self.assertEqual(tck.recorded(tck.FAIL), (tck.FAIL,))
+        self.assertEqual(tck.recorded((tck.NOT_EXECUTED, tck.FAIL)), (tck.NOT_EXECUTED, tck.FAIL))
+
+    def test_each_result_it_names_is_as_recorded_and_says_which_came(self):
+        for result, line in (("NOT EXECUTED", "  not executed, as recorded (or fail): race -- a race"),
+                             ("FAIL [tck-id-race] MUST", "  fail, as recorded (or not executed): race -- a race")):
+            problems, lines = self.judge({"race": result, "one": "NOT EXECUTED"})
+            self.assertEqual(problems, [])
+            self.assertIn(line, lines)
+
+    def test_a_result_it_does_not_name_fails_the_run(self):
+        for result in ("PASS", "MAYBE [tck-id-race] SHOULD"):
+            problems, _ = self.judge({"race": result, "one": "NOT EXECUTED"})
+            self.assertEqual(problems, [f"T: race is recorded as NOT EXECUTED or FAIL (a race) and reported {result}; "
+                                        "if that is the fix, move EXPECTED with it"])
+
+    def test_one_not_reported_fails_the_run_naming_both(self):
+        problems, _ = self.judge({"one": "NOT EXECUTED"})
+        self.assertEqual(problems, ["T: race is recorded as NOT EXECUTED or FAIL (a race) and was not reported"])
+
+    def test_an_entry_of_one_result_is_judged_as_before(self):
+        problems, lines = self.judge({"race": "FAIL x", "one": "NOT EXECUTED"})
+        self.assertEqual(problems, [])
+        self.assertIn("  not executed, as recorded: one -- one result", lines)
+        problems, _ = self.judge({"race": "FAIL x", "one": "FAIL y"})
+        self.assertEqual(problems, ["T: one is recorded as NOT EXECUTED (one result) and reported FAIL y; "
+                                    "if that is the fix, move EXPECTED with it"])
 
 
 class TestTheDriversOwnClientId(unittest.TestCase):

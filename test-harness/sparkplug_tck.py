@@ -98,7 +98,8 @@ NO_DCMD = ("ingestion sends no DCMD: its one command is the rebirth NCMD, and a 
 # table says "Fails" for a test listed here and "Passes" for the others (drift check 685).
 FINDINGS = {}
 
-# {test: {assertion: (result, why)}}: what each test reports that is not PASS, as measured.
+# {test: {assertion: (result, why)}}: what each test reports that is not PASS, as measured. Where a
+# race decides the result, `result` is a tuple of each it can be (recorded()).
 EXPECTED = {
     "SessionEstablishmentTest": {
         "message-flow-phid-sparkplug-clean-session-311": (NOT_EXECUTED, MQTT5),
@@ -189,6 +190,11 @@ def verdict(result):
     return result.split(" ", 1)[0]
 
 
+def recorded(want):
+    """The results an EXPECTED entry accepts: its one result, or each of a tuple of them."""
+    return (want,) if isinstance(want, str) else tuple(want)
+
+
 def judge(test, results, expected=None):
     """
     (problems, lines) for one test's {assertion: result}. Each problem is a reason the run fails:
@@ -204,17 +210,21 @@ def judge(test, results, expected=None):
     for assertion, result in sorted(results.items()):
         got = verdict(result)
         want, why = expected.get(assertion, (PASS, None))
-        if got == want:
+        wanted = recorded(want)
+        if got in wanted:
             if why:
-                lines.append(f"  {got.lower()}, as recorded: {assertion} -- {why}")
-        elif want == PASS:
+                others = " or ".join(w.lower() for w in wanted if w != got)
+                also = f" (or {others})" if others else ""
+                lines.append(f"  {got.lower()}, as recorded{also}: {assertion} -- {why}")
+        elif wanted == (PASS,):
             problems.append(f"{test}: {assertion}: {result}")
         else:
-            problems.append(f"{test}: {assertion} is recorded as {want} ({why}) and reported {result}; "
-                            "if that is the fix, move EXPECTED with it")
+            problems.append(f"{test}: {assertion} is recorded as {' or '.join(wanted)} ({why}) and reported "
+                            f"{result}; if that is the fix, move EXPECTED with it")
     for assertion, (want, why) in sorted(expected.items()):
         if assertion not in results:
-            problems.append(f"{test}: {assertion} is recorded as {want} ({why}) and was not reported")
+            problems.append(f"{test}: {assertion} is recorded as {' or '.join(recorded(want))} ({why}) "
+                            "and was not reported")
     return problems, lines
 
 
