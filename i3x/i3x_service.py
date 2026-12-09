@@ -1465,6 +1465,14 @@ def _monotonic_deadline(expires_at: Optional[float]) -> float:
     return time.monotonic() + (expires_at - time.time())
 
 
+def _unauthenticated() -> str:
+    """The sentence a 401 ends with: what this server answers without a token."""
+    if MCP.enabled:
+        return (f"Only GET /info and the MCP endpoint's metadata (GET {M.METADATA_PATHS[0]}) "
+                "are unauthenticated.")
+    return "Only GET /info is unauthenticated."
+
+
 def _probe(bearer: str) -> None:
     """One PostgREST call carrying the caller's token. Raises Problem 401 if it is refused."""
     pg = PostgrestClient(bearer)
@@ -1480,8 +1488,7 @@ def _probe(bearer: str) -> None:
         raise Problem(
             401,
             "Unauthorized",
-            f"The data layer refused this token: {message[:200]}. Only GET /info is "
-            f"unauthenticated.",
+            f"The data layer refused this token: {message[:200]}. {_unauthenticated()}",
         )
     if not resp.ok:
         raise Problem(
@@ -1518,7 +1525,7 @@ def _authenticate(bearer: str, fresh: bool = False) -> Caller:
         if expires_at is not None and expires_at <= time.time():
             # Refused on this server's clock too, so a stream and a request agree on the moment.
             raise Problem(
-                401, "Unauthorized", "This token has expired. Only GET /info is unauthenticated."
+                401, "Unauthorized", f"This token has expired. {_unauthenticated()}"
             )
         _probe(bearer)
     except Problem:
@@ -1852,7 +1859,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem(
                 401,
                 "Unauthorized",
-                "Authorization header is required. Only GET /info is unauthenticated.",
+                f"Authorization header is required. {_unauthenticated()}",
             )
         return auth
 

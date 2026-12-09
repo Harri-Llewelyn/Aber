@@ -660,6 +660,16 @@ class TheEndpointOverHttp(unittest.TestCase):
             self.assertEqual(status, 404)
         self.assertEqual(self.probes, [])
 
+    def test_a_401_names_the_metadata_while_the_endpoint_is_on(self):
+        status, _, body = self.call("GET", "/v1/objecttypes")
+        self.assertEqual(status, 401, body)
+        self.assertIn(f"Only GET /info and the MCP endpoint's metadata (GET {M.METADATA_PATHS[0]})", json.dumps(body))
+        i3x_service.MCP = M.Config(enabled=False)
+        status, _, body = self.call("GET", "/v1/objecttypes")
+        self.assertEqual(status, 401, body)
+        self.assertIn("Only GET /info is unauthenticated.", json.dumps(body))
+        self.assertNotIn("well-known", json.dumps(body))
+
     def test_the_i3x_routes_are_unchanged_beside_it(self):
         status, _, body = self.call("GET", "/v1/info")
         self.assertEqual(status, 200)
