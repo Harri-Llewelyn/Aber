@@ -1,0 +1,26 @@
+{
+  "about": "A `frozen_value` trigger may name devices, one number, and its intervals.",
+  "document": [
+    {
+      "id": "load-is-frozen",
+      "alias": "Load is frozen",
+      "triggers": [
+        {
+          "trigger": "frozen_value",
+          "device": [
+            "@DEVICE_A@",
+            "@DEVICE_B@"
+          ],
+          "metric": "@METRIC@",
+          "intervals": 30
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

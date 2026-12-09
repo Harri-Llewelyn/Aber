@@ -48,7 +48,8 @@
           "items": {
             "oneOf": [
               { "$ref": "#/$defs/thresholdTrigger" },
-              { "$ref": "#/$defs/stoppedReportingTrigger" }
+              { "$ref": "#/$defs/stoppedReportingTrigger" },
+              { "$ref": "#/$defs/frozenValueTrigger" }
             ]
           }
         },
@@ -202,6 +203,47 @@
           "minimum": 2,
           "maximum": 100,
           "default": 3
+        }
+      }
+    },
+    "frozenValueTrigger": {
+      "title": "frozen_value",
+      "description": "Fires when a number a device declared at its last birth has read one value for more than `intervals` of the device's intervals, and has read another value before. A number that has never varied, such as a setpoint or a serial number, does not fire. It watches devices that are online and have a schema attached. A device's interval is learned as for `stopped_reporting`; a device that only reports changes is not judged.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trigger"],
+      "properties": {
+        "trigger": {
+          "description": "The trigger's type, which decides the other keys it takes.",
+          "const": "frozen_value"
+        },
+        "device": {
+          "description": "The devices to watch: one id, or a list of ids. Leave it out to watch every device that is online and has a schema attached. Each metric of each device is evaluated, and fires, on its own.",
+          "oneOf": [
+            { "$ref": "#/$defs/deviceId" },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/deviceId" }
+            }
+          ]
+        },
+        "metric": {
+          "description": "One number to watch, by its catalogue name, such as Spindle/LOAD. Leave it out to watch every number each device declared. It must be in the metric catalogue, a number, and not derived: no device sends a derived metric.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+(/[A-Za-z0-9_]+)*$",
+          "x-completes": "metric",
+          "x-derived-says": "A derived metric. Aber computes it and no device sends it, so it cannot freeze. Name one of its inputs.",
+          "x-text-says": "Not a number. A frozen value is a number that stops moving: name a number."
+        },
+        "intervals": {
+          "description": "How many of its device's intervals a number may read one value for before the trigger fires: a whole number from 5 to 1,000. 60, the default.",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 1000,
+          "default": 60
         }
       }
     },

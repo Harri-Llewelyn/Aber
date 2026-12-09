@@ -1,0 +1,20 @@
+{
+  "about": "A `frozen_value` trigger with no device and no metric watches every number every modelled device declares.",
+  "document": [
+    {
+      "id": "a-number-is-frozen",
+      "alias": "Any declared number is frozen",
+      "triggers": [
+        {
+          "trigger": "frozen_value"
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

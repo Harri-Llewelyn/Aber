@@ -1,0 +1,23 @@
+{
+  "about": "`intervals` is a number, not text.",
+  "path": "$[0].triggers[0].intervals",
+  "database": false,
+  "document": [
+    {
+      "id": "a-number-is-frozen",
+      "alias": "Any declared number is frozen",
+      "triggers": [
+        {
+          "trigger": "frozen_value",
+          "intervals": "60"
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}

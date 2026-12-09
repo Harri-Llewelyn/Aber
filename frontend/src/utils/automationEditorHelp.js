@@ -442,10 +442,12 @@ function valueOptions(kind, key, typed, facts, object, model) {
       .map(d => ({ label: d.name, type: 'variable', detail: d.place ?? undefined, info: d.id, device: d }))
   }
   // A property the schema marks as naming a catalogue metric: any the site holds but a derived one,
-  // which nothing publishes. A trigger's `metric` without the mark is a threshold's: a number.
-  if (propertyOf(kind, key, model, object)?.['x-completes'] === 'metric') {
+  // which nothing publishes, and a number only where it says what a text one is. A trigger's `metric`
+  // without the mark is a threshold's: a number.
+  const marked = propertyOf(kind, key, model, object)
+  if (marked?.['x-completes'] === 'metric') {
     return [...facts.metrics.values()]
-      .filter(m => !m.derived && matches(typed, m.name))
+      .filter(m => !m.derived && (m.measured || !marked['x-text-says']) && matches(typed, m.name))
       .map(m => ({ label: m.name, type: 'constant', detail: m.unit ?? undefined }))
   }
   if (model.automations && kind === 'trigger' && key === 'metric') {
@@ -666,12 +668,14 @@ export function hoverAt(text, pos, facts, model = AUTOMATIONS_MODEL) {
 
 /**
  * A catalogue metric a schema names: its unit, and what the file cannot do with it. A derived metric
- * says what its property's `x-derived-says` says, or what a device schema says when it has none.
+ * says what its property's `x-derived-says` says, or what a device schema says when it has none; a
+ * metric that is not a number, what its `x-text-says` says, where it has one.
  */
 function catalogueMetricHover(name, facts, property) {
   const info = facts.metrics.get(name)
   if (!info) return { title: name, lines: ['Not in the metric catalogue. Register it on the Metrics page first.'] }
   if (info.derived) return { title: name, lines: [property?.['x-derived-says'] ?? 'A derived metric. Nothing publishes it, so a schema names it under derived_metrics.'] }
+  if (!info.measured && property?.['x-text-says']) return { title: name, lines: [property['x-text-says']] }
   return { title: name, lines: [info.unit ? `Unit: ${info.unit}` : 'No unit in the catalogue.'] }
 }
 

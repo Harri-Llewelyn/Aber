@@ -1,0 +1,23 @@
+{
+  "about": "`intervals` above 1,000.",
+  "path": "$[0].triggers[0].intervals",
+  "database": false,
+  "document": [
+    {
+      "id": "a-number-is-frozen",
+      "alias": "Any declared number is frozen",
+      "triggers": [
+        {
+          "trigger": "frozen_value",
+          "intervals": 1001
+        }
+      ],
+      "actions": [
+        {
+          "action": "alert",
+          "severity": "warning"
+        }
+      ]
+    }
+  ]
+}
