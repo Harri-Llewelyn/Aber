@@ -3,7 +3,7 @@
 #   supabase/functions/Dockerfile   -> edge runtime (needs gateway-bundle-template)
 #   test-harness/Dockerfile         -> conformance test runner
 #   i3x/Dockerfile                  -> i3X server (compiles sparkplug_b.proto)
-#   swagger-ui/Dockerfile           -> the API documentation site (needs both docs/*.yaml)
+#   swagger-ui/Dockerfile           -> the API documentation site (needs both API specs in docs/)
 #   gateway-credential/Dockerfile   -> broker reconcile + credential service (needs scripts/)
 #   backup-service/Dockerfile       -> backup service (needs scripts/backup-service.mjs)
 #

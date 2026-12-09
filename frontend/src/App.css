@@ -8332,19 +8332,24 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .second-factor-code { letter-spacing: 0.2em; }
 
 /* A person's sessions in their People drawer: the Security tab's table, narrowed to the drawer.
-   Headers wrap rather than scroll, and the outer columns line up with the fields. Each selector is
-   as specific as the closer cells `.table-fit` gives a narrow card, and later, so it holds. */
+   Headers wrap rather than scroll, and the outer columns line up with the fields. The cells' sides
+   between are `.table-fit`'s, 8px: its rule for a card under 880px, as a drawer's always is, is more
+   specific than the first rule here. The outer columns' rules are as specific as that one, and later,
+   so they hold; the headers' rule is as specific as the first, and later, so their 11px holds. End
+   reaches into its cell's padding as a token's Revoke does, so a row is a line of 12px text high. */
 .person-sessions-table tr > :is(th, td) { padding: 8px 6px; font-size: 12px; }
-.person-sessions-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
+.person-sessions-table tr > th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
 .person-sessions-table tr > :is(th, td):first-child { padding-left: 0; }
 .person-sessions-table tr > :is(th, td):last-child { padding-right: 0; }
+.person-sessions-table td.row-actions .btn-sm { margin-block: -6px; }
 
 /* The people who allow an app, in its drawer on Access Control › Apps, and a machine identity's
-   tokens, in its drawer on Machine identities: the same narrowing. */
+   tokens, in its drawer on Machine identities: the same narrowing, each header's rule as specific
+   as its cells', and later, so its 11px holds. */
 .app-approvals-table tr > :is(th, td),
 .identity-tokens-table th,
 .identity-tokens-table td { padding: 8px 6px; font-size: 12px; }
-.app-approvals-table th,
+.app-approvals-table tr > th,
 .identity-tokens-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
 .app-approvals-table tr > :is(th, td):first-child { padding-left: 0; }
 .app-approvals-table tr > :is(th, td):last-child { padding-right: 0; }
@@ -8364,8 +8369,12 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .identity-tokens-detail { margin: 2px 0 6px; font-size: 12px; color: var(--text-muted); }
 /* Show expired, the section's one button, between what the list says and the list it adds to. */
 .identity-tokens-toggle { margin: 6px 0 8px; }
-/* As tall as Revoke, so a row with a badge or a dash in its place is no shorter. */
-.identity-tokens-table td { white-space: nowrap; height: 46px; }
+/* A token's row is a line of text high, whatever its state. Revoke reaches into the cell's padding,
+   as a list's row button does, and further: the cells' text is 12px, a line 19px high where a list's
+   is 22px. Revoked or Expired stands on a `.badge-line`, and ends where Revoke does. */
+.identity-tokens-table td { white-space: nowrap; }
+.identity-tokens-table td.row-actions .btn-sm { margin-block: -6px; }
+.identity-tokens-table td.row-actions > .badge-line { justify-content: end; }
 /* The last header's sort arrow stays inside its label, so it ends where Revoke does. */
 .identity-tokens-table th:last-child .sort-header { margin-right: 0; }
 

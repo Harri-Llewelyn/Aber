@@ -77,7 +77,7 @@ export default function check() {
     const found = findings?.[test] ?? [];
     if (!row) {
       wrong.push(`test-harness/README.md's results table has no row for ${test}`);
-    } else if (found.length && !/^\*\*Fails /.test(row)) {
+    } else if (found.length && !/^\*\*Fails\b/.test(row)) {
       wrong.push(`test-harness/README.md says ${test} ${row.split(/[,.:]/)[0]}, and the driver records ${found.length} failure(s)`);
     } else if (!found.length && !row.startsWith('Passes')) {
       wrong.push(`test-harness/README.md says ${test} ${row.split(/[,.:]/)[0]}, and the driver records no failure`);

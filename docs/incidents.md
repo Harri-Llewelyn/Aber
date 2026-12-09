@@ -1,3 +1,7 @@
+---
+status: historical
+---
+
 # Incidents
 
 Faults that were found, fixed, and are worth keeping the reasoning for — because in each case the

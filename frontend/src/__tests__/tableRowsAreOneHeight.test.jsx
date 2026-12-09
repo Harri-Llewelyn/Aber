@@ -4,6 +4,9 @@ import path from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HistoryTab } from '../components/tabs/HistoryTab'
+import { MachineIdentityDrawer } from '../components/tabs/MachineIdentityDrawer'
+import { SessionsTable } from '../components/common/SessionsTable'
+import { describePrincipal, tokenStatus } from '../utils/serviceIdentities'
 import { LED_BY_A_TIME, NAMED_BY, PAGES, primeListReads, readmeRows, tableOf } from '../test/listTables'
 import { outsideRows, outsideTableOf, primeOutsideReads } from './tablesOutsideTheLists'
 
@@ -215,6 +218,162 @@ describe('a badge in a row', () => {
     it.each(outsideRows(README).map(r => [r.key]))('%s stands on a line a line of text high', async (key) => {
       expectBadgesOnALine(await outsideTableOf(key), key)
     })
+  })
+})
+
+/** A rule's block in App.css, from its selector to its closing brace. */
+function cssRule(selector) {
+  const at = APP_CSS.indexOf(`\n${selector} {`)
+  expect(at, selector).toBeGreaterThanOrEqual(0)
+  return APP_CSS.slice(at, APP_CSS.indexOf('}', at))
+}
+const px = (block, property) => parseFloat(block.slice(block.indexOf(`${property}: `) + property.length + 2))
+
+/**
+ * A row's small button in a drawer's table of 12px text is held to a line of that text: its height, by
+ * the stylesheet's own numbers, less what `reach`, its rule's negative margin, takes into the padding.
+ */
+function expectButtonHeldToTheLine(reach) {
+  const line = 12 * Number(cssRule('html, body, #root').match(/line-height: ([\d.]+);/)[1])
+  const btn = cssRule('.btn')
+  const small = cssRule('.btn-sm')
+  const button = px(small, 'font-size') * Number(btn.match(/line-height: ([\d.]+);/)[1])
+    + 2 * Number(small.match(/padding: (\d+)px/)[1]) + 2 * Number(btn.match(/border: (\d+)px/)[1])
+  expect(button + 2 * px(cssRule(reach), 'margin-block'), reach).toBeLessThanOrEqual(line)
+}
+
+/**
+ * A machine identity's tokens, in its drawer: State is Revoke, a badge (Revoked, Expired) or a dash,
+ * and each row is a line of text high whichever it is. Revoke reaches into the cell's padding, so the
+ * button is held to the cells' line by the stylesheet's own numbers.
+ */
+describe('a machine identity\'s tokens', () => {
+  const NOW = Date.parse('2026-12-08T12:00:00Z')
+  const DAY = 86400000
+  const PID = 'b0000000-0000-4000-8000-000000000009'
+  const identity = { principal_id: PID, name: 'Line 4 OEE report', permissions: ['telemetry:read'], can_sign_in: false }
+  const mint = (jti, issuedDaysAgo, expiresInDays) => ({
+    jti, principal_id: PID, issued_at: new Date(NOW - issuedDaysAgo * DAY).toISOString(),
+    expires_at: new Date(NOW + expiresInDays * DAY).toISOString(), lastUsedAt: null,
+  })
+  const status = tokenStatus([mint('live', 10, 20), mint('revoked', 12, 18), mint(null, 14, 16), mint('expired', 40, -5)], NOW, new Set(['revoked']))
+
+  it('puts Revoke, a badge or a dash in State, each badge on a line a line of text high', () => {
+    window.history.replaceState(null, '', '/access-control/identities?expired=1')
+    render(<MachineIdentityDrawer identity={identity} meta={describePrincipal(PID, identity)} status={status} revocation={null} now={NOW} onClose={() => {}} />)
+    const table = document.querySelector('.identity-tokens-table table')
+    const states = bodyRows(table).map(tr => tr.lastElementChild)
+    expect(states.map(td => (td.querySelector('button') ? 'Revoke' : td.textContent.trim()))).toEqual(['Revoke', 'REVOKED', '—', 'EXPIRED'])
+    for (const td of states) expect(td).toHaveClass('row-actions')
+    expectBadgesOnALine(table, 'A machine identity\'s tokens')
+  })
+
+  it('keeps each cell to one line and holds Revoke to the line, so no state makes its row taller', () => {
+    expect(cssRule('.identity-tokens-table td')).toContain('font-size: 12px;')
+    expect(APP_CSS).toContain('\n.identity-tokens-table td { white-space: nowrap; }')
+    expect(cssRule('.identity-tokens-table td.row-actions > .badge-line')).toContain('justify-content: end;')
+    expectButtonHeldToTheLine('.identity-tokens-table td.row-actions .btn-sm')
+  })
+})
+
+/**
+ * A person's sessions, in their People drawer: each row ends with End, which reaches into the cell's
+ * padding as a token's Revoke does, so a row is a line of the 12px text high, with End or without.
+ */
+describe('a person\'s sessions, in their People drawer', () => {
+  const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  const sessions = [
+    { id: 's1', created_at: '2026-12-07T09:00:00Z', last_active_at: '2026-12-08T11:00:00Z', user_agent: CHROME, service_name: null, is_current: false },
+    { id: 's2', created_at: '2026-12-06T09:00:00Z', last_active_at: '2026-12-08T09:00:00Z', user_agent: null, service_name: 'grafana', is_current: false },
+  ]
+
+  it('ends each row with End, every other cell one line', () => {
+    render(<SessionsTable sessions={sessions} theirs onEnd={() => {}} className="person-sessions-table" />)
+    const table = document.querySelector('.person-sessions-table > table')
+    const rows = bodyRows(table)
+    expect(rows).toHaveLength(2)
+    for (const tr of rows) {
+      expect(tr.lastElementChild).toHaveClass('row-actions')
+      expect(tr.lastElementChild.querySelector('button')).toHaveClass('btn-sm')
+      expectCutName(tr.firstElementChild, 'Where')
+    }
+    expectOneLineCells(table, 'A person\'s sessions', 0)
+    expectBadgesOnALine(table, 'A person\'s sessions')
+  })
+
+  it('holds End to a line of the cells\' text, by a rule as specific as a list\'s and later', () => {
+    expect(cssRule('.person-sessions-table tr > :is(th, td)')).toContain('font-size: 12px;')
+    expectButtonHeldToTheLine('.person-sessions-table td.row-actions .btn-sm')
+    expect(APP_CSS.indexOf('\n.person-sessions-table td.row-actions .btn-sm {'))
+      .toBeGreaterThan(APP_CSS.indexOf('\n.table-fit td.row-actions .btn-sm {'))
+  })
+})
+
+/** A selector list's selectors, split at its commas but not at those inside `:is()` or `:not()`. */
+function splitSelectors(list) {
+  const out = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === '(') depth++
+    else if (list[i] === ')') depth--
+    else if (list[i] === ',' && depth === 0) { out.push(list.slice(start, i).trim()); start = i + 1 }
+  }
+  out.push(list.slice(start).trim())
+  return out
+}
+
+const bySpecificity = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
+
+/**
+ * A selector's specificity, [ids, classes, types], for the shapes App.css uses: `:is()`, `:not()` and
+ * `:has()` count their most specific argument, `:where()` nothing.
+ */
+function specificity(selector) {
+  const sum = [0, 0, 0]
+  const rest = selector.replace(/:(is|not|has|where)\(((?:[^()]|\([^()]*\))*)\)/g, (_, fn, args) => {
+    if (fn !== 'where') splitSelectors(args).map(specificity).sort(bySpecificity).at(-1).forEach((n, i) => { sum[i] += n })
+    return ' '
+  })
+  sum[0] += (rest.match(/#[\w-]+/g) || []).length
+  sum[1] += (rest.match(/\.[\w-]+|\[[^\]]*\]|(?<!:):[\w-]+/g) || []).length
+  sum[2] += (rest.replace(/[.#:][\w-]+|\[[^\]]*\]/g, ' ').match(/[a-z][\w-]*/gi) || []).length
+  return sum
+}
+
+/** App.css's rules in order, comments out, each `{ selectors, body, at }`; a rule inside an at-rule too. */
+const CSS_RULES = [...APP_CSS.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .map(m => ({ selectors: splitSelectors(m[1].trim()), body: m[2], at: m.index }))
+
+/**
+ * A drawer's table of 12px cells keeps its headers at 11px: the header's rule wins the cascade against
+ * every rule of the table that gives its header cells 12px, by being more specific, or as specific
+ * and later. A header rule a selector short (`.x th` against `.x tr > :is(th, td)`) loses, and its
+ * headers are 12px.
+ */
+describe('a drawer table\'s headers', () => {
+  it('reads specificity as the cascade does', () => {
+    expect(specificity('.table-fit tr:not(.table-group-row) > :is(th, td)')).toEqual([0, 2, 2])
+    expect(specificity('.person-sessions-table tr > :is(th, td)')).toEqual([0, 1, 2])
+    expect(specificity('.person-sessions-table th')).toEqual([0, 1, 1])
+    expect(specificity('.person-sessions-table td.row-actions .btn-sm')).toEqual([0, 3, 1])
+  })
+
+  it.each([['person-sessions-table'], ['app-approvals-table'], ['identity-tokens-table']])('.%s keeps its 11px headers against its 12px cells', (table) => {
+    const setting = (size) => CSS_RULES
+      .filter(r => r.body.includes(`font-size: ${size};`))
+      .flatMap(r => r.selectors
+        .filter(s => s.startsWith(`.${table} `) && /\bth\b/.test(s))
+        .map(s => ({ s, spec: specificity(s), at: r.at })))
+    const heads = setting('11px')
+    const cells = setting('12px')
+    expect(heads.length, `${table}: no 11px header rule`).toBeGreaterThan(0)
+    expect(cells.length, `${table}: no 12px cell rule`).toBeGreaterThan(0)
+    for (const head of heads) {
+      for (const cell of cells) {
+        expect(bySpecificity(head.spec, cell.spec) || head.at - cell.at, `${head.s} loses to ${cell.s}`).toBeGreaterThan(0)
+      }
+    }
   })
 })
 

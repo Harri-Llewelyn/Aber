@@ -145,6 +145,13 @@ python test-harness/sparkplug_tck.py run --broker 127.0.0.1:1884 --host-id AberT
 # Profile". test-harness/README.md -> "The MQTT Broker profile" starts that broker and says why.
 python test-harness/sparkplug_tck_broker.py run --tck 127.0.0.1:1884 --target sparkplug-tck-mosquitto:1885 \
   --shipped 127.0.0.1:1886 --anonymous 127.0.0.1:1887
+# The same TCK judging the gateway appliance's flows as a Sparkplug edge node: the Edge Node profile's
+# seven tests, against the appliance's image running flows.template.json as bootstrap.mjs fills it. CI
+# runs it in k8s-validation, in the step "Sparkplug Conformance — Eclipse TCK, Edge Node Profile".
+# test-harness/README.md -> "The Edge Node profile" renders the flows, starts that Node-RED and says
+# what the TCK found. Each run needs a broker started afresh.
+python test-harness/sparkplug_tck_edge.py run --broker 127.0.0.1:1884 --host-id AberTCK \
+  --editor http://127.0.0.1:1889
 # How the dashboard's server sends its files, through the ingress: the entry chunk and the help
 # corpus gzipped and kept a year, a missing chunk 404, the index page no-cache. CI runs it too.
 node test-harness/frontend-delivery.mjs --base=http://127.0.0.1 --host=app.localhost
@@ -431,7 +438,7 @@ CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs ten jobs:
 | **frontend-build** | Vitest, the mirrored-logic drift guards, production bundle |
 | **helm-chart** | `helm lint`, render, API-schema validation, chart guard rails |
 | **edge-function-auth-test** | Auth ladders and RLS against a real Postgres |
-| **k8s-validation** | k3d cluster through `dev-cluster up --e2e --network-policy`: `helm test`, `validate.py` in-cluster, the stack lane through port-forwards, the i3X conformance suite, IDTA's AAS test engine against `aas-api`, Eclipse's Sparkplug TCK against an ingestion instance (the Host Application profile) and against the broker the chart pins (the MQTT Broker profile), ingress assertions, the dashboard walked in Chrome under its Content-Security-Policy, all with NetworkPolicies on |
+| **k8s-validation** | k3d cluster through `dev-cluster up --e2e --network-policy`: `helm test`, `validate.py` in-cluster, the stack lane through port-forwards, the i3X conformance suite, IDTA's AAS test engine against `aas-api`, Eclipse's Sparkplug TCK against an ingestion instance (the Host Application profile), against the broker the chart pins (the MQTT Broker profile) and against the gateway appliance's flows on the appliance's image (the Edge Node profile), ingress assertions, the dashboard walked in Chrome under its Content-Security-Policy, all with NetworkPolicies on |
 | **site-install-rehearsal** | `site-rehearsal install` on k3d: the checkout installed as a new site, with values from `setup.mjs`, never `values-dev.yaml`, then the i3X conformance suite through Traefik over HTTPS (*The install and upgrade rehearsals*, below) |
 | **upgrade-rehearsal** | `site-rehearsal upgrade` on k3d, twice (`es256`, `hs256`): the last release installed as published, its values completed by the checkout's `setup.mjs`, then `helm upgrade` to the checkout |
 | **secret-scan** | gitleaks over the history of the commit under test and the working tree, on every push (*The secret scans*, below) |

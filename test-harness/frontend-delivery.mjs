@@ -4,7 +4,8 @@
  * corpus gzipped to a client that accepts gzip and whole to one that does not, the same bytes either
  * way, kept a year and varying on Accept-Encoding; a missing asset 404 and not kept; the index page
  * and a route's fallback to it no-cache; /config.js no-store, in one Cache-Control, and never
- * gzipped, since the chart mounts its own over the image's.
+ * gzipped, since the chart mounts its own over the image's. And that the index page preloads the
+ * App's chunk and each chunk it imports (frontend/appPreload.js), so they load with the page.
  *
  *   node test-harness/frontend-delivery.mjs [--base=http://127.0.0.1:3000] [--host=app.localhost]
  *
@@ -75,13 +76,23 @@ const entry = /<script type="module"[^>]*\ssrc="(\/assets\/[^"]+\.js)"/.exec(htm
 check('the index page names its entry chunk', !!entry, 'no <script type="module" src="/assets/…">')
 if (entry) {
   // The corpus's name is in whichever of the first page's chunks src/help/index.js is built into.
-  let code = await hashed(entry, 'application/javascript')
-  for (const [, chunk] of html.matchAll(/<link rel="modulepreload"[^>]*\shref="(\/assets\/[^"]+\.js)"/g)) {
-    code += (await get(chunk)).body.toString('utf8')
-  }
+  const entryCode = await hashed(entry, 'application/javascript')
+  const preloaded = [...html.matchAll(/<link rel="modulepreload"[^>]*\shref="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1])
+  let code = entryCode
+  for (const chunk of preloaded) code += (await get(chunk)).body.toString('utf8')
   const corpus = /assets\/help-[\w-]+\.json/.exec(code)?.[0]
   check("the first page's chunks name the help corpus", !!corpus, 'no assets/help-*.json')
   if (corpus) await hashed(`/${corpus}`, 'application/json')
+
+  // main.jsx imports the App through import(): unhinted, its chunks would start once the entry ran.
+  const app = /\.\/(App-[\w-]+\.js)/.exec(entryCode)?.[1]
+  check("the entry chunk imports the App's chunk", !!app, 'no ./App-*.js in the entry chunk')
+  if (app) {
+    const appCode = (await get(`/assets/${app}`)).body.toString('utf8')
+    const imports = [...appCode.matchAll(/\b(?:from|import)\s*"\.\/([\w.-]+\.js)"/g)].map((m) => m[1])
+    const missing = [app, ...imports].map((file) => `/assets/${file}`).filter((path) => path !== entry && !preloaded.includes(path))
+    check("the index page preloads the App's chunk and each chunk it imports", !missing.length, `no modulepreload for ${missing.join(', ')}`)
+  }
 
   const gone = await get(entry.replace('/assets/', '/assets/gone-'), { gzip: true })
   check('a missing asset answers 404, not the index page', gone.status === 404, gone.status)
