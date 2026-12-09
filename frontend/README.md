@@ -2221,6 +2221,20 @@ refreshes both by hand and on a timer uses it, not a button and a select apart: 
 History. `everyDisabledReason`, a sentence, turns the interval half off and is its tooltip, while
 the Refresh half still reads; History passes one while its window has ended.
 
+**Actions on one thing are one control**, `SplitButton` (`common/SplitButton.jsx`), as Refresh and
+its interval are. Its filled half does the main action, and its chevron opens a menu of the rest:
+the arrow keys, Home and End move through it, and Escape returns to the chevron. An action that
+cannot run yet stays in the menu, with its reason as its tooltip. Settings › Notifications' toolbar
+is the example: Change Webhook with Send a Test, Change Email with Email a Test, and Subscriptions
+(n) with Add Subscription. Amber turns both halves. Its shape is RefreshButton's, `.split-button` in
+App.css.
+
+**A page shows one table.** A second list opens in a dialog from a toolbar button that counts it,
+as Delivery Log (n) and Subscriptions (n) do on Settings › Notifications. A list split into groups
+is one table, and a table in a drawer or a dialog does not count. `oneTablePerPage.test.js` follows
+every component a page renders, so a panel that draws a table beside the one its page hands it counts
+both. It lists the pages that draw one table per sub-tab, with their tables.
+
 **Every list filter takes several values, through one shared part**, `common/FilterChecklist.jsx`,
 as Home Assistant's entity filters do. A filter that picks from a list is never a `<select>`. Under
 Filters ([Words and rules](#words-and-rules)) it is a `FilterList`, and a yes-or-no choice is a
