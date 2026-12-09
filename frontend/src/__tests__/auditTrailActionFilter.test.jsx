@@ -55,7 +55,7 @@ const trailUrls = () => api.get.mock.calls.map(c => c[0]).filter(u => u.includes
 describe('the action filter offers every action the database can record', () => {
   /* Several of these are not written by the generic audit trigger. Spelled out rather than derived,
      so adding one is a deliberate edit; the test below proves the list cannot drift from the enum. */
-  it('lists every action, including the fifty the generic trigger does not write, in groups', async () => {
+  it('lists every action, including those the generic trigger does not write, in groups', async () => {
     await show()
     const values = labels().map(l => LABEL_TO_ACTION[l])
 
@@ -68,6 +68,7 @@ describe('the action filter offers every action the database can record', () => 
       'SUPPRESSION_WINDOW_CHANGED', 'SUPPRESSION_WINDOW_ENDED', 'SUPPRESSION_WINDOW_CANCELLED',
       'AUTOMATION_CREATED', 'AUTOMATION_CHANGED', 'AUTOMATION_ENABLED', 'AUTOMATION_DISABLED',
       'AUTOMATION_DELETED',
+      'EVENT_SUBSCRIPTION_ADDED', 'EVENT_SUBSCRIPTION_CHANGED', 'EVENT_SUBSCRIPTION_REMOVED',
       'SITE_VOCABULARY_IMPORTED', 'SITE_VOCABULARY_REMOVED', 'SITE_VOCABULARY_SHARING_CHANGED',
       'SITE_TEMPLATE_ADDED', 'SITE_TEMPLATE_REMOVED',
       'CAPTURE_STARTED', 'CAPTURE_STOPPED', 'CAPTURE_RECORDED', 'CAPTURE_UPLOADED',

@@ -280,6 +280,8 @@ Aber and people who connect another system to it.
 | Suppression window | `alert_suppression_windows.id`: uuid | None | The column's default | No | No |
 | Link | `links.id`: uuid | None. `entity_type` and `entity_id` name what it is on | The column's default | No | No |
 | Notification | `notification_deliveries.id`: uuid | The uuid, as the webhook message's id | The column's default | Webhook receivers | No |
+| Platform event | `event_outbox.id`, a number, increasing as events are written | `event_id`: uuid, the CloudEvents id and `webhook-id`, the same for every subscription and retry. `causation_id`, the audit row's, as the extension `causationid` | The columns' defaults, in `write_event_outbox()` | Subscribed receivers | No |
+| Event subscription | `event_subscriptions.id`: uuid. Its `name` is unique | None. Its address is in the vault under `event_subscription_url_<id>` | The column's default | No | No |
 | Setting | `system_settings.key`, such as `site.name`. Its uuid is its Audit Trail `entity_id` | The key | The seed | No | No |
 | Service in the Directory | `directory_services.id`: uuid, pinned in `0002` | The uuid, as its Directory Service_UUID, which is local | The seed | Factory+ clients | No |
 | Exported bundle | `asset_exports.id`: uuid | Its object: `assets/<sparkplug_id>/<time>.aasx` | `exportObjectKey()` in `_shared/aas/bundle.ts` | The archive bucket | No |

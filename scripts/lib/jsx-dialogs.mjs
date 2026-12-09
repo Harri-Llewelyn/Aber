@@ -99,13 +99,15 @@ function children(src, from, kind) {
  * The dialogs in a source, in the order they open. Each is { kind, line, start, end, tag, body }: the
  * opening tag and what is between it and the closing one ('' when it closes itself), with where the
  * whole element starts and ends. One that cannot be read is { kind, line, problem } instead. A dialog
- * named in a comment line is not one.
+ * named in a comment line is not one. `kinds` reads other components' elements the same way, as the
+ * dashboard's one-table test reads its drawers.
  *
  * @param {string} src with LF line endings
+ * @param {string[]} [kinds]
  */
-export function dialogsIn(src) {
+export function dialogsIn(src, kinds = ['Modal', 'ConfirmModal']) {
   const found = [];
-  for (const m of src.matchAll(/<(Modal|ConfirmModal)\b/g)) {
+  for (const m of src.matchAll(new RegExp(`<(${kinds.join('|')})\\b`, 'g'))) {
     const [, kind] = m;
     const lead = src.slice(src.lastIndexOf('\n', m.index) + 1, m.index).trim();
     if (lead.startsWith('*') || lead.startsWith('//')) continue;

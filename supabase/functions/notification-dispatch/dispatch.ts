@@ -17,7 +17,8 @@ export const HOLD_SECONDS = 60;
 /** How long a receiver has to answer. */
 export const TIMEOUT_MS = 10_000;
 
-export type Event = "firing" | "resolved" | "reminder" | "test";
+/** An alert's, a test, or one of the platform's events, which events.ts sends (0373). */
+export type Event = "firing" | "resolved" | "reminder" | "test" | "event";
 export type Decision = "send" | "hold" | "drop";
 export type Outcome = "sent" | "dropped" | "held" | "failed" | "dead";
 
