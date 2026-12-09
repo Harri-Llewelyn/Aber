@@ -4578,8 +4578,9 @@ gateway's `rbac` filter admits a token whose `client_id` is one of `stack_app_id
 `PUT /user`, `/factors…`, `/user/oauth/grants`, `/reauthenticate`, the consent calls under
 `/oauth/authorizations/` and `/admin/…`.
 
-- **Matching is on the path as sent.** The API listener does not normalise, so a trailing slash, a
-  doubled slash or another case is a 403 and never a pass.
+- **Matching is on the path with its dot segments resolved** (`normalize_path`), and nothing more:
+  the API listener merges no slashes and folds no case, so a trailing slash, a doubled slash or
+  another case is a 403 and never a pass.
 - **The logout is the local scope alone,** because GoTrue's default (`global`) deletes every session
   of the person, the dashboard's among them. Matching it takes the `:path` header, query included, so
   `?scope=local` must be the whole query.

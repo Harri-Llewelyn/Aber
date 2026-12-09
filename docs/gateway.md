@@ -135,10 +135,11 @@ Two filters decide it, after the key check and before the router:
 
 An outside app's token cannot change the person's password or email, touch their second factors,
 list or revoke their approvals, or approve another app's sign-in: each is a route under `/auth/v1/`
-that its policy does not name. A path is matched as sent, and the API listener does not normalise
-it, so a spelling the policy does not name (a trailing slash, a doubled slash, another case) is a
-403 and never a pass. The logout is the local scope alone because GoTrue's default scope ends every
-session the person holds, the dashboard's among them.
+that its policy does not name. A path is matched once the API listener has resolved its dot
+segments (`normalize_path`), which merges no slashes and folds no case, so a spelling the policy
+does not name (a trailing slash, a doubled slash, another case) is a 403 and never a pass. The
+logout is the local scope alone because GoTrue's default scope ends every session the person holds,
+the dashboard's among them.
 
 Because it runs after the key check, a request that check refuses keeps its 401. The Studio and
 forge doors have no function here: they call theirs from their own listeners, straight to the edge
