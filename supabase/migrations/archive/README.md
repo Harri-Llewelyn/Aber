@@ -1,3 +1,7 @@
+---
+status: historical
+---
+
 # Archived migrations
 
 The 197 files here are the incremental migrations that built this schema, kept after being

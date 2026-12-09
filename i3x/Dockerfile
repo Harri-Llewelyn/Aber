@@ -32,7 +32,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && python -m pip uninstall -y pip
 
 COPY sparkplug_b.proto .
-COPY i3x/i3x_service.py i3x/address_space.py i3x/subscriptions.py ./
+COPY i3x/i3x_service.py i3x/address_space.py i3x/subscriptions.py i3x/assistant_tools.py i3x/mcp_endpoint.py ./
 
 RUN protoc --python_out=. sparkplug_b.proto
 

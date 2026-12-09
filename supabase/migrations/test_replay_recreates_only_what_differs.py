@@ -187,9 +187,13 @@ class AStalePolicyIsPutBack(ReplayTestCase):
         command = re.sub(r" FOR (SELECT|INSERT|UPDATE|DELETE)", "", statement, count=1)
         if command == statement:
             command = statement.replace(f" ON {table}", f" ON {table} FOR UPDATE", 1)
+        # AS RESTRICTIVE added, or taken off a policy that has it.
+        restrictive = statement.replace(" AS RESTRICTIVE", "", 1)
+        if restrictive == statement:
+            restrictive = statement.replace(f" ON {table}", f" ON {table} AS RESTRICTIVE", 1)
         out = {
             "roles": re.sub(r" TO \S+?(?= USING| WITH CHECK|;)", " TO anon", statement, count=1),
-            "restrictive": statement.replace(f" ON {table}", f" ON {table} AS RESTRICTIVE", 1),
+            "restrictive": restrictive,
             "command": command,
         }
         if " USING (" in statement:

@@ -211,7 +211,7 @@ describe('Try Against History', () => {
     api.backtestAutomation.mockResolvedValue({
       status: 'cannot_try',
       reasons: [
-        { path: '$[0].triggers', message: 'This tries 20 devices and metrics over 43,201 minutes, 864,020 pair-minutes, and a backtest reads at most 500,000. Name at most 11 of them over this window, or try a window of at most 17 days.' },
+        { path: '$[0].triggers', message: 'This tries 20 devices and metrics over 43,201 minutes, 868,820 pair-minutes, counting each pair 240 minutes longer, and a backtest reads at most 500,000. Name at most 11 of them over this window, or try a window of at most 17 days.' },
         { path: '$[0].triggers[0].trigger', message: 'A `threshold` trigger cannot be tried against history yet.' },
       ],
     })

@@ -115,6 +115,7 @@ not add a line to a shared list.
 | A function a migration redefines | The header comment of that migration | `-- Redefines public.<fn>: <why>`, one line for each function. Never inside the function's body. |
 | A migration's section of the README | `unreleased/migrations/<NNNN>.md` | The whole section, `### <title> (NNNN)`. [`unreleased/migrations/README.md`](unreleased/migrations/README.md) says how. |
 | An upgrade note | `unreleased/upgrading/<name>.md` | The whole section, `### From X.Y.Z, <what changes>`. [`unreleased/upgrading/README.md`](unreleased/upgrading/README.md) says how. |
+| A document in `docs/` or `help/` | Its entry in [`docs/index.yaml`](docs/index.yaml), in path order | `path`, `covers` in one line, and `status`: `current`, or `historical` for a record of what was, which also opens with `status: historical` front matter. Path order puts two new entries on different lines. Check 800 refuses a document with no entry. |
 
 The runners run the checks in number order, and refuse two files with one number. Use the numbers
 your issue allots. A drift check that reads `supabase/README.md` or `help/site/upgrading.md` reads it

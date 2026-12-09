@@ -215,9 +215,10 @@ class SurvivedTheConversionTestCase(unittest.TestCase):
             "SELECT tgname FROM pg_trigger "
             "WHERE tgrelid = %s::regclass AND NOT tgisinternal ORDER BY tgname", (PARENT,)
         )
-        self.assertEqual(
-            ["trg_audit_trail_append_only", "trg_audit_trail_stamp_domain"],
-            [r[0] for r in self.cur.fetchall()],
+        # A later file adds its own, such as 0373's outbox writer, so these two are looked for alone.
+        self.assertLessEqual(
+            {"trg_audit_trail_append_only", "trg_audit_trail_stamp_domain"},
+            {r[0] for r in self.cur.fetchall()},
         )
 
     def test_row_level_security_is_still_enabled(self):

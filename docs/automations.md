@@ -64,9 +64,13 @@ A file is a list of automations. Each is a set of these keys.
 | `alias` | Yes | The name the list shows: 1 to 120 characters, with no space at either end. |
 | `description` | No | What it is for, up to 1,000 characters. The file keeps no comments, so words go here. |
 | `enabled` | No | `true` or `false`. True when left out. An enabled automation needs a trigger. |
-| `triggers` | Yes | What starts it: a list of at most 100 triggers. Any one fires it. |
+| `use_blueprint` | One of the two | The [blueprint](#blueprints) it is made from, and the inputs it gives: in place of `triggers`, `conditions` and `actions`, which are the blueprint's. |
+| `triggers` | One of the two | What starts it: a list of at most 100 triggers. Any one fires it. |
 | `conditions` | No | Checks made when a trigger fires. This release has no condition types, so leave it out or empty. |
-| `actions` | Yes | What it does: a list of exactly one `alert` action. |
+| `actions` | One of the two | What it does: a list of exactly one `alert` action. |
+
+An automation is written whole, with `triggers` and `actions`, or made from a blueprint, with
+`use_blueprint` and none of the three lists. A file may hold both kinds.
 
 ### The `threshold` trigger
 
@@ -379,14 +383,16 @@ event. **Try Against History**, beside **Save** in an automation's Edit YAML dia
 - **The hold is the evaluator's**, `automation_hold()`, so `for`, the firing and the end are judged as a
   run judges them, a minute apart.
 - **The window reaches as far back as the one-minute rollups do**, 180 days by default.
-- **It is bounded.** The devices and metrics it watches, times the minutes of the window, may be at most
-  500,000: a week on 49 devices, a day on 346, or eight hours on 1,000. A derived metric counts each of
-  its inputs twice, over the window and, for a rate or a time in state, the hour before it: an input's
-  minute costs two to three times a measured one to read and compute, and gives a row only where the
-  value changes. So a rate fits a week on 24 devices or three hours on 1,000, and a sum of two inputs a
-  week on 12 or two hours on 1,000. Above it, the refusal says how many devices fit the window and how
-  long a window fits the devices. The bound keeps a backtest of readings every minute within a few
-  seconds, under the 8 s a signed-in call may take.
+- **It is bounded.** The devices and metrics it watches, each counted over the minutes of the window and
+  240 more, may be at most 500,000 pair-minutes: a week on 48 devices, a day on 297, or 4 hours 20
+  minutes on 1,000. The 240 are what a pair costs whatever the window, most of it in checking the draft
+  as the save does. A derived metric counts each of its inputs twice, over the window and, for a rate or
+  a time in state, the hour before it: an input's minute costs two to three times a measured one to read
+  and compute, and gives a row only where the value changes. So a rate fits a week on 24 devices or an
+  hour on 694, and a sum of two inputs a week on 12 or an hour on 416. Neither fits 1,000 devices.
+  Above it, the refusal says how many devices fit the window and how long a window fits the devices.
+  The bound keeps a backtest of readings every minute within a few seconds, under the 8 s a signed-in
+  call may take.
 
 A refusal is `{status: "refused", reasons}`, each reason `{path, message}` as the save's are, and the
 editor marks its lines. What only a backtest cannot try is `{status: "cannot_try", reasons}`, in the
@@ -455,10 +461,197 @@ An automation is bound to the devices it names.
 An alert an automation raises has the fingerprint `condition:<trigger id>:<device id>:<metric>`,
 composed by `automation_alert_fingerprint()` and nowhere else.
 
+## Blueprints
+
+A blueprint is one automation with named inputs where the machines differ. The same rule on twenty
+lathes is one blueprint and twenty short automations, each giving it its lathes; a change to the rule
+is one change. The shape is Home Assistant's blueprints'. A blueprint is a file of its own, uploaded
+on the Automations page's **Blueprints** tab. None ship with Aber, as a fresh install is a blank slate:
+the files below are examples to upload.
+
+### A blueprint file
+
+```yaml
+blueprint:
+  id: bearing-hot
+  name: Bearing too hot
+  description: A bearing above its limit for a while. Check the coolant feed first.
+  input:
+    machines:
+      name: Machines
+      selector:
+        device:
+          multiple: true
+    temperature:
+      name: Bearing temperature
+      selector:
+        metric:
+          type: number
+          unit: °C
+    limit:
+      name: Limit
+      description: In the metric's unit.
+      default: 80
+      selector:
+        number:
+          min: 0
+    hold:
+      name: For
+      default: 5m
+      selector:
+        duration: {}
+triggers:
+  - trigger: threshold
+    device: !input machines
+    metric: !input temperature
+    above: !input limit
+    for: !input hold
+actions:
+  - action: alert
+    severity: warning
+```
+
+The file is a map of four keys: `blueprint`, the header, then `triggers`, `conditions` and
+`actions`, written as an automation's are. The header holds these.
+
+| Header key | Required | What it is |
+| :--- | :--- | :--- |
+| `id` | Yes | The blueprint's fixed name, as an automation's `id` is. A file with the same `id` changes that blueprint. |
+| `name` | Yes | The name the list shows: 1 to 120 characters. |
+| `description` | No | What it is for, up to 1,000 characters. |
+| `input` | No | Each input under its own name: 1 to 64 lowercase letters, digits or underscores, starting with a letter. At most 50. |
+
+An input is a set of these keys.
+
+| Input key | Required | What it is |
+| :--- | :--- | :--- |
+| `selector` | Yes | What the input takes: one of the selectors below, with its options. |
+| `name` | No | What a person calls it: 1 to 120 characters. |
+| `description` | No | What it is for, up to 1,000 characters. |
+| `default` | No | The value an automation that leaves the input out takes. A device input has none: a blueprint never names a device. |
+
+- **`!input <name>` is where an input goes.** It fills one whole value, such as `above: !input limit`,
+  never part of one and never a whole list. It is a substitution, not a template language: no
+  expressions, no conditions. In JSON, which the browser sends and the API takes, it is
+  `{"!input": "limit"}`, and the editor writes it back as `!input limit`.
+- **The checks when it is saved:** every `!input` names a declared input, every declared input is
+  used, each input's selector fits the field it is in, and the blueprint names no device. Then the
+  rest of the file is checked as an automation's is, with each input taken out; what depends on an
+  input's value is checked where the blueprint is used.
+
+### Selectors
+
+A selector says what an input takes. This release has five, and refuses any other.
+
+| Selector | Options | Takes | Fits |
+| :--- | :--- | :--- | :--- |
+| `device` | `multiple`: true for a list of devices, false (the default) for one | A device id, or a list of them, as the Devices page shows them | `device` |
+| `metric` | `type`: `number`, `boolean` or `text`; `unit`, as the metric catalogue writes it | A catalogue metric's name, of that type and unit | `metric` |
+| `number` | `min` and `max` | A number | `above`, `below`, `intervals` |
+| `duration` | None: `duration: {}` | A length of time, such as `30s`, `5m` or `1h` | `for` |
+| `severity` | None: `severity: {}` | `critical`, `warning` or `info` | An alert's `severity` |
+
+**A selector fits a field by the field's own definition** in the JSON Schema: a field marked
+`"x-completes": "metric"`, or holding a metric's name, takes a `metric` selector; a number a
+`number`; the `for` pattern a `duration`; the severities a `severity`. The database holds the same
+in `automation_types.selectors`, which each type's migration describes
+(`describe_automation_type_selectors()`) and mirror check 239 holds to the schema. Whether a device
+reports the metric it is given is the field's type's to say, as it is for an automation written whole.
+
+There is no `area`, `cell`, `role` or `person` selector yet. They come with the place condition and
+the `notify` action of [#1170](https://github.com/Harri-Llewelyn/Aber/issues/1170).
+
+### Using a blueprint
+
+```yaml
+- id: lathes-bearing-hot
+  alias: Lathes bearing hot
+  use_blueprint:
+    blueprint: bearing-hot
+    input:
+      machines:
+        - 3f1c9a6e-2b4d-4e8a-9c71-5d0e8f2a4b13
+        - 8f1c9a6e-2b4d-4e8a-9c71-5d0e8f2a4b14
+      temperature: Spindle/BEARING_TEMPERATURE
+      limit: 85
+```
+
+`use_blueprint` names the blueprint by its `id` and gives each input's value under `input`. An input
+left out takes its default, and one with no default is refused. **Use Blueprint**, in a blueprint's
+drawer, opens the editor on a new automation made from it, with its inputs to fill in.
+
+- **It is expanded in the database, before the parse.** `apply_automations()` asks
+  `expand_automation_blueprints()` for the blueprint's triggers, conditions and actions with each input
+  in its place, and checks and applies them as it does an automation written whole. Its rows are those,
+  with the blueprint and the inputs kept beside them, so the evaluator knows nothing of blueprints.
+- **A refusal is placed on the input it comes from.** A metric the catalogue does not have is
+  reported at `temperature`; one in the blueprint's own text is reported at `use_blueprint.blueprint`,
+  "In blueprint bearing-hot: ...".
+- **Editing one is editing its inputs.** Its document, and Edit YAML, write its `use_blueprint`, and
+  its rows only under `expanded` in `automations_document()`. A file that gives it rows of its own
+  makes it one written whole.
+- **Detach From Blueprint**, in its drawer, keeps its rows as they are and drops the link
+  (`detach_automation_blueprint()`). Home Assistant calls this *Take control*. A change of the
+  blueprint no longer reaches it.
+- **Try Against History tries it as it expands**: the dialog asks `expand_automation_blueprints()` for
+  the expanded automation and tries that, saved or not.
+
+### Changing and deleting a blueprint
+
+`apply_automation_blueprint(p_doc, p_dry_run)` checks a blueprint file and saves it, previewed first as
+a file of automations is.
+
+- **A change expands every automation made from it again, in one transaction**, under one causation
+  id, so the Audit Trail reads the change and the automations it changed as one act. The preview says
+  "This changes 20 automations" and lists them.
+- **A change that would leave one of them refused is refused**, each reason naming the automation and
+  placed on the line of the blueprint that causes it: an input it does not give and the blueprint now
+  needs, a value the new selector refuses. Nothing is written.
+- **A blueprint is deleted only when no automation is made from it**
+  (`delete_automation_blueprint()`). Until then the refusal names them: detach them, or delete them,
+  first.
+- **Export**, in its drawer, downloads its file as `<id>.yaml`. A blueprint names no device, so a file
+  from one site uploads on another.
+
+Each act writes one Audit Trail row in the asset lane: `AUTOMATION_BLUEPRINT_CREATED`,
+`AUTOMATION_BLUEPRINT_CHANGED` and `AUTOMATION_BLUEPRINT_DELETED`. The writers are an automation's.
+
+### Another example: a machine that stops reporting
+
+```yaml
+blueprint:
+  id: stopped-reporting
+  name: Machine stopped reporting
+  description: No reading for a while from a machine that should be sending one.
+  input:
+    machines:
+      selector:
+        device:
+          multiple: true
+    intervals:
+      name: Intervals missed
+      default: 3
+      selector:
+        number:
+          min: 2
+          max: 100
+    severity:
+      default: warning
+      selector:
+        severity: {}
+triggers:
+  - trigger: stopped_reporting
+    device: !input machines
+    intervals: !input intervals
+actions:
+  - action: alert
+    severity: !input severity
+```
+
 ## Who may write
 
-An Administrator or a Shopfloor Manager applies, turns on and off, and deletes automations. Every
-signed-in role reads them. With the second-factor switch on, a writer needs a session that gave its
+An Administrator or a Shopfloor Manager applies, turns on and off, and deletes automations, and saves,
+deletes and detaches from blueprints. Every signed-in role reads them. With the second-factor switch on, a writer needs a session that gave its
 code. Each act writes one Audit Trail row per automation, in the asset lane, naming who did it:
 `AUTOMATION_CREATED`, `AUTOMATION_CHANGED`, `AUTOMATION_ENABLED`, `AUTOMATION_DISABLED` and
 `AUTOMATION_DELETED`.
@@ -554,6 +747,16 @@ SELECT public.register_automation_past_read('threshold', 'threshold_trigger_past
 ```
 
 `p_keys` starts with the type key and is the definition's properties, which mirror check 71 holds.
+Then say which selector each of its fields takes, so a blueprint can put an input there, as `0376`
+describes threshold's:
+
+```sql
+SELECT public.describe_automation_type_selectors('threshold',
+  '{"metric": "metric", "above": "number", "below": "number"}'::jsonb);
+```
+
+Each field and its selector follows from the field's definition (mirror check 239). A type that
+describes none takes an input only at `device`, and at a trigger's `for`, which are the core's.
 Write the name, the list, `p_keys` and `p_parse` first, in that order: the check reads them so.
 `p_most` bounds how many one automation may hold. `p_writers` names the roles that alone may write an
 automation that holds the type. A trigger that fires once for each event, from a queue, is

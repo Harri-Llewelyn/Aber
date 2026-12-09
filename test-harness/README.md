@@ -19,6 +19,8 @@ Fixtures and suites that need the assembled stack rather than a module.
 | [`test_sparkplug_tck_devices.py`](test_sparkplug_tck_devices.py) | That driver's answer after the edge node's death: every device of the gateway reads OFFLINE, its change recorded during the test |
 | [`sparkplug_tck_broker.py`](sparkplug_tck_broker.py) | The same TCK against the broker Aber ships: the MQTT Broker profile's CompliantBrokerTest ([*The MQTT Broker profile*](#the-mqtt-broker-profile)) |
 | [`test_sparkplug_tck_broker.py`](test_sparkplug_tck_broker.py) | That profile with no broker: the conf and document it judges, the listener check, its verdict on a summary |
+| [`sparkplug_tck_edge.py`](sparkplug_tck_edge.py) | The same TCK against the gateway appliance's flows: the Edge Node profile's seven tests ([*The Edge Node profile*](#the-edge-node-profile)) |
+| [`test_sparkplug_tck_edge.py`](test_sparkplug_tck_edge.py) | That profile with no broker: the user directory it renders, its calls to the editor, a test's start and births, its own client id, its verdict on a summary |
 | [`test_log_pipeline.py`](test_log_pipeline.py) | A drop is countable in Prometheus *and* readable in Loki, for the same device |
 | [`aas_fixture.py`](aas_fixture.py) | The device both AAS suites provision and assert against |
 | [`test_aas_fixture.py`](test_aas_fixture.py) | That device against a PostgREST that answers from a list: one that cannot be finished is removed, and a teardown removes its own rows alone |
@@ -732,6 +734,122 @@ python test-harness/sparkplug_tck_broker.py run --tck 127.0.0.1:1884 --target sp
 Remove them with `docker rm -f sparkplug-tck sparkplug-tck-mosquitto` and
 `docker network rm sparkplug-tck-broker-profile`. Measured on 2026-12-02 with TCK 3.0.0 on
 eclipse-mosquitto 2.1.2-alpine: all four pass, and a run takes about 10 seconds.
+
+### The Edge Node profile
+
+**In short:** the same TCK judges the gateway appliance's flows as a Sparkplug edge node. CI runs it
+in the step *Sparkplug Conformance — Eclipse TCK, Edge Node Profile*, after the broker profile.
+
+[`sparkplug_tck_edge.py`](sparkplug_tck_edge.py) runs the profile's seven tests against the flows in
+[`forge/gateway-platform/appliance/`](../forge/gateway-platform/appliance). Here the TCK plays the
+primary host, and the driver plays its operator. It reuses `sparkplug_tck.py`'s broker session, its
+verdict and its `EXPECTED` rule.
+
+**It runs the flows as an appliance runs them.** `render` writes a Node-RED user directory from the
+appliance's `flows.template.json`, with each placeholder filled as `bootstrap.mjs` fills it. It also
+writes the `gateway.env` that `docker-compose.yml` sources, with the TCK's host id as the primary
+host. CI builds the appliance's image from its Dockerfile and runs it with the compose file's
+command. Two things differ from an enrolled appliance, and the TCK judges neither:
+
+- the broker node connects without TLS, because the TCK's broker has none;
+- the editor has no login, and may stop and start the flows (`runtimeState`), because the driver
+  does both.
+
+**Why the step is in k8s-validation.** No other job runs these flows. The stack's Node-RED runs the
+tutorial flow, which publishes JSON. The playbook job converges an appliance with
+`--skip-tags docker`, so no container starts there. The step needs no stack: it builds the image
+and starts its own broker.
+
+**How the driver plays the operator:**
+
+- Where a test watches the edge node connect, the driver stops the flows and starts them again after
+  `NEW_TEST`. That is what a deploy does on an appliance. Stopping them is also how a test sees the
+  node leave: the broker node sends the NDEATH as it closes.
+- Where a test waits for a device's birth or data, the driver presses the flow's own inject for the
+  example machine's reading (**▶ SEND A DEVICE READING**). For an NDATA it presses the heartbeat's.
+- PrimaryHostTest starts with the node connected and waiting for its host. The TCK then moves its
+  STATE through a wrong id, offline and an old timestamp.
+- SendComplexDataTest ends itself only once every assertion has a result, and these flows send no
+  dataset or template. So the driver ends it once the data has been sent.
+
+**No optional group runs.** **store and forward** sends each metric as a name, a datatype, a
+timestamp and one value: no aliases, properties, templates or datasets. The TCK's user guide asks
+for an optional group in full only when the node uses it. Two of the TCK's results read as passes on
+a node that sends none of them: `tck-id-payloads-template-definition-nbirth-only` passes on any
+NBIRTH, and the statements about property sets pass with no properties.
+
+**MultipleBrokerTest runs last, and each run needs a broker started afresh.** The test schedules its
+steps seconds apart, and they still run after it has ended. For about seven seconds the TCK's host
+goes offline and online again, and it is left online. A test started then takes that host as its
+own, and skips what it would have watched. So the driver runs the tests in one order, whatever
+`--tests` names, with MultipleBrokerTest last. It refuses to start a test while the host's last STATE
+says online.
+
+**The driver picks its own MQTT client id**, for the reason [above](#running-it-by-hand). Here it is
+the TCK's host application that connects from the work HiveMQ does for the driver's `NEW_TEST`: as
+`Sparkplug_TCK_<host id>`, and in PrimaryHostTest as `Sparkplug_TCK_<host id>_WRONG`.
+`driver_client_id()` keeps off both their executors.
+
+#### Running the Edge Node profile by hand
+
+You need Docker, and Python with `ingestion/requirements.txt`. Start HiveMQ as in step 1 of
+[*Running it by hand*](#running-it-by-hand), then:
+
+```bash
+docker network create sparkplug-tck-edge-profile
+docker network connect sparkplug-tck-edge-profile sparkplug-tck
+docker build -t aber-appliance-tck forge/gateway-platform/appliance
+python test-harness/sparkplug_tck_edge.py render /tmp/sparkplug-tck-edge --broker sparkplug-tck:1883 --host-id AberTCK
+docker run -d --name sparkplug-tck-edge --network sparkplug-tck-edge-profile \
+  -p 127.0.0.1:1889:1880 -v /tmp/sparkplug-tck-edge:/data --entrypoint /bin/sh aber-appliance-tck \
+  -c '. /data/gateway.env && exec npm --no-update-notifier --no-fund start --cache /data/.npm -- --userDir /data'
+python test-harness/sparkplug_tck_edge.py run --broker 127.0.0.1:1884 --host-id AberTCK \
+  --editor http://127.0.0.1:1889
+```
+
+On Windows, give `render` and `-v` the same folder as a drive path, such as `C:/tmp/sparkplug-tck-edge`.
+Remove them with `docker rm -f sparkplug-tck sparkplug-tck-edge` and
+`docker network rm sparkplug-tck-edge-profile`. To run it again, start HiveMQ again first.
+
+#### The flows' results
+
+Measured on 2026-12-08 with TCK 3.0.0 on HiveMQ CE 2026.5, against the appliance's flows on
+nodered/node-red:5.0.9. A run takes about 40 seconds.
+
+| Test | Result |
+| :--- | :--- |
+| SessionEstablishment | **Fails** `tck-id-message-flow-edge-node-birth-publish-phid-wait`. **store and forward** waits for its primary host's STATE before it births, but it subscribes to `spBv1.0/STATE/+`, and the TCK counts only `spBv1.0/STATE/<host id>`. `tck-id-payloads-alias-uniqueness` does not run (no aliases), nor `tck-id-principles-persistence-clean-session-50` (the node connects with MQTT 3.1.1) |
+| SessionTermination | Passes, but for the eight DDEATH statements, such as `tck-id-operational-behavior-device-ddeath`: the flows send no DDEATH, and the node's NDEATH ends each device's session with its own. `tck-id-payloads-ndeath-will-message-publisher-disconnect-mqtt50` does not run (MQTT 3.1.1) |
+| SendData | Passes, but for the ten template statements, such as `tck-id-payloads-template-definition-members`: the flows send no templates |
+| SendComplexData | **Fails a should not**, `tck-id-payloads-metric-datatype-not-req`, which the TCK reports as MAYBE: every metric carries its datatype in NDATA and DDATA too, not only in the births. The 24 dataset and template statements do not run: the flows send neither |
+| ReceiveCommand | Passes: the node answers `Node Control/Rebirth` with its NBIRTH and the device's DBIRTH |
+| PrimaryHost | Passes |
+| MultipleBroker | **Fails** `tck-id-operational-behavior-primary-application-state-with-multiple-servers-state-subs`, for the same subscription. `-single-server` does not run: the node connects to one broker. `tck-id-operational-behavior-primary-application-state-with-multiple-servers-walk` does not run either, or fails on a race (below) |
+
+`EXPECTED` in the script records each, with its reason, and `FINDINGS` names the three the flows do
+not meet. A fix that makes one pass fails the run until `EXPECTED` moves with it.
+[`forge/gateway-platform/appliance/README.md`](../forge/gateway-platform/appliance/README.md#judged-by-eclipses-sparkplug-tck)
+names the three for the appliance's owner.
+
+**The subscription needs more than an edit to the topic.** The flow learns its host's id from
+`GATEWAY_PRIMARY_HOST_ID`. Node-RED puts an environment variable into a property only when the
+property is that variable alone, so the topic cannot name the id. A fix fills the id in at
+enrolment, as `bootstrap.mjs` fills the Sparkplug ids, or subscribes from the flow's code.
+
+**The datatype in data messages is a *should not*, not a *must not*.** Ingestion reads a data
+metric's datatype from its birth when the metric carries none.
+
+**`-walk` does not run, or fails, as a race decides.** The TCK ends MultipleBrokerTest when the
+second broker refuses its host, and takes its host offline on the first broker as it ends it.
+**store and forward** answers with its NDEATH, as the specification asks. If that NDEATH reaches the
+TCK before the test has closed, the TCK counts it against
+`tck-id-operational-behavior-primary-application-state-with-multiple-servers-walk`, and fails it.
+If it arrives after, the statement is not executed. CI saw the first on 2026-12-09, and a laptop the
+second. Nothing about walking between servers is exercised either way. So `EXPECTED` records both,
+as a tuple, and any other result fails the run. `-single-server` and `-state-subs` cannot change
+the same way. The first fails only on a birth, which the node does not send while its host is
+offline. The second is set to fail when the host first comes online, and only a subscription to the
+host's own topic, which the flow never makes, would pass it.
 
 ---
 

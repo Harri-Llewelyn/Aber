@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { modelViewerDecoders } from './modelViewerDecoders.js'
 import { helpCorpus } from './helpCorpus.js'
+import { appPreload } from './appPreload.js'
 
 /**
  * The version this bundle reports in the account menu (issue #57).
@@ -69,7 +70,7 @@ export default defineConfig(({ mode, command }) => {
   }
 
   return {
-    plugins: [react(), modelViewerDecoders(), helpCorpus()],
+    plugins: [react(), modelViewerDecoders(), helpCorpus(), appPreload()],
     build: {
       // @google/model-viewer is a 1 MB chunk, loaded only when a device's 3D model view is opened.
       chunkSizeWarningLimit: 1100,

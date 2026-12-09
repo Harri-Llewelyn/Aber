@@ -1,0 +1,180 @@
+# The documents index: every document in docs/ and help/, what it covers, and whether it describes
+# Aber as it is now. It is for a tool that retrieves passages to answer a question, such as an
+# assistant: read this first, answer from current documents, and treat a historical one as the
+# reason behind today's code, never as a description of it.
+#
+#   path      the file, from the repository root
+#   covers    what it covers, in one line
+#   status    current: Aber as it is now. historical: a record of what was, kept for the reasoning.
+#             A historical document also opens with `status: historical` front matter.
+#   history   (a current document only) the part of it that is a record, not today's behaviour
+#
+# Docker Compose is the gateway appliance's, not the platform's. The appliance runs its Node-RED
+# under Compose (docs/remote-gateways.md). The platform runs on Kubernetes only: running it under
+# Compose was removed in September 2026. A passage about Compose in a current document is about the
+# appliance.
+#
+# A new document gets an entry here, in path order (CONTRIBUTING.md, "Where a new entry goes").
+# scripts/drift-checks/800-the-documents-index-names-every-document.mjs refuses a document with no
+# entry, an entry for a file that is not there, and a historical document without its front matter.
+
+documents:
+  - path: docs/README.md
+    covers: What docs/ holds and where to start, for people who change Aber's code.
+    status: current
+  - path: docs/architecture.md
+    covers: What Aber is for and where it stops, each component, the repository map, how Aber identifies things, its standards, and its relation to ACS.
+    status: current
+  - path: docs/automations.md
+    covers: The automation file format, how an automation is evaluated, what the database does with a file, how a draft is tried against history, and what happens when a device goes.
+    status: current
+  - path: docs/derived-metrics.md
+    covers: The derived-metric file format, what the database does with a file, and why a description is all an upload can change.
+    status: current
+  - path: docs/device-schemas.md
+    covers: The device schema file format, and how an upload becomes a new draft version.
+    status: current
+  - path: docs/gateway-lifecycle.md
+    covers: What each step of a gateway's life leaves behind, for each gateway type, and where today's code differs.
+    status: current
+  - path: docs/gateway.md
+    covers: Envoy, the API gateway, its keys, routes, app tokens, headers, logs, signing keys and the two login doors.
+    status: current
+    history: The History section records Kong, the gateway before Envoy, and what it taught.
+  - path: docs/handover.md
+    covers: What to remove before a working tree is copied or handed to anyone, since the secrets it generates are untracked.
+    status: current
+  - path: docs/i3x-openapi.yaml
+    covers: The OpenAPI specification of the i3X server's API.
+    status: current
+  - path: docs/incidents.md
+    covers: Faults that were found and fixed, each with the story that explains a fix that looks arbitrary, and the file the fix lives in.
+    status: historical
+  - path: docs/kubernetes-architecture.md
+    covers: Why the Helm chart is built the way it is, section by section, and the failure each decision prevents.
+    status: current
+    history: The comparisons with Docker Compose, and the sections marked retired, are the record of running the platform under Compose, removed in September 2026.
+  - path: docs/openapi.yaml
+    covers: The OpenAPI specification of the platform's API through the gateway, the tables and views and the edge functions.
+    status: current
+  - path: docs/releases.md
+    covers: What a release promises, how long it is supported, what the version number means, deprecation, and how the unreleased notes are folded into a release.
+    status: current
+  - path: docs/remote-gateways.md
+    covers: Why a Remote gateway is set up as it is, the bundle, enrolment, re-issuing, certificates, the editor login and the platform playbook.
+    status: current
+  - path: docs/roadmap.md
+    covers: What the roadmap left when its queue moved to the issue tracker, the record of each retired entry and where its substance went.
+    status: historical
+  - path: docs/security-model.md
+    covers: How Aber protects its data and who may reach what, for people, machine identities, apps and the historian, and the risks it accepts.
+    status: current
+  - path: docs/sign-in-with-aber.md
+    covers: How the author of an app lets people sign in with their Aber account, and what the app's token can reach.
+    status: current
+  - path: docs/static-analysis.md
+    covers: The checks that read the source, schema and history without the stack, how each is run, and their allow-lists.
+    status: current
+  - path: docs/testing.md
+    covers: How each test suite and conformance check is run, the database suites, the install and upgrade rehearsals, and keeping pins current.
+    status: current
+  - path: docs/upgrades.md
+    covers: A pointer to help/site/upgrading.md, where the upgrading guide now lives.
+    status: current
+  - path: docs/vocabularies.md
+    covers: The standard vocabularies and submodel templates Aber seeds, where each identity was verified, and the rules for adding one.
+    status: current
+  - path: help/README.md
+    covers: The contents of help/, the pages for people who install and use Aber.
+    status: current
+  - path: help/guides/glossary.md
+    covers: The words Aber's documentation and dashboard use, in plain terms.
+    status: current
+  - path: help/guides/tutorial.md
+    covers: Connect one machine to Aber and watch its readings arrive, step by step.
+    status: current
+  - path: help/pages/access-control.md
+    covers: The Access Control page, who and what may reach Aber.
+    status: current
+  - path: help/pages/approvals.md
+    covers: The Approvals page, changes that wait for someone to approve them.
+    status: current
+  - path: help/pages/archives.md
+    covers: The Entities page, what is in service, what any ID names, and bringing back or deleting what was taken out of service.
+    status: current
+  - path: help/pages/areas.md
+    covers: The Areas page, the parts of a site, such as a hall or a yard.
+    status: current
+  - path: help/pages/audit-trail.md
+    covers: The Audit Trail page, what changed, who changed it, and when.
+    status: current
+  - path: help/pages/automations.md
+    covers: The Automations page, rules that watch a device's readings and raise an alert, written as YAML.
+    status: current
+  - path: help/pages/backups.md
+    covers: The Backups page, taking a backup and seeing every backup run.
+    status: current
+  - path: help/pages/built-in-alerts.md
+    covers: The alerts Aber raises about itself, what each means, and what to check first.
+    status: current
+  - path: help/pages/capture.md
+    covers: The Capture page, recording what the broker carried and playing it back.
+    status: current
+  - path: help/pages/cells.md
+    covers: The Cells page, the lines and bays where gateways and devices are put.
+    status: current
+  - path: help/pages/cold-storage.md
+    covers: The Cold Storage page, old readings moved out of the live database.
+    status: current
+  - path: help/pages/devices.md
+    covers: The Devices page, the machines or parts of machines that gateways send data for.
+    status: current
+  - path: help/pages/gateways.md
+    covers: The Gateways page, the computers that send machines' data to Aber.
+    status: current
+  - path: help/pages/history.md
+    covers: The History page, a device's readings over a period, charted.
+    status: current
+  - path: help/pages/metrics.md
+    covers: The Metrics page, the catalog of values that schemas are built from, and derived metrics.
+    status: current
+  - path: help/pages/profile.md
+    covers: The Profile page, your account, how the dashboard looks to you, and where you are signed in.
+    status: current
+  - path: help/pages/schemas.md
+    covers: The Schemas page, what a kind of device is expected to send.
+    status: current
+  - path: help/pages/settings.md
+    covers: The Settings page, the settings for the whole site.
+    status: current
+  - path: help/pages/site-map.md
+    covers: The Site Map, the front page, with each area drawn as its plan.
+    status: current
+  - path: help/pages/system.md
+    covers: The System page, every service Aber runs, whether it is up, and how to reach it.
+    status: current
+  - path: help/pages/vocabulary.md
+    covers: The Vocabulary page, the terms that industrial standards define.
+    status: current
+  - path: help/site/bring-your-own-edge-node.md
+    covers: What an edge node of your own choosing must do to send data to Aber.
+    status: current
+  - path: help/site/install.md
+    covers: Put the server on a Linux machine, sign in, and add the first gateway.
+    status: current
+  - path: help/site/remote-gateways.md
+    covers: Set up a gateway on its own hardware, keep it running, and fix it when something goes wrong.
+    status: current
+  - path: help/site/running-the-server.md
+    covers: Install the server by hand, check it, reach it, upgrade or remove it, and the traps to know about.
+    status: current
+  - path: help/site/security.md
+    covers: What an administrator does to keep Aber secure, and where each part is explained in full.
+    status: current
+  - path: help/site/upgrading.md
+    covers: Move to a new release with one command, what carries on untouched, and what needs attention.
+    status: current
+    history: Under What needs your attention, a section that names a release, as "From 1.1.0, ...", is that release's note, kept for a site that upgrades across several.
+  - path: supabase/migrations/archive/README.md
+    covers: The migrations squashed into the baseline, kept for their reasoning and no longer applied.
+    status: historical

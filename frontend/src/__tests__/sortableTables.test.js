@@ -35,6 +35,7 @@ const TABLES = {
     sortable: 0,
     fixed: ['A form: each device in the capture, in the capture\'s order, mapped onto a target device.']
   },
+  'components/modals/SubscriptionsModal.jsx': { sortable: 1 },
   'components/modals/TryAgainstHistoryModal.jsx': { sortable: 3 },
   'components/tabs/AccessControlTab.jsx': { sortable: 4 },
   'components/tabs/AppsSection.jsx': { sortable: 1 },
@@ -62,6 +63,7 @@ const TABLES = {
       Retention: 'Worked out in the browser from the retention floor (floorIds), so the server has nothing to order a run by.'
     }
   },
+  'components/tabs/BlueprintsTab.jsx': { sortable: 1 },
   'components/tabs/BuiltInAlerts.jsx': { sortable: 1 },
   'components/tabs/CaptureHistory.jsx': {
     sortable: 1,

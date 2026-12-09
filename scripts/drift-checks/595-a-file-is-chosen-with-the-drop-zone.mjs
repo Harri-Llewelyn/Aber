@@ -22,6 +22,7 @@ const ZONES = [
   'components/modals/UploadCaptureModal.jsx',
   'components/modals/ApplySchemasModal.jsx',
   'components/modals/ApplyAutomationsModal.jsx',
+  'components/modals/ApplyBlueprintModal.jsx',
   'components/modals/DerivedMetricsEditorModal.jsx',
 ];
 

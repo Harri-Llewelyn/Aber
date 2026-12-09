@@ -187,6 +187,10 @@ export function automationEntries({ automations = [], devices = {}, rows = [], a
         uuid: row?.id ?? null,
         updatedAt: row?.updated_at ?? null,
         summary: automationWords(automation, devices),
+        // The blueprint it is made from, `{ key, name }`, or null for one written whole (0376).
+        blueprint: automation.use_blueprint
+          ? { key: automation.use_blueprint.blueprint, name: row?.automation_blueprints?.name ?? null }
+          : null,
         triggerIds,
         firing,
         lastFiredAt: last?.starts_at ?? null,

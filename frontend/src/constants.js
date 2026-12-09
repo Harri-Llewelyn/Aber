@@ -141,9 +141,19 @@ export const AUDIT_TRAIL_ACTIONS = {
   AUTOMATION_ENABLED:           'Automation enabled',
   AUTOMATION_DISABLED:          'Automation disabled',
   AUTOMATION_DELETED:           'Automation deleted',
+  // A blueprint saved, changed or deleted on the Automations page's Blueprints tab (0376): in the
+  // blueprint's own lane. A change and the automations it expanded again share a causation id.
+  AUTOMATION_BLUEPRINT_CREATED: 'Blueprint created',
+  AUTOMATION_BLUEPRINT_CHANGED: 'Blueprint changed',
+  AUTOMATION_BLUEPRINT_DELETED: 'Blueprint deleted',
   // An Administrator issuing or rotating the webhook's signing key on Settings › Notifications
   // (0248), in the webhook's lane. The key itself is never in the row.
   SIGNING_KEY_ISSUED:              'Signing key issued',
+  // An Administrator adding, changing or removing where the platform's events go (0373), in the
+  // notification channels' lane. The address is never in the row.
+  EVENT_SUBSCRIPTION_ADDED:        'Subscription added',
+  EVENT_SUBSCRIPTION_CHANGED:      'Subscription changed',
+  EVENT_SUBSCRIPTION_REMOVED:      'Subscription removed',
   // A site's imported vocabulary (0306): imported from an AAS file, removed, or its definitions
   // shared or not, by an Administrator, in the vocabulary's own lane.
   SITE_VOCABULARY_IMPORTED:        'Vocabulary imported',
@@ -204,6 +214,8 @@ export const AUDIT_TRAIL_ENTITY_TYPES = [
   // An automation's acts (0256), one lane per automation, in the asset lane: an Administrator or a
   // Shopfloor Manager writes it and every role reads it.
   { kind: 'AUTOMATION',       table: 'automations',        label: 'Automations',        domain: 'asset', group: 'model' },
+  // A blueprint's acts (0376, 0377), one lane per blueprint, in the asset lane, as an automation's are.
+  { kind: 'BLUEPRINT',        table: 'automation_blueprints', label: 'Blueprints',      domain: 'asset', group: 'model' },
   // A vocabulary a site imported from an AAS file (0306), one lane per file, in the asset lane: an
   // Administrator imports it and every role reads it.
   { kind: 'IMPORTED VOCABULARY', table: 'site_vocabularies', label: 'Imported vocabularies', domain: 'asset', group: 'model' },
@@ -258,8 +270,9 @@ export const AUDIT_TRAIL_ACTION_GROUPS = [
   {
     label: 'Automations',
     actions: ['AUTOMATION_CREATED', 'AUTOMATION_CHANGED', 'AUTOMATION_ENABLED', 'AUTOMATION_DISABLED',
-      'AUTOMATION_DELETED'],
+      'AUTOMATION_DELETED', 'AUTOMATION_BLUEPRINT_CREATED', 'AUTOMATION_BLUEPRINT_CHANGED', 'AUTOMATION_BLUEPRINT_DELETED'],
   },
+  { label: 'Subscriptions', actions: ['EVENT_SUBSCRIPTION_ADDED', 'EVENT_SUBSCRIPTION_CHANGED', 'EVENT_SUBSCRIPTION_REMOVED'] },
   {
     label: 'Imported vocabularies',
     actions: ['SITE_VOCABULARY_IMPORTED', 'SITE_VOCABULARY_REMOVED', 'SITE_VOCABULARY_SHARING_CHANGED'],
@@ -382,8 +395,16 @@ export const AUDIT_TRAIL_ACTION_KINDS = [
   ['AUTOMATION_ENABLED', ['automations'], ['operational']],
   ['AUTOMATION_DISABLED', ['automations'], ['operational']],
   ['AUTOMATION_DELETED', ['automations'], ['lifecycle']],
+  // A blueprint's acts, in its own lane.
+  ['AUTOMATION_BLUEPRINT_CREATED', ['automation_blueprints'], ['created']],
+  ['AUTOMATION_BLUEPRINT_CHANGED', ['automation_blueprints'], ['configuration']],
+  ['AUTOMATION_BLUEPRINT_DELETED', ['automation_blueprints'], ['lifecycle']],
   // The webhook's signing key, issued or rotated, in the webhook's lane.
   ['SIGNING_KEY_ISSUED', ['notification_channels'], ['configuration']],
+  // A subscription's acts, each in its own lane among the channels.
+  ['EVENT_SUBSCRIPTION_ADDED', ['notification_channels'], ['configuration']],
+  ['EVENT_SUBSCRIPTION_CHANGED', ['notification_channels'], ['configuration']],
+  ['EVENT_SUBSCRIPTION_REMOVED', ['notification_channels'], ['configuration']],
   // A site's imported vocabulary, in its own lane.
   ['SITE_VOCABULARY_IMPORTED', ['site_vocabularies'], ['created']],
   ['SITE_VOCABULARY_REMOVED', ['site_vocabularies'], ['lifecycle']],

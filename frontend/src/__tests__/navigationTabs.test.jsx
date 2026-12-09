@@ -63,8 +63,8 @@ describe('one list per page', () => {
     ])
   })
 
-  it("gives Automations two tabs, the site's own and the built-in alerts, which every role reads", () => {
-    expect(AUTOMATIONS_TABS.map(t => [t.id, t.label])).toEqual([['automations', 'Automations'], ['built-in', 'Built-in']])
+  it("gives Automations three tabs, the site's own, its blueprints and the built-in alerts, which every role reads", () => {
+    expect(AUTOMATIONS_TABS.map(t => [t.id, t.label])).toEqual([['automations', 'Automations'], ['blueprints', 'Blueprints'], ['built-in', 'Built-in']])
     expect(TABS.find(t => t.id === 'automations').pageTabs).toBe(AUTOMATIONS_TABS)
     expect(AUTOMATIONS_TABS.some(t => t.role || t.permission)).toBe(false)
   })

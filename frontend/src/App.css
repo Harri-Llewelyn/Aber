@@ -2360,17 +2360,19 @@ td.row-actions, th.row-actions {
 /* Each holds an OverflowText. */
 .system-lost > span { min-width: 0; }
 
-/* Refresh and its interval as one control (common/RefreshButton.jsx): one filled shape, as a
-   .btn-primary .btn-sm is, holding two plain halves with a hairline between them. Hover lights the
-   half under the pointer and focus rings it inside the shape. While Off the right half is only its
-   chevron (the select's text is transparent and the select as narrow as the chevron). */
-.refresh-split {
+/* One control of two halves: Refresh and its interval (common/RefreshButton.jsx), and an action
+   with the rest of its thing's actions in a menu (common/SplitButton.jsx). One filled shape, as a
+   .btn-primary .btn-sm is, or amber as a .btn-warning is (`.split-button-warning`, both halves),
+   holding two plain halves with a hairline between them. Hover lights the half under the pointer
+   and focus rings it inside the shape, both in the shape's ink (`--split-ink`). */
+.split-button {
+  --split-ink: var(--accent-contrast);
   display: inline-flex;
   align-items: stretch;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: var(--accent-strong);
-  color: var(--accent-contrast);
+  color: var(--split-ink);
   font-family: var(--font-display);
   font-size: 13px;
   font-weight: 500;
@@ -2378,8 +2380,10 @@ td.row-actions, th.row-actions {
   overflow: hidden;
   transition: var(--transition);
 }
-.refresh-split:hover { box-shadow: 0 0 16px var(--accent-glow); }
-.refresh-split-now {
+.split-button:hover { box-shadow: 0 0 16px var(--accent-glow); }
+.split-button-warning { --split-ink: var(--warning-contrast); background: var(--warning-strong); }
+.split-button-warning:hover { box-shadow: 0 0 12px color-mix(in srgb, var(--warning) 40%, transparent); }
+.split-button-main {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2390,15 +2394,33 @@ td.row-actions, th.row-actions {
   font: inherit;
   cursor: pointer;
 }
-.refresh-split-now:disabled { opacity: 0.6; cursor: default; }
-.refresh-split-every {
+.split-button-main:disabled { opacity: 0.6; cursor: default; }
+.split-button-side {
   position: relative;
   display: inline-flex;
-  border-left: 1px solid color-mix(in srgb, var(--accent-contrast) 30%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--split-ink) 30%, transparent);
 }
-.refresh-split-now:hover:not(:disabled),
-.refresh-split-every:hover:not(:has(select:disabled)) { background: color-mix(in srgb, var(--accent-contrast) 12%, transparent); }
-/* Off with a reason: dimmed, and the pointer passes to the half, whose tooltip says why. */
+.split-button-main:hover:not(:disabled),
+.split-button-side:hover:not(:has(select:disabled)) { background: color-mix(in srgb, var(--split-ink) 12%, transparent); }
+/* SplitButton's right half: its chevron alone, which opens the menu. */
+.split-button-menu {
+  align-items: center;
+  padding: 6px 9px;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.split-button-main:focus-visible,
+.split-button-menu:focus-visible,
+.refresh-split-every:has(select:focus-visible) { outline: 2px solid var(--split-ink); outline-offset: -3px; }
+
+/* Refresh's right half: a select over its chevron. While Off it is only the chevron (the select's
+   text is transparent and the select as narrow as the chevron). Off with a reason: dimmed, and the
+   pointer passes to the half, whose tooltip says why. */
 .refresh-split-every:has(select:disabled) { opacity: 0.6; }
 .refresh-split-every select:disabled { cursor: default; pointer-events: none; }
 .refresh-split-every select {
@@ -2413,9 +2435,14 @@ td.row-actions, th.row-actions {
 .refresh-split-off select { width: 32px; padding: 6px 0; color: transparent; }
 .refresh-split-every option { color: var(--text-primary); background: var(--bg-card); }
 .refresh-split-every svg { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.refresh-split-now:focus-visible,
-.refresh-split-every:has(select:focus-visible) { outline: 2px solid var(--accent-contrast); outline-offset: -3px; }
 .refresh-split-every select:focus-visible { outline: none; }
+
+/* SplitButton's menu: the toolbar panel's frame and arrow (`.filters-popover`), as narrow as its
+   actions, which are the account menu's (`.user-popover-action`). An action that cannot go ahead
+   stays listed, muted, and its tooltip says why. */
+.filters-popover.split-menu { width: 240px; padding: 4px 0; }
+.split-menu .user-popover-action[aria-disabled='true'],
+.split-menu .user-popover-action[aria-disabled='true']:hover { background: none; color: var(--text-muted); cursor: not-allowed; }
 
 /* System › Logs: time, level, message and a copy button, a row one line high, which fits its card
    (`table-fit`). The time stays whole, and the message takes what the other three leave: its first
@@ -8206,13 +8233,13 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 }
 
 /* Settings › Notifications: the delivery log, a dialog the toolbar's Delivery Log opens. Time, Event,
-   Channel, Outcome and Attempts are fixed, so the rows line up; the alert and the error take the rest,
-   cut with an ellipsis and slid on hover (OverflowText). The table fits the dialog (table-fit): below
-   700px, a 600px window's, Event, Channel and Attempts give way, and the Alert cell says the event and
-   the channel on a second line, in every row, so every row keeps one height. */
+   Channel, Outcome and Attempts are fixed, so the rows line up; what a message is about and the error
+   take the rest, cut with an ellipsis and slid on hover (OverflowText), as a subscription's name is in
+   Channel. The table fits the dialog (table-fit): below 700px, a 600px window's, Event, Channel and
+   Attempts give way, and the About cell says the event and the channel on a second line, in every
+   row, so every row keeps one height. */
 .notification-admin-note { min-height: 0; }
 
-.notification-log-lead,
 .notification-log-empty {
   margin: 0 0 10px;
   font-size: 12px;
@@ -8234,11 +8261,19 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
   .notification-log-kind { display: block; font-size: 12px; color: var(--text-muted); }
 }
 
-/* Who is emailed and whether the site can send, between the toolbar and the table. Every role reads it. */
-.notification-email { padding: 12px var(--inset) 0; }
-.notification-email .callout { margin-bottom: 8px; }
-.notification-email .notification-log-lead { margin-bottom: 0; }
 .notification-log-none { color: var(--text-dim); }
+
+/* The Subscriptions dialog, which the toolbar's Subscriptions opens: a subscription's name, the
+   events it is sent, cut and slid on hover, and when it last changed, which gives way below 700px. */
+.notification-subscription-table { table-layout: fixed; width: 100%; }
+.notification-col-subscription { width: 32%; }
+.notification-subscription-table .count-link { max-width: 100%; text-align: left; }
+
+/* Add or Change Subscription: an event to tick, with its CloudEvents type under its name, in columns. */
+.subscription-events { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 16px; }
+.subscription-event { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: start; font-size: 12px; margin: 6px 0; }
+.subscription-event > input { margin-top: 2px; }
+.subscription-event > .form-hint { grid-column: 2; margin-top: 0; }
 
 /* ===== Profile ============================================================================== */
 
@@ -8297,19 +8332,24 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .second-factor-code { letter-spacing: 0.2em; }
 
 /* A person's sessions in their People drawer: the Security tab's table, narrowed to the drawer.
-   Headers wrap rather than scroll, and the outer columns line up with the fields. Each selector is
-   as specific as the closer cells `.table-fit` gives a narrow card, and later, so it holds. */
+   Headers wrap rather than scroll, and the outer columns line up with the fields. The cells' sides
+   between are `.table-fit`'s, 8px: its rule for a card under 880px, as a drawer's always is, is more
+   specific than the first rule here. The outer columns' rules are as specific as that one, and later,
+   so they hold; the headers' rule is as specific as the first, and later, so their 11px holds. End
+   reaches into its cell's padding as a token's Revoke does, so a row is a line of 12px text high. */
 .person-sessions-table tr > :is(th, td) { padding: 8px 6px; font-size: 12px; }
-.person-sessions-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
+.person-sessions-table tr > th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
 .person-sessions-table tr > :is(th, td):first-child { padding-left: 0; }
 .person-sessions-table tr > :is(th, td):last-child { padding-right: 0; }
+.person-sessions-table td.row-actions .btn-sm { margin-block: -6px; }
 
 /* The people who allow an app, in its drawer on Access Control › Apps, and a machine identity's
-   tokens, in its drawer on Machine identities: the same narrowing. */
+   tokens, in its drawer on Machine identities: the same narrowing, each header's rule as specific
+   as its cells', and later, so its 11px holds. */
 .app-approvals-table tr > :is(th, td),
 .identity-tokens-table th,
 .identity-tokens-table td { padding: 8px 6px; font-size: 12px; }
-.app-approvals-table th,
+.app-approvals-table tr > th,
 .identity-tokens-table th { white-space: normal; font-size: 11px; letter-spacing: 0.4px; }
 .app-approvals-table tr > :is(th, td):first-child { padding-left: 0; }
 .app-approvals-table tr > :is(th, td):last-child { padding-right: 0; }
@@ -8329,8 +8369,12 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
 .identity-tokens-detail { margin: 2px 0 6px; font-size: 12px; color: var(--text-muted); }
 /* Show expired, the section's one button, between what the list says and the list it adds to. */
 .identity-tokens-toggle { margin: 6px 0 8px; }
-/* As tall as Revoke, so a row with a badge or a dash in its place is no shorter. */
-.identity-tokens-table td { white-space: nowrap; height: 46px; }
+/* A token's row is a line of text high, whatever its state. Revoke reaches into the cell's padding,
+   as a list's row button does, and further: the cells' text is 12px, a line 19px high where a list's
+   is 22px. Revoked or Expired stands on a `.badge-line`, and ends where Revoke does. */
+.identity-tokens-table td { white-space: nowrap; }
+.identity-tokens-table td.row-actions .btn-sm { margin-block: -6px; }
+.identity-tokens-table td.row-actions > .badge-line { justify-content: end; }
 /* The last header's sort arrow stays inside its label, so it ends where Revoke does. */
 .identity-tokens-table th:last-child .sort-header { margin-right: 0; }
 
@@ -9257,6 +9301,9 @@ ol.gateway-steps {
   border-radius: var(--radius-xs);
   background: var(--bg-card);
 }
+/* A blueprint's file in its drawer: as tall as it is, up to half the window, then it scrolls inside the
+   editor, so the drawer's facts and actions stay near. */
+.blueprint-yaml > .automation-editor { max-height: 50vh; }
 .automation-schema-line {
   display: flex;
   flex-wrap: wrap;

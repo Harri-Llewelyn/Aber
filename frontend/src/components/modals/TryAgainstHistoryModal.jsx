@@ -10,6 +10,7 @@ import { useLocalSortableRows } from '../../hooks/useTableSort'
 import { deviceUrl } from '../../routes'
 import { NO_VALUE, formatDateTime } from '../../utils/format'
 import { locateReasons, parseAutomationsYaml } from '../../utils/automationYaml'
+import { placeBlueprintReasons, usesABlueprint } from '../../utils/automationBlueprints'
 import {
   BACKTEST_DEFAULT_WINDOW, BACKTEST_WINDOWS, NEAR_MISS_KINDS, backtestExceptions, backtestLength, backtestSummary,
   backtestValue, backtestWindow, listedWords, nearMissSummary,
@@ -52,9 +53,25 @@ function DeviceCell({ id, name }) {
 const MetricCell = ({ name }) => <td><div className="cut-line mono"><OverflowText>{name}</OverflowText></div></td>
 
 /**
+ * The backtest of a parsed document. One made from a blueprint is expanded first, as Save expands it
+ * (expand_automation_blueprints(), 0376), and what is tried is the expanded document; a reason given for
+ * it is placed back on the input or the blueprint it comes from. A use the expansion refuses (a blueprint
+ * that is not there, an input left out or one its selector refuses) is refused as it is.
+ */
+async function backtestOf(document, from, to) {
+  if (!usesABlueprint(document)) return api.backtestAutomation(document, from, to)
+  const expanded = await api.expandAutomationBlueprints(document)
+  const refused = expanded.uses.flatMap(u => u.reasons || [])
+  if (refused.length) return { status: 'refused', reasons: refused }
+  const result = await api.backtestAutomation(expanded.document, from, to)
+  return result?.reasons ? { ...result, reasons: placeBlueprintReasons(result.reasons, expanded.uses) } : result
+}
+
+/**
  * Try Against History: the editor's text, saved or not, judged at every minute of a past window as
  * the evaluator would have judged it (backtest_automation(), 0364). Nothing is saved and nothing is
- * sent. It opens on the last 7 days and tries again when the window changes. The text is parsed here,
+ * sent. It opens on the last 7 days and tries again when the window changes. An automation made from a
+ * blueprint is tried as it expands (backtestOf()). The text is parsed here,
  * and a syntax error is shown with its line without asking the database. A refusal, what Save would
  * refuse too, is listed with its lines and handed to `onChecked`, so the editor marks them as Save's
  * do. What only a backtest cannot try (a condition, a window too long for its devices) is listed
@@ -84,7 +101,7 @@ export function TryAgainstHistoryModal({ text, subject = null, onChecked, onClos
     let live = true
     const { from, to } = backtestWindow(windowId)
     setState({ phase: 'trying', result: null, error: null })
-    api.backtestAutomation(parsed.document, from, to).then(
+    backtestOf(parsed.document, from, to).then(
       result => {
         if (!live) return
         const phase = result?.status === 'refused' || result?.status === 'cannot_try' ? result.status : 'tried'

@@ -33,6 +33,7 @@ const RULES = [
       [`${COMPONENTS}common/Modal.jsx`, 1, 'the dialog\'s error slot: a refused act, not a field'],
       [`${COMPONENTS}common/Toast.jsx`, 1, 'the region the toasts are announced in'],
       [`${COMPONENTS}modals/ApplyAutomationsModal.jsx`, 1, PREVIEW],
+      [`${COMPONENTS}modals/ApplyBlueprintModal.jsx`, 1, PREVIEW],
       [`${COMPONENTS}modals/ApplyDerivedMetricsModal.jsx`, 1, PREVIEW],
       [`${COMPONENTS}modals/ApplySchemasModal.jsx`, 1, PREVIEW],
       [`${COMPONENTS}auth/SecondFactorChallenge.jsx`, 2, SIGN_IN],

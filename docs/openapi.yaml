@@ -1374,8 +1374,8 @@ paths:
 
         - The asset lane holds `areas`, `cells`, `gateways`, `devices`, `device_nameplate`,
           `device_submodels`, `schemas`, `metric_catalog`, `metric_semantic_ids`, `site_vocabularies`,
-          `site_templates`, `change_proposals`, `automations`, `capture_jobs`, `captures`, `playback_jobs`,
-          `platform_alerts` and `telemetry`.
+          `site_templates`, `change_proposals`, `automations`, `automation_blueprints`, `capture_jobs`, `captures`,
+          `playback_jobs`, `platform_alerts` and `telemetry`.
         - The security lane holds `user_roles`, `service_principals`, `oauth_clients`,
           `broker_accounts`, `service_logs`, `notification_channels`, `system_settings`, `backup_jobs`
           and `backups`.
@@ -2878,7 +2878,9 @@ paths:
         `p_dry_run` true nothing is written either, so a preview and an apply are the same call. It
         never deletes: an automation the document leaves out is left alone. An automation is found
         by its `id`; a re-upload updates it. A threshold on a derived metric the device does not have is
-        refused, unless the automation watches it already. A change writes one `AUTOMATION_CREATED`,
+        refused, unless the automation watches it already. An automation made from a blueprint
+        (`use_blueprint`) is expanded first (`expand_automation_blueprints`, `0376`), and a refusal of its rows
+        is placed on the input or the blueprint it comes from. A change writes one `AUTOMATION_CREATED`,
         `AUTOMATION_CHANGED`, `AUTOMATION_ENABLED` or `AUTOMATION_DISABLED` row in the Audit Trail;
         an unchanged automation writes none.
 
@@ -2911,7 +2913,9 @@ paths:
       summary: Read the automations in the document's shape
       description: |
         The rows rendered back to the shape `apply_automations` takes (`0256`): `automations`, all of
-        them or the keys asked for, ordered by key; and `devices`, for each device they name its
+        them or the keys asked for, ordered by key, one made from a blueprint as its `use_blueprint`;
+        `expanded`, for each of those by its id, the triggers, conditions and actions it is made of
+        (`0376`); and `devices`, for each device they name its
         current `name` and `place`, for the page to write as a comment beside the id. Trigger rows
         archived with their device are left out. `apply_automations` of the `automations` list
         reports every one `unchanged`. Every signed-in role may call it.
@@ -2932,6 +2936,7 @@ paths:
                 type: object
                 properties:
                   automations: { type: array, items: { type: object } }
+                  expanded: { type: object, additionalProperties: { type: object }, description: 'For each automation made from a blueprint, by its id: `triggers`, `actions` and any `conditions`.' }
                   devices:
                     type: object
                     additionalProperties:
@@ -3147,6 +3152,141 @@ paths:
         '403': { description: 'Not a Shopfloor Manager or an Administrator, or the second factor is required (`42501`).' }
         '404': { description: 'No such automation.' }
 
+  /rest/v1/rpc/expand_automation_blueprints:
+    post:
+      tags: [Registry]
+      summary: Expand the automations made from a blueprint, writing nothing
+      description: |
+        A document of automations with each `use_blueprint` made the blueprint's triggers, conditions
+        and actions, each `{"!input": name}` given the value the automation gives or the input's default
+        (`0376`), as `apply_automations` expands it before it checks the rows. An automation with no
+        `use_blueprint` is handed on as it is. Each use says what is wrong with it (`reasons`: a blueprint
+        that is not there, an input it does not declare, a value its selector refuses, a required input
+        left out) and where each input was put (`paths`), so a refusal of the expanded rows can be placed
+        back on the input. The dashboard's Try Against History asks it before it backtests a use. A
+        Shopfloor Manager or an Administrator may call it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_doc]
+              properties:
+                p_doc: { type: array, items: { type: object }, description: 'The automations, as the JSON Schema describes them.' }
+      responses:
+        '200':
+          description: The document expanded, and each use.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  document: { type: array, items: { type: object } }
+                  uses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        index: { type: integer, description: 'The automation''s place in the document.' }
+                        blueprint: { type: string, nullable: true }
+                        input: { type: object, description: 'The values it gave, as they are kept.' }
+                        reasons: { type: array, items: { type: object } }
+                        paths: { type: array, items: { type: object, properties: { from: { type: string }, to: { type: string }, blueprint: { type: string } } } }
+        '403': { description: 'Not a Shopfloor Manager or an Administrator (`42501`).' }
+
+  /rest/v1/rpc/detach_automation_blueprint:
+    post:
+      tags: [Registry]
+      summary: Detach an automation from its blueprint
+      description: |
+        The automation keeps its triggers, conditions and actions as they are and drops its link to the
+        blueprint (`0376`): a change of the blueprint no longer reaches it, and its document writes its
+        rows in full. Writes one `AUTOMATION_CHANGED` row in the Audit Trail. A Shopfloor Manager or an
+        Administrator may call it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_key]
+              properties:
+                p_key: { type: string, description: 'The automation''s `id` in the file.' }
+      responses:
+        '204': { description: Detached. }
+        '400': { description: 'The automation is not made from a blueprint (`23514`).' }
+        '403': { description: 'Not a Shopfloor Manager or an Administrator, or the second factor is required (`42501`).' }
+        '404': { description: 'No such automation.' }
+
+  /rest/v1/rpc/apply_automation_blueprint:
+    post:
+      tags: [Registry]
+      summary: Check a blueprint file, and save it
+      description: |
+        A blueprint is one automation with named inputs where the machines differ (`0376`); its file
+        format is in
+        [`docs/automations.md`](https://github.com/Harri-Llewelyn/Aber/blob/main/docs/automations.md#blueprints).
+        The database checks the file: every `!input` names a declared input and every declared input
+        is used, each input's selector fits the field it is in, and no device is named. A file with the
+        id of a blueprint already here changes it, and every automation made from it is expanded again in
+        the same transaction, under one causation id; `uses` lists each with what the change does to it.
+        One the change would leave refused (a required input it does not give) refuses the change, each
+        reason naming the automation and placed where the blueprint says it. With `p_dry_run` true, or
+        any refusal, nothing is written. Writes one `AUTOMATION_BLUEPRINT_CREATED` or
+        `AUTOMATION_BLUEPRINT_CHANGED` row in the Audit Trail, and each automation it changes its own
+        `AUTOMATION_CHANGED`. A Shopfloor Manager or an Administrator may call it, and with the
+        second-factor switch on their session must have given its code.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_doc, p_dry_run]
+              properties:
+                p_doc: { type: object, description: 'The blueprint file: a `blueprint` header, `triggers`, `conditions` and `actions`, each input as `{"!input": name}`.' }
+                p_dry_run: { type: boolean, description: 'True to preview and write nothing; false to save.' }
+      responses:
+        '200':
+          description: One result, as `apply_automations` gives one, with the automations made from the blueprint.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - { $ref: '#/components/schemas/AutomationResult' }
+                    - type: object
+                      properties:
+                        uses: { type: array, items: { $ref: '#/components/schemas/AutomationResult' }, description: 'Each automation made from it, with its `alias`, as the change leaves it.' }
+        '400': { description: '`p_dry_run` missing (`22023`).' }
+        '403': { description: 'Not a Shopfloor Manager or an Administrator, or the second factor is required (`42501`).' }
+
+  /rest/v1/rpc/delete_automation_blueprint:
+    post:
+      tags: [Registry]
+      summary: Delete a blueprint
+      description: |
+        Deletes a blueprint no automation is made from (`0376`), and writes one
+        `AUTOMATION_BLUEPRINT_DELETED` row in the Audit Trail. While any automation is made from it the
+        call is refused, naming them: detach them, or delete them, first. A Shopfloor Manager or an
+        Administrator may call it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_key]
+              properties:
+                p_key: { type: string, description: 'The blueprint''s `id` in its file.' }
+      responses:
+        '204': { description: Deleted. }
+        '403': { description: 'Not a Shopfloor Manager or an Administrator, or the second factor is required (`42501`).' }
+        '404': { description: 'No such blueprint.' }
+        '409': { description: 'Automations are made from it (`23503`), named in the message.' }
+
   /rest/v1/rpc/automations_for_entity:
     post:
       tags: [Registry]
@@ -3345,13 +3485,15 @@ paths:
       summary: Read the delivery log
       description: |
         One row per message to one channel: an alert occurrence starting to fire, resolving or
-        reminding, or a test (`0247`). It is the queue `notification-dispatch` drains and the log
-        the Settings page shows. Every signed-in role reads it; a row about an alert is read
-        through that alert's own policy, so a row about a machine identity's alert reaches an
-        Administrator alone. No role writes it.
+        reminding, or a test (`0247`), or one of the platform's events going to one subscription
+        (`event`, `0373`). It is the queue `notification-dispatch` drains and the log the Settings
+        page shows. Every signed-in role reads it; a row about an alert is read through that
+        alert's own policy, so a row about a machine identity's alert reaches an Administrator
+        alone, and a row carrying an event through `/rest/v1/event_outbox`'s, so an Operator reads
+        none. No role writes it.
       parameters:
         - { name: state, in: query, schema: { type: string, enum: [pending, sent, dropped, dead] }, description: 'e.g. `eq.dead`' }
-        - { name: event, in: query, schema: { type: string, enum: [firing, resolved, reminder, test] } }
+        - { name: event, in: query, schema: { type: string, enum: [firing, resolved, reminder, test, event] } }
         - { name: channel, in: query, schema: { type: string, enum: [webhook, email] } }
         - $ref: '#/components/parameters/Select'
       responses:
@@ -3364,9 +3506,11 @@ paths:
                 items:
                   type: object
                   properties:
-                    id: { type: string, format: uuid, description: 'Also the CloudEvents id and the webhook-id header, the same on every retry.' }
-                    alert_id: { type: string, format: uuid, nullable: true, description: 'The occurrence; null for a test.' }
-                    event: { type: string, enum: [firing, resolved, reminder, test] }
+                    id: { type: string, format: uuid, description: 'For an alert or a test, also the CloudEvents id and the webhook-id header, the same on every retry. An event''s is its outbox row''s event_id.' }
+                    alert_id: { type: string, format: uuid, nullable: true, description: 'The occurrence; null for a test or an event.' }
+                    event: { type: string, enum: [firing, resolved, reminder, test, event] }
+                    outbox_id: { type: integer, format: int64, nullable: true, description: 'For an event, the `/rest/v1/event_outbox` row it carries (`0373`).' }
+                    subscription_id: { type: string, format: uuid, nullable: true, description: 'For an event, the subscription it goes to; null once that is removed.' }
                     channel: { type: string, enum: [webhook, email] }
                     state: { type: string, enum: [pending, sent, dropped, dead] }
                     attempts: { type: integer, description: 'Posts made. A hold is not one.' }
@@ -3380,6 +3524,136 @@ paths:
                     refused: { type: integer, nullable: true, description: 'For an email, how many addresses the relay refused while taking the others.' }
                     created_at: { type: string, format: date-time }
         '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/event_outbox:
+    get:
+      tags: [Registry]
+      summary: Read the platform's events
+      description: |
+        One row for each Audit Trail row that is one of the platform's events, written in the
+        transaction that writes the audit row, so an event exists exactly when its change commits
+        (`0373`). The vocabulary is `event_outbox_vocabulary()`: a device or gateway added, archived,
+        restored or deleted, a device held in Quarantine or approved, a gateway's credential issued,
+        and a schema added. A row belongs to no one reader: `id` increases as rows are written, for
+        a reader that resumes after the last it read, and a row is kept for
+        `event_outbox_retention()`, 30 days, whether read or not. Read as the audit row is: an
+        Administrator, a Shopfloor Manager, an Auditor or a holder of `audit_trail:read`. No role
+        writes it.
+      parameters:
+        - { name: id, in: query, schema: { type: string }, description: 'e.g. `gt.4711`, to resume after the last row read.' }
+        - { name: type, in: query, schema: { type: string }, description: 'e.g. `eq.device.quarantined`' }
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+      responses:
+        '200':
+          description: Matching events.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer, format: int64, description: 'The event''s place in the outbox. A row appears when its transaction commits, so one still open can hold a lower id than one already read.' }
+                    event_id: { type: string, format: uuid, description: 'The CloudEvents id, the same on every retry and for every subscription.' }
+                    type: { type: string, example: device.quarantined, description: 'The CloudEvents type is `aber.<type>`.' }
+                    entity_type: { type: string, enum: [devices, gateways, schemas] }
+                    entity_id: { type: string, format: uuid }
+                    subject_name: { type: string, nullable: true }
+                    audit_domain: { type: string, enum: [asset, security] }
+                    causation_id: { type: integer, format: int64, nullable: true, description: 'The transaction that wrote the audit row.' }
+                    recorded_at: { type: string, format: date-time }
+                    data: { type: object, description: 'The audit row: audit_id, entity_type, entity_id, action, actor_source, changed_by, recorded_at, old_data and new_data.' }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/event_subscriptions:
+    get:
+      tags: [Registry]
+      summary: Read where the platform's events are sent
+      description: |
+        One row a receiver: its name and the event types it is sent, each one of
+        `event_outbox_vocabulary()` (`0373`). Its address is a vault secret no role reads back.
+        Every signed-in role reads them; only the two functions below write them. A fresh install
+        has none.
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+      responses:
+        '200':
+          description: The subscriptions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string, minLength: 1, maxLength: 80 }
+                    event_types: { type: array, items: { type: string }, minItems: 1 }
+                    created_at: { type: string, format: date-time }
+                    updated_at: { type: string, format: date-time }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/rpc/save_event_subscription:
+    post:
+      tags: [Registry]
+      summary: Add or change a subscription
+      description: |
+        With `p_id` null, adds a subscription, which needs `p_url`; with an id, changes its name and
+        event types, and its address when `p_url` is given (`0373`). The address is written to the
+        vault through `set_foreign_credential()` and never read back; its host must be on
+        `notifications.webhook_allowed_hosts` when each event is sent. Writes one
+        `EVENT_SUBSCRIPTION_ADDED` or `EVENT_SUBSCRIPTION_CHANGED` row in the Audit Trail, which never
+        holds the address; a change that changes nothing writes none. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_id, p_name, p_event_types]
+              properties:
+                p_id: { type: string, format: uuid, nullable: true }
+                p_name: { type: string, minLength: 1, maxLength: 80, description: 'Trimmed; unique.' }
+                p_event_types: { type: array, items: { type: string }, minItems: 1, description: 'Stored once each, in the vocabulary''s order.' }
+                p_url: { type: string, nullable: true, maxLength: 2048, description: 'An http or https URL with no user name in it.' }
+      responses:
+        '200':
+          description: The subscription's id.
+          content:
+            application/json:
+              schema: { type: string, format: uuid }
+        '400': { description: 'A name, an event type or an address that is not one, or a new subscription with no address (`22023`).' }
+        '403': { description: 'Not an Administrator (`42501`).' }
+        '404': { description: 'That subscription no longer exists.' }
+        '409': { description: 'Another subscription has the name (`23505`).' }
+
+  /rest/v1/rpc/remove_event_subscription:
+    post:
+      tags: [Registry]
+      summary: Remove a subscription
+      description: |
+        Deletes the subscription and its address, and drops each delivery still waiting for it; the
+        delivery log keeps every row (`0373`). Writes one `EVENT_SUBSCRIPTION_REMOVED` row in the
+        Audit Trail. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_id]
+              properties:
+                p_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: How many waiting deliveries were dropped.
+          content:
+            application/json:
+              schema: { type: integer }
+        '403': { description: 'Not an Administrator (`42501`).' }
+        '404': { description: 'That subscription no longer exists.' }
 
   /rest/v1/asset_config:
     get:
@@ -5441,6 +5715,27 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Automation' } }
+        '401': { description: 'Not authenticated; `anon` is revoked.' }
+
+  /rest/v1/automation_blueprints:
+    get:
+      tags: [Registry]
+      summary: Read the blueprints
+      description: |
+        One row per blueprint (`0376`): an automation's triggers, conditions and actions with named
+        inputs, each `{"!input": name}`, where the machines differ, and each input's declaration in
+        `inputs`. An automation made from one names it in `blueprint_id`, which PostgREST embeds as
+        `automations(key, alias)`. Every signed-in role reads them. Nobody writes the table here: use
+        `/rest/v1/rpc/apply_automation_blueprint` and `/rest/v1/rpc/delete_automation_blueprint`.
+      parameters:
+        - { name: key, in: query, schema: { type: string }, description: 'e.g. `eq.bearing-hot`' }
+        - $ref: '#/components/parameters/Select'
+      responses:
+        '200':
+          description: Matching blueprints.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AutomationBlueprint' } }
         '401': { description: 'Not authenticated; `anon` is revoked.' }
 
   /rest/v1/automation_triggers:
@@ -8729,6 +9024,12 @@ paths:
         refusing the message itself is final; a relay that is down is retried. A failure is retried
         after 30 seconds, doubling to an hour, and is dead after the tenth attempt.
 
+        Then it takes each due delivery of one of the platform's events
+        (`notification_event_deliveries_due()`, `0373`) and posts it to its subscription's own
+        address, with the same envelope, signature, allow-list, timeout and retries: type
+        `aber.<type>`, `subject` the entity's id, `time` when its audit row was recorded, the
+        extension `causationid`, and the audit row as `data`.
+
         Authorised by the dispatch secret in the `x-dispatch-secret` header, **not** by the
         publishable key. The database generated it and alone sends it. Every message comes from the
         queue, never from the request.
@@ -9702,7 +10003,7 @@ components:
           enum: [areas, cells, gateways, devices, device_nameplate, device_submodels, schemas, metric_catalog,
                  metric_semantic_ids, site_vocabularies, site_templates, change_proposals, user_roles, service_principals,
                  broker_accounts, system_settings, backup_jobs, backups, capture_jobs, captures, playback_jobs,
-                 oauth_clients, service_logs, platform_alerts, notification_channels, automations, telemetry]
+                 oauth_clients, service_logs, platform_alerts, notification_channels, automations, automation_blueprints, telemetry]
           description: >-
             The kind of thing the event is about: the words the trail records today. Most are a table's
             name, and the event is about a row of it. Some are not: a `user_roles` event is about a person,
@@ -9725,7 +10026,9 @@ components:
                  SERVICE_LOGS_READ, ALERT_ACKNOWLEDGED, ALERT_ACKNOWLEDGEMENT_WITHDRAWN,
                  SUPPRESSION_WINDOW_SCHEDULED, SUPPRESSION_WINDOW_CHANGED, SUPPRESSION_WINDOW_ENDED,
                  SUPPRESSION_WINDOW_CANCELLED, AUTOMATION_CREATED, AUTOMATION_CHANGED, AUTOMATION_ENABLED,
-                 AUTOMATION_DISABLED, AUTOMATION_DELETED, SIGNING_KEY_ISSUED, TELEMETRY_EXPORTED,
+                 AUTOMATION_DISABLED, AUTOMATION_DELETED, AUTOMATION_BLUEPRINT_CREATED, AUTOMATION_BLUEPRINT_CHANGED,
+                 AUTOMATION_BLUEPRINT_DELETED, SIGNING_KEY_ISSUED, EVENT_SUBSCRIPTION_ADDED,
+                 EVENT_SUBSCRIPTION_CHANGED, EVENT_SUBSCRIPTION_REMOVED, TELEMETRY_EXPORTED,
                  SITE_VOCABULARY_IMPORTED, SITE_VOCABULARY_REMOVED, SITE_VOCABULARY_SHARING_CHANGED,
                  SITE_TEMPLATE_ADDED, SITE_TEMPLATE_REMOVED]
           description: >-
@@ -9763,7 +10066,11 @@ components:
             one row per automation, in its `automations` lane in the asset lane. A lifecycle row
             carries its `reason`. `SIGNING_KEY_ISSUED` (0248) is an Administrator issuing or rotating the webhook's
             signing key, in the webhook's `notification_channels` lane, written by
-            `issue_notification_signing_key()`; the key is never in the row. `TELEMETRY_EXPORTED`
+            `issue_notification_signing_key()`; the key is never in the row. The
+            `EVENT_SUBSCRIPTION_` actions (0373) are an Administrator adding, changing or removing
+            where the platform's events go, in the subscription's `notification_channels` lane,
+            written by `save_event_subscription()` and `remove_event_subscription()`; the address is
+            never in the row. `TELEMETRY_EXPORTED`
             (0279) is an Administrator or a Shopfloor Manager exporting readings from History, written
             by `export_telemetry()` in the one `telemetry` lane of the asset lane, naming the devices,
             metrics, window, resolution and how many rows left. The `SITE_VOCABULARY_` actions (0306)
@@ -10879,6 +11186,28 @@ components:
         alias: { type: string, minLength: 1, maxLength: 120 }
         description: { type: string, maxLength: 1000 }
         enabled: { type: boolean, description: 'Whether its triggers are evaluated. Turned off by a person, or by the lifecycle when the last trigger that could fire is gone.' }
+        blueprint_id: { type: string, format: uuid, nullable: true, description: 'The blueprint it is made from (0376), or null for one written whole.' }
+        blueprint_inputs: { type: object, nullable: true, description: 'The inputs it gives its blueprint, by name, as its document gave them.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AutomationBlueprint:
+      type: object
+      description: |
+        One automation with named inputs where the machines differ, used for many machines (0376). `key`
+        is the `id` its file's header gives; `id` is the row's own uuid.
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$', example: bearing-hot }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 1000 }
+        inputs:
+          type: array
+          description: 'Each input in the order the file declares it: `{ input, name?, description?, default?, selector }`, `selector` one of device, metric, number, duration and severity.'
+          items: { type: object }
+        triggers: { type: array, items: { type: object } }
+        conditions: { type: array, items: { type: object } }
+        actions: { type: array, items: { type: object } }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 

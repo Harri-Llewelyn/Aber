@@ -4,7 +4,7 @@ An automation watches a reading and raises an alert. For example: when the spind
 
 You write each automation as YAML, a plain-text format for lists and settings. There is no form. Write one in the page's editor, or upload a file that holds many.
 
-Everyone who can sign in can read this page. An Administrator or a Shopfloor Manager writes automations. For anyone else, each button that would change something is greyed, and its tooltip says who may use it.
+Everyone who can sign in can read this page. An Administrator or a Shopfloor Manager writes automations and blueprints. For anyone else, each button that would change something is greyed, and its tooltip says who may use it.
 
 ## The list
 
@@ -22,9 +22,27 @@ The table fits the window. With less room, it hides **Last fired** first, then *
 
 Tick the box at the start of a row to pick it for **Export**.
 
+## The Blueprints tab
+
+A blueprint is one rule with blanks, called inputs, where the machines differ. Write the rule once, then make an automation from it for each group of machines, filling in the inputs. When the rule changes, every automation made from it changes with it. Blueprints work as Home Assistant's do.
+
+The second tab, **Blueprints**, lists them. Each row shows the blueprint's name and id, its description, its inputs, and the automations made from it. Select an automation's name to open it. When there are more than the row can show, **and 3 more** opens the Automations tab on all of them.
+
+Aber has no blueprints until you add one. **Upload** takes a blueprint file. [The format's reference](../../docs/automations.md#blueprints) has example files to start from. Before anything changes, the page shows what the file would do. A file with the id of a blueprint you already have changes it. The page then says how many automations the change would change, for example **This changes 20 automations**, and lists them. If the change would leave one of them without a value it needs, nothing is saved, and the reason names the automation.
+
+Select a row to open the blueprint beside the list. The panel shows its id and description, what each input takes, the automations made from it, and its file. Its actions:
+
+- **Use Blueprint** opens the editor on a new automation made from it. Fill in each input under `input:`. An input shown as a comment takes its default until you give it a value.
+- **View in Automations** opens the Automations tab on the automations made from it, with a chip naming the blueprint.
+- **Export** downloads the blueprint's file. A blueprint names no device, so the file works on another site too.
+- **View in Audit Trail** shows who created, changed or deleted it, for anyone who may open the Audit Trail.
+- **Delete Blueprint** asks you to type its name. It is greyed while any automation is made from it: detach those automations, or delete them, first.
+
+An input fits one kind of value: one device or several, a metric, a number, a length of time or a severity. There is no area, cell, role or person input yet.
+
 ## The Built-in tab
 
-The page has a second tab, **Built-in**. It lists the alerts Aber raises about itself, such as a gateway that has gone quiet or a backup that is overdue. They are not automations. You cannot change them here.
+The page has a third tab, **Built-in**. It lists the alerts Aber raises about itself, such as a gateway that has gone quiet or a backup that is overdue. They are not automations. You cannot change them here.
 
 Select a row to read its rule and the alerts it is firing now, as an automation shows its own. **Recent Firings** lists the alerts it raised before. [Built-in alerts](built-in-alerts.md) says what each one means and what to check first.
 
@@ -71,7 +89,7 @@ Things to know:
 - **A derived metric is judged by its own rule.** A rate or a time in state is judged over the hour before each minute. A sum is judged at the minute before. Aber computes each value from the readings of its inputs, as an alert would.
 - **Each device starts from its last reading before the window**, up to 14 days back, as Aber would have read it then. A device that was quiet keeps that reading until it reports again.
 - **It reads the minutes the historian keeps**, 180 days by default.
-- **A big automation over a long window cannot be tried.** The reason says how many devices, or how long a window, would fit. Try fewer devices or a shorter window. A derived metric counts each of its inputs twice, and a rate or a time in state the hour before the window too.
+- **A big automation over a long window cannot be tried.** The reason says how many devices, or how long a window, would fit. Try fewer devices or a shorter window. Each device counts 4 hours on top of the window. A derived metric counts each of its inputs twice, and a rate or a time in state the hour before the window too.
 - **Some automations cannot be tried yet**: one with conditions, a `stopped_reporting` trigger and a `frozen_value` trigger. The dialog says which line. Nothing is wrong with the automation, so the editor marks nothing, and **Save** is not affected.
 - **What Save would refuse is refused here too.** The dialog names its line, and the editor marks it, as for **Save**. Nothing was tried.
 
@@ -174,15 +192,16 @@ A file from another site needs its device ids changed first. Each site's devices
 
 Select a row in the list. The automation opens beside the list, and the list keeps its search. Select the row again, or the panel's **×**, to close it. The panel shows:
 
-- **Its id and description**, what it **Watches**, whether it is **Enabled**, the devices it **Applies To** (**Site-wide** when a trigger names none), and when it **Last Fired**.
+- **Its id and description**, the blueprint it is **Made From**, if it is made from one, what it **Watches**, whether it is **Enabled**, the devices it **Applies To** (**Site-wide** when a trigger names none), and when it **Last Fired**.
 - **Firing now**: each alert it is raising, with its severity, its device and metric, and when it started.
 
 Its actions:
 
-- **Edit YAML** opens the automation as YAML, in a dialog. A comment beside each device id names the device and where it is. **Try Against History** and **Save** are beside **Cancel** at the foot. If you close the dialog with changes you have not saved, it asks first. **Discard Changes** throws them away, and **Cancel** goes back to them. Reloading the page asks too.
+- **Edit YAML** opens the automation as YAML, in a dialog. An automation made from a blueprint shows its `use_blueprint:`, so you change its inputs; its triggers and actions are the blueprint's. A comment beside each device id names the device and where it is. **Try Against History** and **Save** are beside **Cancel** at the foot. If you close the dialog with changes you have not saved, it asks first. **Discard Changes** throws them away, and **Cancel** goes back to them. Reloading the page asks too.
 - **Recent Firings** lists the latest times it raised an alert, newest first, in a dialog. Each row shows the device, the metric and the severity. It says whether the alert is still firing, how long it fired, and the labels and values it carried. A heading sorts the rows.
 - **Disable** or **Enable** turns it off or on at once.
 - **Export** downloads this automation alone.
+- **Detach From Blueprint**, for an automation made from a blueprint, keeps its triggers and actions as they are and drops the link. After that, **Edit YAML** shows them in full, and a change of the blueprint no longer reaches it.
 - **View in Audit Trail** is there for anyone who may open the Audit Trail. It shows who created, changed, enabled, disabled or deleted this automation, and when.
 - **Delete Automation** asks you to type the automation's name. Deleting an automation resolves the alerts it raised.
 

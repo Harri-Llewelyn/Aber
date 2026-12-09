@@ -277,9 +277,12 @@ Aber and people who connect another system to it.
 | Alert | `platform_alerts.id`: uuid, one for each time it fires. `fingerprint` and `starts_at` together are unique | The uuid, in a webhook message (`alert_id`). The fingerprint: Grafana's, or `condition:<trigger>:<device>:<metric>` | `automation_alert_fingerprint()` for an automation's, Grafana for the rest | Webhook receivers | No |
 | Built-in alert rule | Its `uid`, in `grafana/provisioning/alerting/alert-rules.yaml` | The same, as `rule_uid` on its alerts | That file | Links to the rule in Grafana | No |
 | Automation | `automations.id`: uuid | `key`: the `id:` in its file. A trigger's uuid, in the fingerprint and labels of its alerts | Whoever writes the file, and `apply_automations()` | Automation files, webhook receivers | No. A trigger keeps its uuid while it names the same device and metric |
+| Blueprint | `automation_blueprints.id`: uuid | `key`: the `id:` in its file's header, which an automation made from it names | Whoever writes the file, and `apply_automation_blueprint()` | Blueprint files | No |
 | Suppression window | `alert_suppression_windows.id`: uuid | None | The column's default | No | No |
 | Link | `links.id`: uuid | None. `entity_type` and `entity_id` name what it is on | The column's default | No | No |
 | Notification | `notification_deliveries.id`: uuid | The uuid, as the webhook message's id | The column's default | Webhook receivers | No |
+| Platform event | `event_outbox.id`, a number, increasing as events are written | `event_id`: uuid, the CloudEvents id and `webhook-id`, the same for every subscription and retry. `causation_id`, the audit row's, as the extension `causationid` | The columns' defaults, in `write_event_outbox()` | Subscribed receivers | No |
+| Event subscription | `event_subscriptions.id`: uuid. Its `name` is unique | None. Its address is in the vault under `event_subscription_url_<id>` | The column's default | No | No |
 | Setting | `system_settings.key`, such as `site.name`. Its uuid is its Audit Trail `entity_id` | The key | The seed | No | No |
 | Service in the Directory | `directory_services.id`: uuid, pinned in `0002` | The uuid, as its Directory Service_UUID, which is local | The seed | Factory+ clients | No |
 | Exported bundle | `asset_exports.id`: uuid | Its object: `assets/<sparkplug_id>/<time>.aasx` | `exportObjectKey()` in `_shared/aas/bundle.ts` | The archive bucket | No |
@@ -407,6 +410,7 @@ keeps its style, so a new word there is singular too.
 | `site_templates` | A submodel template the site added | Its uuid |
 | `change_proposals` | A proposal that expired. One that was applied is filed under its subject | Its uuid |
 | `automations` | An automation, with its triggers and actions | Its uuid |
+| `automation_blueprints` | A blueprint: one automation with inputs, used for many machines | Its uuid |
 | `capture_jobs`, `captures`, `playback_jobs` | A recording, the capture it stored, a playback | Its uuid |
 | `platform_alerts` | **An alert across its occurrences**: each acknowledgement, and each withdrawal of one | Made from its fingerprint |
 | `telemetry` | **Exports of readings**, all in one lane. Not a row of the historian | One fixed uuid |

@@ -137,6 +137,22 @@ spec:
             # so the two cannot disagree. Its route bypasses the gateway and so the gateway's CORS.
             - name: I3X_CORS_ORIGINS
               value: {{ include "aber.corsOrigins" . | quote }}
+            # The MCP endpoint, read through dig as above. Its metadata names it and the server
+            # that issues its tokens; each record a tool names links to the dashboard.
+            - name: I3X_MCP_ENABLED
+              value: {{ dig "mcp" "enabled" false .Values.i3xService | quote }}
+            - name: I3X_MCP_CLIENT_IDS
+              value: {{ dig "mcp" "clientIds" (list) .Values.i3xService | join "," | quote }}
+            - name: I3X_MCP_CALLS_PER_MINUTE
+              value: {{ dig "mcp" "callsPerMinute" 60 .Values.i3xService | int | quote }}
+            - name: I3X_MCP_RESULT_MAX_CHARS
+              value: {{ dig "mcp" "resultMaxChars" 12000 .Values.i3xService | int | quote }}
+            - name: I3X_MCP_RESOURCE
+              value: {{ printf "%s/mcp" (include "aber.i3xUrl" .) | quote }}
+            - name: I3X_MCP_AUTHORIZATION_SERVER
+              value: {{ printf "%s/auth/v1" (include "aber.supabaseUrl" .) | quote }}
+            - name: I3X_DASHBOARD_URL
+              value: {{ include "aber.frontendUrl" . | quote }}
             - name: PYTHONUNBUFFERED
               value: "1"
           # GET /info is the health probe, and that is a design property rather than a convenience:
