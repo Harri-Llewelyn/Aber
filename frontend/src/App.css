@@ -8240,7 +8240,6 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
    row, so every row keeps one height. */
 .notification-admin-note { min-height: 0; }
 
-.notification-log-lead,
 .notification-log-empty {
   margin: 0 0 10px;
   font-size: 12px;
@@ -8262,16 +8261,10 @@ tr.setting-row-found > td:first-child { box-shadow: inset 3px 0 0 var(--accent);
   .notification-log-kind { display: block; font-size: 12px; color: var(--text-muted); }
 }
 
-/* Who is emailed and whether the site can send, between the toolbar and the table. Every role reads it. */
-.notification-email { padding: 12px var(--inset) 0; }
-.notification-email .callout { margin-bottom: 8px; }
-.notification-email .notification-log-lead { margin-bottom: 0; }
 .notification-log-none { color: var(--text-dim); }
 
-/* Where the platform's events go, under who is emailed, for every role: a subscription's name, the
+/* The Subscriptions dialog, which the toolbar's Subscriptions opens: a subscription's name, the
    events it is sent, cut and slid on hover, and when it last changed, which gives way below 700px. */
-.notification-subscriptions { padding: 12px var(--inset) 0; }
-.notification-subscriptions .callout { margin-bottom: 8px; }
 .notification-subscription-table { table-layout: fixed; width: 100%; }
 .notification-col-subscription { width: 32%; }
 .notification-subscription-table .count-link { max-width: 100%; text-align: left; }

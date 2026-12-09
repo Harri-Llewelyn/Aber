@@ -35,6 +35,7 @@ const TABLES = {
     sortable: 0,
     fixed: ['A form: each device in the capture, in the capture\'s order, mapped onto a target device.']
   },
+  'components/modals/SubscriptionsModal.jsx': { sortable: 1 },
   'components/modals/TryAgainstHistoryModal.jsx': { sortable: 3 },
   'components/tabs/AccessControlTab.jsx': { sortable: 4 },
   'components/tabs/AppsSection.jsx': { sortable: 1 },
@@ -80,7 +81,6 @@ const TABLES = {
   'components/tabs/HistoryTab.jsx': { sortable: 4 },
   'components/tabs/MachineIdentityDrawer.jsx': { sortable: 1 },
   'components/tabs/MetricsTab.jsx': { sortable: 4 },
-  'components/tabs/NotificationsPanel.jsx': { sortable: 1 },
   'components/tabs/PeopleSection.jsx': { sortable: 1 },
   'components/tabs/ProfileTab.jsx': {
     sortable: 0,

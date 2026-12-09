@@ -1510,8 +1510,14 @@ writes the key when the dialog saves, before archiving is switched on, and names
 
 A settings row holds a string, a number, a boolean or JSON, and the webhook needs more:
 `NotificationsPanel` (`components/tabs/NotificationsPanel.jsx`) wraps the category's table, which
-keeps its header row, with a toolbar above it. The toolbar is an Administrator's, as every change on
-Settings is; anyone else is told whose it is. Its last button, **Delivery Log**, is every role's.
+keeps its header row, with a toolbar above it and, between them, only the relay's warning. The
+toolbar is an Administrator's, as every change on Settings is; anyone else is told whose it is. An
+Administrator's reads, left to right: **Issue Signing Key** (**Rotate** once issued), a button of its
+own because the key signs the webhook and every subscription; the webhook's `SplitButton`, **Set Up
+the Webhook** or **Change Webhook** with **Send a Test** in its menu; email's, **Set Up Email** or
+**Change Email** with **Email a Test**; **Subscriptions (n)** with **Add Subscription**; and
+**Delivery Log**. Subscriptions (n) and Delivery Log are every role's. A test that cannot be sent yet
+stays in its menu, with its reason.
 
 - **`WebhookModal`** holds the address, a `CredentialField` as the destination dialogs' keys are, and
   the allowed hosts, so `notifications.webhook_allowed_hosts` is left out of the table
@@ -1519,7 +1525,7 @@ Settings is; anyone else is told whose it is. Its last button, **Delivery Log**,
   address, and an address whose host is not listed is said while it is typed.
 - **`SigningKeyModal`** shows the key once, as `ServiceTokenModal` shows a machine identity's token:
   asked first, revealed with a copy button, gone on close. Rotating says the old key stops at once.
-- **Send a Test** queues the message through `queue_test_notification()`, since the dispatcher is
+- **Send a Test**, in the webhook button's menu, queues the message through `queue_test_notification()`, since the dispatcher is
   never reachable from a browser, and reads its log row each second until it has left `pending`.
   Its toast links to the log at that row (`deliveryLogUrl(id)`).
 - **The delivery log is a dialog**, `DeliveryLogModal`, not a section under the table: it is not a
@@ -1528,7 +1534,7 @@ Settings is; anyone else is told whose it is. Its last button, **Delivery Log**,
   once as it opens and after each test, for the button's count; the dialog reads it every 30 seconds
   while open, as Backups polls. It sorts by Time, Event, Channel and Outcome in the browser
   (`useLocalSortableRows`), as the token inventory does: a sort orders the newest 50 only.
-- **Delivery Log warns while messages are failing**, as Change Webhook and Change Email warn while
+- **Delivery Log warns while messages are failing**, as the webhook and email buttons warn while
   nothing can be sent: `btn-warning`, the number among the newest 50 whose state is `dead`, and a
   tooltip that says so. Each outcome in the dialog is a word in its badge, and a long subject or
   error is cut and slides on hover (`OverflowText`). The table fits the dialog (`table-fit`): below
@@ -1536,25 +1542,29 @@ Settings is; anyone else is told whose it is. Its last button, **Delivery Log**,
   a second line in every row.
 - **`notifications.webhook_min_severity`** is a choice in its row, from `SETTING_OPTIONS`
   (`utils/notifications.js`), which mirror check 58 holds to the database's guard.
-- **Email has the webhook's layout.** The toolbar adds **Set Up Email** (a warning while no role is
-  told or the site has no relay, **Change Email** after) and **Email a Test**. **`EmailModal`** ticks
+- **Email has the webhook's layout.** Its button is **Set Up Email** (amber while no role is told or
+  the site has no relay, **Change Email** after), with **Email a Test** in its menu. **`EmailModal`** ticks
   the roles told, in the dashboard's order (`PERSON_ROLES`), and saves
   `notifications.email_roles`, which is left out of the table (`EMAIL_DIALOG_KEYS`) as the hosts are.
   A save that changes no role sends nothing. `notifications.email_min_severity` is a choice in its row.
   **Email a Test** queues `queue_test_email_notification()` and toasts how it went, in the
   dispatcher's words.
-- **Every role reads who is emailed.** A line under the toolbar names the roles told, or says nobody is
-  yet, and a warning above it says in words when the site cannot send: the relay and the sender are
-  the functions pod's environment, so the page asks the dispatcher (`GET
+- **Who is emailed is an Administrator's to read**, in the email button's tooltip, as the webhook's
+  address is. Every role reads the warning under the toolbar that says in words when the site cannot
+  send: the relay and the sender are the functions pod's environment, so the page asks the dispatcher (`GET
   /functions/v1/notification-dispatch`, `api.notificationEmail()`). If it cannot be asked the page
   says nothing about the relay rather than guess.
 - **The delivery log has a Channel column**, and an email row's badge says how many people the relay
   took it for. The log never holds an address.
-- **The platform's events go to subscriptions** (`0373`). Every role reads them in a table under who
-  is emailed (`SubscriptionList`): the name, the events it is sent in words, and when it changed.
-  The address is a vault secret and never shown. For an Administrator the toolbar adds **Add
-  Subscription**, and each name is a link-styled button that opens **`SubscriptionModal`** to edit
-  it. The dialog follows `WebhookModal`: the address is a `CredentialField`, the events are ticked
+- **The platform's events go to subscriptions** (`0373`). Every role reads them in a dialog,
+  **`SubscriptionsModal`**, that the toolbar's **Subscriptions (n)** opens, as Delivery Log opens the
+  log, since a page shows one table ([The toolbar](#the-toolbar)): the name, the events it is sent in
+  words, and when it changed, sorted in the browser. The address is a vault secret and never shown.
+  With none, an Administrator's button is a plain **Add Subscription** and anyone else has none. For
+  an Administrator **Add Subscription** is in the button's menu, each name in the dialog is a
+  link-styled button that opens **`SubscriptionModal`** over it, and the button is amber, and the
+  dialog says why, while no signing key is issued, since no event is sent until one is.
+  `SubscriptionModal` follows `WebhookModal`: the address is a `CredentialField`, the events are ticked
   from `OUTBOX_EVENTS` (`utils/notifications.js`, which mirror check 237 holds to
   `event_outbox_vocabulary()`) and saved in that order, and an address whose host is not allowed
   offers **Allow It**, which the panel saves to `notifications.webhook_allowed_hosts` before the

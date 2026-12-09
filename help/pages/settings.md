@@ -36,24 +36,25 @@ ERP, are sent the platform's events: a device added or archived, for example.
 
 **To set up the webhook** (an Administrator):
 
-1. Select **Set Up the Webhook** at the right of the toolbar.
+1. Select **Set Up the Webhook** in the toolbar.
 2. Type the address the receiver gave you. It is stored in the vault and never shown again.
 3. Under **Allowed Hosts**, list the address's host, such as `hooks.example.net`. The dialog offers
    to add it for you.
 4. Select **Save Webhook**.
 5. Select **Issue Signing Key**, then **Issue Key**. Copy the key into the receiver: it is shown
    once.
-6. Select **Send a Test**. A toast says how it went. Select the toast to open **Delivery Log** at the
-   test's row.
+6. Select the arrow beside **Change Webhook**, then **Send a Test**. A toast says how it went. Select
+   the toast to open **Delivery Log** at the test's row.
 
 **To set up email** (an Administrator):
 
 1. Check the page does not say that email cannot be sent yet. If it does, your site has no mail
    relay. The person who runs Aber sets one in the deployment, the same one that sends password
    resets.
-2. Select **Set Up Email** at the right of the toolbar.
+2. Select **Set Up Email** in the toolbar.
 3. Tick the roles to tell, then select **Save Email**. Nobody is emailed until you tick one.
-4. Select **Email a Test**. It sends one message to your own address, and a toast says how it went.
+4. Select the arrow beside **Change Email**, then **Email a Test**. It sends one message to your own
+   address, and a toast says how it went.
 
 Everyone with a ticked role who has an email address on their account is emailed. The lowest severity
 emailed is a row of the table below, **Lowest severity emailed**. A message is sent when an alert
@@ -69,7 +70,8 @@ maintenance system:
 
 1. Check the webhook has a signing key. If **Issue Signing Key** is in the toolbar, issue one first:
    every event is signed with it, and nothing is sent until it is issued.
-2. Select **Add Subscription** at the right of the toolbar.
+2. Select **Add Subscription** in the toolbar. Once there is one, select the arrow beside
+   **Subscriptions**, then **Add Subscription**.
 3. Under **Name**, type what the delivery log should call the system.
 4. Type the address the system gave you. It is stored in the vault and never shown again. If its
    host is not one of the webhook's allowed hosts, select **Allow It**.
@@ -81,9 +83,11 @@ schema added. Each is one row of the Audit Trail, and it is sent only once the c
 saved. Each is a CloudEvents event, signed as the webhook's messages are, and a failed post is tried
 again as theirs are.
 
-Every role sees the subscriptions under who is emailed: each system's name and the events it is
-sent. The address is never shown. An Administrator selects a name to change the subscription, or to
-remove it with **Remove Subscription**, which drops what was still waiting for it.
+**Subscriptions**, in the toolbar, lists them for every role, with how many there are: each
+system's name and the events it is sent. The address is never shown. An Administrator selects a name
+to change the subscription, or to remove it with **Remove Subscription**, which drops what was still
+waiting for it. The button is amber while the webhook has no signing key, since nothing is sent until
+it has one.
 
 **What is sent to the webhook, and when:**
 
@@ -126,9 +130,9 @@ again to reverse the order, and a third time for newest first. Outcome puts **Fa
 orders the newest 50 only. In a narrow window the Event, Channel and Attempts columns are hidden, and
 each alert shows its event and channel under it.
 
-Only an Administrator sees the toolbar's other buttons and the webhook's allowed hosts. Every role
-sees **Delivery Log**, who is emailed, which systems are sent events, the lowest severities and the
-reminder interval.
+Only an Administrator sees the toolbar's other buttons, who is emailed and the webhook's allowed
+hosts. Every role sees **Delivery Log**, **Subscriptions**, the lowest severities and the reminder
+interval.
 
 ## What the states mean
 

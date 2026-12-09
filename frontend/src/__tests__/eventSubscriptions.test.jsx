@@ -1,8 +1,9 @@
 /**
  * Settings › Notifications: where the platform's events go (0373). Every role reads the
- * subscriptions, by name and the events each is sent; only an Administrator adds, changes and removes
- * one, in a dialog that writes its address to the vault and warns of a host the webhook may not post
- * to. The delivery log lists an event's deliveries beside an alert's, its channel the subscription.
+ * subscriptions, by name and the events each is sent, in a dialog the toolbar's Subscriptions (n)
+ * opens; the page itself shows one table. Only an Administrator adds, changes and removes one, in a
+ * dialog that writes its address to the vault and warns of a host the webhook may not post to. The
+ * delivery log lists an event's deliveries beside an alert's, its channel the subscription.
  */
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -67,7 +68,24 @@ const show = async ({ readOnly = false } = {}) => {
 }
 
 const toolbar = () => document.querySelector('.filter-bar')
-const list = () => screen.findByTestId('event-subscriptions')
+/** The toolbar's controls by name: a button's words, or a chevron's label. */
+const controls = () => within(toolbar()).getAllByRole('button').map(b => b.getAttribute('aria-label') || b.textContent.trim())
+
+/** Opens the Subscriptions dialog from the toolbar, and returns it. */
+const openList = async () => {
+  fireEvent.click(await within(toolbar()).findByRole('button', { name: /^Subscriptions \(/ }))
+  return screen.getByRole('dialog', { name: 'Subscriptions' })
+}
+
+/** Add Subscription, in the Subscriptions button's menu while there are any. */
+const addOne = async () => {
+  fireEvent.click(await within(toolbar()).findByRole('button', { name: 'More subscription actions' }))
+  fireEvent.click(within(screen.getByRole('menu', { name: 'More subscription actions' })).getByRole('menuitem', { name: /Add Subscription/ }))
+  return screen.getByRole('dialog', { name: 'Add Subscription' })
+}
+
+/** The page's tables, not a dialog's. */
+const pageTables = () => [...document.querySelectorAll('table')].filter(t => !t.closest('dialog'))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -81,27 +99,43 @@ beforeEach(() => {
 })
 
 describe('for every role', () => {
-  it('lists each subscription and the events it is sent, in words, with no address and nothing to press', async () => {
+  it('counts the subscriptions in the toolbar, and lists them in a dialog by name and events, with no address and nothing to press', async () => {
     api.notificationWebhook.mockResolvedValue(HIDDEN)
     await show({ readOnly: true })
-    const section = await list()
-    const table = within(section).getByRole('table')
+    await waitFor(() => expect(controls()).toEqual(['Subscriptions (2)', 'Delivery Log']))
+    expect(toolbar()).toHaveTextContent('where events go')
+    // The page shows the settings table alone.
+    expect(pageTables()).toHaveLength(1)
+
+    const dialog = await openList()
+    const table = within(dialog).getByRole('table')
     expect(within(table).getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Subscription', 'Events sent', 'Changed'])
     const rows = within(table).getAllByRole('row').slice(1)
     expect(rows.map(r => within(r).getAllByRole('cell')[0].textContent)).toEqual(['CMMS', 'ERP'])
     expect(within(rows[1]).getAllByRole('cell')[1]).toHaveTextContent('Device added, Device archived, Device deleted')
     // Each name is text: nothing in a row opens anything.
     expect(rows.flatMap(r => within(r).queryAllByRole('button'))).toEqual([])
-    expect(section).not.toHaveTextContent(/https?:/)
-    await waitFor(() => expect(within(toolbar()).getAllByRole('button').map(b => b.textContent.trim())).toEqual(['Delivery Log']))
-    expect(toolbar()).toHaveTextContent('where events go')
+    expect(dialog).not.toHaveTextContent(/https?:/)
+    expect(within(dialog).queryByText('No event is sent until a signing key is issued.')).toBeNull()
   })
 
-  it('says when no system is sent the platform’s events', async () => {
+  it('sorts the dialog’s table by its columns', async () => {
+    await show({ readOnly: true })
+    const dialog = await openList()
+    fireEvent.click(within(dialog).getByRole('button', { name: /Subscription/ }))
+    const names = () => within(dialog).getAllByRole('row').slice(1).map(r => within(r).getAllByRole('cell')[0].textContent)
+    const first = names()
+    fireEvent.click(within(dialog).getByRole('button', { name: /Subscription/ }))
+    expect(names()).toEqual([...first].reverse())
+  })
+
+  it('shows another role no Subscriptions button while there are none', async () => {
+    api.notificationWebhook.mockResolvedValue(HIDDEN)
     api.eventSubscriptions.mockResolvedValue([])
     await show({ readOnly: true })
-    expect(await list()).toHaveTextContent('No other system is sent the platform’s events yet. An Administrator adds a subscription for each one.')
-    expect(within(await list()).queryByRole('table')).toBeNull()
+    await waitFor(() => expect(api.eventSubscriptions).toHaveBeenCalled())
+    expect(controls()).toEqual(['Delivery Log'])
+    expect(screen.queryByText(/No other system is sent/)).toBeNull()
   })
 
   it('says why the list could not be read', async () => {
@@ -112,18 +146,41 @@ describe('for every role', () => {
 })
 
 describe('for an Administrator', () => {
-  it('warns that nothing is sent until the signing key is issued', async () => {
+  it('puts Subscriptions (n) and its menu between email and the log', async () => {
+    await show()
+    await waitFor(() => expect(controls()).toEqual(['Rotate Signing Key', 'Change Webhook', 'More webhook actions', 'Set Up Email',
+      'More email actions', 'Subscriptions (2)', 'More subscription actions', 'Delivery Log']))
+    const subs = within(toolbar()).getByRole('button', { name: /^Subscriptions \(/ })
+    expect(subs.closest('.split-button')).not.toHaveClass('split-button-warning')
+    expect(pageTables()).toHaveLength(1)
+  })
+
+  it('adds the first one from a plain Add Subscription, with no menu', async () => {
+    api.eventSubscriptions.mockResolvedValue([])
+    await show()
+    const add = await within(toolbar()).findByRole('button', { name: /Add Subscription/ })
+    expect(add).toHaveClass('btn', 'btn-primary')
+    expect(within(toolbar()).queryByRole('button', { name: 'More subscription actions' })).toBeNull()
+    expect(within(toolbar()).queryByRole('button', { name: /^Subscriptions/ })).toBeNull()
+    fireEvent.click(add)
+    expect(screen.getByRole('dialog', { name: 'Add Subscription' })).toBeInTheDocument()
+  })
+
+  it('warns that nothing is sent until the signing key is issued: amber in the toolbar, and in the dialog', async () => {
     api.notificationWebhook.mockResolvedValue({ ...SET_UP, signingKeyIssuedAt: null })
     await show()
-    expect(await list()).toHaveTextContent('No event is sent until a signing key is issued.')
-    fireEvent.click(within(toolbar()).getByRole('button', { name: /Add Subscription/ }))
-    expect(within(screen.getByRole('dialog')).getByTestId('subscription-unsigned')).toBeInTheDocument()
+    const subs = await within(toolbar()).findByRole('button', { name: /^Subscriptions \(/ })
+    expect(subs.closest('.split-button')).toHaveClass('split-button-warning')
+    expect(subs).toHaveAccessibleDescription('No event is sent until a signing key is issued.')
+    const list = await openList()
+    expect(list).toHaveTextContent('No event is sent until a signing key is issued.')
+    fireEvent.click(within(list).getAllByRole('button', { name: 'Close' })[0])
+    expect(within(await addOne()).getByTestId('subscription-unsigned')).toBeInTheDocument()
   })
 
   it('says what a new subscription still needs, and sends nothing until it has it', async () => {
     await show()
-    fireEvent.click(within(toolbar()).getByRole('button', { name: /Add Subscription/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Add Subscription' })
+    const dialog = await addOne()
     pressHeld(dialog, 'Save Subscription', 'Give the subscription a name')
     expect(wrongIn(dialog)).toEqual(expect.arrayContaining(
       ['Give the subscription a name', 'Give the address to post to', 'Choose at least one event to send']))
@@ -134,8 +191,7 @@ describe('for an Administrator', () => {
 
   it('offers every event, with its CloudEvents type', async () => {
     await show()
-    fireEvent.click(within(toolbar()).getByRole('button', { name: /Add Subscription/ }))
-    const events = within(screen.getByRole('dialog')).getByRole('group', { name: 'Events Sent' })
+    const events = within(await addOne()).getByRole('group', { name: 'Events Sent' })
     expect(within(events).getAllByRole('checkbox')).toHaveLength(OUTBOX_EVENTS.length)
     expect(within(events).getByLabelText(/Device held in Quarantine/)).toBeInTheDocument()
     expect(events).toHaveTextContent('aber.gateway.credential_issued')
@@ -145,8 +201,7 @@ describe('for an Administrator', () => {
     api.patchSetting.mockResolvedValue({})
     api.saveEventSubscription.mockResolvedValue('s-3')
     await show()
-    fireEvent.click(within(toolbar()).getByRole('button', { name: /Add Subscription/ }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = await addOne()
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: '  MES  ' } })
     fireEvent.change(within(dialog).getByLabelText('Address'), { target: { value: 'https://MES.example.net/in/x' } })
     expect(within(dialog).getByTestId('subscription-host-unlisted')).toHaveTextContent('mes.example.net is not one of the webhook’s allowed hosts')
@@ -168,10 +223,10 @@ describe('for an Administrator', () => {
     expect(api.eventSubscriptions).toHaveBeenCalledTimes(2)
   })
 
-  it('opens one by its name, keeps its address unless replaced, and changes its events', async () => {
+  it('opens one by its name over the list, keeps its address unless replaced, and changes its events', async () => {
     api.saveEventSubscription.mockResolvedValue('s-1')
     await show()
-    fireEvent.click(within(await list()).getByRole('button', { name: 'ERP' }))
+    fireEvent.click(within(await openList()).getByRole('button', { name: 'ERP' }))
     const dialog = screen.getByRole('dialog', { name: /Edit Subscription/ })
     expect(within(dialog).getByText('Stored in the vault')).toBeInTheDocument()
     expect(within(dialog).getByLabelText(/Device archived/)).toBeChecked()
@@ -185,13 +240,16 @@ describe('for an Administrator', () => {
     })
     expect(api.patchSetting).not.toHaveBeenCalled()
     expect(showToast).toHaveBeenCalledWith('Subscription ERP saved.', 'success', { to: '/settings/notifications' })
+    // Back on the list, read again.
+    expect(screen.queryByRole('dialog', { name: /Edit Subscription/ })).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Subscriptions' })).toBeInTheDocument()
+    expect(api.eventSubscriptions).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the dialog open with the database’s refusal', async () => {
     api.saveEventSubscription.mockRejectedValue(new Error("A subscription named 'ERP' already exists."))
     await show()
-    fireEvent.click(within(toolbar()).getByRole('button', { name: /Add Subscription/ }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = await addOne()
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'ERP' } })
     fireEvent.change(within(dialog).getByLabelText('Address'), { target: { value: 'https://hooks.example.net/x' } })
     fireEvent.click(within(dialog).getByLabelText(/Schema added/))
@@ -204,8 +262,8 @@ describe('for an Administrator', () => {
   it('removes one after asking, and says what was dropped', async () => {
     api.removeEventSubscription.mockResolvedValue(3)
     await show()
-    fireEvent.click(within(await list()).getByRole('button', { name: 'ERP' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove Subscription' }))
+    fireEvent.click(within(await openList()).getByRole('button', { name: 'ERP' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: /Edit Subscription/ })).getByRole('button', { name: 'Remove Subscription' }))
     const question = screen.getByRole('dialog', { name: /Remove Subscription/ })
     expect(question).toHaveTextContent('Delivery Log keeps every row.')
     expect(api.removeEventSubscription).not.toHaveBeenCalled()
