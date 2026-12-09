@@ -3715,6 +3715,7 @@ second page uses one of these, its row moves to the group it belongs to.
 | Schemas | `SchemaDerivedMetrics` | A schema's derived metrics, chosen or read | |
 | Schemas | `SchemaEditor` | A schema's form, to build, edit or read | |
 | Schemas | `SchemaTemplateElements` | A template's elements no metric of a schema fills | |
+| Settings | `SplitButton` | One thing's main action, and a chevron's menu of the others on it | One action beside its setting: `RefreshButton` |
 | Sign-in | `AmbientPipeline` | The moving background behind the sign-in card | |
 | Vocabulary | `ASHRAE223VocabularyPanel` | The ASHRAE 223P tab | |
 | Vocabulary | `IDTATemplatePanel` | The Templates tab | |
