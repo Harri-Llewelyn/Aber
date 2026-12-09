@@ -993,6 +993,9 @@ session; the endpoint takes it as the i3X routes do.
 refuses an app's token on the data API, PostgREST never sees it, the endpoint answers `401` naming
 the refusal, and only a machine identity's token reaches the tools. Where an app may read what its
 grant allows, the tools read that, and a read outside the grant is refused, which the answer says.
+With **Read AAS**, `data_availability` lists the spans on Cold Storage where the person's role reads
+that page; with **Read Audit Trail**, `what_changed` names the people Aber names to the person. A
+machine identity's token lists no span on Cold Storage, because that list is read by role.
 
 **For a machine identity, issue a token for the Read-only API client, or for one of your own.** The
 Read-only API client is the identity for any client that only reads: an MCP host, i3X Explorer,

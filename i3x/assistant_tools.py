@@ -754,7 +754,8 @@ def data_availability(reader, links: Links, args: dict, budget: int) -> dict:
         "cold_storage": {"archived_spans": archived[:LIST_MAX], "url": links.cold_storage(),
                          "note": ("Archived spans are held as files outside the historian and are not "
                                   "read here. Only an Administrator, a Shopfloor Manager or an Auditor "
-                                  "reads this list; for anyone else it is empty.")},
+                                  "reads this list, and an outside app only as one of them; for any other "
+                                  "account, a machine identity's among them, it is empty.")},
         "note": ("Before raw_samples_from only buckets are held; before one_hour_buckets_from the "
                  "historian holds nothing. Say a range was archived, not that nothing happened."),
     }
