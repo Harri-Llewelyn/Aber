@@ -17,10 +17,11 @@
  * daemon's device-offline timeout; 8. store and forward, run against a clock the check moves, holds
  * the Sparkplug session (each CONNECT's NDEATH will carries the next bdSeq; the primary host's own
  * STATE topic is subscribed before the first CONNECT; the NBIRTH waits for the primary host and its
- * offline STATE ends the session), buffers readings while they cannot be
- * delivered, replays them in order with is_historical, bounds and persists the buffer, reports each
- * outage, and encodes protobuf. Payloads are decoded here with a reader independent of the flow's
- * encoder. It does not check the flow against a broker; that needs an enrolment and hardware.
+ * offline STATE ends the session), buffers readings while they cannot be delivered, and the last
+ * keepalive window again when a session ends, replays them in order with is_historical, bounds and
+ * persists the buffer, reports each outage, and encodes protobuf. Payloads are decoded here with a
+ * reader independent of the flow's encoder. It does not check the flow against a broker; that needs
+ * an enrolment and hardware.
  *
  * Usage: node scripts/check-gateway-flow-template.mjs [--verbose]
  */
@@ -685,7 +686,8 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
     expect('a death older than the birth it follows is a previous session\'s, and ignored', actions(h(STATE(false, 999))), []);
     const offline = h(STATE(false, 1000));
     expect('a valid offline STATE disconnects (the broker node sends the NDEATH first)', actions(offline), ['disconnect']);
-    expect('and sends nothing again: the link was alive', offline[1], []);
+    expect('and buffers the keepalive window again: a broker that stops publishes the host\'s will first',
+      offline[1].map((m) => [m.filename, JSON.parse(m.payload).metrics.map((x) => x.double_value)]), [[SEGMENT_1, [4]]]);
     expect('and readings wait on disk', [h(ddata(5, clock.t))[1].length, h.sf().queue.length], [1, 1]);
     clock.t += 5000;
     const next = h({ sf: 'tick' }).flatMap((r) => r).find((m) => m.action === 'connect');

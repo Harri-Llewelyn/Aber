@@ -298,6 +298,10 @@ cost. Everything its flow publishes passes through one node, **store and forward
    published in the last minute (1.5 keepalives and a 15 s margin) in memory, and when the link
    is found dead it writes them to the buffer too. The copies that did arrive are ignored by
    ingestion, whose historian key is (time, device, metric) `ON CONFLICT DO NOTHING`.
+   **The primary host going offline** ends the session too, and the same minute is written to the
+   buffer. The host's offline STATE is its will. A broker that stops publishes every will before it
+   closes the links, and a host that dies has its will published at once. Either way, what the
+   broker still held for the host may never reach it.
 2. **After the next birth,** the readings are replayed with `is_historical` set on every metric, in
    timestamp order, oldest file first. Ingestion files each at the time it was read, and checks it
    against quarantine and the gateway binding exactly as it checks live data.
@@ -342,7 +346,7 @@ repository, like any flow change ([*Proposing a flow*](#proposing-a-flow)):
 | `MAX_BYTES` | 256 MiB | Disk the buffer may use. When it is full the oldest file is deleted, and its readings are counted as dropped. |
 | `MAX_AGE_DAYS` | 7 | Readings older than this are dropped rather than replayed. It matches `ingestion.historicalMaxAgeSeconds`, past which ingestion refuses them. |
 | `REPLAY_READINGS_PER_SECOND` | 50 | The replay's pace, after a random start delay of up to 30 s. |
-| `KEEPALIVE_S` | 30 | Must equal the broker node's keepalive. What was published in the last 1.5 x `KEEPALIVE_S` + `RESEND_MARGIN_S` (15) is buffered again when the link is found dead. |
+| `KEEPALIVE_S` | 30 | Must equal the broker node's keepalive. What was published in the last 1.5 x `KEEPALIVE_S` + `RESEND_MARGIN_S` (15) is buffered again when the link is found dead or the primary host goes offline. |
 | `BUFFER_ENABLED` | `true` | `false` keeps nothing, and still reports what each outage cost. |
 | `METRIC_ALIASES` | `false` | `true` sends each metric's number, its alias, in data messages instead of its name. i3X then misses values after it restarts ([*What this costs on the link*](#what-this-costs-on-the-link)). |
 | `BATCH_S` | 0 | Seconds a device's readings wait, to be sent together. 0 sends each at once ([*What this costs on the link*](#what-this-costs-on-the-link)). |
@@ -375,9 +379,9 @@ reserved on node-level messages.
 
 | Metric | Type | Meaning |
 | :--- | :--- | :--- |
-| `Outage/Started_At` | DateTime (13), epoch ms | When the node stopped being able to deliver. After a link found dead, when the oldest reading it sent again was published |
+| `Outage/Started_At` | DateTime (13), epoch ms | When the node stopped being able to deliver. After a link found dead or the primary host offline, when the oldest reading it sent again was published |
 | `Outage/Ended_At` | DateTime (13), epoch ms | When it could again |
-| `Outage/Readings_Buffered` | Double | Readings written to the buffer during the outage, including those sent again after a link found dead, some of which may have arrived |
+| `Outage/Readings_Buffered` | Double | Readings written to the buffer during the outage, including those sent again after a link found dead or the primary host offline, some of which may have arrived |
 | `Outage/Readings_Dropped` | Double | Readings the outage cost: never buffered, evicted from a full buffer, too old to keep, or torn |
 | `Outage/Buffering` | Boolean | `false` when the node keeps nothing, so every reading in the window is lost |
 

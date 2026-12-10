@@ -162,7 +162,9 @@ message seems to vanish, check the edge-node segment of your topic first.
    node that waits for its primary host (`GATEWAY_PRIMARY_HOST_ID`, given at enrolment).
 2. Device readings are written to `/data/buffer` instead of being sent. A link that dies without
    closing is noticed only at the keepalive (30 s, within 45 s), so the readings sent in the last
-   minute are written there too; the platform ignores the copies that did arrive.
+   minute are written there too; the platform ignores the copies that did arrive. The same minute
+   is written there when the platform says its ingestion service is offline: if the broker stopped
+   or the service died, the broker may not have passed them on.
 3. Both come back and the appliance births again. It connects again after a random wait of up to
    5 s, doubled after each attempt that fails, up to 60 s, so a fleet does not return all at once.
    An attempt is one connection, and fails if it has no session in 15 s. Node-RED's MQTT nodes here
@@ -186,7 +188,8 @@ birth it ends. The number advances only when the broker accepted a connection, a
 NBIRTH a connection unless the platform asks for a rebirth.
 
 If you change the broker node's keepalive, set `KEEPALIVE_S` at the top of **store and forward** to
-the same value: it sizes the window of readings sent again after a dead link.
+the same value: it sizes the window of readings sent again after a dead link or an offline
+ingestion service.
 
 ## Spending fewer bytes on the link
 

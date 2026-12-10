@@ -16,6 +16,9 @@ From 1.12.0, the sample flow an appliance is set up with:
   attempt that fails, up to 60 s. Before, it tried every 5 s, so a fleet that lost a restarting
   broker came back in the same second
   ([#404](https://github.com/Harri-Llewelyn/Aber/issues/404)).
+- **sends the last minute of readings again when its primary host goes offline**, as it does when
+  its link drops. A broker that stops publishes the host's will first, so the readings it still
+  held for the host were lost. The platform ignores the copies it already has.
 - **can send metric aliases, and batch a device's readings**, to spend fewer bytes on a metered
   link. Both are off, so nothing changes until a site sets `METRIC_ALIASES` or `BATCH_S` at the top
   of **store and forward**. Aliases leave i3X without this appliance's values after i3X restarts,
