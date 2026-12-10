@@ -7,12 +7,13 @@ import { api } from '../api'
 import { tooltipOf } from '../test/tooltips'
 import { marksFor } from '../utils/automationEditorHelp'
 import { checkMarks, silentDevices } from '../utils/automations'
+import { listedParts } from '../utils/drawerWarnings'
 
 /**
  * A device an automation names that has never sent the metric its trigger watches (#1919): the save
- * warns of it and saves, the editor marks the warning on its line as a warning, and the drawer's Applies
- * To marks the device "not reporting it", read as the drawer opens. A device that reports carries no
- * mark, and each stays a link.
+ * warns of it and saves, the editor marks the warning on its line as a warning, and the drawer says so
+ * in a warning at its top, the device a link, and marks its Applies To chip "not reporting it", read as
+ * the drawer opens. A device that reports carries neither, and each stays a link.
  */
 
 vi.mock('../api', async () => {
@@ -47,6 +48,8 @@ const listed = () => ({
   active: [],
   history: [],
 })
+
+const topWarnings = () => drawer().querySelector('.context-warnings')
 
 const show = async () => {
   window.history.replaceState(null, '', '/automations/coolant-hot')
@@ -94,6 +97,54 @@ describe("the drawer's Applies To", () => {
     await waitFor(() => expect(api.automationDevicesNotReporting).toHaveBeenCalled())
     expect(within(appliesTo()).getAllByRole('link')).toHaveLength(2)
     expect(appliesTo().querySelectorAll('.chip-flag')).toHaveLength(0)
+    expect(topWarnings()).toBeNull()
+  })
+})
+
+describe("the drawer's top", () => {
+  it('says which device has not reported which metric, the device a link to it, above the fields', async () => {
+    api.automationDevicesNotReporting.mockResolvedValue([{ device_id: MILL, metric_name: 'Coolant/Temp' }])
+    await show()
+    const list = await waitFor(() => {
+      const found = topWarnings()
+      expect(found).not.toBeNull()
+      return found
+    })
+    expect(list).toHaveAttribute('aria-label', 'Warnings')
+    expect(list).toHaveTextContent('Warning: Mill 1 has not reported Coolant/Temp.')
+    const links = within(list).getAllByRole('link')
+    expect(links.map(a => [a.textContent, a.getAttribute('href')])).toEqual([['Mill 1', `/devices?search=${MILL}`]])
+    // At the top: before the first field, as every drawer's warnings are.
+    expect(list.compareDocumentPosition(appliesTo()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The chip keeps its short mark (label the exception).
+    expect(within(appliesTo()).getByRole('link', { name: /Mill 1/ })).toHaveTextContent('not reporting it')
+  })
+
+  it('gives one warning a metric, and past six devices counts the rest', async () => {
+    const ids = Array.from({ length: 8 }, (_, i) => `5d0e8f2a-0000-4000-8000-00000000000${i}`)
+    const many = { ...coolant, triggers: [{ trigger: 'threshold', device: ids, metric: 'Coolant/Temp', above: 40 }, { trigger: 'threshold', device: [ids[0]], metric: 'Spindle/LOAD', above: 90 }] }
+    const named = Object.fromEntries(ids.map((id, i) => [id, { name: `Press ${i + 1}`, place: 'Cell 4' }]))
+    api.readAutomations.mockResolvedValue({ ...listed(), automations: [many], devices: named })
+    api.automationsDocument.mockResolvedValue({ automations: [many], devices: named })
+    api.automationDevicesNotReporting.mockResolvedValue([
+      ...ids.map(id => ({ device_id: id, metric_name: 'Coolant/Temp' })),
+      { device_id: ids[0], metric_name: 'Spindle/LOAD' },
+    ])
+    await show()
+    await waitFor(() => expect(topWarnings()).not.toBeNull())
+    const items = [...topWarnings().querySelectorAll('li')]
+    expect(items.map(li => li.textContent)).toEqual([
+      'Warning: Press 1, Press 2, Press 3, Press 4, Press 5, Press 6 and 2 more have not reported Coolant/Temp.',
+      'Warning: Press 1 has not reported Spindle/LOAD.',
+    ])
+    expect(within(items[0]).getAllByRole('link').map(a => a.textContent)).toEqual(['Press 1', 'Press 2', 'Press 3', 'Press 4', 'Press 5', 'Press 6'])
+  })
+
+  it('says nothing when every device reports', async () => {
+    api.automationDevicesNotReporting.mockResolvedValue([])
+    await show()
+    await waitFor(() => expect(api.automationDevicesNotReporting).toHaveBeenCalled())
+    expect(topWarnings()).toBeNull()
   })
 })
 
@@ -149,6 +200,15 @@ describe('the helpers', () => {
     expect(checkMarks([{ reasons: [{ path: '$', message: 'a' }] }, { warnings: [{ path: '$[1]', message: 'b' }] }, {}]))
       .toEqual([{ path: '$', message: 'a' }, { path: '$[1]', message: 'b', warning: true }])
     expect(checkMarks(undefined)).toEqual([])
+  })
+
+  it('list items for a sentence, each item kept as it is, so a name may be a link', () => {
+    expect(listedParts([])).toEqual([])
+    expect(listedParts(['A'])).toEqual(['A'])
+    expect(listedParts(['A', 'B', 'C'])).toEqual(['A', ', ', 'B', ' and ', 'C'])
+    expect(listedParts(['A', 'B', 'C'], 2)).toEqual(['A', ', ', 'B', ' and 1 more'])
+    const link = <a href="/x">A</a>
+    expect(listedParts([link, 'B'])).toEqual([link, ' and ', 'B'])
   })
 
   it('key the devices not reporting by id, with their metrics in order', () => {

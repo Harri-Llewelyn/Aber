@@ -99,8 +99,9 @@ Things to know:
   not, such as a machine added before it is commissioned, is warned of on the device's own line,
   "Lathe 3 has not reported Coolant/Temp.", and the automation is saved: it watches the metric from its
   first reading. A device that has never connected is warned of too, and when the historian cannot be
-  read it is the only one. The Applies To list in the automation's drawer marks the device "not
-  reporting it" until it reports.
+  read it is the only one. Until the device reports, the automation's drawer says the same in a
+  warning at its top, the device a link to it, and its Applies To list marks the device "not reporting
+  it".
 - **Give `above` or `below`, not both.** A number, with no unit. The value is in the metric's
   catalogue unit, which the editor shows.
 - **A hold is judged at each evaluation.** A `for` shorter than the evaluation interval fires at

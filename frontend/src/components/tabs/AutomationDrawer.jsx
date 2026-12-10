@@ -8,6 +8,7 @@ import { IconBell, IconBellOff, IconClipboardList, IconDownload, IconHistory, Ic
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { automationUrl, automationsUrl, blueprintUrl, deviceUrl, trailUrl } from '../../routes'
 import { APPLIES_BECAUSE, AUTOMATION_WRITE_TITLE, fingerprintParts, silentDevices, triggerDevices, triggerWords } from '../../utils/automations'
+import { listedParts } from '../../utils/drawerWarnings'
 import { formatDateTime, formatRelative } from '../../utils/format'
 
 /** The devices an automation's triggers name, each once, in name order, as `{ id, name }`. */
@@ -40,6 +41,31 @@ function useSilentDevices(entry, named) {
   return silent
 }
 
+/**
+ * What the drawer's top says of the devices it names that have not reported a metric it watches: one
+ * warning for each metric, "<device> has not reported <metric>.", each device a link to it on the
+ * Devices page, the first few and how many more. Each one's Applies To chip keeps its short mark.
+ */
+function notReportingWarnings(named, silent) {
+  const byMetric = new Map()
+  for (const d of named) {
+    for (const metric of silent.get(d.id) || []) byMetric.set(metric, [...(byMetric.get(metric) || []), d])
+  }
+  return [...byMetric.keys()].sort().map(metric => {
+    const list = byMetric.get(metric)
+    return {
+      id: `not-reporting:${metric}`,
+      tone: 'warning',
+      text: (
+        <>
+          {listedParts(list.map(d => <RouteLink key={d.id} to={deviceUrl(d.id)} title="Open this device">{d.name}</RouteLink>))}
+          {list.length === 1 ? ' has' : ' have'} not reported {metric}.
+        </>
+      ),
+    }
+  })
+}
+
 /** Whether a trigger names no device, so watches every modelled device (automations_for_entity()). */
 const isSiteWide = (entry) => (entry.triggers || []).some(t => triggerDevices(t).length === 0)
 
@@ -66,9 +92,10 @@ function firingRows(entry, devices) {
  * tab. Its actions open its YAML (Edit YAML) and its recent firings, each a dialog the page draws, then
  * Disable or Enable, Export, Detach From Blueprint (for one made from a blueprint: it keeps its rows and
  * drops the link), View in Audit Trail (for a reader of the trail) and Delete Automation, which asks
- * for the name. A role that may not write has its write actions held, with who may. In Applies To, a
- * device that has not reported a metric the automation watches is marked "not reporting it", its
- * tooltip naming the metric; a device that reports carries no mark.
+ * for the name. A role that may not write has its write actions held, with who may. A device it names
+ * that has not reported a metric it watches is named in a warning at the top, a link to the device, and
+ * marked "not reporting it" in Applies To, its tooltip naming the metric; a device that reports carries
+ * neither.
  *
  * @param {object|null} entry The automation as automationEntries() gives it, or null when closed.
  * @param {object} devices The name and place of each device the document names, by id.
@@ -206,6 +233,7 @@ export function AutomationDrawer({
         icon={<IconZap size={16} />}
         recordId={entry && { label: 'Automation ID', value: entry.key }}
         description={entry && { value: entry.description }}
+        warnings={entry ? notReportingWarnings(named, silent) : []}
         fields={fields}
         beforeActions={entry && <FiringNow rows={firingRows(entry, devices)} />}
         actions={actions}

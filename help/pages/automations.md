@@ -192,6 +192,7 @@ A file from another site needs its device ids changed first. Each site's devices
 
 Select a row in the list. The automation opens beside the list, and the list keeps its search. Select the row again, or the panel's **×**, to close it. The panel shows:
 
+- **A warning at the top** for a device it names that has never sent the metric it watches, such as **Lathe 3 has not reported Coolant/Temp.** Each device is a link to it on the **Devices** page. Past six, the rest are counted.
 - **Its id and description**, the blueprint it is **Made From**, if it is made from one, what it **Watches**, whether it is **Enabled**, the devices it **Applies To** (**Site-wide** when a trigger names none), and when it **Last Fired**. A device marked **not reporting it** has never sent the metric the automation watches it for.
 - **Firing now**: each alert it is raising, with its severity, its device and metric, and when it started. Each has **Acknowledge**, or **Withdraw** once acknowledged, with who acknowledged it and why. See [The alert counter](site-map.md#the-alert-counter).
 
