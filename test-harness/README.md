@@ -812,6 +812,9 @@ python test-harness/sparkplug_tck_edge.py run --broker 127.0.0.1:1884 --host-id 
   --editor http://127.0.0.1:1889
 ```
 
+`render --aliases --batch-s 1` turns on store and forward's link settings, `METRIC_ALIASES` and
+`BATCH_S`, which the template leaves off. `run` reads them back from the editor.
+
 On Windows, give `render` and `-v` the same folder as a drive path, such as `C:/tmp/sparkplug-tck-edge`.
 Remove them with `docker rm -f sparkplug-tck sparkplug-tck-edge` and
 `docker network rm sparkplug-tck-edge-profile`. To run it again, start HiveMQ again first.
@@ -842,6 +845,12 @@ says the same for the appliance's owner.
 property is that variable alone, so a topic cannot name the id. So **store and forward** hands
 `spBv1.0/STATE/<host id>` to the MQTT in node, as a dynamic subscription, before its first CONNECT.
 The broker node subscribes to it on every CONNACK.
+
+**With aliases on and a 1 s batching window** (`render --aliases --batch-s 1`), measured the same
+day, each test reports as the table says, except that `tck-id-payloads-alias-uniqueness` runs and
+passes. The births carry each metric's name and alias, and the data messages the alias alone
+(`tck-id-payloads-alias-birth-requirement`, `tck-id-payloads-alias-data-cmd-requirement`). `run`
+expects that whenever the editor's flows have `METRIC_ALIASES` on.
 
 **A data message gives no datatype.** NDATA and DDATA carry each metric's value field alone, as
 `tck-id-payloads-metric-datatype-not-req` asks. Ingestion takes the type from the birth.
