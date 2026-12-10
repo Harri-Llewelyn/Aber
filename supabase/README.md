@@ -3147,10 +3147,11 @@ write here is, so it goes through a function and the Audit Trail records it.
   newest earlier one, not the newest firing one: a later resolved occurrence supersedes a firing
   one, as in `platform_alerts_active`, so a resolve that never arrived cannot carry an
   acknowledgement past a resolve that did. Any writer gets it without changing, and
-  `grafana-alert-webhook` does not change. On the webhook's upsert the trigger fires for a row that
-  then conflicts too, but the update sets only the columns the webhook sends, so an occurrence's own
-  acknowledgement is never overwritten and a withdrawn one never comes back. Inheriting writes no
-  audit row: nobody acted.
+  `grafana-alert-webhook` does not change. From `0384` the alert action reads it for all the alerts
+  it raises in one scan and inserts them with it, and the trigger skips the action's rows. On the
+  webhook's upsert the trigger fires for a row that then conflicts too, but the update sets only the
+  columns the webhook sends, so an occurrence's own acknowledgement is never overwritten and a
+  withdrawn one never comes back. Inheriting writes no audit row: nobody acted.
 - **Each act writes one audit row**, `ALERT_ACKNOWLEDGED` or `ALERT_ACKNOWLEDGEMENT_WITHDRAWN`,
   through `alert_audit_identity()`: the alert's name, its severity, when it started, the occurrence,
   the fingerprint and the subject (kind, id, name and Sparkplug id). `old_data` is the alert and
@@ -3683,11 +3684,13 @@ partial unique index `notification_deliveries_once_per_occurrence` allows one fi
 per occurrence and channel. A row goes with its occurrence when `prune_platform_alerts()` removes it
 (`ON DELETE CASCADE`), and the newest 20 finished tests are kept.
 
-**`trg_platform_alerts_queue_notifications` queues on a status change and nothing else.** It runs
-`AFTER INSERT OR UPDATE OF status`. The webhook upserts the same row on every Grafana repeat, naming
-`status` each time, so the trigger compares `OLD.status` with `NEW.status` and queues only when an
-occurrence starts firing or resolves. The `last_confirmed_at` stamp is not a status change, so it
-queues nothing either.
+**The queue triggers queue on a status change and nothing else.** From `0383` they run once for each
+statement: `trg_platform_alerts_queue_inserted` after an INSERT and `trg_platform_alerts_queue_updated`
+after an UPDATE, each seeing the statement's rows as a transition table. (`0247`'s row trigger,
+`trg_platform_alerts_queue_notifications`, stays and does nothing.) The webhook upserts the same row on
+every Grafana repeat, naming `status` each time, so the update trigger compares each row's status
+before and after and queues only when an occurrence starts firing or resolves. The `last_confirmed_at`
+stamp is not a status change, so it queues nothing either.
 
 - **A firing message** is queued for each channel that carries the alert: one that is configured
   (`notification_channel_is_configured()`: the webhook needs its address and its signing key, email a role to tell),
