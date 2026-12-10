@@ -162,9 +162,17 @@ message seems to vanish, check the edge-node segment of your topic first.
    node that waits for its primary host (`GATEWAY_PRIMARY_HOST_ID`, given at enrolment).
 2. Device readings are written to `/data/buffer` instead of being sent. A link that dies without
    closing is noticed only at the keepalive (30 s, within 45 s), so the readings sent in the last
-   minute are written there too; the platform ignores the copies that did arrive.
-3. Both come back and the appliance births again. The readings are sent again in the order they
-   were taken, marked as replayed, so the platform files each at the time it was read.
+   minute are written there too; the platform ignores the copies that did arrive. The same minute
+   is written there when the platform says its ingestion service is offline: if the broker stopped
+   or the service died, the broker may not have passed them on.
+3. Both come back and the appliance births again. It connects again after a random wait of up to
+   5 s, doubled after each attempt that fails, up to 60 s, so a fleet does not return all at once.
+   An attempt is one connection, and fails if it has no session in 15 s. Node-RED's MQTT nodes here
+   retry a connection after 20 s, not Node-RED's usual 5 s (`mqttReconnectTime` in
+   `/data/settings.js`), so the broker node does not retry inside an attempt. An MQTT node in a flow
+   of your own retries after 20 s too.
+   The readings are sent again in the order they were taken, marked as replayed, so the platform
+   files each at the time it was read.
 4. The next heartbeats report the outage: when it started and ended, and how many readings were kept
    and dropped. The platform alerts if any were dropped.
 
@@ -180,23 +188,36 @@ birth it ends. The number advances only when the broker accepted a connection, a
 NBIRTH a connection unless the platform asks for a rebirth.
 
 If you change the broker node's keepalive, set `KEEPALIVE_S` at the top of **store and forward** to
-the same value: it sizes the window of readings sent again after a dead link.
+the same value: it sizes the window of readings sent again after a dead link or an offline
+ingestion service.
+
+## Spending fewer bytes on the link
+
+Two settings at the top of **store and forward** cut what this appliance sends. Both are off. Change
+them like any other flow change ([below](#changing-this-appliances-flow)).
+
+- `METRIC_ALIASES = true` gives each metric a number, its alias, in the births. Data messages then
+  carry the number instead of the name. **The cost:** i3X learns aliases only from the births it
+  sees. After i3X restarts, this appliance's values stay unresolved there until the node next births.
+- `BATCH_S` holds each device's readings for that many seconds and sends them as one message. Each
+  reading keeps its own time, and arrives up to `BATCH_S` + 1 s later. A batch never passes 64 KiB.
+
+Aber's help page on Remote gateways measures what each costs in a day.
 
 ## Judged by Eclipse's Sparkplug TCK
 
 Aber's CI runs Eclipse's test kit for Sparkplug 3.0 (the TCK) against this flow. The TCK plays the
 primary host and runs its seven Edge Node tests. Each statement in the specification has a name,
-its `tck-id`. The flow meets every statement the TCK tests, except these three:
+its `tck-id`. The flow meets every statement the TCK tests.
 
-- `tck-id-message-flow-edge-node-birth-publish-phid-wait` and
-  `tck-id-operational-behavior-primary-application-state-with-multiple-servers-state-subs`.
-  **store and forward** waits for the primary host to say it is online before it births. But it
-  subscribes to every host's STATE (`spBv1.0/STATE/+`) and picks out its own. The specification
-  asks for a subscription to the primary host's own topic.
-- `tck-id-payloads-metric-datatype-not-req`, a *should not*. The flow gives each metric's datatype
-  in data messages too, not only in births. The platform reads it either way.
+A metric's datatype goes in the births only. Data messages carry its value alone
+(`tck-id-payloads-metric-datatype-not-req`), and the platform takes the type from the birth.
 
-The flow sends no aliases, templates, datasets or DDEATH, so the TCK's tests of those do not run.
+**store and forward** subscribes to the primary host's own STATE topic, `spBv1.0/STATE/<id>`, and
+waits for it to say the host is online before it births.
+
+The flow sends no templates, datasets or DDEATH, so the TCK's tests of those do not run. It sends
+aliases only with `METRIC_ALIASES` on, and then the TCK's alias tests pass too.
 `test-harness/README.md` in the Aber repository (*The Edge Node profile*) says how to run it.
 
 ## Changing this appliance's flow

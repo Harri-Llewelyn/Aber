@@ -147,7 +147,8 @@ python test-harness/sparkplug_tck_broker.py run --tck 127.0.0.1:1884 --target sp
   --shipped 127.0.0.1:1886 --anonymous 127.0.0.1:1887
 # The same TCK judging the gateway appliance's flows as a Sparkplug edge node: the Edge Node profile's
 # seven tests, against the appliance's image running flows.template.json as bootstrap.mjs fills it. CI
-# runs it in k8s-validation, in the step "Sparkplug Conformance — Eclipse TCK, Edge Node Profile".
+# runs it in k8s-validation, in the step "Sparkplug Conformance — Eclipse TCK, Edge Node Profile", and
+# with metric aliases and batching on in "... Edge Node Profile With Aliases And Batching".
 # test-harness/README.md -> "The Edge Node profile" renders the flows, starts that Node-RED and says
 # what the TCK found. Each run needs a broker started afresh.
 python test-harness/sparkplug_tck_edge.py run --broker 127.0.0.1:1884 --host-id AberTCK \

@@ -5,7 +5,9 @@
  * `bootstrap.mjs` parses it on the appliance after the token is spent, and Node-RED evaluates a
  * function node's body at the first tick. Checks: 1. every function node's body compiles, in the
  * wrapper Node-RED puts around it; 2. no metric is typed by `{ type, value }`, which reaches the
- * platform untyped, and no byte count travels in the 32-bit `int_value`; 3. every placeholder is one `bootstrap.mjs` substitutes; 4. every wire resolves, the
+ * platform untyped, and no byte count travels in the 32-bit `int_value`, and the broker node's own
+ * retry (mqttReconnectTime in the settings.js `bootstrap.mjs` writes) waits past store and forward's
+ * attempt; 3. every placeholder is one `bootstrap.mjs` substitutes; 4. every wire resolves, the
  * heartbeat is driven only by its injects, and all three collector branches terminate in the cache;
  * 5. every `env.get()` the flow reads is a variable `bootstrap.mjs` writes into /data/gateway.env;
  * 6. the deployed-flow branch reads the file `bootstrap.mjs` and `flow-sync.mjs` agree on, and the
@@ -13,11 +15,13 @@
  * the example reading and the exception publisher, run in a stub of Node-RED's function sandbox,
  * share one Sparkplug seq, birth before data, publish only what moved, and refresh inside the
  * daemon's device-offline timeout; 8. store and forward, run against a clock the check moves, holds
- * the Sparkplug session (each CONNECT's NDEATH will carries the next bdSeq; the NBIRTH waits for the
- * primary host and its offline STATE ends the session), buffers readings while they cannot be
- * delivered, replays them in order with is_historical, bounds and persists the buffer, reports each
- * outage, and encodes protobuf. Payloads are decoded here with a reader independent of the flow's
- * encoder. It does not check the flow against a broker; that needs an enrolment and hardware.
+ * the Sparkplug session (each CONNECT's NDEATH will carries the next bdSeq; the primary host's own
+ * STATE topic is subscribed before the first CONNECT; the NBIRTH waits for the primary host and its
+ * offline STATE ends the session), buffers readings while they cannot be delivered, and the last
+ * keepalive window again when a session ends, replays them in order with is_historical, bounds and
+ * persists the buffer, reports each outage, and encodes protobuf. Payloads are decoded here with a
+ * reader independent of the flow's encoder. It does not check the flow against a broker; that needs
+ * an enrolment and hardware.
  *
  * Usage: node scripts/check-gateway-flow-template.mjs [--verbose]
  */
@@ -180,6 +184,30 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
     );
   } else if (brokers.length) {
     pass(`no broker node sets a v5 session-expiry or will-delay interval (${brokers.length} checked)`);
+  }
+}
+
+// 2c. A store-and-forward attempt is one connection. The broker node retries a failed connection
+// after Node-RED's mqttReconnectTime, from the settings.js bootstrap writes; store and forward
+// abandons an attempt on its first tick past CONNECT_TIMEOUT_MS. A retry before that is a second
+// connection inside the attempt, at a fixed pace the random backoff does not spread.
+{
+  const reconnect = Number(read(BOOTSTRAP).match(/^\s*mqttReconnectTime: (\d+),/m)?.[1]);
+  const timeout = Number(byId['aber-sf']?.func.match(/^const CONNECT_TIMEOUT_MS = (\d+);/m)?.[1]);
+  const tick = Number(byId['aber-sf-tick']?.repeat) * 1000;
+  if (!reconnect || !timeout || !tick) {
+    fail(`could not read mqttReconnectTime from ${BOOTSTRAP} (${reconnect}), store and forward's `
+      + `CONNECT_TIMEOUT_MS (${timeout}) or its tick's repeat (${tick} ms); the comparison examined nothing.`);
+  } else if (reconnect <= timeout + tick) {
+    fail(
+      `settings.js gives mqttReconnectTime ${reconnect} ms, and store and forward abandons an attempt up to `
+      + `${timeout + tick} ms after it connects.\n`
+      + '         The broker node retries a refused connection inside the attempt, so a fleet\n'
+      + '         knocks at that pace on a broker that refuses it, whatever the backoff draws.'
+    );
+  } else {
+    pass(`the broker node retries a failed connection after ${reconnect / 1000} s, past store and forward's `
+      + `${timeout / 1000} s attempt and its ${tick / 1000} s tick, so an attempt makes one connection`);
   }
 }
 
@@ -528,8 +556,9 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
         .map((x) => [x.name.slice(7), x.long_value ?? x.double_value ?? x.boolean_value]));
       return Object.keys(r).length ? r : null;
     };
-    // Load the (absent) state files, then connect; with a primary host, hear it online.
+    // The flow's start, the (absent) state files loaded, then connect; with a primary host, hear it online.
     const up = (gate, host) => {
+      gate({ sf: 'start' });
       gate({ sf: 'tick' });
       gate({ sf: 'state', error: 'ENOENT' });
       gate({ sf: 'state', error: 'ENOENT' });
@@ -625,7 +654,27 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
     clock.t += 11000;
     expect('a birth asked for and never answered is asked for again', unanswered({ sf: 'tick' })[5].map((m) => m.payload), ['NBIRTH']);
 
-    // With a primary host: the NBIRTH waits for its STATE, and its going offline ends the session.
+    // With a primary host: its own STATE topic is subscribed before the first CONNECT.
+    const subscription = [{ action: 'subscribe', topic: { topic: `spBv1.0/STATE/${HOST}`, qos: 1 } }];
+    expect('without a primary host, the flow start subscribes to no STATE', makeGate()({ sf: 'start' })[6], []);
+    const sub = makeGate({ GATEWAY_PRIMARY_HOST_ID: HOST });
+    expect('with one, the flow start subscribes `primary host STATE` to that host\'s own topic, at QoS 1',
+      sub({ sf: 'start' })[6], subscription);
+    sub({ sf: 'tick' });
+    sub({ sf: 'state', error: 'ENOENT' });
+    sub({ sf: 'state', error: 'ENOENT' });
+    expect('and the first CONNECT follows it', actions(sub({ sf: 'tick' })), ['connect']);
+    const unstarted = makeGate({ GATEWAY_PRIMARY_HOST_ID: HOST });
+    unstarted({ sf: 'tick' });
+    unstarted({ sf: 'state', error: 'ENOENT' });
+    unstarted({ sf: 'state', error: 'ENOENT' });
+    const asked = unstarted({ sf: 'tick' });
+    expect('a run whose start it did not hear subscribes a tick before it connects', [asked[6], actions(asked)], [subscription, []]);
+    const then = unstarted({ sf: 'tick' });
+    expect('and connects on the next', [then[6], actions(then)], [[], ['connect']]);
+    expect('a redeploy subscribes again', unstarted({ sf: 'start' })[6], subscription);
+
+    // The NBIRTH waits for its STATE, and its going offline ends the session.
     const h = makeGate({ GATEWAY_PRIMARY_HOST_ID: HOST });
     const waiting = up(h);
     expect('with a primary host, a connection does not birth until STATE says it is online', waiting.asked, 0);
@@ -637,7 +686,8 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
     expect('a death older than the birth it follows is a previous session\'s, and ignored', actions(h(STATE(false, 999))), []);
     const offline = h(STATE(false, 1000));
     expect('a valid offline STATE disconnects (the broker node sends the NDEATH first)', actions(offline), ['disconnect']);
-    expect('and sends nothing again: the link was alive', offline[1], []);
+    expect('and buffers the keepalive window again: a broker that stops publishes the host\'s will first',
+      offline[1].map((m) => [m.filename, JSON.parse(m.payload).metrics.map((x) => x.double_value)]), [[SEGMENT_1, [4]]]);
     expect('and readings wait on disk', [h(ddata(5, clock.t))[1].length, h.sf().queue.length], [1, 1]);
     clock.t += 5000;
     const next = h({ sf: 'tick' }).flatMap((r) => r).find((m) => m.action === 'connect');
@@ -780,15 +830,26 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
     wire({ sf: 'tick' });
     wire({ sf: 'segment', segment: 1, payload: `${wireLine}\n` });
     const wireReplay = wire({ sf: 'tick' })[0][0];
+    const wireNdata = wire({ topic: 'spBv1.0/G/NDATA/N', payload: { timestamp: clock.t, metrics: [
+      { name: 'Gateway_Status', datatype: 12, string_value: 'ONLINE' },
+      { name: 'Uptime_s', datatype: 4, long_value: 4212 },
+    ] } })[0][0];
     const hex = (m) => m && Buffer.from(m.payload).toString('hex');
     expect('the NDEATH is the bytes sparkplug_b_pb2 builds', hex(opened && opened.broker.will),
       '0880ec89db913412120a0562645365711880ec89db913420045800');
     expect('the NBIRTH, with a null and the declared outage report, is too', hex(wireBirth),
       '0880ec89db913412210a0e476174657761795f5374617475731880ec89db9134200c7a064f4e4c494e4512160a08557074696d655f731880ec89db9134200458f220121b0a074c6f61645f316d1880ec89db9134200a69e17a14ae47e1da3f121a0a0d4167656e745f56657273696f6e1880ec89db9134200c380112120a0562645365711880ec89db91342004580012210a144e6f646520436f6e74726f6c2f526562697274681880ec89db9134200b7000121e0a114f75746167652f537461727465645f41741880ec89db9134200d3801121c0a0f4f75746167652f456e6465645f41741880ec89db9134200d380112250a184f75746167652f52656164696e67735f42756666657265641880ec89db9134200a380112240a174f75746167652f52656164696e67735f44726f707065641880ec89db9134200a3801121d0a104f75746167652f427566666572696e671880ec89db9134200b38011800');
-    expect('a live DDATA, every metric stamped with its reading\'s time, is too', hex(wireLive),
-      '0880ec89db9134121f0a0b54656d70657261747572651898e489db9134200a69000000000080354012170a0a4379636c65436f756e741898e489db91342007500312140a0752756e6e696e671898e489db9134200b70011801');
+    expect('a live DDATA, every metric stamped with its reading\'s time and given no datatype, is too', hex(wireLive),
+      '0880ec89db9134121d0a0b54656d70657261747572651898e489db913469000000000080354012150a0a4379636c65436f756e741898e489db9134500312120a0752756e6e696e671898e489db913470011801');
     expect('and a replayed one, flagged is_historical, is too', hex(wireReplay),
-      '08c0aa8adb913412210a0b54656d706572617475726518e8f389db9134200a28016900000000008036401801');
+      '08c0aa8adb9134121f0a0b54656d706572617475726518e8f389db913428016900000000008036401801');
+    // tck-id-payloads-metric-datatype-not-req: the platform takes a metric's type from its birth.
+    const typesOf = (m) => m && decodeSparkplug(m.payload).metrics.map((x) => x.datatype);
+    expect('the births declare every metric\'s datatype; NDATA and DDATA, live or replayed, give none',
+      [wireBirth, wireLive, wireReplay, wireNdata].map((m) => typesOf(m) && typesOf(m).every((t) => t !== undefined)),
+      [true, false, false, false]);
+    expect('not one metric of a data message carries it',
+      [wireLive, wireReplay, wireNdata].flatMap(typesOf).filter((t) => t !== undefined), []);
 
     // The wiring the behaviour above depends on.
     const node = (id) => byId[id] || {};
@@ -800,8 +861,8 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
       ['aber-ncmd-in', 'aber-dcmd-in', 'aber-state-in'].map((id) => node(id).qos), ['1', '1', '1']);
     expect('only store and forward is wired to the broker node, so one place stamps the seq',
       flow.filter((n) => (n.wires || []).some((p) => p.includes('aber-mqtt-out'))).map((n) => n.id), ['aber-sf']);
-    expect('it hears the primary host\'s STATE', [node('aber-state-in').topic, node('aber-state-in').wires],
-      ['spBv1.0/STATE/+', [['aber-sf']]]);
+    expect('it hears the primary host\'s STATE, on the topic it subscribes that node to',
+      [node('aber-state-in').topic, node('aber-state-in').inputs, node('aber-state-in').wires], ['', 1, [['aber-sf']]]);
     expect('it hears the broker link', [node('aber-link-status').scope, node('aber-link-status').wires], [['aber-mqtt-out'], [['aber-sf']]]);
     expect('it hears the flow start', [node('aber-sf-start').once, node('aber-sf-start').wires], [true, [['aber-sf']]]);
     expect('a buffer file that is not there comes back to it',
@@ -809,8 +870,9 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
     expect('the file nodes append, overwrite and delete what they are named',
       ['aber-sf-append', 'aber-sf-save', 'aber-sf-delete'].map((id) => [node(id).overwriteFile, node(id).filenameType]),
       [['false', 'msg'], ['true', 'msg'], ['delete', 'msg']]);
-    expect('its outputs reach the broker, the three file nodes, the reader and the heartbeat',
-      gateNode.wires, [['aber-mqtt-out'], ['aber-sf-append'], ['aber-sf-save'], ['aber-sf-read'], ['aber-sf-delete'], ['aber-node-msg']]);
+    expect('its outputs reach the broker, the three file nodes, the reader, the heartbeat and the STATE subscription',
+      [gateNode.outputs, gateNode.wires], [7, [['aber-mqtt-out'], ['aber-sf-append'], ['aber-sf-save'], ['aber-sf-read'],
+        ['aber-sf-delete'], ['aber-node-msg'], ['aber-state-in']]]);
 
     const failed = checks.filter(([, good]) => !good);
     for (const [label, , got, want] of failed) {

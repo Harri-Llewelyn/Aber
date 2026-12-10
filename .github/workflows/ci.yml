@@ -2544,6 +2544,51 @@ jobs:
           python3 "$EDGE" run --broker 127.0.0.1:1888 --host-id AberTCK --editor http://127.0.0.1:1889 \
             --transcript /tmp/sparkplug-tck-edge-transcript.log
 
+      # The same profile with store and forward's link settings on, as an appliance on a metered link
+      # runs them: metric aliases, and each device's readings batched for 1 s. The run reads the
+      # settings back from the editor and expects what they change. A broker of its own again; the
+      # image and the TCK are the step above's.
+      - name: Sparkplug Conformance — Eclipse TCK, Edge Node Profile With Aliases And Batching
+        timeout-minutes: 10
+        run: |
+          set -eu
+          EDGE=test-harness/sparkplug_tck_edge.py
+          pin() { python3 -c 'import sys; sys.path.insert(0, "test-harness"); import sparkplug_tck; print(getattr(sparkplug_tck, sys.argv[1]))' "$1"; }
+          python3 "$EDGE" render /tmp/sparkplug-tck-edge-link --aliases --batch-s 1 --broker sparkplug-tck-edge-broker:1883 --host-id AberTCK
+          docker network create sparkplug-tck-edge-profile >/dev/null
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "--- the driver's transcript, last lines"
+              tail -80 /tmp/sparkplug-tck-edge-link-transcript.log 2>/dev/null || true
+              echo "--- the appliance's Node-RED, last lines"
+              docker logs sparkplug-tck-edge 2>&1 | tail -40 || true
+              echo "--- the TCK's broker, last lines"
+              docker logs sparkplug-tck-edge-broker 2>&1 | grep -v '^\s*at ' | tail -60 || true
+            fi
+            docker rm -f sparkplug-tck-edge sparkplug-tck-edge-broker >/dev/null 2>&1 || true
+            docker network rm sparkplug-tck-edge-profile >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run -d --name sparkplug-tck-edge-broker --network sparkplug-tck-edge-profile \
+            -p 127.0.0.1:1888:1883 \
+            -v /tmp/sparkplug-tck/sparkplug-tck:/opt/hivemq/extensions/sparkplug-tck:ro "$(pin HIVEMQ_IMAGE)"
+          for _ in $(seq 1 60); do
+            docker logs sparkplug-tck-edge-broker 2>&1 | grep -q 'Started HiveMQ' && break
+            sleep 2
+          done
+          docker logs sparkplug-tck-edge-broker 2>&1 | grep -q 'TCK" version 3.0.0 started successfully' || {
+            echo "::error::HiveMQ did not start the Sparkplug TCK extension"
+            exit 1
+          }
+          docker run -d --name sparkplug-tck-edge --network sparkplug-tck-edge-profile \
+            -p 127.0.0.1:1889:1880 -v /tmp/sparkplug-tck-edge-link:/data --entrypoint /bin/sh aber-appliance-tck \
+            -c '. /data/gateway.env && exec npm --no-update-notifier --no-fund start --cache /data/.npm -- --userDir /data'
+
+          python3 "$EDGE" run --broker 127.0.0.1:1888 --host-id AberTCK --editor http://127.0.0.1:1889 \
+            --transcript /tmp/sparkplug-tck-edge-link-transcript.log
+
       # Through the ingress, not a port-forward: the request crosses Traefik and carries the Realtime
       # tenant hostname. A healthy container behind a misconfigured route would otherwise pass and
       # fail in the browser.
