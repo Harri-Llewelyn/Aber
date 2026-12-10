@@ -19,8 +19,13 @@ export const FUNCTIONS = Object.fromEntries(JSON.parse(readFileSync(TEMPLATE, 'u
 /** Store and forward's body, as the template holds it. */
 export const FUNC = FUNCTIONS['aber-sf'];
 
-/** A `const NAME = <value>;` at the top of the function, as written. */
-export const setting = (name, func = FUNC) => (func.match(new RegExp(`^const ${name} = ([^;]+);$`, 'm')) || [])[1];
+/** The line `const NAME = <value>;` of the function, or -1, and its value as written. */
+const lineOf = (lines, name) => lines.findIndex((l) => l.startsWith(`const ${name} = `) && l.endsWith(';'));
+export const setting = (name, func = FUNC) => {
+  const lines = func.split('\n');
+  const at = lineOf(lines, name);
+  return at < 0 ? undefined : lines[at].slice(`const ${name} = `.length, -1);
+};
 export const constant = (name) => Number(setting(name));
 
 export const CONNECTED = { status: { text: 'node-red:common.status.connected' } };
@@ -29,12 +34,13 @@ export const STATE = (host, online, ts) => ({ topic: `spBv1.0/STATE/${host}`, pa
 
 /** The function with each of `settings` ({ NAME: 'value' }) in place of the template's value. */
 export function withSettings(settings, func = FUNC) {
-  let text = func;
+  const lines = func.split('\n');
   for (const [name, value] of Object.entries(settings)) {
-    if (setting(name, text) === undefined) throw new Error(`store and forward has no const ${name}`);
-    text = text.replace(new RegExp(`^const ${name} = [^;]+;$`, 'm'), `const ${name} = ${value};`);
+    const at = lineOf(lines, name);
+    if (at < 0) throw new Error(`store and forward has no const ${name}`);
+    lines[at] = `const ${name} = ${value};`;
   }
-  return text;
+  return lines.join('\n');
 }
 
 /** A Sparkplug B payload read back: the Payload and Metric fields an appliance sends. */
