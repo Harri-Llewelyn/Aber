@@ -321,10 +321,16 @@ appliance instead, which is why the buffer is in the flow.
 
 **A fleet that lost the broker together does not come back together.** After a drop, an appliance
 waits a random time of up to 5 s before it connects again. Each attempt that fails doubles that
-limit, up to 60 s. An attempt that has no session after 15 s has failed. A session resets the limit
-to 5 s. So a hundred appliances that lost a restarting broker return over several seconds, not in
-the same one. Within one attempt, Node-RED's broker node retries the connection every 5 s. The
-times are `RECONNECT_BASE_MS`, `RECONNECT_CAP_MS` and `CONNECT_TIMEOUT_MS` in **store and forward**.
+limit, up to 60 s. A session resets the limit to 5 s. An attempt fails when its connection is
+refused or broken: Node-RED's broker node retries such a connection on its own 5 s later, and
+store and forward ends the attempt then. An attempt that hangs with no session for 15 s fails too.
+So a hundred appliances that lost a restarting broker return over several seconds, not in the same
+one. The times are `RECONNECT_BASE_MS`, `RECONNECT_CAP_MS` and `CONNECT_TIMEOUT_MS` in
+**store and forward**.
+
+**The broker node's own retry is not stopped once it has begun.** If the broker is back by then,
+that connection is made but not used. The appliance's next attempt takes over its client id. The
+broker may then publish that connection's NDEATH, before the appliance's new NBIRTH.
 
 The limits are constants at the top of **store and forward**. Change them in the gateway's own
 repository, like any flow change ([*Proposing a flow*](#proposing-a-flow)):

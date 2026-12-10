@@ -30,6 +30,7 @@ export const constant = (name) => Number(setting(name));
 
 export const CONNECTED = { status: { text: 'node-red:common.status.connected' } };
 export const DISCONNECTED = { status: { text: 'node-red:common.status.disconnected' } };
+export const CONNECTING = { status: { text: 'node-red:common.status.connecting' } };
 export const STATE = (host, online, ts) => ({ topic: `spBv1.0/STATE/${host}`, payload: JSON.stringify({ online, timestamp: ts }) });
 
 /** The function with each of `settings` ({ NAME: 'value' }) in place of the template's value. */

@@ -5,13 +5,14 @@
  *
  * The appliance's `aber-sf` function connects again after a drop with full jitter: each wait is
  * drawn from 0 up to RECONNECT_BASE_MS doubled once for every attempt that has failed since the last
- * session, and never above RECONNECT_CAP_MS. An attempt with no session after CONNECT_TIMEOUT_MS has
- * failed. The load harness models a fleet's return on these values, so the first test pins them.
+ * session, and never above RECONNECT_CAP_MS. An attempt fails when the broker node retries a failed
+ * connection on its own, or when it has no session after CONNECT_TIMEOUT_MS. The load harness
+ * models a fleet's return on these values, so the first test pins them.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CONNECTED, DISCONNECTED, STATE, constant, storeAndForward } from './store-and-forward-harness.mjs';
+import { CONNECTED, CONNECTING, DISCONNECTED, STATE, constant, decode, storeAndForward } from './store-and-forward-harness.mjs';
 
 const BASE = constant('RECONNECT_BASE_MS');
 const CAP = constant('RECONNECT_CAP_MS');
@@ -133,4 +134,72 @@ test('a fleet that dropped together comes back spread over the window', () => {
   assert.ok(waits.every((w) => w >= 0 && w < BASE));
   const perSecond = Array.from({ length: BASE / 1000 }, (_, s) => waits.filter((w) => Math.floor(w / 1000) === s).length);
   assert.ok(Math.max(...perSecond) < 40, `no second takes most of the fleet: ${perSecond}`);
+});
+
+// The broker node says `connecting` as an attempt starts, and again each time mqtt.js retries a
+// connection that failed, Node-RED's mqttReconnectTime (5 s) later.
+const RECONNECT_TIME = 5000;
+const willOf = (res) => { const c = res[0].find((m) => m.action === 'connect'); return c && decode(c.broker.will.payload).metrics[0].long_value; };
+
+test('a refused connection ends the attempt at the broker node\'s own retry, and n grows', () => {
+  const a = appliance({ random: () => NEARLY_ONE });
+  a.start();
+  assert.deepEqual(a.actions(a.send(CONNECTING)), [], 'the attempt\'s own `connecting` does not end it');
+  const waits = [];
+  for (let n = 1; n <= 5; n += 1) {
+    a.clock.t += RECONNECT_TIME;
+    assert.deepEqual(a.actions(a.send(CONNECTING)), ['disconnect'], `attempt ${n}: the retry ends it`);
+    assert.equal(a.sf().failures, n);
+    waits.push(a.waitForConnect());
+    a.send(CONNECTING);
+  }
+  assert.deepEqual(waits, [2 * BASE - 1, 4 * BASE - 1, 8 * BASE - 1, CAP - 1, CAP - 1]);
+});
+
+test('a retry ends the attempt long before CONNECT_TIMEOUT_MS', () => {
+  const a = appliance({ random: () => 0 });
+  a.start();
+  a.send(CONNECTING);
+  a.clock.t += RECONNECT_TIME;
+  a.send(CONNECTING);
+  assert.equal(a.sf().conn, 'idle');
+  assert.ok(RECONNECT_TIME < TIMEOUT);
+});
+
+test('`connecting` outside an attempt changes nothing', () => {
+  const a = appliance();
+  a.start();
+  a.send(CONNECTING);
+  a.send(CONNECTED);
+  assert.deepEqual([a.actions(a.send(CONNECTING)), a.sf().conn], [[], 'connected']);
+  a.send(DISCONNECTED);
+  assert.deepEqual([a.actions(a.send(CONNECTING)), a.sf().conn], [[], 'idle']);
+});
+
+/** Store and forward started, its first CONNECT asked for, and that CONNECT's will's bdSeq. */
+function firstAttempt() {
+  const a = appliance({ random: () => 0 });
+  a.send({ sf: 'start' });
+  a.send({ sf: 'tick' });
+  a.send({ sf: 'state', error: 'ENOENT' });
+  a.send({ sf: 'state', error: 'ENOENT' });
+  const bdSeq = willOf(a.send({ sf: 'tick' }));
+  a.send(CONNECTING);
+  a.clock.t += RECONNECT_TIME;
+  a.send(CONNECTING);
+  return { a, bdSeq };
+}
+
+test('an attempt its retry ended sent no CONNECT the broker accepted: the next carries the same bdSeq', () => {
+  const { a, bdSeq } = firstAttempt();
+  a.clock.t += 1000;
+  assert.equal(willOf(a.send({ sf: 'tick' })), bdSeq);
+});
+
+test('a late CONNACK for an attempt it abandoned leaves the node idle, its bdSeq used', () => {
+  const { a, bdSeq } = firstAttempt();
+  a.send(CONNECTED);
+  assert.deepEqual([a.sf().conn, a.sf().bdSeqUsed], ['idle', true]);
+  a.clock.t += 1000;
+  assert.equal(willOf(a.send({ sf: 'tick' })), (bdSeq + 1) % 256, 'the next CONNECT carries the next bdSeq');
 });
