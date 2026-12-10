@@ -11,6 +11,8 @@
 --     never sent a birth has reported nothing, so only a device whose births say nothing of the metric
 --     is asked of the historian, in one remote query of telemetry_latest by the devices' wire ids. A
 --     historian that cannot answer leaves those devices out: nothing is said of what is not known.
+--     Nor is it asked again in that transaction, so a save of many triggers, or the drawer's read of
+--     many metrics, waits for it once (0388 bounds the wait).
 --   * automation_devices_not_reporting(automation): each device an automation's triggers name with a
 --     measured metric it has not reported, for the drawer's Applies To, read when the drawer opens: a
 --     device that reports stops being named the moment it does.
@@ -23,10 +25,12 @@
 -- -------------------------------------------------------------------------------------------------
 -- The local answers first, from the devices and the stored births, and the historian only for the
 -- devices they leave open: one remote query, by their wire ids and the metric, of the newest reading of
--- each series, which the historian's index answers a series at a time.
+-- each series, which the historian's index answers a series at a time. A failed read sets
+-- aber.historian_unreachable for the rest of the transaction, and a later call does not ask again;
+-- VOLATILE because it sets it.
 CREATE OR REPLACE FUNCTION public.devices_not_reporting(p_device_ids uuid[], p_metric text)
 RETURNS TABLE (device_id uuid, device_name text)
-    LANGUAGE plpgsql STABLE
+    LANGUAGE plpgsql VOLATILE
     SET search_path TO 'public'
     AS $$
 DECLARE
@@ -54,13 +58,19 @@ BEGIN
     RETURN;
   END IF;
 
+  -- The historian could not answer earlier in this transaction: it is not asked again.
+  IF coalesce(current_setting('aber.historian_unreachable', true), '') = 'on' THEN
+    RETURN;
+  END IF;
   v_assets := ARRAY(SELECT jsonb_object_keys(v_open));
   BEGIN
     SELECT coalesce(jsonb_object_agg(l.asset_id, true), '{}'::jsonb) INTO v_heard
       FROM timescale.telemetry_latest l
      WHERE l.asset_id = ANY (v_assets) AND l.metric_name = p_metric;
   EXCEPTION WHEN OTHERS THEN
-    -- The historian could not answer: nothing is said of the devices it was asked about.
+    -- The historian could not answer: nothing is said of the devices it was asked about, and it is not
+    -- asked again until the transaction ends.
+    PERFORM set_config('aber.historian_unreachable', 'on', true);
     RETURN;
   END;
 
@@ -78,7 +88,8 @@ COMMENT ON FUNCTION public.devices_not_reporting(uuid[], text) IS
   'Those of the devices given that have not reported the metric, with their names: never born, or born '
   'with no birth that declared it last or stated a value of it (asset_config), and no series of it in the '
   'historian (telemetry_latest, one remote query by wire id, asked only of those). A historian that '
-  'cannot answer leaves those devices out. For the save''s warnings and the Automations drawer (0385).';
+  'cannot answer leaves those devices out, and is not asked again in the transaction '
+  '(aber.historian_unreachable). For the save''s warnings and the Automations drawer (0385).';
 
 -- -------------------------------------------------------------------------------------------------
 -- 2. The drawer's mark
@@ -130,7 +141,7 @@ DECLARE
   v_src text;
 BEGIN
   -- The check is no API role's, and is pinned; the historian is asked by wire id and metric, once, in a
-  -- block that a failed read leaves.
+  -- block that a failed read leaves, and not again in a transaction where it failed.
   IF has_function_privilege('anon', 'public.devices_not_reporting(uuid[], text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.devices_not_reporting(uuid[], text)', 'EXECUTE')
      OR has_function_privilege('service_role', 'public.devices_not_reporting(uuid[], text)', 'EXECUTE') THEN
@@ -144,8 +155,10 @@ BEGIN
   END IF;
   IF regexp_count(v_src, 'timescale\.') <> 1
      OR position('WHERE l.asset_id = ANY (v_assets) AND l.metric_name = p_metric' IN v_src) = 0
-     OR position('EXCEPTION WHEN OTHERS THEN' IN v_src) = 0 THEN
-    RAISE EXCEPTION '0385: devices_not_reporting() does not ask the historian once, by wire id and metric, and survive its failure';
+     OR position('EXCEPTION WHEN OTHERS THEN' IN v_src) = 0
+     OR position('set_config(''aber.historian_unreachable'', ''on'', true)' IN v_src) = 0
+     OR position('current_setting(''aber.historian_unreachable'', true)' IN v_src) = 0 THEN
+    RAISE EXCEPTION '0385: devices_not_reporting() does not ask the historian once, by wire id and metric, survive its failure and skip it after one';
   END IF;
   -- The drawer's read is authenticated's and no other API role's, asks for a role, and is SECURITY
   -- DEFINER and pinned.

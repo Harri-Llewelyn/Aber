@@ -2,7 +2,8 @@
 #   lanes: db
 #   why: 0385, 0386 -- devices_not_reporting() names a device never born, and a born one whose births say
 #     nothing of the metric and that the historian holds no series of, asked of the historian once and
-#     not at all when the births answer; a historian that cannot answer names none of those. A
+#     not at all when the births answer; a historian that cannot answer names none of those, and is
+#     not asked again in that transaction. A
 #     threshold, and a stopped_reporting trigger with a metric, warn of each such device at its path, a
 #     blueprint's on its input; a file with warnings alone is applied, its preview carries them, and a
 #     refusal elsewhere still writes nothing. A derived metric is checked for every device at once and
@@ -23,7 +24,7 @@ What is held here:
     named; a last birth that declared it, a birth that stated a value of it, and a series in the
     historian each answer for theirs. The historian is asked once, by the born devices' wire ids, and
     not at all when the births answer for every device. A historian that cannot answer leaves those
-    devices unnamed. No API role may execute it.
+    devices unnamed, and is not asked again in that transaction. No API role may execute it.
   * The save. A threshold warns at each such device's path, "<name> has not reported <metric>.", and a
     file with warnings and no reasons is applied; the preview carries the same warnings and writes
     nothing; a refused automation beside one with warnings writes nothing. A stopped_reporting trigger
@@ -209,6 +210,27 @@ class TheCheck(Base):
         result, = self.apply(automation(), dry_run=True)
         self.assertEqual((result["status"], result["reasons"]), ("new", []))
         self.assertEqual([w["message"] for w in result["warnings"]], [self.warning(NEVER)])
+
+    def test_a_historian_that_failed_is_not_asked_again_in_the_transaction(self):
+        # Each read counts itself in a sequence, which a failed read's rollback does not take back.
+        self.cur.execute(
+            "CREATE SEQUENCE public.test_0385_asked;"
+            "DROP TABLE timescale.telemetry_latest;"
+            "CREATE FUNCTION public.test_0385_historian_down() RETURNS TABLE (\"time\" timestamptz, asset_id text,"
+            " metric_name text, val_double double precision) LANGUAGE plpgsql AS"
+            " $$BEGIN PERFORM nextval('public.test_0385_asked'); RAISE EXCEPTION 'could not connect to the historian'; END$$;"
+            "CREATE VIEW timescale.telemetry_latest AS SELECT * FROM public.test_0385_historian_down();")
+        for _ in range(3):
+            self.assertEqual(self.not_reporting(NAMES), [(NEVER, NAMES[NEVER])])
+        self.cur.execute("SELECT last_value, current_setting('aber.historian_unreachable', true) FROM public.test_0385_asked;")
+        self.assertEqual(self.cur.fetchone(), (1, "on"), "one failed read, and the transaction marked")
+
+    def test_a_transaction_marked_unreachable_does_not_ask_the_historian(self):
+        self.cur.execute("SELECT set_config('aber.historian_unreachable', 'on', true);")
+        before = self.historian_reads()
+        # The historian holds nothing of TEMP for the silent device, but is not asked, so it is not named.
+        self.assertEqual(self.not_reporting(NAMES), [(NEVER, NAMES[NEVER])])
+        self.assertEqual(self.historian_reads() - before, 0)
 
     def test_nothing_given_names_nothing(self):
         self.assertEqual(self.not_reporting([]), [])
