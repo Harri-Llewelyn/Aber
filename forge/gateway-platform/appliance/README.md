@@ -163,8 +163,10 @@ message seems to vanish, check the edge-node segment of your topic first.
 2. Device readings are written to `/data/buffer` instead of being sent. A link that dies without
    closing is noticed only at the keepalive (30 s, within 45 s), so the readings sent in the last
    minute are written there too; the platform ignores the copies that did arrive.
-3. Both come back and the appliance births again. The readings are sent again in the order they
-   were taken, marked as replayed, so the platform files each at the time it was read.
+3. Both come back and the appliance births again. It connects again after a random wait of up to
+   5 s, doubled after each attempt that fails, up to 60 s, so a fleet does not return all at once.
+   The readings are sent again in the order they were taken, marked as replayed, so the platform
+   files each at the time it was read.
 4. The next heartbeats report the outage: when it started and ended, and how many readings were kept
    and dropped. The platform alerts if any were dropped.
 

@@ -12,6 +12,10 @@ From 1.12.0, the sample flow an appliance is set up with:
 - **gives a metric's datatype in its births only.** NDATA and DDATA carry the value alone, 2 bytes
   less a metric. The platform takes the type from the birth
   ([#1925](https://github.com/Harri-Llewelyn/Aber/issues/1925)).
+- **waits a random time before it connects again**, up to 5 s after a drop and doubled after each
+  attempt that fails, up to 60 s. Before, it tried every 5 s, so a fleet that lost a restarting
+  broker came back in the same second
+  ([#404](https://github.com/Harri-Llewelyn/Aber/issues/404)).
 
 #### Which appliances get it
 

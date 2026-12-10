@@ -319,6 +319,13 @@ Everything the flow publishes is Sparkplug B protobuf, encoded in store and forw
 flow builds plain objects. A local broker bridged to the centre would hold the will on the
 appliance instead, which is why the buffer is in the flow.
 
+**A fleet that lost the broker together does not come back together.** After a drop, an appliance
+waits a random time of up to 5 s before it connects again. Each attempt that fails doubles that
+limit, up to 60 s. An attempt that has no session after 15 s has failed. A session resets the limit
+to 5 s. So a hundred appliances that lost a restarting broker return over several seconds, not in
+the same one. Within one attempt, Node-RED's broker node retries the connection every 5 s. The
+times are `RECONNECT_BASE_MS`, `RECONNECT_CAP_MS` and `CONNECT_TIMEOUT_MS` in **store and forward**.
+
 The limits are constants at the top of **store and forward**. Change them in the gateway's own
 repository, like any flow change ([*Proposing a flow*](#proposing-a-flow)):
 
