@@ -738,7 +738,9 @@ eclipse-mosquitto 2.1.2-alpine: all four pass, and a run takes about 10 seconds.
 ### The Edge Node profile
 
 **In short:** the same TCK judges the gateway appliance's flows as a Sparkplug edge node. CI runs it
-in the step *Sparkplug Conformance — Eclipse TCK, Edge Node Profile*, after the broker profile.
+in the step *Sparkplug Conformance — Eclipse TCK, Edge Node Profile*, after the broker profile. It
+runs it again with metric aliases and batching on, in the step
+*Sparkplug Conformance — Eclipse TCK, Edge Node Profile With Aliases And Batching*.
 
 [`sparkplug_tck_edge.py`](sparkplug_tck_edge.py) runs the profile's seven tests against the flows in
 [`forge/gateway-platform/appliance/`](../forge/gateway-platform/appliance). Here the TCK plays the
@@ -755,10 +757,10 @@ command. Two things differ from an enrolled appliance, and the TCK judges neithe
 - the editor has no login, and may stop and start the flows (`runtimeState`), because the driver
   does both.
 
-**Why the step is in k8s-validation.** No other job runs these flows. The stack's Node-RED runs the
+**Why the steps are in k8s-validation.** No other job runs these flows. The stack's Node-RED runs the
 tutorial flow, which publishes JSON. The playbook job converges an appliance with
-`--skip-tags docker`, so no container starts there. The step needs no stack: it builds the image
-and starts its own broker.
+`--skip-tags docker`, so no container starts there. The steps need no stack: the first builds the
+image, and each starts its own broker.
 
 **How the driver plays the operator:**
 
@@ -846,9 +848,9 @@ property is that variable alone, so a topic cannot name the id. So **store and f
 `spBv1.0/STATE/<host id>` to the MQTT in node, as a dynamic subscription, before its first CONNECT.
 The broker node subscribes to it on every CONNACK.
 
-**With aliases on and a 1 s batching window** (`render --aliases --batch-s 1`), measured the same
-day, each test reports as the table says, except that `tck-id-payloads-alias-uniqueness` runs and
-passes. The births carry each metric's name and alias, and the data messages the alias alone
+**With aliases on and a 1 s batching window** (`render --aliases --batch-s 1`, CI's second step),
+each test reports as the table says, except that `tck-id-payloads-alias-uniqueness` runs and
+passes. This was measured the same day. The births carry each metric's name and alias, and the data messages the alias alone
 (`tck-id-payloads-alias-birth-requirement`, `tck-id-payloads-alias-data-cmd-requirement`). `run`
 expects that whenever the editor's flows have `METRIC_ALIASES` on.
 
