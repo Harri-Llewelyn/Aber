@@ -1,4 +1,4 @@
-### From 1.12.0, the appliance's sample flow subscribes to its host's own STATE
+### From 1.12.0, the appliance's sample flow is new, and a gateway takes it by a pull request
 
 Read this if your site has Remote gateways. Nothing has to be changed on the upgrade: each appliance
 goes on running the flow it runs now.
@@ -16,6 +16,12 @@ From 1.12.0, the sample flow an appliance is set up with:
   attempt that fails, up to 60 s. Before, it tried every 5 s, so a fleet that lost a restarting
   broker came back in the same second
   ([#404](https://github.com/Harri-Llewelyn/Aber/issues/404)).
+- **can send metric aliases, and batch a device's readings**, to spend fewer bytes on a metered
+  link. Both are off, so nothing changes until a site sets `METRIC_ALIASES` or `BATCH_S` at the top
+  of **store and forward**. Aliases leave i3X without this appliance's values after i3X restarts,
+  until the node next births
+  ([#408](https://github.com/Harri-Llewelyn/Aber/issues/408); *What this costs on the link* in
+  [Remote gateways](../../help/site/remote-gateways.md#what-this-costs-on-the-link)).
 
 #### Which appliances get it
 

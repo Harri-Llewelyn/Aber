@@ -10,74 +10,40 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
 
-const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const TEMPLATE = join(REPO, 'forge', 'gateway-platform', 'appliance', 'flows.template.json');
-const FUNC = JSON.parse(readFileSync(TEMPLATE, 'utf8')).find((n) => n.id === 'aber-sf').func;
+import { CONNECTED, DISCONNECTED, STATE, constant, storeAndForward } from './store-and-forward-harness.mjs';
 
-const constant = (name) => Number((FUNC.match(new RegExp(`^const ${name} = (\\d+);$`, 'm')) || [])[1]);
 const BASE = constant('RECONNECT_BASE_MS');
 const CAP = constant('RECONNECT_CAP_MS');
 const TIMEOUT = constant('CONNECT_TIMEOUT_MS');
 
 const HOST = 'Test-Site';
-const CONNECTED = { status: { text: 'node-red:common.status.connected' } };
-const DISCONNECTED = { status: { text: 'node-red:common.status.disconnected' } };
-const STATE = (online, ts) => ({ topic: `spBv1.0/STATE/${HOST}`, payload: JSON.stringify({ online, timestamp: ts }) });
 const NBIRTH = { topic: 'spBv1.0/G/NBIRTH/N', payload: { metrics: [] } };
 // Just under 1: Math.floor(limit * NEARLY_ONE) is limit - 1 for every limit up to the cap.
 const NEARLY_ONE = 1 - 2 ** -20;
 
-/** One appliance's store and forward, its clock at `t`, every Math.random() answered by `random`. */
-function appliance({ random = () => 0, host = '' } = {}) {
-  const clock = { t: Date.UTC(2026, 11, 10, 9) };
-  class At extends Date {
-    static now() { return clock.t; }
-  }
-  const draws = [];
-  const rng = Object.assign(Object.create(Math), { random: () => { const r = random(); draws.push(r); return r; } });
-  const store = () => { const m = new Map(); return { get: (k) => m.get(k), set: (k, v) => m.set(k, v) }; };
-  const flowCtx = store();
-  const stub = { warn: () => {}, status: () => {}, log: () => {}, error: () => {} };
-  const fn = new vm.Script(`(function (msg, node, context, flow, global, env, RED) {\n${FUNC}\n})`)
-    .runInNewContext({ Date: At, Math: rng, Number, Object, JSON, String, Buffer });
-  const env = { get: (k) => (k === 'GATEWAY_PRIMARY_HOST_ID' ? host : undefined) };
-  // Arrays made inside the sandbox have its prototypes; these are copied out so they compare.
-  const send = (msg) => Array.from(fn(msg, stub, store(), flowCtx, store(), env, {}),
-    (p) => (p == null ? [] : Array.from(Array.isArray(p) ? p : [p])));
-  const actions = (res) => res[0].filter((m) => m.action).map((m) => m.action);
-  const tick = () => actions(send({ sf: 'tick' }));
-  const sf = () => flowCtx.get('sf');
-  /** The flow's start, its (absent) state files read, and the first CONNECT's tick. */
-  const start = () => {
-    send({ sf: 'start' });
-    send({ sf: 'tick' });
-    send({ sf: 'state', error: 'ENOENT' });
-    send({ sf: 'state', error: 'ENOENT' });
-    return tick();
-  };
-  /** The tick on which the node next connects, and how long after `from` that was. */
+/** Store and forward, with the reconnect's own steps: what a tick asks of the broker node. */
+function appliance(options) {
+  const a = storeAndForward(options);
+  const tick = () => a.actions(a.tick());
+  /** The tick on which the node next connects, and how long after the clock's time that was. */
   const waitForConnect = () => {
-    const from = clock.t;
-    const at = sf().retryAt;
-    clock.t = at - 1;
+    const from = a.clock.t;
+    const at = a.sf().retryAt;
+    a.clock.t = at - 1;
     assert.deepEqual(tick(), [], `no CONNECT a millisecond before the wait is over (${at - from} ms)`);
-    clock.t = at;
+    a.clock.t = at;
     assert.deepEqual(tick(), ['connect'], 'the CONNECT once it is');
     return at - from;
   };
   /** An attempt that never gets a session: abandoned on the first tick past CONNECT_TIMEOUT_MS. */
   const timeOut = () => {
-    clock.t += TIMEOUT;
+    a.clock.t += TIMEOUT;
     assert.deepEqual(tick(), [], 'the attempt is not abandoned at CONNECT_TIMEOUT_MS');
-    clock.t += 1;
+    a.clock.t += 1;
     assert.deepEqual(tick(), ['disconnect'], 'it is abandoned past it');
   };
-  return { clock, draws, send, tick, sf, start, waitForConnect, timeOut };
+  return { ...a, tick, start: () => a.actions(a.start()), waitForConnect, timeOut };
 }
 
 test('the schedule is the one the load harness models', () => {
@@ -145,10 +111,10 @@ test('the primary host going offline backs off as a drop does', () => {
   const a = appliance({ random: () => NEARLY_ONE, host: HOST });
   a.start();
   a.send(CONNECTED);
-  a.send(STATE(true, 1000));
+  a.send(STATE(HOST, true, 1000));
   a.send(NBIRTH);
   assert.equal(a.sf().birthed, true);
-  const left = a.send(STATE(false, 2000));
+  const left = a.send(STATE(HOST, false, 2000));
   assert.deepEqual(left[0].filter((m) => m.action).map((m) => m.action), ['disconnect']);
   assert.equal(a.waitForConnect(), BASE - 1);
 });

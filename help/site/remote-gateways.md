@@ -336,6 +336,8 @@ repository, like any flow change ([*Proposing a flow*](#proposing-a-flow)):
 | `REPLAY_READINGS_PER_SECOND` | 50 | The replay's pace, after a random start delay of up to 30 s. |
 | `KEEPALIVE_S` | 30 | Must equal the broker node's keepalive. What was published in the last 1.5 x `KEEPALIVE_S` + `RESEND_MARGIN_S` (15) is buffered again when the link is found dead. |
 | `BUFFER_ENABLED` | `true` | `false` keeps nothing, and still reports what each outage cost. |
+| `METRIC_ALIASES` | `false` | `true` sends each metric's number, its alias, in data messages instead of its name. i3X then misses values after it restarts ([*What this costs on the link*](#what-this-costs-on-the-link)). |
+| `BATCH_S` | 0 | Seconds a device's readings wait, to be sent together. 0 sends each at once ([*What this costs on the link*](#what-this-costs-on-the-link)). |
 
 **Why the replay is slow.** After a platform outage every appliance replays at once. Together they
 must stay under what the historian writes, about 12,000 readings a second at the measured knee,
@@ -407,6 +409,51 @@ Do not refresh by hand a window older than the raw window (`timescaledb.retentio
 days by default). A refresh rebuilds every device's buckets in the window from the raw table. Once
 retention has dropped those readings, it deletes the other devices' buckets from the rollups. The
 job skips such a window for this reason.
+
+### What this costs on the link
+
+A site on a metered or slow link pays for every byte its appliances publish. Two settings at the top
+of **store and forward** cut them, and both are off in the sample flow. Change them in the
+gateway's own repository, like any flow change ([*Proposing a flow*](#proposing-a-flow)).
+
+- **`METRIC_ALIASES = true`** gives each metric a number, its alias, beside its name in the births.
+  NDATA and DDATA then carry the number alone, and ingestion takes the name from the birth.
+  **What it costs:** i3X learns aliases only from the births it sees, and cannot ask for one. After
+  i3X restarts, this appliance's values stay unresolved in i3X until the node next births. It births
+  again on every new connection and, with a primary host id, whenever ingestion restarts.
+- **`BATCH_S`** holds each device's readings for that many seconds, then sends them as one DDATA.
+  Each reading keeps its own time, and reaches Aber up to `BATCH_S` + 1 s later. A batch is sent
+  before it reaches 64 KiB (`BATCH_MAX_BYTES`), far below the broker's 16 MiB limit. The 120-second
+  refresh still sends every metric. Readings held when the link drops are buffered like the rest.
+  If Node-RED itself restarts, the readings in an open window are lost.
+
+**What one device costs in a day,** measured by
+[`scripts/measure-appliance-link.mjs`](../../scripts/measure-appliance-link.mjs) on the sample
+flow's own nodes. The device sends ten metrics once a second. Four analogue values move on every
+reading, two counters every ten seconds, and four states once an hour. The appliance's heartbeat goes
+every 30 s. *On the wire* counts each MQTT message whole: its header, topic and payload. TLS and
+TCP/IP add their own framing to every message, so fewer messages save more than the table shows. A
+MB is a million bytes. *Datatype in data* "yes" is how the appliance sent data before 1.12.
+
+| Metrics by | Datatype in data | Batching window | Messages a day | Payload, MB a day | On the wire, MB a day |
+| :--- | :--- | :--- | ---: | ---: | ---: |
+| names | yes | off | 90,000 | 12.1 | 16.4 |
+| names | yes | 1 s | 46,800 | 11.6 | 13.9 |
+| names | yes | 5 s | 18,000 | 11.4 | 12.2 |
+| names | no | off | 90,000 | 11.4 | 15.8 |
+| names | no | 1 s | 46,800 | 11.0 | 13.3 |
+| names | no | 5 s | 18,000 | 10.7 | 11.6 |
+| aliases | yes | off | 90,000 | 8.2 | 12.5 |
+| aliases | yes | 1 s | 46,800 | 7.8 | 10.0 |
+| aliases | yes | 5 s | 18,000 | 7.5 | 8.3 |
+| aliases | no | off | 90,000 | 7.5 | 11.8 |
+| aliases | no | 1 s | 46,800 | 7.1 | 9.4 |
+| aliases | no | 5 s | 18,000 | 6.8 | 7.7 |
+
+For this device, aliases save about a third of the payload: its metric names are longer than its
+values. A 5 s window sends one message for every five or six readings, so each topic goes less
+often. Together they halve what goes on the wire. A device whose names are short, or whose readings are rare, saves
+less.
 
 ---
 

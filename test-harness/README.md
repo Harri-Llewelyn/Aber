@@ -776,9 +776,10 @@ and starts its own broker.
 - SendComplexDataTest ends itself only once every assertion has a result, and these flows send no
   dataset or template. So the driver ends it once the data has been sent.
 
-**No optional group runs.** **store and forward** sends each metric as a name, a datatype, a
-timestamp and one value: no aliases, properties, templates or datasets. The TCK's user guide asks
-for an optional group in full only when the node uses it. Two of the TCK's results read as passes on
+**No optional group runs by default.** **store and forward** sends each metric as a name, a
+timestamp and one value, with its datatype in the births. It sends no properties, templates or
+datasets, and no aliases unless `METRIC_ALIASES` is on. The TCK's user guide asks for an optional
+group in full only when the node uses it. Two of the TCK's results read as passes on
 a node that sends none of them: `tck-id-payloads-template-definition-nbirth-only` passes on any
 NBIRTH, and the statements about property sets pass with no properties.
 
@@ -822,7 +823,7 @@ nodered/node-red:5.0.9. A run takes about 40 seconds.
 
 | Test | Result |
 | :--- | :--- |
-| SessionEstablishment | Passes, but `tck-id-payloads-alias-uniqueness` does not run (no aliases), nor `tck-id-principles-persistence-clean-session-50` (the node connects with MQTT 3.1.1) |
+| SessionEstablishment | Passes, but `tck-id-payloads-alias-uniqueness` does not run (aliases are off, as in the template), nor `tck-id-principles-persistence-clean-session-50` (the node connects with MQTT 3.1.1) |
 | SessionTermination | Passes, but for the eight DDEATH statements, such as `tck-id-operational-behavior-device-ddeath`: the flows send no DDEATH, and the node's NDEATH ends each device's session with its own. `tck-id-payloads-ndeath-will-message-publisher-disconnect-mqtt50` does not run (MQTT 3.1.1) |
 | SendData | Passes, but for the ten template statements, such as `tck-id-payloads-template-definition-members`: the flows send no templates |
 | SendComplexData | Passes, but the 24 dataset and template statements do not run: the flows send neither |

@@ -1,7 +1,7 @@
 """
 Eclipse's Sparkplug TCK against the gateway appliance's flows: the Edge Node profile, driven over MQTT.
 
-    python test-harness/sparkplug_tck_edge.py render DIR --broker HOST:PORT --host-id ID
+    python test-harness/sparkplug_tck_edge.py render DIR --broker HOST:PORT --host-id ID [--aliases] [--batch-s S]
     python test-harness/sparkplug_tck_edge.py run --broker HOST:PORT --host-id ID --editor URL
         [--tests NAME,...] [--transcript FILE] [--budget S]
 
@@ -13,7 +13,9 @@ as the edge node reaches it. Two things differ from an enrolled appliance, and n
 whose messages the TCK judges: the broker node connects without TLS, because the TCK's listener is
 plain MQTT, and the editor has no login and may stop and start the flows (`runtimeState`), because
 the driver does both through it. The appliance's image runs DIR as its /data, with the compose
-file's command.
+file's command. --aliases and --batch-s set store and forward's METRIC_ALIASES and BATCH_S, which
+are off in the template; `run` reads them back from the editor, and with aliases on the alias
+statements must pass.
 
 `run` drives the profile's seven tests against that Node-RED: --broker is the same HiveMQ as the
 driver reaches it, and --editor that Node-RED's editor. Each test is started with NEW_TEST edge on
@@ -55,6 +57,7 @@ BROKER_NODE = "aber-broker"
 READING = "aber-device-birth"  # "SEND A DEVICE READING (click me)"
 HEARTBEAT = "aber-data-tick"  # "every 30s — NDATA"
 DEVICE_FUNCTION = "aber-device-fn"  # names the example machine, DEVICE_ID
+STORE_AND_FORWARD = "aber-sf"  # its constants METRIC_ALIASES and BATCH_S are the link's settings
 
 # The ids the edge node publishes as. On an appliance they come from its enrolment.
 DEFAULT_IDS = {"group": "AberTCK", "edge": "TckAppliance"}
@@ -96,7 +99,8 @@ def optional(what, group):
             "for a group in full only once one is")
 
 
-NO_ALIASES = optional("aliases", "aliases")
+NO_ALIASES = ("store and forward sends aliases only with METRIC_ALIASES on, and the template has it off, so "
+              "the optional aliases group is not run; `render --aliases` turns it on, and then it passes")
 NO_TEMPLATES = optional("templates", "templates")
 NO_DATASETS = optional("datasets", "datasets")
 
@@ -149,6 +153,18 @@ EXPECTED = {
 }
 
 
+# With METRIC_ALIASES on, the births declare aliases and SessionEstablishmentTest judges them.
+ALIASED = {"SessionEstablishmentTest": ("payloads-alias-uniqueness",)}
+
+
+def expected_for(aliases):
+    """EXPECTED for flows rendered with METRIC_ALIASES `aliases`: with them on, ALIASED must pass."""
+    if not aliases:
+        return EXPECTED
+    return {test: {assertion: recorded for assertion, recorded in found.items()
+                   if assertion not in ALIASED.get(test, ())} for test, found in EXPECTED.items()}
+
+
 # -------------------------------------------------------------------------------------------------
 # The user directory the appliance's image runs
 # -------------------------------------------------------------------------------------------------
@@ -177,11 +193,28 @@ def values(broker_host, broker_port, ids):
     }
 
 
-def render_flows(template_text, bootstrap_text, broker_host, broker_port, ids):
+def link_settings(flows):
+    """{name: value} of store and forward's METRIC_ALIASES and BATCH_S, as the flows set them."""
+    func = next(node for node in flows if node.get("id") == STORE_AND_FORWARD)["func"]
+    found = {name: re.search(rf"^const {name} = ([^;]+);$", func, re.M) for name in ("METRIC_ALIASES", "BATCH_S")}
+    return {name: match.group(1) if match else None for name, match in found.items()}
+
+
+def set_link(flows, settings):
+    """Store and forward's link settings, {name: value as JavaScript}, in place of the template's."""
+    node = next(node for node in flows if node.get("id") == STORE_AND_FORWARD)
+    for name, value in settings.items():
+        func, count = re.subn(rf"^const {name} = [^;]+;$", f"const {name} = {value};", node["func"], flags=re.M)
+        if count != 1:
+            raise ValueError(f"store and forward has no single `const {name} = ...;` to set")
+        node["func"] = func
+
+
+def render_flows(template_text, bootstrap_text, broker_host, broker_port, ids, settings=None):
     """
     flows.json as text: the template with bootstrap.mjs's placeholders filled, in its order, and the
     broker node's TLS turned off. Every placeholder bootstrap fills must have a value here, and none
-    may be left over.
+    may be left over. `settings` sets store and forward's link settings ({"METRIC_ALIASES": "true"}).
     """
     filled = values(broker_host, broker_port, ids)
     names = placeholders(bootstrap_text)
@@ -198,6 +231,7 @@ def render_flows(template_text, bootstrap_text, broker_host, broker_port, ids):
     broker = next(node for node in flows if node.get("id") == BROKER_NODE)
     # Plain MQTT: the TCK's listener has no TLS. The connection's node only; nothing it sends changes.
     broker.update({"usetls": False, "tls": ""})
+    set_link(flows, settings or {})
     return json.dumps(flows, indent=4, ensure_ascii=False) + "\n"
 
 
@@ -217,11 +251,11 @@ module.exports = {
 """
 
 
-def render(into, broker_host, broker_port, host_id, ids, template=TEMPLATE, bootstrap=BOOTSTRAP):
+def render(into, broker_host, broker_port, host_id, ids, template=TEMPLATE, bootstrap=BOOTSTRAP, settings=None):
     """Write the user directory into `into`; the paths written, in order."""
     root = Path(into)
     flows = render_flows(Path(template).read_text(encoding="utf-8"), Path(bootstrap).read_text(encoding="utf-8"),
-                         broker_host, broker_port, ids)
+                         broker_host, broker_port, ids, settings)
     deployed = {
         "revision": None, "branch": None, "flow_sha256": hashlib.sha256(flows.encode("utf-8")).hexdigest(),
         "deployed_at": datetime.now(timezone.utc).isoformat(), "source": "sparkplug-tck",
@@ -285,6 +319,11 @@ class Editor:
 
     def inject(self, node):
         self.request("POST", f"/inject/{node}")
+
+    def flows(self):
+        """The flows the runtime has, as deployed."""
+        answer = self.request("GET", "/flows")
+        return answer.get("flows", []) if isinstance(answer, dict) else answer or []
 
     def session(self):
         """Store and forward's session, `sf` in the tab's flow context, or {} before it has run."""
@@ -522,6 +561,8 @@ def main(argv=None):
     make.add_argument("into", help="the directory to write, mounted as the container's /data")
     make.add_argument("--broker", required=True, help="HOST:PORT of the TCK's HiveMQ, as the edge node reaches it")
     make.add_argument("--host-id", required=True, help="the primary host's id, the TCK's")
+    make.add_argument("--aliases", action="store_true", help="render with store and forward's METRIC_ALIASES on")
+    make.add_argument("--batch-s", type=int, default=0, help="render with this batching window, BATCH_S")
     go = sub.add_parser("run", help="drive the Edge Node tests against that Node-RED")
     go.add_argument("--broker", required=True, help="HOST:PORT of the TCK's HiveMQ, as the driver reaches it")
     go.add_argument("--host-id", required=True, help="the primary host's id, as rendered")
@@ -536,7 +577,10 @@ def main(argv=None):
     host, _, port = args.broker.rpartition(":")
 
     if args.action == "render":
-        for path in render(args.into, host, port, args.host_id, ids):
+        settings = {"METRIC_ALIASES": "true"} if args.aliases else {}
+        if args.batch_s:
+            settings["BATCH_S"] = str(args.batch_s)
+        for path in render(args.into, host, port, args.host_id, ids, settings=settings):
             print(f"wrote {path}")
         return 0
 
@@ -549,15 +593,18 @@ def main(argv=None):
 
     editor = Editor(args.editor)
     editor.ready()
+    link = link_settings(editor.flows())
     client_id = driver_client_id(tck_clients(args.host_id))
     print(f"TCK {tck.TCK_VERSION} on {args.broker}; host '{args.host_id}'; edge node "
-          f"{ids['group']}/{ids['edge']}, device {ids['device']}; the driver is '{client_id}'")
+          f"{ids['group']}/{ids['edge']}, device {ids['device']}; the driver is '{client_id}'; "
+          f"METRIC_ALIASES {link['METRIC_ALIASES']}, BATCH_S {link['BATCH_S']}")
     broker = tck.Broker(host, int(port), args.host_id, client_id)
     # The host's retained STATE, if the broker holds one, before the first test reads it.
     broker.inbox.wait(lambda topic, _p, _r: topic == broker.state_topic, 0, 2)
     try:
         problems, _ = tck.run_tests(EdgeRun(broker, editor, ids), tests, args.budget,
-                                    tck.Transcript(args.transcript) if args.transcript else None, EXPECTED)
+                                    tck.Transcript(args.transcript) if args.transcript else None,
+                                    expected_for(link["METRIC_ALIASES"] == "true"))
     finally:
         broker.close()
 

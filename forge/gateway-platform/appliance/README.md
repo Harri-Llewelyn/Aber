@@ -184,6 +184,19 @@ NBIRTH a connection unless the platform asks for a rebirth.
 If you change the broker node's keepalive, set `KEEPALIVE_S` at the top of **store and forward** to
 the same value: it sizes the window of readings sent again after a dead link.
 
+## Spending fewer bytes on the link
+
+Two settings at the top of **store and forward** cut what this appliance sends. Both are off. Change
+them like any other flow change ([below](#changing-this-appliances-flow)).
+
+- `METRIC_ALIASES = true` gives each metric a number, its alias, in the births. Data messages then
+  carry the number instead of the name. **The cost:** i3X learns aliases only from the births it
+  sees. After i3X restarts, this appliance's values stay unresolved there until the node next births.
+- `BATCH_S` holds each device's readings for that many seconds and sends them as one message. Each
+  reading keeps its own time, and arrives up to `BATCH_S` + 1 s later. A batch never passes 64 KiB.
+
+Aber's help page on Remote gateways measures what each costs in a day.
+
 ## Judged by Eclipse's Sparkplug TCK
 
 Aber's CI runs Eclipse's test kit for Sparkplug 3.0 (the TCK) against this flow. The TCK plays the
@@ -196,7 +209,8 @@ A metric's datatype goes in the births only. Data messages carry its value alone
 **store and forward** subscribes to the primary host's own STATE topic, `spBv1.0/STATE/<id>`, and
 waits for it to say the host is online before it births.
 
-The flow sends no aliases, templates, datasets or DDEATH, so the TCK's tests of those do not run.
+The flow sends no templates, datasets or DDEATH, so the TCK's tests of those do not run. It sends
+aliases only with `METRIC_ALIASES` on, and then the TCK's alias tests pass too.
 `test-harness/README.md` in the Aber repository (*The Edge Node profile*) says how to run it.
 
 ## Changing this appliance's flow
