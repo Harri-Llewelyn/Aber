@@ -13,8 +13,9 @@
  * the example reading and the exception publisher, run in a stub of Node-RED's function sandbox,
  * share one Sparkplug seq, birth before data, publish only what moved, and refresh inside the
  * daemon's device-offline timeout; 8. store and forward, run against a clock the check moves, holds
- * the Sparkplug session (each CONNECT's NDEATH will carries the next bdSeq; the NBIRTH waits for the
- * primary host and its offline STATE ends the session), buffers readings while they cannot be
+ * the Sparkplug session (each CONNECT's NDEATH will carries the next bdSeq; the primary host's own
+ * STATE topic is subscribed before the first CONNECT; the NBIRTH waits for the primary host and its
+ * offline STATE ends the session), buffers readings while they cannot be
  * delivered, replays them in order with is_historical, bounds and persists the buffer, reports each
  * outage, and encodes protobuf. Payloads are decoded here with a reader independent of the flow's
  * encoder. It does not check the flow against a broker; that needs an enrolment and hardware.
@@ -528,8 +529,9 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
         .map((x) => [x.name.slice(7), x.long_value ?? x.double_value ?? x.boolean_value]));
       return Object.keys(r).length ? r : null;
     };
-    // Load the (absent) state files, then connect; with a primary host, hear it online.
+    // The flow's start, the (absent) state files loaded, then connect; with a primary host, hear it online.
     const up = (gate, host) => {
+      gate({ sf: 'start' });
       gate({ sf: 'tick' });
       gate({ sf: 'state', error: 'ENOENT' });
       gate({ sf: 'state', error: 'ENOENT' });
@@ -625,7 +627,27 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
     clock.t += 11000;
     expect('a birth asked for and never answered is asked for again', unanswered({ sf: 'tick' })[5].map((m) => m.payload), ['NBIRTH']);
 
-    // With a primary host: the NBIRTH waits for its STATE, and its going offline ends the session.
+    // With a primary host: its own STATE topic is subscribed before the first CONNECT.
+    const subscription = [{ action: 'subscribe', topic: { topic: `spBv1.0/STATE/${HOST}`, qos: 1 } }];
+    expect('without a primary host, the flow start subscribes to no STATE', makeGate()({ sf: 'start' })[6], []);
+    const sub = makeGate({ GATEWAY_PRIMARY_HOST_ID: HOST });
+    expect('with one, the flow start subscribes `primary host STATE` to that host\'s own topic, at QoS 1',
+      sub({ sf: 'start' })[6], subscription);
+    sub({ sf: 'tick' });
+    sub({ sf: 'state', error: 'ENOENT' });
+    sub({ sf: 'state', error: 'ENOENT' });
+    expect('and the first CONNECT follows it', actions(sub({ sf: 'tick' })), ['connect']);
+    const unstarted = makeGate({ GATEWAY_PRIMARY_HOST_ID: HOST });
+    unstarted({ sf: 'tick' });
+    unstarted({ sf: 'state', error: 'ENOENT' });
+    unstarted({ sf: 'state', error: 'ENOENT' });
+    const asked = unstarted({ sf: 'tick' });
+    expect('a run whose start it did not hear subscribes a tick before it connects', [asked[6], actions(asked)], [subscription, []]);
+    const then = unstarted({ sf: 'tick' });
+    expect('and connects on the next', [then[6], actions(then)], [[], ['connect']]);
+    expect('a redeploy subscribes again', unstarted({ sf: 'start' })[6], subscription);
+
+    // The NBIRTH waits for its STATE, and its going offline ends the session.
     const h = makeGate({ GATEWAY_PRIMARY_HOST_ID: HOST });
     const waiting = up(h);
     expect('with a primary host, a connection does not birth until STATE says it is online', waiting.asked, 0);
@@ -800,8 +822,8 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
       ['aber-ncmd-in', 'aber-dcmd-in', 'aber-state-in'].map((id) => node(id).qos), ['1', '1', '1']);
     expect('only store and forward is wired to the broker node, so one place stamps the seq',
       flow.filter((n) => (n.wires || []).some((p) => p.includes('aber-mqtt-out'))).map((n) => n.id), ['aber-sf']);
-    expect('it hears the primary host\'s STATE', [node('aber-state-in').topic, node('aber-state-in').wires],
-      ['spBv1.0/STATE/+', [['aber-sf']]]);
+    expect('it hears the primary host\'s STATE, on the topic it subscribes that node to',
+      [node('aber-state-in').topic, node('aber-state-in').inputs, node('aber-state-in').wires], ['', 1, [['aber-sf']]]);
     expect('it hears the broker link', [node('aber-link-status').scope, node('aber-link-status').wires], [['aber-mqtt-out'], [['aber-sf']]]);
     expect('it hears the flow start', [node('aber-sf-start').once, node('aber-sf-start').wires], [true, [['aber-sf']]]);
     expect('a buffer file that is not there comes back to it',
@@ -809,8 +831,9 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
     expect('the file nodes append, overwrite and delete what they are named',
       ['aber-sf-append', 'aber-sf-save', 'aber-sf-delete'].map((id) => [node(id).overwriteFile, node(id).filenameType]),
       [['false', 'msg'], ['true', 'msg'], ['delete', 'msg']]);
-    expect('its outputs reach the broker, the three file nodes, the reader and the heartbeat',
-      gateNode.wires, [['aber-mqtt-out'], ['aber-sf-append'], ['aber-sf-save'], ['aber-sf-read'], ['aber-sf-delete'], ['aber-node-msg']]);
+    expect('its outputs reach the broker, the three file nodes, the reader, the heartbeat and the STATE subscription',
+      [gateNode.outputs, gateNode.wires], [7, [['aber-mqtt-out'], ['aber-sf-append'], ['aber-sf-save'], ['aber-sf-read'],
+        ['aber-sf-delete'], ['aber-node-msg'], ['aber-state-in']]]);
 
     const failed = checks.filter(([, good]) => !good);
     for (const [label, , got, want] of failed) {

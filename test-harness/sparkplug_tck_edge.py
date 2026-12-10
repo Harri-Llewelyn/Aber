@@ -19,7 +19,9 @@ file's command.
 driver reaches it, and --editor that Node-RED's editor. Each test is started with NEW_TEST edge on
 SPARKPLUG_TCK/TEST_CONTROL. Where a test watches the edge node CONNECT, its session is started again
 after NEW_TEST: the flows are stopped and started through the editor, which is what a deploy does
-on an appliance, and stopping them is how a test sees the node leave. Where a test waits for a
+on an appliance, and stopping them is how a test sees the node leave. In MultipleBrokerTest they
+start once the test has put its host online, as the test counts only a STATE subscription made
+after that. Where a test waits for a
 device's birth or data, the driver presses the flow's own inject for the example machine's reading;
 for an NDATA, the heartbeat's. test-harness/README.md, "The Edge Node profile", runs one by hand.
 
@@ -86,11 +88,6 @@ WALK_RACE = (f"{ONE_BROKER}. Which of the two it reports is a race: the TCK ends
              "fails -walk")
 NO_DDEATH = ("the flows publish no DDEATH: a device is the readings a flow sends, with no connection of its "
              "own to lose, and the node's NDEATH ends every device's session with its own")
-STATE_SUBSCRIPTION = ("store and forward waits for the primary host's STATE, and PrimaryHostTest passes, but the "
-                      "flow subscribes to spBv1.0/STATE/+ and keeps the host's own in code; the TCK counts only "
-                      "a subscription to spBv1.0/STATE/<host id>, and the flow cannot name the id in its "
-                      "topic: it arrives as GATEWAY_PRIMARY_HOST_ID, and Node-RED substitutes an environment "
-                      "variable only for a whole property")
 DATATYPE_IN_DATA = ("store and forward encodes every metric's datatype, in NDATA and DDATA too, a SHOULD NOT "
                     "outside the births; ingestion reads a DATA metric's type from the birth when it has none")
 
@@ -109,16 +106,13 @@ NO_DATASETS = optional("datasets", "datasets")
 # or a MAYBE (a SHOULD) with its reason. forge/gateway-platform/appliance/README.md and
 # test-harness/README.md name each by its tck-id.
 FINDINGS = {
-    "SessionEstablishmentTest": ("message-flow-edge-node-birth-publish-phid-wait",),
     "SendComplexDataTest": ("payloads-metric-datatype-not-req",),
-    "MultipleBrokerTest": ("operational-behavior-primary-application-state-with-multiple-servers-state-subs",),
 }
 
 # {test: {assertion: (result, why)}}: what each test reports that is not PASS, as measured. A race
 # records each result it can give, as a tuple (sparkplug_tck.recorded()); it is not a finding.
 EXPECTED = {
     "SessionEstablishmentTest": {
-        "message-flow-edge-node-birth-publish-phid-wait": (tck.FAIL, STATE_SUBSCRIPTION),
         "payloads-alias-uniqueness": (tck.NOT_EXECUTED, NO_ALIASES),
         "principles-persistence-clean-session-50": (tck.NOT_EXECUTED, MQTT311),
     },
@@ -152,8 +146,6 @@ EXPECTED = {
         )},
     },
     "MultipleBrokerTest": {
-        "operational-behavior-primary-application-state-with-multiple-servers-state-subs": (
-            tck.FAIL, f"the subscription SessionEstablishmentTest's -phid-wait reads: {STATE_SUBSCRIPTION}"),
         "operational-behavior-primary-application-state-with-multiple-servers-single-server": (
             tck.NOT_EXECUTED, ONE_BROKER),
         "operational-behavior-primary-application-state-with-multiple-servers-walk": (
@@ -447,11 +439,25 @@ class EdgeRun(tck.Run):
                                "starts: an earlier MultipleBrokerTest leaves it so (TESTS says why); start the "
                                "TCK's broker afresh")
 
-    def begin(self, test, *params):
-        """NEW_TEST, then the edge node's session started again, as the test watches it connect."""
+    def tck_host_online(self, since, timeout=None):
+        """Wait for the TCK's host application to say online on its STATE topic, from inbox index `since`."""
+        index, _ = self.broker.inbox.wait(
+            lambda topic, payload, _r: topic == self.broker.state_topic
+            and (tck.state_of(payload) or (False,))[0], since, timeout or self.WAIT_S)
+        if index is None:
+            raise RuntimeError(f"the TCK's host application '{self.broker.host_id}' did not come online within "
+                               f"{timeout or self.WAIT_S} s")
+
+    def begin(self, test, *params, after_host_online=False):
+        """
+        NEW_TEST, then the edge node's session started again, as the test watches it connect; with
+        `after_host_online`, once the test has put its host application online.
+        """
         self.host_offline_first()
         self.stop_edge()
         self.new_test(test, *params)
+        if after_host_online:
+            self.tck_host_online(self.mark)
         since = self.broker.inbox.mark()
         self.start_edge()
         return since
@@ -501,7 +507,10 @@ class EdgeRun(tck.Run):
         return self.result(60)
 
     def MultipleBrokerTest(self):
-        since = self.begin("MultipleBrokerTest", *self.params(), NO_SECOND_BROKER)
+        # The test counts a SUBSCRIBE to its host's STATE only once it has put that host online, a
+        # second after NEW_TEST, and a node started at once has subscribed by then. So the driver
+        # starts the node after the host is online, as the test's own steps expect.
+        since = self.begin("MultipleBrokerTest", *self.params(), NO_SECOND_BROKER, after_host_online=True)
         self.births(since)
         return self.result(60)
 

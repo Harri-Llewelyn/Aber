@@ -28,7 +28,8 @@ import sparkplug_tck_edge as edge  # noqa: E402
 IDS = dict(edge.DEFAULT_IDS, device="press-01")
 
 # Summaries as SPARKPLUG_TCK/RESULT carries them, measured with TCK 3.0.0 on HiveMQ CE 2026.5 against
-# the appliance's flows in nodered/node-red:5.0.9 on 2026-12-08.
+# the appliance's flows in nodered/node-red:5.0.9: ReceiveCommand on 2026-12-08, Multiple Broker on
+# 2026-12-10, shortened to the statements the driver records and two that pass.
 RECEIVE_COMMAND = """2026-12-08 13:06:44.286 Summary Test Results for Edge ReceiveCommand
 Monitor:case-sensitivity-sparkplug-ids: PASS;
 Monitor:message-flow-edge-node-birth-publish-will-message-payload-bdSeq: PASS;
@@ -39,14 +40,14 @@ operational-behavior-data-commands-rebirth-action-3: PASS;
 payloads-ndeath-will-message: PASS;
 OVERALL: PASS;
 """
-MULTIPLE_BROKER = """2026-12-08 13:07:07.341 Summary Test Results for Edge Multiple Broker
+MULTIPLE_BROKER = """2026-12-10 07:55:15.489 Summary Test Results for Edge Multiple Broker
 Monitor:topic-structure-namespace-duplicate-device-id-across-edge-node: PASS;
-operational-behavior-primary-application-state-with-multiple-servers-state-subs: FAIL [tck-id-operational-behavior-primary-application-state-with-multiple-servers-state-subs] When using multiple MQTT Servers and Edge Nodes are configured with a Primary Host Application, the Primary Host Application instance MUST be configured to publish a STATE Birth Certificate and all Edge Nodes configured with a Primary Host Application MUST subscribe to this STATE message. (org.eclipse.sparkplug.tck.test.edge.MultipleBrokerTest.setHost1Online(MultipleBrokerTest.java:167));
+operational-behavior-primary-application-state-with-multiple-servers-state-subs: PASS;
 operational-behavior-primary-application-state-with-multiple-servers-single-server: NOT EXECUTED;
 operational-behavior-primary-application-state-with-multiple-servers-walk: NOT EXECUTED;
 operational-behavior-edge-node-birth-sequence-wait: PASS;
 Monitor:payloads-state-will-message-payload: PASS;
-OVERALL: FAIL but INCOMPLETE;
+OVERALL: PASS but INCOMPLETE;
 """
 WALK = "operational-behavior-primary-application-state-with-multiple-servers-walk"
 # The same test as CI reported it on 2026-12-09 (run 48317805482): the node's NDEATH, in answer to the
@@ -252,6 +253,32 @@ class TestTheRun(unittest.TestCase):
             self.run.begin("SendDataTest", *self.run.params())
         self.assertEqual(self.broker.published, [])
 
+    def test_multiple_broker_starts_the_node_once_the_tcks_host_is_online(self):
+        self.fake.sf = {}
+        started = []
+
+        def publish(topic, text):
+            self.broker.published.append((topic, text))
+            if text.startswith("NEW_TEST"):
+                self.broker.inbox.add(self.broker.state_topic, b'{"online":true,"timestamp":2}', True)
+
+        def request(method, path, payload=None):
+            if payload == {"state": "start"}:
+                started.append(self.broker.inbox.mark())
+            return self.fake.request(method, path, payload)
+        self.broker.publish = publish
+        self.run.editor = edge.Editor("http://nr", request=request)
+        self.run.begin("MultipleBrokerTest", *self.run.params(), edge.NO_SECOND_BROKER, after_host_online=True)
+        online = self.broker.inbox.wait(lambda t, _p, _r: t == self.broker.state_topic, 0, 0)[0]
+        self.assertEqual(len(started), 1)
+        self.assertGreater(started[0], online)
+
+    def test_a_host_that_never_comes_online_starts_no_node(self):
+        self.fake.sf = {}
+        with self.assertRaisesRegex(RuntimeError, "did not come online"):
+            self.run.begin("MultipleBrokerTest", *self.run.params(), edge.NO_SECOND_BROKER, after_host_online=True)
+        self.assertNotIn(("POST", "/flows/state", {"state": "start"}), self.fake.calls)
+
     def test_a_host_that_went_offline_lets_it_start(self):
         self.broker.inbox.add(self.broker.state_topic, b'{"online":true,"timestamp":1}')
         self.broker.inbox.add(self.broker.state_topic, b'{"online":false,"timestamp":1}')
@@ -271,19 +298,31 @@ class TestTheVerdict(unittest.TestCase):
         self.assertEqual((name, overall), ("Edge ReceiveCommand", "PASS"))
         self.assertEqual(tck.judge("ReceiveCommandTest", results, edge.EXPECTED)[0], [])
 
-    def test_the_measured_findings_are_as_recorded(self):
+    def test_a_measured_run_with_results_not_executed_is_as_recorded(self):
         _, results, _ = tck.parse_summary(MULTIPLE_BROKER)
         problems, lines = tck.judge("MultipleBrokerTest", results, edge.EXPECTED)
         self.assertEqual(problems, [])
-        self.assertTrue(any(line.startswith("  fail, as recorded: operational-behavior-primary-application-"
-                                            "state-with-multiple-servers-state-subs") for line in lines))
+        self.assertTrue(any(line.startswith("  not executed, as recorded: operational-behavior-primary-application-"
+                                            "state-with-multiple-servers-single-server") for line in lines))
 
-    def test_a_finding_that_now_passes_fails_the_run_until_expected_moves(self):
+    def test_a_recorded_result_that_now_passes_fails_the_run_until_expected_moves(self):
         _, results, _ = tck.parse_summary(MULTIPLE_BROKER)
-        results["operational-behavior-primary-application-state-with-multiple-servers-state-subs"] = tck.PASS
+        results["operational-behavior-primary-application-state-with-multiple-servers-single-server"] = tck.PASS
         problems, _ = tck.judge("MultipleBrokerTest", results, edge.EXPECTED)
         self.assertEqual(len(problems), 1)
         self.assertIn("move EXPECTED with it", problems[0])
+
+    def test_a_statement_about_the_hosts_state_that_fails_fails_the_run(self):
+        # Both pass since the flow subscribes to its primary host's own STATE topic.
+        for test, assertion in (
+                ("SessionEstablishmentTest", "message-flow-edge-node-birth-publish-phid-wait"),
+                ("MultipleBrokerTest", "operational-behavior-primary-application-state-with-multiple-servers-state-subs")):
+            self.assertNotIn(assertion, edge.EXPECTED.get(test, {}))
+            self.assertNotIn(assertion, edge.FINDINGS.get(test, ()))
+        _, results, _ = tck.parse_summary(MULTIPLE_BROKER)
+        results["operational-behavior-primary-application-state-with-multiple-servers-state-subs"] = "FAIL [x] MUST"
+        problems, _ = tck.judge("MultipleBrokerTest", results, edge.EXPECTED)
+        self.assertEqual(len(problems), 1)
 
     def test_walk_is_as_recorded_whichever_way_the_race_goes(self):
         for summary, got, other in ((MULTIPLE_BROKER, "not executed", "fail"),

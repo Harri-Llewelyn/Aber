@@ -186,15 +186,13 @@ the same value: it sizes the window of readings sent again after a dead link.
 
 Aber's CI runs Eclipse's test kit for Sparkplug 3.0 (the TCK) against this flow. The TCK plays the
 primary host and runs its seven Edge Node tests. Each statement in the specification has a name,
-its `tck-id`. The flow meets every statement the TCK tests, except these three:
+its `tck-id`. The flow meets every statement the TCK tests, except this one:
 
-- `tck-id-message-flow-edge-node-birth-publish-phid-wait` and
-  `tck-id-operational-behavior-primary-application-state-with-multiple-servers-state-subs`.
-  **store and forward** waits for the primary host to say it is online before it births. But it
-  subscribes to every host's STATE (`spBv1.0/STATE/+`) and picks out its own. The specification
-  asks for a subscription to the primary host's own topic.
 - `tck-id-payloads-metric-datatype-not-req`, a *should not*. The flow gives each metric's datatype
   in data messages too, not only in births. The platform reads it either way.
+
+**store and forward** subscribes to the primary host's own STATE topic, `spBv1.0/STATE/<id>`, and
+waits for it to say the host is online before it births.
 
 The flow sends no aliases, templates, datasets or DDEATH, so the TCK's tests of those do not run.
 `test-harness/README.md` in the Aber repository (*The Edge Node profile*) says how to run it.
