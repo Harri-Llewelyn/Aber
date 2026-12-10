@@ -298,6 +298,10 @@ cost. Everything its flow publishes passes through one node, **store and forward
    published in the last minute (1.5 keepalives and a 15 s margin) in memory, and when the link
    is found dead it writes them to the buffer too. The copies that did arrive are ignored by
    ingestion, whose historian key is (time, device, metric) `ON CONFLICT DO NOTHING`.
+   **The primary host going offline** ends the session too, and the same minute is written to the
+   buffer. The host's offline STATE is its will. A broker that stops publishes every will before it
+   closes the links, and a host that dies has its will published at once. Either way, what the
+   broker still held for the host may never reach it.
 2. **After the next birth,** the readings are replayed with `is_historical` set on every metric, in
    timestamp order, oldest file first. Ingestion files each at the time it was read, and checks it
    against quarantine and the gateway binding exactly as it checks live data.
@@ -319,6 +323,21 @@ Everything the flow publishes is Sparkplug B protobuf, encoded in store and forw
 flow builds plain objects. A local broker bridged to the centre would hold the will on the
 appliance instead, which is why the buffer is in the flow.
 
+**A fleet that lost the broker together does not come back together.** After a drop, an appliance
+waits a random time of up to 5 s before it connects again. Each attempt that fails doubles that
+limit, up to 60 s. A session resets the limit to 5 s. An attempt is one connection. It fails if it
+has no session after 15 s: the broker refused it, the connection broke, or it hung. So a hundred
+appliances that lost a restarting broker return over several seconds, not in the same one. The
+times are `RECONNECT_BASE_MS`, `RECONNECT_CAP_MS` and `CONNECT_TIMEOUT_MS` in
+**store and forward**.
+
+**Every MQTT node on an appliance retries a connection after 20 s, not 5 s.** That is
+`mqttReconnectTime` in the `settings.js` the appliance is set up with. Node-RED's default is 5 s.
+At 20 s the broker node does not retry inside an attempt, so the random wait alone decides when the
+appliance tries again. An MQTT node in a flow of your site's own also waits 20 s. An appliance keeps
+the `settings.js` it was set up with: one set up before this retries every 5 s inside an attempt,
+until it is set up again or its editor password is reset.
+
 The limits are constants at the top of **store and forward**. Change them in the gateway's own
 repository, like any flow change ([*Proposing a flow*](#proposing-a-flow)):
 
@@ -327,8 +346,10 @@ repository, like any flow change ([*Proposing a flow*](#proposing-a-flow)):
 | `MAX_BYTES` | 256 MiB | Disk the buffer may use. When it is full the oldest file is deleted, and its readings are counted as dropped. |
 | `MAX_AGE_DAYS` | 7 | Readings older than this are dropped rather than replayed. It matches `ingestion.historicalMaxAgeSeconds`, past which ingestion refuses them. |
 | `REPLAY_READINGS_PER_SECOND` | 50 | The replay's pace, after a random start delay of up to 30 s. |
-| `KEEPALIVE_S` | 30 | Must equal the broker node's keepalive. What was published in the last 1.5 x `KEEPALIVE_S` + `RESEND_MARGIN_S` (15) is buffered again when the link is found dead. |
+| `KEEPALIVE_S` | 30 | Must equal the broker node's keepalive. What was published in the last 1.5 x `KEEPALIVE_S` + `RESEND_MARGIN_S` (15) is buffered again when the link is found dead or the primary host goes offline. |
 | `BUFFER_ENABLED` | `true` | `false` keeps nothing, and still reports what each outage cost. |
+| `METRIC_ALIASES` | `false` | `true` sends each metric's number, its alias, in data messages instead of its name. i3X then misses values after it restarts ([*What this costs on the link*](#what-this-costs-on-the-link)). |
+| `BATCH_S` | 0 | Seconds a device's readings wait, to be sent together. 0 sends each at once ([*What this costs on the link*](#what-this-costs-on-the-link)). |
 
 **Why the replay is slow.** After a platform outage every appliance replays at once. Together they
 must stay under what the historian writes, about 12,000 readings a second at the measured knee,
@@ -358,9 +379,9 @@ reserved on node-level messages.
 
 | Metric | Type | Meaning |
 | :--- | :--- | :--- |
-| `Outage/Started_At` | DateTime (13), epoch ms | When the node stopped being able to deliver. After a link found dead, when the oldest reading it sent again was published |
+| `Outage/Started_At` | DateTime (13), epoch ms | When the node stopped being able to deliver. After a link found dead or the primary host offline, when the oldest reading it sent again was published |
 | `Outage/Ended_At` | DateTime (13), epoch ms | When it could again |
-| `Outage/Readings_Buffered` | Double | Readings written to the buffer during the outage, including those sent again after a link found dead, some of which may have arrived |
+| `Outage/Readings_Buffered` | Double | Readings written to the buffer during the outage, including those sent again after a link found dead or the primary host offline, some of which may have arrived |
 | `Outage/Readings_Dropped` | Double | Readings the outage cost: never buffered, evicted from a full buffer, too old to keep, or torn |
 | `Outage/Buffering` | Boolean | `false` when the node keeps nothing, so every reading in the window is lost |
 
@@ -400,6 +421,51 @@ Do not refresh by hand a window older than the raw window (`timescaledb.retentio
 days by default). A refresh rebuilds every device's buckets in the window from the raw table. Once
 retention has dropped those readings, it deletes the other devices' buckets from the rollups. The
 job skips such a window for this reason.
+
+### What this costs on the link
+
+A site on a metered or slow link pays for every byte its appliances publish. Two settings at the top
+of **store and forward** cut them, and both are off in the sample flow. Change them in the
+gateway's own repository, like any flow change ([*Proposing a flow*](#proposing-a-flow)).
+
+- **`METRIC_ALIASES = true`** gives each metric a number, its alias, beside its name in the births.
+  NDATA and DDATA then carry the number alone, and ingestion takes the name from the birth.
+  **What it costs:** i3X learns aliases only from the births it sees, and cannot ask for one. After
+  i3X restarts, this appliance's values stay unresolved in i3X until the node next births. It births
+  again on every new connection and, with a primary host id, whenever ingestion restarts.
+- **`BATCH_S`** holds each device's readings for that many seconds, then sends them as one DDATA.
+  Each reading keeps its own time, and reaches Aber up to `BATCH_S` + 1 s later. A batch is sent
+  before it reaches 64 KiB (`BATCH_MAX_BYTES`), far below the broker's 16 MiB limit. The 120-second
+  refresh still sends every metric. Readings held when the link drops are buffered like the rest.
+  If Node-RED itself restarts, the readings in an open window are lost.
+
+**What one device costs in a day,** measured by
+[`scripts/measure-appliance-link.mjs`](../../scripts/measure-appliance-link.mjs) on the sample
+flow's own nodes. The device sends ten metrics once a second. Four analogue values move on every
+reading, two counters every ten seconds, and four states once an hour. The appliance's heartbeat goes
+every 30 s. *On the wire* counts each MQTT message whole: its header, topic and payload. TLS and
+TCP/IP add their own framing to every message, so fewer messages save more than the table shows. A
+MB is a million bytes. *Datatype in data* "yes" is how the appliance sent data before 1.12.
+
+| Metrics by | Datatype in data | Batching window | Messages a day | Payload, MB a day | On the wire, MB a day |
+| :--- | :--- | :--- | ---: | ---: | ---: |
+| names | yes | off | 90,000 | 12.1 | 16.4 |
+| names | yes | 1 s | 46,800 | 11.6 | 13.9 |
+| names | yes | 5 s | 18,000 | 11.4 | 12.2 |
+| names | no | off | 90,000 | 11.4 | 15.8 |
+| names | no | 1 s | 46,800 | 11.0 | 13.3 |
+| names | no | 5 s | 18,000 | 10.7 | 11.6 |
+| aliases | yes | off | 90,000 | 8.2 | 12.5 |
+| aliases | yes | 1 s | 46,800 | 7.8 | 10.0 |
+| aliases | yes | 5 s | 18,000 | 7.5 | 8.3 |
+| aliases | no | off | 90,000 | 7.5 | 11.8 |
+| aliases | no | 1 s | 46,800 | 7.1 | 9.4 |
+| aliases | no | 5 s | 18,000 | 6.8 | 7.7 |
+
+For this device, aliases save about a third of the payload: its metric names are longer than its
+values. A 5 s window sends one message for every five or six readings, so each topic goes less
+often. Together they halve what goes on the wire. A device whose names are short, or whose readings are rare, saves
+less.
 
 ---
 

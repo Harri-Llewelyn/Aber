@@ -738,7 +738,9 @@ eclipse-mosquitto 2.1.2-alpine: all four pass, and a run takes about 10 seconds.
 ### The Edge Node profile
 
 **In short:** the same TCK judges the gateway appliance's flows as a Sparkplug edge node. CI runs it
-in the step *Sparkplug Conformance — Eclipse TCK, Edge Node Profile*, after the broker profile.
+in the step *Sparkplug Conformance — Eclipse TCK, Edge Node Profile*, after the broker profile. It
+runs it again with metric aliases and batching on, in the step
+*Sparkplug Conformance — Eclipse TCK, Edge Node Profile With Aliases And Batching*.
 
 [`sparkplug_tck_edge.py`](sparkplug_tck_edge.py) runs the profile's seven tests against the flows in
 [`forge/gateway-platform/appliance/`](../forge/gateway-platform/appliance). Here the TCK plays the
@@ -755,10 +757,10 @@ command. Two things differ from an enrolled appliance, and the TCK judges neithe
 - the editor has no login, and may stop and start the flows (`runtimeState`), because the driver
   does both.
 
-**Why the step is in k8s-validation.** No other job runs these flows. The stack's Node-RED runs the
+**Why the steps are in k8s-validation.** No other job runs these flows. The stack's Node-RED runs the
 tutorial flow, which publishes JSON. The playbook job converges an appliance with
-`--skip-tags docker`, so no container starts there. The step needs no stack: it builds the image
-and starts its own broker.
+`--skip-tags docker`, so no container starts there. The steps need no stack: the first builds the
+image, and each starts its own broker.
 
 **How the driver plays the operator:**
 
@@ -769,12 +771,17 @@ and starts its own broker.
   example machine's reading (**▶ SEND A DEVICE READING**). For an NDATA it presses the heartbeat's.
 - PrimaryHostTest starts with the node connected and waiting for its host. The TCK then moves its
   STATE through a wrong id, offline and an old timestamp.
+- MultipleBrokerTest starts the node only once the TCK has put its host online, a second after
+  `NEW_TEST`. The test counts a subscription to the host's STATE only after that, so a node started
+  at once has subscribed too early to count, and
+  `tck-id-operational-behavior-primary-application-state-with-multiple-servers-state-subs` fails.
 - SendComplexDataTest ends itself only once every assertion has a result, and these flows send no
   dataset or template. So the driver ends it once the data has been sent.
 
-**No optional group runs.** **store and forward** sends each metric as a name, a datatype, a
-timestamp and one value: no aliases, properties, templates or datasets. The TCK's user guide asks
-for an optional group in full only when the node uses it. Two of the TCK's results read as passes on
+**No optional group runs by default.** **store and forward** sends each metric as a name, a
+timestamp and one value, with its datatype in the births. It sends no properties, templates or
+datasets, and no aliases unless `METRIC_ALIASES` is on. The TCK's user guide asks for an optional
+group in full only when the node uses it. Two of the TCK's results read as passes on
 a node that sends none of them: `tck-id-payloads-template-definition-nbirth-only` passes on any
 NBIRTH, and the statements about property sets pass with no properties.
 
@@ -807,37 +814,48 @@ python test-harness/sparkplug_tck_edge.py run --broker 127.0.0.1:1884 --host-id 
   --editor http://127.0.0.1:1889
 ```
 
+`render --aliases --batch-s 1` turns on store and forward's link settings, `METRIC_ALIASES` and
+`BATCH_S`, which the template leaves off. `run` reads them back from the editor.
+
 On Windows, give `render` and `-v` the same folder as a drive path, such as `C:/tmp/sparkplug-tck-edge`.
 Remove them with `docker rm -f sparkplug-tck sparkplug-tck-edge` and
 `docker network rm sparkplug-tck-edge-profile`. To run it again, start HiveMQ again first.
 
 #### The flows' results
 
-Measured on 2026-12-08 with TCK 3.0.0 on HiveMQ CE 2026.5, against the appliance's flows on
+Measured on 2026-12-10 with TCK 3.0.0 on HiveMQ CE 2026.5, against the appliance's flows on
 nodered/node-red:5.0.9. A run takes about 40 seconds.
 
 | Test | Result |
 | :--- | :--- |
-| SessionEstablishment | **Fails** `tck-id-message-flow-edge-node-birth-publish-phid-wait`. **store and forward** waits for its primary host's STATE before it births, but it subscribes to `spBv1.0/STATE/+`, and the TCK counts only `spBv1.0/STATE/<host id>`. `tck-id-payloads-alias-uniqueness` does not run (no aliases), nor `tck-id-principles-persistence-clean-session-50` (the node connects with MQTT 3.1.1) |
+| SessionEstablishment | Passes, but `tck-id-payloads-alias-uniqueness` does not run (aliases are off, as in the template), nor `tck-id-principles-persistence-clean-session-50` (the node connects with MQTT 3.1.1) |
 | SessionTermination | Passes, but for the eight DDEATH statements, such as `tck-id-operational-behavior-device-ddeath`: the flows send no DDEATH, and the node's NDEATH ends each device's session with its own. `tck-id-payloads-ndeath-will-message-publisher-disconnect-mqtt50` does not run (MQTT 3.1.1) |
 | SendData | Passes, but for the ten template statements, such as `tck-id-payloads-template-definition-members`: the flows send no templates |
-| SendComplexData | **Fails a should not**, `tck-id-payloads-metric-datatype-not-req`, which the TCK reports as MAYBE: every metric carries its datatype in NDATA and DDATA too, not only in the births. The 24 dataset and template statements do not run: the flows send neither |
+| SendComplexData | Passes, but the 24 dataset and template statements do not run: the flows send neither |
 | ReceiveCommand | Passes: the node answers `Node Control/Rebirth` with its NBIRTH and the device's DBIRTH |
 | PrimaryHost | Passes |
-| MultipleBroker | **Fails** `tck-id-operational-behavior-primary-application-state-with-multiple-servers-state-subs`, for the same subscription. `-single-server` does not run: the node connects to one broker. `tck-id-operational-behavior-primary-application-state-with-multiple-servers-walk` does not run either, or fails on a race (below) |
+| MultipleBroker | Passes, but `tck-id-operational-behavior-primary-application-state-with-multiple-servers-single-server` does not run: the node connects to one broker. `tck-id-operational-behavior-primary-application-state-with-multiple-servers-walk` does not run either, or fails on a race (below) |
 
-`EXPECTED` in the script records each, with its reason, and `FINDINGS` names the three the flows do
-not meet. A fix that makes one pass fails the run until `EXPECTED` moves with it.
+`EXPECTED` in the script records each, with its reason. `FINDINGS` names any statement the flows
+do not meet, and today it names none. A fix that makes one pass fails the run until `EXPECTED`
+moves with it.
 [`forge/gateway-platform/appliance/README.md`](../forge/gateway-platform/appliance/README.md#judged-by-eclipses-sparkplug-tck)
-names the three for the appliance's owner.
+says the same for the appliance's owner.
 
-**The subscription needs more than an edit to the topic.** The flow learns its host's id from
+**The node subscribes to its host's own STATE topic from code.** The flow learns its host's id from
 `GATEWAY_PRIMARY_HOST_ID`. Node-RED puts an environment variable into a property only when the
-property is that variable alone, so the topic cannot name the id. A fix fills the id in at
-enrolment, as `bootstrap.mjs` fills the Sparkplug ids, or subscribes from the flow's code.
+property is that variable alone, so a topic cannot name the id. So **store and forward** hands
+`spBv1.0/STATE/<host id>` to the MQTT in node, as a dynamic subscription, before its first CONNECT.
+The broker node subscribes to it on every CONNACK.
 
-**The datatype in data messages is a *should not*, not a *must not*.** Ingestion reads a data
-metric's datatype from its birth when the metric carries none.
+**With aliases on and a 1 s batching window** (`render --aliases --batch-s 1`, CI's second step),
+each test reports as the table says, except that `tck-id-payloads-alias-uniqueness` runs and
+passes. This was measured the same day. The births carry each metric's name and alias, and the data messages the alias alone
+(`tck-id-payloads-alias-birth-requirement`, `tck-id-payloads-alias-data-cmd-requirement`). `run`
+expects that whenever the editor's flows have `METRIC_ALIASES` on.
+
+**A data message gives no datatype.** NDATA and DDATA carry each metric's value field alone, as
+`tck-id-payloads-metric-datatype-not-req` asks. Ingestion takes the type from the birth.
 
 **`-walk` does not run, or fails, as a race decides.** The TCK ends MultipleBrokerTest when the
 second broker refuses its host, and takes its host offline on the first broker as it ends it.
@@ -846,10 +864,8 @@ TCK before the test has closed, the TCK counts it against
 `tck-id-operational-behavior-primary-application-state-with-multiple-servers-walk`, and fails it.
 If it arrives after, the statement is not executed. CI saw the first on 2026-12-09, and a laptop the
 second. Nothing about walking between servers is exercised either way. So `EXPECTED` records both,
-as a tuple, and any other result fails the run. `-single-server` and `-state-subs` cannot change
-the same way. The first fails only on a birth, which the node does not send while its host is
-offline. The second is set to fail when the host first comes online, and only a subscription to the
-host's own topic, which the flow never makes, would pass it.
+as a tuple, and any other result fails the run. `-single-server` cannot change the same way: it
+fails only on a birth, which the node does not send while its host is offline.
 
 ---
 
