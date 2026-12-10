@@ -321,16 +321,18 @@ appliance instead, which is why the buffer is in the flow.
 
 **A fleet that lost the broker together does not come back together.** After a drop, an appliance
 waits a random time of up to 5 s before it connects again. Each attempt that fails doubles that
-limit, up to 60 s. A session resets the limit to 5 s. An attempt fails when its connection is
-refused or broken: Node-RED's broker node retries such a connection on its own 5 s later, and
-store and forward ends the attempt then. An attempt that hangs with no session for 15 s fails too.
-So a hundred appliances that lost a restarting broker return over several seconds, not in the same
-one. The times are `RECONNECT_BASE_MS`, `RECONNECT_CAP_MS` and `CONNECT_TIMEOUT_MS` in
+limit, up to 60 s. A session resets the limit to 5 s. An attempt is one connection. It fails if it
+has no session after 15 s: the broker refused it, the connection broke, or it hung. So a hundred
+appliances that lost a restarting broker return over several seconds, not in the same one. The
+times are `RECONNECT_BASE_MS`, `RECONNECT_CAP_MS` and `CONNECT_TIMEOUT_MS` in
 **store and forward**.
 
-**The broker node's own retry is not stopped once it has begun.** If the broker is back by then,
-that connection is made but not used. The appliance's next attempt takes over its client id. The
-broker may then publish that connection's NDEATH, before the appliance's new NBIRTH.
+**Every MQTT node on an appliance retries a connection after 20 s, not 5 s.** That is
+`mqttReconnectTime` in the `settings.js` the appliance is set up with. Node-RED's default is 5 s.
+At 20 s the broker node does not retry inside an attempt, so the random wait alone decides when the
+appliance tries again. An MQTT node in a flow of your site's own also waits 20 s. An appliance keeps
+the `settings.js` it was set up with: one set up before this retries every 5 s inside an attempt,
+until it is set up again or its editor password is reset.
 
 The limits are constants at the top of **store and forward**. Change them in the gateway's own
 repository, like any flow change ([*Proposing a flow*](#proposing-a-flow)):

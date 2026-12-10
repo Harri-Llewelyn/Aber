@@ -175,6 +175,10 @@ module.exports = {
     // The editor is the only HTTP surface. No httpNodeAuth default: the sample flow exposes no
     // HTTP endpoints, and adding one should be a deliberate act with its own auth decision.
     functionGlobalContext: {},
+    // How long a broker node waits before it retries a failed connection; every MQTT node here,
+    // a site's own too. Above store and forward's CONNECT_TIMEOUT_MS plus its 1 s tick, so each of
+    // its attempts makes one connection, and its random backoff decides when the next one goes.
+    mqttReconnectTime: 20000,
     logging: { console: { level: 'info', metrics: false, audit: false } },
     // OFF. Update notifications send a daily ping to telemetry.nodered.org, and while the choice
     // is unset the editor opens on a dialog asking for it. The admin can opt in from User Settings.

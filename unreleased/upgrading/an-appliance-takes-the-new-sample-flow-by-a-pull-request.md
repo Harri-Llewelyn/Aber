@@ -23,6 +23,11 @@ From 1.12.0, the sample flow an appliance is set up with:
   ([#408](https://github.com/Harri-Llewelyn/Aber/issues/408); *What this costs on the link* in
   [Remote gateways](../../help/site/remote-gateways.md#what-this-costs-on-the-link)).
 
+From 1.12.0, too, the `settings.js` an appliance is set up with has its MQTT nodes retry a failed
+connection after 20 s, not Node-RED's 5 s (`mqttReconnectTime`). An attempt of **store and
+forward** is then one connection, and fails after 15 s. This holds for every MQTT node on the
+appliance: one in a flow of your site's own also waits 20 s before it connects again.
+
 #### Which appliances get it
 
 An appliance runs the `flows.json` on `main` of its gateway's own repository in the forge. Until somebody
@@ -52,3 +57,19 @@ only to what **store and forward** gives it. With the old **store and forward**,
 nothing, the appliance never hears its host, and it never births.
 
 A gateway that keeps its old flow goes on working: its host's STATE reaches it among the others'.
+
+#### When an appliance takes the 20 s retry
+
+`bootstrap.mjs` writes `settings.js` when the appliance is enrolled. It writes it again only when
+the editor password is reset with `--reset-admin-password`. An upgrade does not run it, so an
+appliance set up before 1.12.0 keeps the 5 s retry until one of these:
+
+- it is set up again, from a new install command or bundle;
+- its editor password is reset, with the `bootstrap.mjs` of 1.12.0 or later
+  ([*You lost the editor password*](../../forge/gateway-platform/appliance/README.md#troubleshooting)).
+  This gives the editor a new password, shown once.
+
+Until then, the new flow still waits its random time before each attempt. Inside an attempt, though,
+the broker node retries every 5 s. A broker that refuses the appliance then sees three or four
+connections from it in each attempt's 15 s, not one. With the old flow, the appliance tries again
+every 5 s, as before.

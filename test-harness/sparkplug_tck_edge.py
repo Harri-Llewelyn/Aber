@@ -238,23 +238,34 @@ def render_flows(template_text, bootstrap_text, broker_host, broker_port, ids, s
 SETTINGS = """/**
  * Written by test-harness/sparkplug_tck_edge.py for the TCK's Edge Node profile. An enrolled
  * appliance's settings.js is bootstrap.mjs's, with a login on the editor: this one has none, and lets
- * the driver stop and start the flows through it. Its port is published on 127.0.0.1 only.
+ * the driver stop and start the flows through it. Its port is published on 127.0.0.1 only. Its
+ * broker node retries as an appliance's does.
  */
 module.exports = {
     flowFile: 'flows.json',
     uiPort: process.env.PORT || 1880,
     runtimeState: { enabled: true, ui: false },
     functionGlobalContext: {},
+    mqttReconnectTime: __MQTT_RECONNECT_TIME__,
     logging: { console: { level: 'info', metrics: false, audit: false } },
     telemetry: { enabled: false, updateNotification: false },
 };
 """
 
 
+def reconnect_time(bootstrap_text):
+    """mqttReconnectTime in the settings.js bootstrap.mjs writes: how long a broker node waits to retry."""
+    found = re.search(r"^\s*mqttReconnectTime: (\d+),", bootstrap_text, re.M)
+    if not found:
+        raise ValueError("bootstrap.mjs's settings.js sets no mqttReconnectTime")
+    return int(found.group(1))
+
+
 def render(into, broker_host, broker_port, host_id, ids, template=TEMPLATE, bootstrap=BOOTSTRAP, settings=None):
     """Write the user directory into `into`; the paths written, in order."""
     root = Path(into)
-    flows = render_flows(Path(template).read_text(encoding="utf-8"), Path(bootstrap).read_text(encoding="utf-8"),
+    bootstrap_text = Path(bootstrap).read_text(encoding="utf-8")
+    flows = render_flows(Path(template).read_text(encoding="utf-8"), bootstrap_text,
                          broker_host, broker_port, ids, settings)
     deployed = {
         "revision": None, "branch": None, "flow_sha256": hashlib.sha256(flows.encode("utf-8")).hexdigest(),
@@ -267,7 +278,7 @@ def render(into, broker_host, broker_port, host_id, ids, template=TEMPLATE, boot
     ))
     files = {
         "flows.json": flows,
-        "settings.js": SETTINGS,
+        "settings.js": SETTINGS.replace("__MQTT_RECONNECT_TIME__", str(reconnect_time(bootstrap_text))),
         "gateway.env": env,
         "gitops/deployed.json": json.dumps(deployed, indent=2) + "\n",
     }

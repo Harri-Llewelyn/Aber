@@ -146,6 +146,18 @@ class TestTheUserDirectory(unittest.TestCase):
             self.assertIn("runtimeState: { enabled: true", settings)
             self.assertNotIn("adminAuth", settings)
 
+    def test_its_broker_node_retries_as_an_appliances_does(self):
+        bootstrap = edge.BOOTSTRAP.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as into:
+            edge.render(into, "tck-broker", "1883", "AberTCK", IDS)
+            settings = (Path(into) / "settings.js").read_text(encoding="utf-8")
+        self.assertIn(f"    mqttReconnectTime: {edge.reconnect_time(bootstrap)},\n", settings)
+        self.assertNotIn("__", settings)
+
+    def test_a_bootstrap_without_mqtt_reconnect_time_stops_it(self):
+        with self.assertRaisesRegex(ValueError, "mqttReconnectTime"):
+            edge.reconnect_time("module.exports = { flowFile: 'flows.json' };")
+
     def test_the_compose_service_sources_the_same_environment_file(self):
         compose = (edge.APPLIANCE / "docker-compose.yml").read_text(encoding="utf-8")
         self.assertIn(". /data/gateway.env", compose)

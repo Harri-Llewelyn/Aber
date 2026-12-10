@@ -5,7 +5,9 @@
  * `bootstrap.mjs` parses it on the appliance after the token is spent, and Node-RED evaluates a
  * function node's body at the first tick. Checks: 1. every function node's body compiles, in the
  * wrapper Node-RED puts around it; 2. no metric is typed by `{ type, value }`, which reaches the
- * platform untyped, and no byte count travels in the 32-bit `int_value`; 3. every placeholder is one `bootstrap.mjs` substitutes; 4. every wire resolves, the
+ * platform untyped, and no byte count travels in the 32-bit `int_value`, and the broker node's own
+ * retry (mqttReconnectTime in the settings.js `bootstrap.mjs` writes) waits past store and forward's
+ * attempt; 3. every placeholder is one `bootstrap.mjs` substitutes; 4. every wire resolves, the
  * heartbeat is driven only by its injects, and all three collector branches terminate in the cache;
  * 5. every `env.get()` the flow reads is a variable `bootstrap.mjs` writes into /data/gateway.env;
  * 6. the deployed-flow branch reads the file `bootstrap.mjs` and `flow-sync.mjs` agree on, and the
@@ -181,6 +183,30 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
     );
   } else if (brokers.length) {
     pass(`no broker node sets a v5 session-expiry or will-delay interval (${brokers.length} checked)`);
+  }
+}
+
+// 2c. A store-and-forward attempt is one connection. The broker node retries a failed connection
+// after Node-RED's mqttReconnectTime, from the settings.js bootstrap writes; store and forward
+// abandons an attempt on its first tick past CONNECT_TIMEOUT_MS. A retry before that is a second
+// connection inside the attempt, at a fixed pace the random backoff does not spread.
+{
+  const reconnect = Number(read(BOOTSTRAP).match(/^\s*mqttReconnectTime: (\d+),/m)?.[1]);
+  const timeout = Number(byId['aber-sf']?.func.match(/^const CONNECT_TIMEOUT_MS = (\d+);/m)?.[1]);
+  const tick = Number(byId['aber-sf-tick']?.repeat) * 1000;
+  if (!reconnect || !timeout || !tick) {
+    fail(`could not read mqttReconnectTime from ${BOOTSTRAP} (${reconnect}), store and forward's `
+      + `CONNECT_TIMEOUT_MS (${timeout}) or its tick's repeat (${tick} ms); the comparison examined nothing.`);
+  } else if (reconnect <= timeout + tick) {
+    fail(
+      `settings.js gives mqttReconnectTime ${reconnect} ms, and store and forward abandons an attempt up to `
+      + `${timeout + tick} ms after it connects.\n`
+      + '         The broker node retries a refused connection inside the attempt, so a fleet\n'
+      + '         knocks at that pace on a broker that refuses it, whatever the backoff draws.'
+    );
+  } else {
+    pass(`the broker node retries a failed connection after ${reconnect / 1000} s, past store and forward's `
+      + `${timeout / 1000} s attempt and its ${tick / 1000} s tick, so an attempt makes one connection`);
   }
 }
 

@@ -5,9 +5,9 @@
  *
  * The appliance's `aber-sf` function connects again after a drop with full jitter: each wait is
  * drawn from 0 up to RECONNECT_BASE_MS doubled once for every attempt that has failed since the last
- * session, and never above RECONNECT_CAP_MS. An attempt fails when the broker node retries a failed
- * connection on its own, or when it has no session after CONNECT_TIMEOUT_MS. The load harness
- * models a fleet's return on these values, so the first test pins them.
+ * session, and never above RECONNECT_CAP_MS. An attempt is one connection, and fails when it has no
+ * session after CONNECT_TIMEOUT_MS: refused, broken or hung. The load harness models a fleet's
+ * return on these values, so the first test pins them.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -136,47 +136,31 @@ test('a fleet that dropped together comes back spread over the window', () => {
   assert.ok(Math.max(...perSecond) < 40, `no second takes most of the fleet: ${perSecond}`);
 });
 
-// The broker node says `connecting` as an attempt starts, and again each time mqtt.js retries a
-// connection that failed, Node-RED's mqttReconnectTime (5 s) later.
-const RECONNECT_TIME = 5000;
+// The broker node says `connecting` as an attempt starts, and again whenever it retries a connection
+// on its own, after Node-RED's mqttReconnectTime: 5 s on an appliance whose settings.js predates it.
+const OLD_RECONNECT_TIME = 5000;
 const willOf = (res) => { const c = res[0].find((m) => m.action === 'connect'); return c && decode(c.broker.will.payload).metrics[0].long_value; };
 
-test('a refused connection ends the attempt at the broker node\'s own retry, and n grows', () => {
+test('the broker node\'s own retries neither end an attempt nor touch a session', () => {
   const a = appliance({ random: () => NEARLY_ONE });
   a.start();
-  assert.deepEqual(a.actions(a.send(CONNECTING)), [], 'the attempt\'s own `connecting` does not end it');
-  const waits = [];
-  for (let n = 1; n <= 5; n += 1) {
-    a.clock.t += RECONNECT_TIME;
-    assert.deepEqual(a.actions(a.send(CONNECTING)), ['disconnect'], `attempt ${n}: the retry ends it`);
-    assert.equal(a.sf().failures, n);
-    waits.push(a.waitForConnect());
-    a.send(CONNECTING);
+  const connectedAt = a.clock.t;
+  for (let t = 0; t < TIMEOUT; t += OLD_RECONNECT_TIME) {
+    a.clock.t = connectedAt + t;
+    assert.deepEqual(a.actions(a.send(CONNECTING)), [], `\`connecting\` ${t} ms into the attempt`);
+    assert.equal(a.sf().conn, 'connecting');
   }
-  assert.deepEqual(waits, [2 * BASE - 1, 4 * BASE - 1, 8 * BASE - 1, CAP - 1, CAP - 1]);
-});
-
-test('a retry ends the attempt long before CONNECT_TIMEOUT_MS', () => {
-  const a = appliance({ random: () => 0 });
-  a.start();
-  a.send(CONNECTING);
-  a.clock.t += RECONNECT_TIME;
-  a.send(CONNECTING);
-  assert.equal(a.sf().conn, 'idle');
-  assert.ok(RECONNECT_TIME < TIMEOUT);
-});
-
-test('`connecting` outside an attempt changes nothing', () => {
-  const a = appliance();
-  a.start();
-  a.send(CONNECTING);
+  a.clock.t = connectedAt;
+  a.timeOut();
+  assert.equal(a.sf().failures, 1, 'CONNECT_TIMEOUT_MS ends it, and counts it failed');
+  a.waitForConnect();
   a.send(CONNECTED);
   assert.deepEqual([a.actions(a.send(CONNECTING)), a.sf().conn], [[], 'connected']);
   a.send(DISCONNECTED);
   assert.deepEqual([a.actions(a.send(CONNECTING)), a.sf().conn], [[], 'idle']);
 });
 
-/** Store and forward started, its first CONNECT asked for, and that CONNECT's will's bdSeq. */
+/** Store and forward started, its first CONNECT abandoned with no CONNACK, and that CONNECT's will's bdSeq. */
 function firstAttempt() {
   const a = appliance({ random: () => 0 });
   a.send({ sf: 'start' });
@@ -184,13 +168,11 @@ function firstAttempt() {
   a.send({ sf: 'state', error: 'ENOENT' });
   a.send({ sf: 'state', error: 'ENOENT' });
   const bdSeq = willOf(a.send({ sf: 'tick' }));
-  a.send(CONNECTING);
-  a.clock.t += RECONNECT_TIME;
-  a.send(CONNECTING);
+  a.timeOut();
   return { a, bdSeq };
 }
 
-test('an attempt its retry ended sent no CONNECT the broker accepted: the next carries the same bdSeq', () => {
+test('an attempt abandoned with no CONNACK sent no CONNECT the broker accepted: the next carries the same bdSeq', () => {
   const { a, bdSeq } = firstAttempt();
   a.clock.t += 1000;
   assert.equal(willOf(a.send({ sf: 'tick' })), bdSeq);

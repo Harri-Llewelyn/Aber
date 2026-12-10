@@ -165,7 +165,10 @@ message seems to vanish, check the edge-node segment of your topic first.
    minute are written there too; the platform ignores the copies that did arrive.
 3. Both come back and the appliance births again. It connects again after a random wait of up to
    5 s, doubled after each attempt that fails, up to 60 s, so a fleet does not return all at once.
-   An attempt fails when its connection is refused or broken, or when it has no session in 15 s.
+   An attempt is one connection, and fails if it has no session in 15 s. Node-RED's MQTT nodes here
+   retry a connection after 20 s, not Node-RED's usual 5 s (`mqttReconnectTime` in
+   `/data/settings.js`), so the broker node does not retry inside an attempt. An MQTT node in a flow
+   of your own retries after 20 s too.
    The readings are sent again in the order they were taken, marked as replayed, so the platform
    files each at the time it was read.
 4. The next heartbeats report the outage: when it started and ended, and how many readings were kept
