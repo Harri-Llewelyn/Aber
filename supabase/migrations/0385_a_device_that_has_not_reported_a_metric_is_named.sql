@@ -97,10 +97,10 @@ COMMENT ON FUNCTION public.devices_not_reporting(uuid[], text) IS
 -- Each device an automation's live triggers name with a measured metric, and that has not reported it.
 -- A derived metric is no device's to report. Every role reads the automations, the devices and the
 -- telemetry this reads; it runs as the owner because the check is no API role's. A read: it does not
--- ask for the second factor (supabase/mfa-exemptions.json).
+-- ask for the second factor (supabase/mfa-exemptions.json). VOLATILE, as the check is.
 CREATE OR REPLACE FUNCTION public.automation_devices_not_reporting(p_automation_id uuid)
 RETURNS TABLE (device_id uuid, metric_name text)
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    LANGUAGE plpgsql VOLATILE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 DECLARE

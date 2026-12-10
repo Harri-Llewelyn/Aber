@@ -32,9 +32,10 @@
 -- checked the type, the keys it takes, `for` and each device; p_context.devices is what it kept, each
 -- {id, path, position}, or null when `device` is left out. A threshold on a derived metric is for a
 -- device that has it, unless the automation watches it already (0336). One on a measured metric warns
--- of each device that has not reported it. One row per device kept.
+-- of each device that has not reported it. One row per device kept. VOLATILE, as devices_not_reporting()
+-- is: it marks a historian that failed for the rest of the transaction (0385).
 CREATE OR REPLACE FUNCTION public.threshold_trigger_parse(p_item jsonb, p_path text, p_context jsonb) RETURNS jsonb
-    LANGUAGE plpgsql STABLE
+    LANGUAGE plpgsql VOLATILE
     SET search_path TO 'public'
     AS $$
 DECLARE
@@ -160,9 +161,10 @@ COMMENT ON FUNCTION public.threshold_trigger_parse(jsonb, text, jsonb) IS
 -- 0372's, with the warning. The core has checked the type, the keys it takes and each device in
 -- `device`. `metric` is one catalogue metric a device can send, so not a derived one; `intervals` a
 -- whole number from 2 to 100, kept in settings unless it is the default. A device named that has not
--- reported the metric is warned of. One row per device kept, or one with no device.
+-- reported the metric is warned of. One row per device kept, or one with no device. VOLATILE, as
+-- devices_not_reporting() is (0385).
 CREATE OR REPLACE FUNCTION public.stopped_reporting_trigger_parse(p_item jsonb, p_path text, p_context jsonb) RETURNS jsonb
-    LANGUAGE plpgsql STABLE
+    LANGUAGE plpgsql VOLATILE
     SET search_path TO 'public'
     AS $$
 DECLARE
