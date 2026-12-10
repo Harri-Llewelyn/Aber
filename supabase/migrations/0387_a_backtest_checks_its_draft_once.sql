@@ -344,7 +344,7 @@ DECLARE
   c_most    CONSTANT bigint := 500000;
   -- The minutes each pair counts whatever the window: what checking and holding it costs ("A run grows
   -- with its pairs (0378)", "A backtest checks its draft once (0387)").
-  c_pair    CONSTANT integer := 240;
+  c_pair    CONSTANT integer := 120;
   -- An occurrence that stops within this is short: the sign of an alarm that fires and clears again.
   c_short   CONSTANT integer := 120;
   -- How many occurrences, and how many near misses, the result lists. Its counts cover them all.
@@ -596,7 +596,7 @@ COMMENT ON FUNCTION public.backtest_automation(jsonb, timestamp with time zone, 
   'What only a backtest cannot try (a file of other than one automation, a condition, a type that cannot '
   'be replayed, a derived metric of a kind it cannot replay, more than 500,000 pairs times minutes, each '
   'input of a derived metric counted twice over the window and the minutes its value looks back, and each '
-  'pair 240 minutes longer) is {status: cannot_try, reasons}. Otherwise {status: tried, from, to, minutes, '
+  'pair 120 minutes longer) is {status: cannot_try, reasons}. Otherwise {status: tried, from, to, minutes, '
   'series, read, count, seconds, short, still_firing, occurrences, near_misses, devices} (0364, 0369, 0378, 0387).';
 
 -- -------------------------------------------------------------------------------------------------
