@@ -88,14 +88,12 @@ WALK_RACE = (f"{ONE_BROKER}. Which of the two it reports is a race: the TCK ends
              "fails -walk")
 NO_DDEATH = ("the flows publish no DDEATH: a device is the readings a flow sends, with no connection of its "
              "own to lose, and the node's NDEATH ends every device's session with its own")
-DATATYPE_IN_DATA = ("store and forward encodes every metric's datatype, in NDATA and DDATA too, a SHOULD NOT "
-                    "outside the births; ingestion reads a DATA metric's type from the birth when it has none")
 
 
 def optional(what, group):
-    return (f"store and forward sends no {what}: every metric is a name, a datatype, a timestamp and one "
-            f"value, so the optional {group} group is not run, and the TCK user guide asks for a group in "
-            "full only once one is")
+    return (f"store and forward sends no {what}: every metric is a name, a timestamp and one value, with "
+            f"its datatype in a birth, so the optional {group} group is not run, and the TCK user guide asks "
+            "for a group in full only once one is")
 
 
 NO_ALIASES = optional("aliases", "aliases")
@@ -105,9 +103,7 @@ NO_DATASETS = optional("datasets", "datasets")
 # What the flows do not meet, {test: (assertion, ...)}, each recorded in EXPECTED as a FAIL (a MUST)
 # or a MAYBE (a SHOULD) with its reason. forge/gateway-platform/appliance/README.md and
 # test-harness/README.md name each by its tck-id.
-FINDINGS = {
-    "SendComplexDataTest": ("payloads-metric-datatype-not-req",),
-}
+FINDINGS = {}
 
 # {test: {assertion: (result, why)}}: what each test reports that is not PASS, as measured. A race
 # records each result it can give, as a tuple (sparkplug_tck.recorded()); it is not a finding.
@@ -132,7 +128,6 @@ EXPECTED = {
         )
     },
     "SendComplexDataTest": {
-        "payloads-metric-datatype-not-req": (MAYBE, DATATYPE_IN_DATA),
         **{f"payloads-dataset-{name}": (tck.NOT_EXECUTED, NO_DATASETS) for name in (
             "column-num-headers", "column-size", "parameter-type-req", "types-def", "types-num",
             "types-type", "types-value",

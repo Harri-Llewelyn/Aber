@@ -26,6 +26,7 @@ function tuple(source, name) {
 function findingsOf(source) {
   const at = source.indexOf('\nFINDINGS = {');
   if (at < 0) return null;
+  if (source.startsWith('\nFINDINGS = {}\n', at)) return {};
   const body = source.slice(at, source.indexOf('\n}', at));
   return Object.fromEntries([...body.matchAll(/"(\w+Test)":\s*\(([^)]*)\)/g)]
     .map((m) => [m[1], [...m[2].matchAll(/"([^"]+)"/g)].map((n) => n[1])]));

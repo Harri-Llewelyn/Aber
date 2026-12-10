@@ -802,15 +802,26 @@ log(`${flow.length} nodes, ${functions.length} function node(s)`);
     wire({ sf: 'tick' });
     wire({ sf: 'segment', segment: 1, payload: `${wireLine}\n` });
     const wireReplay = wire({ sf: 'tick' })[0][0];
+    const wireNdata = wire({ topic: 'spBv1.0/G/NDATA/N', payload: { timestamp: clock.t, metrics: [
+      { name: 'Gateway_Status', datatype: 12, string_value: 'ONLINE' },
+      { name: 'Uptime_s', datatype: 4, long_value: 4212 },
+    ] } })[0][0];
     const hex = (m) => m && Buffer.from(m.payload).toString('hex');
     expect('the NDEATH is the bytes sparkplug_b_pb2 builds', hex(opened && opened.broker.will),
       '0880ec89db913412120a0562645365711880ec89db913420045800');
     expect('the NBIRTH, with a null and the declared outage report, is too', hex(wireBirth),
       '0880ec89db913412210a0e476174657761795f5374617475731880ec89db9134200c7a064f4e4c494e4512160a08557074696d655f731880ec89db9134200458f220121b0a074c6f61645f316d1880ec89db9134200a69e17a14ae47e1da3f121a0a0d4167656e745f56657273696f6e1880ec89db9134200c380112120a0562645365711880ec89db91342004580012210a144e6f646520436f6e74726f6c2f526562697274681880ec89db9134200b7000121e0a114f75746167652f537461727465645f41741880ec89db9134200d3801121c0a0f4f75746167652f456e6465645f41741880ec89db9134200d380112250a184f75746167652f52656164696e67735f42756666657265641880ec89db9134200a380112240a174f75746167652f52656164696e67735f44726f707065641880ec89db9134200a3801121d0a104f75746167652f427566666572696e671880ec89db9134200b38011800');
-    expect('a live DDATA, every metric stamped with its reading\'s time, is too', hex(wireLive),
-      '0880ec89db9134121f0a0b54656d70657261747572651898e489db9134200a69000000000080354012170a0a4379636c65436f756e741898e489db91342007500312140a0752756e6e696e671898e489db9134200b70011801');
+    expect('a live DDATA, every metric stamped with its reading\'s time and given no datatype, is too', hex(wireLive),
+      '0880ec89db9134121d0a0b54656d70657261747572651898e489db913469000000000080354012150a0a4379636c65436f756e741898e489db9134500312120a0752756e6e696e671898e489db913470011801');
     expect('and a replayed one, flagged is_historical, is too', hex(wireReplay),
-      '08c0aa8adb913412210a0b54656d706572617475726518e8f389db9134200a28016900000000008036401801');
+      '08c0aa8adb9134121f0a0b54656d706572617475726518e8f389db913428016900000000008036401801');
+    // tck-id-payloads-metric-datatype-not-req: the platform takes a metric's type from its birth.
+    const typesOf = (m) => m && decodeSparkplug(m.payload).metrics.map((x) => x.datatype);
+    expect('the births declare every metric\'s datatype; NDATA and DDATA, live or replayed, give none',
+      [wireBirth, wireLive, wireReplay, wireNdata].map((m) => typesOf(m) && typesOf(m).every((t) => t !== undefined)),
+      [true, false, false, false]);
+    expect('not one metric of a data message carries it',
+      [wireLive, wireReplay, wireNdata].flatMap(typesOf).filter((t) => t !== undefined), []);
 
     // The wiring the behaviour above depends on.
     const node = (id) => byId[id] || {};

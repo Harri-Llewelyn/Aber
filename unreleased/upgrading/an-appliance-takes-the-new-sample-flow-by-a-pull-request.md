@@ -3,12 +3,15 @@
 Read this if your site has Remote gateways. Nothing has to be changed on the upgrade: each appliance
 goes on running the flow it runs now.
 
-From 1.12.0, the sample flow an appliance is set up with
-([#1924](https://github.com/Harri-Llewelyn/Aber/issues/1924)):
+From 1.12.0, the sample flow an appliance is set up with:
 
 - **subscribes to its primary host's own STATE topic**, `spBv1.0/STATE/<primary host id>`, at QoS 1.
   Before, it subscribed to every host's, `spBv1.0/STATE/+`, and kept its own. Sparkplug asks for the
-  host's own topic, and Eclipse's Sparkplug TCK now passes the flow on it.
+  host's own topic, and Eclipse's Sparkplug TCK now passes the flow on it
+  ([#1924](https://github.com/Harri-Llewelyn/Aber/issues/1924)).
+- **gives a metric's datatype in its births only.** NDATA and DDATA carry the value alone, 2 bytes
+  less a metric. The platform takes the type from the birth
+  ([#1925](https://github.com/Harri-Llewelyn/Aber/issues/1925)).
 
 #### Which appliances get it
 

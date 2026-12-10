@@ -186,10 +186,10 @@ the same value: it sizes the window of readings sent again after a dead link.
 
 Aber's CI runs Eclipse's test kit for Sparkplug 3.0 (the TCK) against this flow. The TCK plays the
 primary host and runs its seven Edge Node tests. Each statement in the specification has a name,
-its `tck-id`. The flow meets every statement the TCK tests, except this one:
+its `tck-id`. The flow meets every statement the TCK tests.
 
-- `tck-id-payloads-metric-datatype-not-req`, a *should not*. The flow gives each metric's datatype
-  in data messages too, not only in births. The platform reads it either way.
+A metric's datatype goes in the births only. Data messages carry its value alone
+(`tck-id-payloads-metric-datatype-not-req`), and the platform takes the type from the birth.
 
 **store and forward** subscribes to the primary host's own STATE topic, `spBv1.0/STATE/<id>`, and
 waits for it to say the host is online before it births.

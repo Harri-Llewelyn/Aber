@@ -825,15 +825,16 @@ nodered/node-red:5.0.9. A run takes about 40 seconds.
 | SessionEstablishment | Passes, but `tck-id-payloads-alias-uniqueness` does not run (no aliases), nor `tck-id-principles-persistence-clean-session-50` (the node connects with MQTT 3.1.1) |
 | SessionTermination | Passes, but for the eight DDEATH statements, such as `tck-id-operational-behavior-device-ddeath`: the flows send no DDEATH, and the node's NDEATH ends each device's session with its own. `tck-id-payloads-ndeath-will-message-publisher-disconnect-mqtt50` does not run (MQTT 3.1.1) |
 | SendData | Passes, but for the ten template statements, such as `tck-id-payloads-template-definition-members`: the flows send no templates |
-| SendComplexData | **Fails a should not**, `tck-id-payloads-metric-datatype-not-req`, which the TCK reports as MAYBE: every metric carries its datatype in NDATA and DDATA too, not only in the births. The 24 dataset and template statements do not run: the flows send neither |
+| SendComplexData | Passes, but the 24 dataset and template statements do not run: the flows send neither |
 | ReceiveCommand | Passes: the node answers `Node Control/Rebirth` with its NBIRTH and the device's DBIRTH |
 | PrimaryHost | Passes |
 | MultipleBroker | Passes, but `tck-id-operational-behavior-primary-application-state-with-multiple-servers-single-server` does not run: the node connects to one broker. `tck-id-operational-behavior-primary-application-state-with-multiple-servers-walk` does not run either, or fails on a race (below) |
 
-`EXPECTED` in the script records each, with its reason, and `FINDINGS` names the one the flows do
-not meet. A fix that makes one pass fails the run until `EXPECTED` moves with it.
+`EXPECTED` in the script records each, with its reason. `FINDINGS` names any statement the flows
+do not meet, and today it names none. A fix that makes one pass fails the run until `EXPECTED`
+moves with it.
 [`forge/gateway-platform/appliance/README.md`](../forge/gateway-platform/appliance/README.md#judged-by-eclipses-sparkplug-tck)
-names it for the appliance's owner.
+says the same for the appliance's owner.
 
 **The node subscribes to its host's own STATE topic from code.** The flow learns its host's id from
 `GATEWAY_PRIMARY_HOST_ID`. Node-RED puts an environment variable into a property only when the
@@ -841,8 +842,8 @@ property is that variable alone, so a topic cannot name the id. So **store and f
 `spBv1.0/STATE/<host id>` to the MQTT in node, as a dynamic subscription, before its first CONNECT.
 The broker node subscribes to it on every CONNACK.
 
-**The datatype in data messages is a *should not*, not a *must not*.** Ingestion reads a data
-metric's datatype from its birth when the metric carries none.
+**A data message gives no datatype.** NDATA and DDATA carry each metric's value field alone, as
+`tck-id-payloads-metric-datatype-not-req` asks. Ingestion takes the type from the birth.
 
 **`-walk` does not run, or fails, as a race decides.** The TCK ends MultipleBrokerTest when the
 second broker refuses its host, and takes its host offline on the first broker as it ends it.
