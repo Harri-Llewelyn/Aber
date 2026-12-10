@@ -94,6 +94,13 @@ Things to know:
   place in a comment beside each id.
 - **The metric is a number in the metric catalogue.** A text or flag metric has no threshold to
   compare with. A [derived metric](#a-threshold-on-a-derived-metric) works too.
+- **A device that has not reported the metric is a warning, not a refusal.** A device has reported a
+  metric when a birth of it declared the metric or the historian holds a reading of it. One that has
+  not, such as a machine added before it is commissioned, is warned of on the device's own line,
+  "Lathe 3 has not reported Coolant/Temp.", and the automation is saved: it watches the metric from its
+  first reading. A device that has never connected is warned of too, and when the historian cannot be
+  read it is the only one. The Applies To list in the automation's drawer marks the device "not
+  reporting it" until it reports.
 - **Give `above` or `below`, not both.** A number, with no unit. The value is in the metric's
   catalogue unit, which the editor shows.
 - **A hold is judged at each evaluation.** A `for` shorter than the evaluation interval fires at
@@ -167,6 +174,9 @@ Things to know:
 - **What a device declared is its last birth.** Each metric in `devices.last_birth_metrics` is
   watched, except one whose birth gave no value the historian keeps: a template, a data set, bytes or
   a null.
+- **A `metric` a device named has not reported is a warning**, as for
+  [`threshold`](#the-threshold-trigger): "Lathe 3 has not reported Spindle/LOAD." The automation is
+  saved, and the device is not judged for the metric until its birth declares it.
 - **A device's interval is learned, not set.** The platform keeps no reporting rate. Over the 24
   whole hours before a run, the read finds the hours in which each declared series of the device held
   one value through two readings or more, from the hourly rollups. The median number of readings in
@@ -363,9 +373,10 @@ confirming them.
 window, and says when it would have fired. It writes nothing, sends nothing, and is not an Audit Trail
 event. **Try Against History**, beside **Save** in an automation's Edit YAML dialog, calls it.
 
-- **It is checked as the save checks it**, by `apply_automations(p_doc, true)`. An Administrator or a
-  Shopfloor Manager may call it, with the second factor where the switch asks for one. A draft the save
-  refuses is refused with the same reasons, a device that is not there among them.
+- **It is checked as the save checks it**, once, by the work `apply_automations(p_doc, true)` does, and
+  it tries what that check says the save would store. An Administrator or a Shopfloor Manager may call
+  it, with the second factor where the switch asks for one. A draft the save refuses is refused with the
+  same reasons, a device that is not there among them. A warning refuses nothing here either.
 - **Each whole minute of the window is an instant**, up to now. At each one a trigger judges the last
   reading of the minute that ends there, as a run at that instant would have found it. A quiet minute
   keeps the value before it, as History carries it.
@@ -428,6 +439,10 @@ it twice: once with `p_dry_run` true for the preview, once with it false when th
   lists the keys that differ.
 - **Each reason has a `path` and a `message`.** The path is a JSON path, such as
   `$[0].triggers[1].above`, which the editor maps back to a line.
+- **`warnings`, in the same shape, are what is kept but may not do what it says**, such as a device
+  that has not reported its trigger's metric. They refuse nothing: a file with warnings and no
+  reasons is applied, and a preview carries the same warnings. The editor marks their lines as
+  warnings. One from a blueprint is placed on the input it comes from, as a reason is.
 - **Every field is checked, and every reason is reported,** so a file is fixed in one pass. A trigger
   whose type is missing or unknown is refused at its type alone, since its other keys are its type's. A
   file holds at most 500 automations and 10,000 devices across its triggers.
@@ -688,7 +703,7 @@ table refuses a function an API role may execute. Name them for the definition, 
 
 | Function | For | Arguments | Answers |
 | :--- | :--- | :--- | :--- |
-| parse | every type | `(p_item jsonb, p_path text, p_context jsonb)` | `{reasons, rows}` |
+| parse | every type | `(p_item jsonb, p_path text, p_context jsonb)` | `{reasons, rows}`, and `warnings` if it has any |
 | read | a trigger judged at each run | `(p_triggers jsonb, p_at timestamptz)` | `TABLE (trigger_id uuid, entity_id uuid, metric_name text, value double precision, observed_at timestamptz, breached boolean, judged jsonb)` |
 | past read | a trigger judged at each run that can be tried against history | `(p_triggers jsonb, p_from timestamptz, p_to timestamptz)` | `TABLE (trigger_id uuid, entity_id uuid, metric_name text, instant timestamptz, value double precision, breached boolean, judged jsonb, brushed double precision)` |
 | words | a trigger | `(p_pairs jsonb)` | `TABLE (trigger_id uuid, entity_id uuid, metric_name text, words text, "values" jsonb)` |
@@ -698,7 +713,9 @@ table refuses a function an API role may execute. Name them for the definition, 
 - **Parse** checks the type's own keys and references. The core has already checked the type, that
   every key is one the type takes, `for`, and each device in `device`. `p_context.devices` is the
   devices it kept, each `{id, path, position}`, or null when `device` is left out. Each reason is
-  `{path, message}`, from `automation_reason()`, at the key's path. With no reason, `rows` is what to
+  `{path, message}`, from `automation_reason()`, at the key's path. `warnings`, in the same shape, are
+  what is kept but may not do what it says, such as a device that has not reported the metric; they
+  refuse nothing, and a type that has none leaves the key out. With no reason, `rows` is what to
   store: a trigger's one per device, each `{device_position, entity_id, metric_name, settings}` (one with
   no `entity_id` watches every device the read reads); a condition's or an action's one
   `{settings}`. `settings` holds the type's own keys as the file writes them, and the renderer writes

@@ -9343,6 +9343,9 @@ ol.gateway-steps {
 .apply-removed li { margin-top: 2px; }
 .apply-reasons li { display: flex; gap: 10px; font-size: 12px; line-height: 1.5; }
 .apply-line { flex-shrink: 0; color: var(--text-muted); }
+/* A warning refuses nothing: the icon and the colour say it is one, as a warning mark in the editor does. */
+.apply-warning { display: inline-flex; gap: 6px; align-items: baseline; min-width: 0; color: var(--warning-text); overflow-wrap: anywhere; }
+.apply-warning > svg { flex-shrink: 0; align-self: center; }
 .apply-diffs { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .apply-diff { display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.5; }
 .apply-diff-key { font-weight: 600; color: var(--text-primary); }

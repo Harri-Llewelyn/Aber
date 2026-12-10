@@ -58,12 +58,12 @@ The editor helps as you type:
 
 - **Completion** offers keys, types, severities, devices and metrics. Press **Ctrl Space** to ask for it.
 - **Point at a key, a device id or a metric** to read what it is. A metric shows its unit and the valid range its device's schema allows.
-- **A wavy line** marks a problem. A threshold outside a metric's valid range is a warning: it can never fire, or it is always past its limit, but it is allowed. So is a derived metric that none of the device's schemas names, on an automation you saved before. A new trigger on one is refused. A syntax error, or a reason the database refuses the file, is an error.
+- **A wavy line** marks a problem. A threshold outside a metric's valid range is a warning: it can never fire, or it is always past its limit, but it is allowed. So is a derived metric that none of the device's schemas names, on an automation you saved before. A new trigger on one is refused. A device that has not reported the trigger's metric is a warning too, such as **Lathe 3 has not reported Coolant/Temp.** The automation is saved, and watches the metric from its first reading. A syntax error, or a reason the database refuses the file, is an error.
 - **The page keeps no comments.** Put your words in `description:`. The name beside each device id is written again every time the automation opens.
 
 Saving under a new `id:` makes a new automation. The old one stays as it was.
 
-If the dialog lists a refusal, nothing is saved. Each reason names its line. Close the dialog, fix those lines, and save again. The editor marks the same lines.
+If the dialog lists a refusal, nothing is saved. Each reason names its line. Close the dialog, fix those lines, and save again. The editor marks the same lines. A warning, listed under its automation with its line, does not stop the save.
 
 ## Try it against history
 
@@ -139,7 +139,7 @@ To watch every device, save this automation:
 ```
 
 - **It watches every modelled device**: one that is online and has a schema attached. A device with no schema is never judged. To watch only some devices, add `device:` with their ids.
-- **It watches every metric the device declared** in its last birth certificate. To watch one, add `metric:`. A derived metric is refused, because Aber computes it and no device sends it.
+- **It watches every metric the device declared** in its last birth certificate. To watch one, add `metric:`. A derived metric is refused, because Aber computes it and no device sends it. A device you name that has not reported the metric is a warning, and the automation is saved.
 - **Each device sets its own pace.** Aber learns, from the last day, how often each device repeats a reading that has not changed. A metric has stopped when it has sent nothing for three of those intervals while the device went on sending others. Set `intervals:` to a whole number from 2 to 100 to wait for more or fewer.
 - **A device that sends only changes is not judged**, because it has no pace to learn.
 - **A device that goes quiet as a whole raises nothing here.** Its status on **Devices** says it is offline, and a gateway that stops reporting raises [Gateway Stale](built-in-alerts.md#gateway-stale).
@@ -179,7 +179,7 @@ To watch every device, save this automation:
 
 **Upload** takes an `automations.yaml` file. Drop the file on the zone, or click the zone to choose it. **Choose Another** takes a different file. The page reads the file in your browser, then shows what applying it would do before it does anything:
 
-- **New**, **Changed** and **Unchanged** automations, and **Refused** ones with each reason and the line it is on. Refusals are listed first.
+- **New**, **Changed** and **Unchanged** automations, and **Refused** ones with each reason and the line it is on. Refusals are listed first. A warning is listed under its automation, which is still applied.
 - **Apply 3 Automations**, the button, says how many it will write. It is greyed while anything is refused.
 - **All or nothing.** If anything is refused, nothing is applied.
 - **An upload never deletes.** An automation the file leaves out stays as it is. To remove one, open it and select **Delete Automation**.
@@ -192,7 +192,7 @@ A file from another site needs its device ids changed first. Each site's devices
 
 Select a row in the list. The automation opens beside the list, and the list keeps its search. Select the row again, or the panel's **×**, to close it. The panel shows:
 
-- **Its id and description**, the blueprint it is **Made From**, if it is made from one, what it **Watches**, whether it is **Enabled**, the devices it **Applies To** (**Site-wide** when a trigger names none), and when it **Last Fired**.
+- **Its id and description**, the blueprint it is **Made From**, if it is made from one, what it **Watches**, whether it is **Enabled**, the devices it **Applies To** (**Site-wide** when a trigger names none), and when it **Last Fired**. A device marked **not reporting it** has never sent the metric the automation watches it for.
 - **Firing now**: each alert it is raising, with its severity, its device and metric, and when it started. Each has **Acknowledge**, or **Withdraw** once acknowledged, with who acknowledged it and why. See [The alert counter](site-map.md#the-alert-counter).
 
 Its actions:

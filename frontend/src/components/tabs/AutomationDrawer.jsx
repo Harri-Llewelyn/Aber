@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { ContextPanel } from '../common/ContextPanel'
 import { FiringNow } from '../common/FiringNow'
@@ -7,7 +7,7 @@ import { RouteLink } from '../common/RouteLink'
 import { IconBell, IconBellOff, IconClipboardList, IconDownload, IconHistory, IconGitBranch, IconPencil, IconTrash, IconZap } from '../common/Icons'
 import { ConfirmModal } from '../modals/ConfirmModal'
 import { automationUrl, automationsUrl, blueprintUrl, deviceUrl, trailUrl } from '../../routes'
-import { APPLIES_BECAUSE, AUTOMATION_WRITE_TITLE, fingerprintParts, triggerDevices, triggerWords } from '../../utils/automations'
+import { APPLIES_BECAUSE, AUTOMATION_WRITE_TITLE, fingerprintParts, silentDevices, triggerDevices, triggerWords } from '../../utils/automations'
 import { formatDateTime, formatRelative } from '../../utils/format'
 
 /** The devices an automation's triggers name, each once, in name order, as `{ id, name }`. */
@@ -15,6 +15,29 @@ function namedDevices(entry, devices) {
   const ids = [...new Set((entry.triggers || []).flatMap(triggerDevices))]
   return ids.map(id => ({ id, name: devices?.[id]?.name || id }))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+}
+
+/**
+ * The devices an automation names that have not reported a metric its triggers watch, read as the
+ * drawer opens for it, and again when the devices it names change: a Map of device id to the metrics,
+ * empty until it is read and when it cannot be. Not kept with the automation, because a device stops
+ * being one the moment it reports.
+ */
+function useSilentDevices(entry, named) {
+  const [silent, setSilent] = useState(() => new Map())
+  const uuid = entry?.uuid ?? null
+  const names = named.map(d => d.id).join(' ')
+  useEffect(() => {
+    setSilent(new Map())
+    if (!uuid || !names) return undefined
+    let live = true
+    // A read the drawer can go without: no mark is shown when it fails.
+    Promise.resolve()
+      .then(() => api.automationDevicesNotReporting(uuid))
+      .then(rows => { if (live) setSilent(silentDevices(rows)) }, () => {})
+    return () => { live = false }
+  }, [uuid, names])
+  return silent
 }
 
 /** Whether a trigger names no device, so watches every modelled device (automations_for_entity()). */
@@ -43,7 +66,9 @@ function firingRows(entry, devices) {
  * tab. Its actions open its YAML (Edit YAML) and its recent firings, each a dialog the page draws, then
  * Disable or Enable, Export, Detach From Blueprint (for one made from a blueprint: it keeps its rows and
  * drops the link), View in Audit Trail (for a reader of the trail) and Delete Automation, which asks
- * for the name. A role that may not write has its write actions held, with who may.
+ * for the name. A role that may not write has its write actions held, with who may. In Applies To, a
+ * device that has not reported a metric the automation watches is marked "not reporting it", its
+ * tooltip naming the metric; a device that reports carries no mark.
  *
  * @param {object|null} entry The automation as automationEntries() gives it, or null when closed.
  * @param {object} devices The name and place of each device the document names, by id.
@@ -69,6 +94,7 @@ export function AutomationDrawer({
   }
 
   const named = entry ? namedDevices(entry, devices) : []
+  const silent = useSilentDevices(entry, named)
   const blueprint = entry?.blueprint ?? null
   const fields = entry ? [
     blueprint && {
@@ -96,11 +122,20 @@ export function AutomationDrawer({
       label: 'Applies To',
       value: isSiteWide(entry) ? APPLIES_BECAUSE['site-wide'].label : named.length === 0 ? null : (
         <div className="context-device-list">
-          {named.map(d => <RecordChip key={d.id} kind="devices" to={deviceUrl(d.id)} name={d.name} />)}
+          {named.map(d => (
+            <RecordChip
+              key={d.id}
+              kind="devices"
+              to={deviceUrl(d.id)}
+              name={d.name}
+              flag={silent.has(d.id) ? { text: 'not reporting it', tone: 'warning' } : null}
+              note={silent.has(d.id) ? `${d.name} has not reported ${silent.get(d.id).join(' or ')}.` : null}
+            />
+          ))}
         </div>
       ),
       full: true,
-      help: 'The devices its triggers name, each opening on the Devices page and firing on its own. Site-wide when a trigger names no device: it watches every modelled device.',
+      help: 'The devices its triggers name, each opening on the Devices page and firing on its own. Site-wide when a trigger names no device. "Not reporting it": the device has never sent the metric it is watched for.',
     },
     {
       label: 'Last Fired',

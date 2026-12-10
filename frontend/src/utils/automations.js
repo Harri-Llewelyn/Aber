@@ -251,6 +251,26 @@ export const writtenCount = (results) => (results || []).filter(r => r.status ==
 export const refusedCount = (results) => (results || []).filter(r => r.status === 'refused').length
 
 /**
+ * What a check says of each line, for an editor to mark: every result's reasons, then its warnings,
+ * each `{ path, message }` and a warning with `warning: true`. A warning refuses nothing: the device
+ * that has not reported a metric its trigger names, which is saved and watched from the first reading.
+ */
+export const checkMarks = (results) => [
+  ...(results || []).flatMap(r => r.reasons || []),
+  ...(results || []).flatMap(r => (r.warnings || []).map(w => ({ ...w, warning: true }))),
+]
+
+/**
+ * The devices an automation names that have not reported the metric a trigger watches, as
+ * automation_devices_not_reporting() answers them: a Map of device id to the metrics, in name order.
+ */
+export function silentDevices(rows) {
+  const out = new Map()
+  for (const r of rows || []) out.set(r.device_id, [...(out.get(r.device_id) || []), r.metric_name].sort())
+  return out
+}
+
+/**
  * What an apply says in its toast: the one automation by its id and what became of it, or how many were
  * written and how, from `source` (a file's name) when there is one.
  */

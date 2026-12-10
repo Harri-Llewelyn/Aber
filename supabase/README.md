@@ -4086,14 +4086,15 @@ playback acts ask through `may_manage_captures()`, and every People act through
 | `app_approvals()` | `0217` | no | A read: who allows an app. |
 | `app_reads_for_consent()` | `0381` | no | A read: what an app will read as the person, on the consent page. |
 | `apply_automation_blueprint()` | `0376` | yes | Saves a blueprint and expands every automation made from it again (a preview too: the same call) |
-| `apply_automations()` | `0376` | yes | Applies a document of automations (a preview too: the same call) |
+| `apply_automations()` | `0387` | yes | Applies a document of automations (a preview too: the same call) |
 | `apply_derived_metrics()` | `0297` | yes | Applies a document of derived metrics: adds the new and changes a description (a preview too: the same call) |
 | `apply_device_schemas()` | `0343` | yes | Applies a document of device schemas (a preview too: the same call; schema:manage) |
 | `approve_proposal()` | `0324` | yes | Applies a proposed change |
 | `audit_trail_backup_job_ids_matching()` | `0001` | no | A read: the Audit Trail's search. |
 | `audit_trail_user_ids_matching()` | `0203` | no | A read: the Audit Trail's search. |
 | `authorize_host_gateway_credential()` | `0196` | yes | Authorises a gateway's broker credential |
-| `backtest_automation()` | `0378` | yes | Tries a draft of an automation against history and writes nothing: the same people and the same code as the save's preview it calls |
+| `automation_devices_not_reporting()` | `0385` | no | A read: the devices an automation names that have not reported its metric, for its drawer. |
+| `backtest_automation()` | `0387` | yes | Tries a draft of an automation against history and writes nothing: the same people and the same code as the save's preview it calls |
 | `backup_summary()` | `0179` | no | A read: the Backups page's figures. |
 | `cancel_backup_job()` | `0001` | yes | Cancels a backup |
 | `change_alert_suppression_window()` | `0240` | yes | Changes a suppression window |

@@ -3,8 +3,9 @@ import { compare, lastDefinition, need, read } from './lib.mjs';
 // 87. What the page reads out of the database's answers, in the words the functions use (0255, 0256).
 // The fingerprint of an alert an automation raised, which the page takes the trigger out of to open
 // its automation; the reasons automations_for_entity() gives, which the list says in words; and the
-// statuses apply_automations() gives each automation, which the preview draws. A word the page does
-// not know is drawn as it came, but a fingerprint it cannot read opens nothing.
+// statuses apply_automations() gives each automation, which the preview draws: its work's,
+// apply_automations_canon()'s (0387). A word the page does not know is drawn as it came, but a
+// fingerprint it cannot read opens nothing.
 export default function check() {
   const fingerprint = lastDefinition('CREATE OR REPLACE FUNCTION public.automation_alert_fingerprint(', '$$;', 'automation_alert_fingerprint()');
   const sqlShape = fingerprint && need(fingerprint.body,
@@ -28,12 +29,12 @@ export default function check() {
       [...jsReasons].sort().join(', '), [...new Set(sqlReasons)].sort().join(', '));
   }
 
-  const apply = lastDefinition('CREATE OR REPLACE FUNCTION public.apply_automations(', '$$;', 'apply_automations()');
+  const apply = lastDefinition('CREATE OR REPLACE FUNCTION public.apply_automations_canon(', '$$;', 'apply_automations_canon()');
   const sqlStatuses = apply && [...new Set([...apply.body.matchAll(/v_status := '([a-z]+)'/g)].map((m) => m[1]))].sort();
   const statuses = need(js, /export const RESULT_STATUSES = \[([\s\S]*?)\n\]/, 'RESULT_STATUSES in utils/automations.js');
   const jsStatuses = statuses && [...statuses[1].matchAll(/value: '([a-z]+)'/g)].map((m) => m[1]).sort();
   if (sqlStatuses && jsStatuses) {
-    compare('automationsReads', `the statuses the preview draws and apply_automations() gives (${apply.file})`,
+    compare('automationsReads', `the statuses the preview draws and apply_automations() gives, from apply_automations_canon() (${apply.file})`,
       jsStatuses.join(', '), sqlStatuses.join(', '));
   }
 }
