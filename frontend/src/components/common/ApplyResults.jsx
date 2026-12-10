@@ -1,4 +1,5 @@
 import React from 'react'
+import { IconAlertTriangle } from './Icons'
 import { locateReasons } from '../../utils/automationYaml'
 import { RESULT_STATUSES, resultStatus } from '../../utils/automations'
 
@@ -10,11 +11,12 @@ function changeValue(value) {
 
 /**
  * What each item of a file would become, in an apply dialog: its status, its name, a note that says
- * what the apply would do to it, and for a refusal every reason with the line it is on. The refused
+ * what the apply would do to it, for a refusal every reason with the line it is on, and every warning
+ * with its line, marked as a warning: what is kept but may not do what it says. The refused
  * come first, then the new, the changed and the unchanged. Shared by the dialogs that apply a file
  * of automations, of schemas and of derived metrics.
  *
- * @param {Array} results The database's results, `{ index, status, reasons, ... }` each.
+ * @param {Array} results The database's results, `{ index, status, reasons, warnings, ... }` each.
  * @param {object} parsed What parseAutomationsYaml() gave for the text, which places a reason on its line.
  * @param {string} label Names the list for a screen reader: "What each automation would become".
  * @param {Function} nameOf A result's name: the key it is shown under.
@@ -31,6 +33,7 @@ export function ApplyResults({ results, parsed, label, nameOf, noteOf, changesOf
         .map((r, i) => {
           const status = resultStatus(r.status)
           const reasons = locateReasons(parsed, r.reasons)
+          const warnings = locateReasons(parsed, r.warnings)
           const note = noteOf?.(r)
           const changes = changesOf?.(r) ?? []
           return (
@@ -61,6 +64,19 @@ export function ApplyResults({ results, parsed, label, nameOf, noteOf, changesOf
                     <li key={j}>
                       <span className="apply-line mono">Line {reason.line}</span>
                       <span>{reason.message}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {warnings.length > 0 && (
+                <ul className="apply-reasons" aria-label={`Warnings for ${nameOf(r)}`}>
+                  {warnings.map((warning, j) => (
+                    <li key={j}>
+                      <span className="apply-line mono">Line {warning.line}</span>
+                      <span className="apply-warning">
+                        <IconAlertTriangle size={12} aria-hidden="true" />
+                        <span><span className="sr-only">Warning: </span>{warning.message}</span>
+                      </span>
                     </li>
                   ))}
                 </ul>

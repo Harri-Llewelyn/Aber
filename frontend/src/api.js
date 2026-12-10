@@ -2448,9 +2448,22 @@ const apiMethods = {
   },
 
   /**
+   * The devices an automation's triggers name with a measured metric they have not reported, by the
+   * automation's uuid: `[{ device_id, metric_name }]`, one for each. Read as its drawer opens.
+   */
+  automationDevicesNotReporting: async (automationId) => {
+    if (!isUuid(automationId)) return [];
+    const { data, error } = await supabase.rpc('automation_devices_not_reporting', { p_automation_id: automationId });
+    if (error) throw new Error(error.message || 'Could not read which devices report');
+    return data ?? [];
+  },
+
+  /**
    * Check a parsed document, or apply it (`dryRun` false): one result per automation, `{ index, key,
-   * status, id, changes, reasons }`, status new, changed, unchanged or refused, each reason `{ path,
-   * message }`. All or nothing: with a refusal, or a dry run, nothing is written. Never deletes.
+   * status, id, changes, reasons, warnings }`, status new, changed, unchanged or refused, each reason
+   * `{ path, message }`. A warning has the same shape and refuses nothing: a device that has not
+   * reported the metric a trigger names. All or nothing: with a refusal, or a dry run, nothing is
+   * written. Never deletes.
    */
   applyAutomations: async (document, dryRun) => {
     const { data, error } = await supabase.rpc('apply_automations', { p_doc: document, p_dry_run: dryRun });

@@ -780,11 +780,14 @@ export function derivedWarnings(text, facts) {
   return out
 }
 
-/** The refusals the database gave, as marks on the lines they name: `{ from, to, severity: 'error', message }`. */
+/**
+ * The refusals the database gave, as marks on the lines they name: `{ from, to, severity: 'error',
+ * message }`, and its warnings (`warning: true`, checkMarks()) as `severity: 'warning'`.
+ */
 export function refusalMarks(text, reasons) {
   if (!reasons?.length) return []
   return locateReasons(parseAutomationsYaml(text), reasons)
-    .map(r => ({ from: r.from, to: Math.max(r.to, r.from + 1), severity: 'error', message: r.message }))
+    .map(r => ({ from: r.from, to: Math.max(r.to, r.from + 1), severity: r.warning ? 'warning' : 'error', message: r.message }))
 }
 
 /** The syntax errors of the text as marks. */

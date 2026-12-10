@@ -12,11 +12,12 @@ import { useYamlFile } from '../../hooks/useYamlFile'
 import { AUTOMATION_FILE_MAX_BYTES, parseAutomationsYaml } from '../../utils/automationYaml'
 import { plural } from '../../utils/format'
 import { automationUrl, automationsUrl } from '../../routes'
-import { appliedWords, changeWords, refusedCount } from '../../utils/automations'
+import { appliedWords, changeWords, checkMarks, refusedCount } from '../../utils/automations'
 
 /**
  * What a file, or the editor's text, would do, before it does anything: each automation as new,
- * changed, unchanged or refused, with every reason and the line it is on. The text is parsed here,
+ * changed, unchanged or refused, with every reason and the line it is on, and every warning, which
+ * refuses nothing (a device that has not reported the metric a trigger names). The text is parsed here,
  * and a syntax error is shown with its line without asking the database. Otherwise the check is
  * `apply_automations(doc, true)`, and confirming is the same call with `false`: all of it applies or
  * none of it does, and nothing is deleted. A refusal from the second call, such as the second-factor
@@ -29,7 +30,7 @@ import { appliedWords, changeWords, refusedCount } from '../../utils/automations
  * @param {string|null} [text] The editor's YAML, to check and apply. Null for an upload, which asks for a file.
  * @param {'Save'|'Apply'} verb The act, which the confirm button repeats with the count: "Apply 3 Automations".
  * @param {Function} showToast Says the act once it is applied: an applied file writes Audit Trail rows, so it ends in a success toast that links to what it made.
- * @param {Function} onChecked Called with each preview's results, so the editor can mark the refusals on their lines.
+ * @param {Function} onChecked Called with each preview's refusals and warnings (checkMarks()), so the editor can mark them on their lines.
  * @param {Function} onApplied Called with the results once everything is applied; the caller closes the dialog.
  * @param {Function} onClose
  */
@@ -57,7 +58,7 @@ export function ApplyAutomationsModal({ text = null, verb = 'Apply', showToast, 
       // Another writer may have changed what the file refers to since the preview.
       if (refusedCount(done) > 0) {
         setPreview({ phase: 'ready', results: done, error: null })
-        onChecked?.(done.flatMap(r => r.reasons || []))
+        onChecked?.(checkMarks(done))
         return
       }
       const written = done.filter(r => r.status === 'new' || r.status === 'changed')

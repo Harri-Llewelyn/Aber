@@ -7,11 +7,20 @@ import { isPlaced } from './areaPlans'
 
 const MAX_NAMES = 6
 
+/**
+ * The parts of a list for a sentence, "A, B and C", cut to the first few with how many are left out:
+ * each item with the words between, so an item may be a link as well as a name.
+ */
+export function listedParts(items, max = MAX_NAMES) {
+  const commas = (list) => list.flatMap((item, i) => (i ? [', ', item] : [item]))
+  if (items.length > max) return [...commas(items.slice(0, max)), ` and ${items.length - max} more`]
+  if (items.length < 2) return [...items]
+  return [...commas(items.slice(0, -1)), ' and ', items[items.length - 1]]
+}
+
 /** A list of names for a sentence: "A, B and C", cut to the first few with how many are left out. */
 export function namesListed(names, max = MAX_NAMES) {
-  if (names.length > max) return `${names.slice(0, max).join(', ')} and ${names.length - max} more`
-  if (names.length < 2) return names.join('')
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return listedParts(names, max).join('')
 }
 
 /** A cell that is in no area, or that has no place on its area's plan. None for an archived cell. */
