@@ -646,10 +646,10 @@ class ARealHistorian(StoppedBase):
             self.cur.execute("INSERT INTO timescale.test_assets (asset_id, asset_name) VALUES (%s, 'Test_0372');", (device,))
 
     def test_the_historian_answers_the_read(self):
-        # Speed restated every two minutes through the hour before this one, which is the newest the
-        # read takes and is in the rollup's real-time part, so it sees these rows. Load's last reading is
-        # in the hour before that.
-        self.cur.execute("SELECT date_trunc('hour', now());")
+        # The read is two hours on, so the newest hour it takes is the next one, which no refresh of any
+        # rollup has reached: their real-time parts hold what this transaction writes. Speed restated
+        # every two minutes through that hour; Load's last reading is in the hour before it.
+        self.cur.execute("SELECT date_trunc('hour', now()) + interval '2 hours';")
         hour, = self.cur.fetchone()
         self.cur.execute("INSERT INTO timescale.telemetry (time, asset_id, metric_name, val_double)"
                          " SELECT s, %s, %s, 4.5 FROM generate_series(%s - interval '1 hour', %s - interval '2 minutes',"
