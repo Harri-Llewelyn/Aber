@@ -53,6 +53,11 @@ MANAGER_ID = "a0d17385-0000-4000-8000-0000000385a1"
 OPERATOR_ID = "a0d17385-0000-4000-8000-0000000385a2"
 PEOPLE = ((MANAGER_ID, "Shopfloor_Manager"), (OPERATOR_ID, "Operator"))
 NO_ROLE_ID = "a0d17385-0000-4000-8000-0000000385a3"
+# Written out, not formatted: the roles a caller is presented as.
+SET_ROLE = {
+    "authenticated": "SET LOCAL ROLE authenticated;",
+    "anon": "SET LOCAL ROLE anon;",
+}
 SWITCH = "security.require_mfa_for_managers"
 
 # Differing in the first block: a device's sparkplug_id is its uuid's first 21 hex characters.
@@ -142,7 +147,7 @@ class Base(unittest.TestCase):
         try:
             claims = {"sub": user_id, "role": role, "aal": "aal1"} if user_id else {"role": role}
             self.cur.execute("SELECT set_config('request.jwt.claims', %s, true);", (json.dumps(claims),))
-            self.cur.execute(f"SET LOCAL ROLE {role};")
+            self.cur.execute(SET_ROLE[role])
             self.cur.execute(sql, args)
             rows = self.cur.fetchall() if self.cur.description else None
         except psycopg2.Error:
